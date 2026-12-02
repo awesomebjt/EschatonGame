@@ -103,6 +103,17 @@ if(WIN32)
     target_compile_definitions(enet INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 
+# --- cgltf (glTF / glb reader) ---------------------------------------------
+# Single header; the implementation is compiled in src/world/building_models.cpp.
+# Reads the Forma-modelled LOD0 buildings in assets/models/buildings/.
+FetchContent_Declare(
+    cgltf
+    GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
+    GIT_TAG        v1.14
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(cgltf)
+
 # --- mruby (embedded Ruby for the debug console) ----------------------------
 # mruby builds with its own rake toolchain, not CMake, so fetch the source only
 # and drive rake from a custom command. Requires ruby and rake on the host.
@@ -239,6 +250,7 @@ add_executable(eschaton
     src/render/cloud_renderer.cpp
     src/render/shader.cpp
     src/render/world_renderer.cpp
+    src/world/building_models.cpp
     src/world/clouds.cpp
     src/world/formats.cpp
     src/world/world_loader.cpp
@@ -249,6 +261,7 @@ add_dependencies(eschaton compile_shaders)
 target_compile_definitions(eschaton PRIVATE
     SHADER_DIR="${SHADER_OUTPUT_DIR}"
     WORLD_DIR="${CMAKE_SOURCE_DIR}/world"
+    ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets"
 )
 
 target_compile_options(eschaton PRIVATE
@@ -277,6 +290,7 @@ target_link_libraries(eschaton PRIVATE
 
 target_include_directories(eschaton PRIVATE
     ${CMAKE_SOURCE_DIR}/src
+    ${cgltf_SOURCE_DIR}
 )
 
 # ---------------------------------------------------------------------------
@@ -338,7 +352,7 @@ target_include_directories(clouds_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
 
 # ---------------------------------------------------------------------------
 # dist: a self-contained copy to hand to other machines (build/dist/eschaton and
-# a .tar.gz of it, .zip on Windows). The game looks for world/ and shaders/ beside itself.
+# a .tar.gz of it, .zip on Windows). The game looks for world/, assets/ and shaders/ beside itself.
 # ---------------------------------------------------------------------------
 set(DIST_DIR ${CMAKE_BINARY_DIR}/dist/eschaton)
 add_custom_target(dist
@@ -347,6 +361,7 @@ add_custom_target(dist
             -DSERVER_EXE=$<TARGET_FILE:eschaton_server>
             -DSHADER_DIR=${SHADER_OUTPUT_DIR}
             -DWORLD_DIR=${CMAKE_SOURCE_DIR}/world
+            -DASSETS_DIR=${CMAKE_SOURCE_DIR}/assets
             -DDIST_DIR=${DIST_DIR}
             -P ${CMAKE_SOURCE_DIR}/cmake/package_dist.cmake
     DEPENDS eschaton eschaton_server compile_shaders

@@ -11,6 +11,7 @@ uniform vec4 u_grid;        // xy: chunk size in metres, z: column count
 uniform vec4 u_shadowUv;    // xy: camera's cloud-shadow uv, zw: uv per map metre
 uniform vec4 u_ring;        // x: near ring radius in chunks; y: 1 = drop instances inside it
 uniform vec4 u_facadeColor; // rgb: building material
+uniform vec4 u_palette[5];  // rgb per material (facade, trim, roof, iron, frame); facade unused
 
 void main()
 {
@@ -44,11 +45,24 @@ void main()
 
     vec3 p = base + cyl_direction(q, tangent, up);
 
+    // Material rides in the tangent's w as 1 + index (world::BuildingMaterial);
+    // prototypes.bin meshes carry 1 throughout, the facade.
+    float mat = floor(a_tangent.w + 0.5) - 1.0;
+    // The greybox LODs' roofs are facade too; show them as the models' zinc so the
+    // roofline doesn't change colour at the LOD0 handover. Up-facing faces above
+    // the ground are only ever roofs and the courtyard ring (interior slabs are
+    // drawn in interior mode, which ignores colour).
+    if (mat < 0.5 && a_normal.z > 0.9 && a_position.z > 0.5)
+        mat = 2.0;
     // Small per-building brightness variation so identical rows don't read as one
-    // slab; alpha carries the same seed for per-window variation.
-    v_color0    = vec4(u_facadeColor.rgb * (0.86 + 0.24 * i_data1.z), i_data1.z);
+    // slab; alpha carries the same seed for per-window variation. Dressed stone
+    // varies less than the masonry; paint, zinc and iron not at all.
+    vec3 rgb = u_facadeColor.rgb * (0.86 + 0.24 * i_data1.z);
+    if (mat > 0.5)
+        rgb = u_palette[int(mat)].rgb * (mat < 1.5 ? 0.93 + 0.1 * i_data1.z : 1.0);
+    v_color0    = vec4(rgb, i_data1.z);
     v_normal    = cyl_direction(n, tangent, up);
-    v_tangent   = cyl_direction(t, tangent, up);
+    v_tangent   = vec4(cyl_direction(t, tangent, up), mat);
     v_up        = up;   // also the wall's bitangent: v runs up the building
     v_relPos    = p;
     v_texcoord0 = a_texcoord0;

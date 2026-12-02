@@ -27,6 +27,7 @@
 #include "render/cloud_renderer.h"
 #include "render/shader.h"
 #include "render/world_renderer.h"
+#include "world/building_models.h"
 #include "world/world_loader.h"
 #include "world/wrap.h"
 
@@ -85,6 +86,7 @@ static uint64_t                 g_startup_at   = 0;   // ns, when the world fini
 
 // Where the world data lives; see resolve_data_dirs. Shaders are held by render::shader_dir().
 static std::string g_world_dir;
+static std::string g_assets_dir;
 static std::string g_shader_dir_arg;
 
 // --shot: render one frame of the world to a PNG and exit (for headless checks).
@@ -160,6 +162,11 @@ static bool load_scene()
         fprintf(stderr, "load_scene: failed to load world from %s\n", g_world_dir.c_str());
         return false;
     }
+    // Detailed LOD0 buildings; optional, each type falls back to the prototype greybox.
+    const auto models = world::load_building_models(g_assets_dir + "/models/buildings", *world);
+    if (models.loaded)
+        printf("buildings: %zu of %zu types at LOD0 from Forma models (%.1fM triangles)\n", models.loaded,
+               world->prototypes.size(), models.triangles / 1e6);
     const uint64_t t1 = SDL_GetTicksNS();
 
     if (!g_world.create(*world)) {
@@ -423,6 +430,7 @@ static void free_scene()
 //   --server [--port <n>]     run headless as a multiplayer server; prints the invite code
 //   --connect <host[:port]> <invite>   join a server once the world has loaded
 //   --world <dir>             world data (manifest.json, prototypes, chunks)
+//   --assets <dir>            art assets (models/buildings/: the LOD0 building models)
 //   --shaders <dir>           compiled shaders (<dir>/<backend>/*.bin)
 static bool parse_args(int argc, char* argv[])
 {
@@ -447,6 +455,8 @@ static bool parse_args(int argc, char* argv[])
             g_console_lines.push_back({argv[++i], false});
         } else if (!strcmp(a, "--world") && i + 1 < argc) {
             g_world_dir = argv[++i];
+        } else if (!strcmp(a, "--assets") && i + 1 < argc) {
+            g_assets_dir = argv[++i];
         } else if (!strcmp(a, "--shaders") && i + 1 < argc) {
             g_shader_dir_arg = argv[++i];
         } else if (!strcmp(a, "--server")) {
@@ -470,7 +480,7 @@ static bool parse_args(int argc, char* argv[])
         } else {
             fprintf(stderr, "usage: %s [--shot file.png] [--pos x y alt] [--view yaw pitch] "
                             "[--noclip] [--console ruby]... [--exec ruby]...\n"
-                            "       [--connect host[:port] invite] [--world dir] [--shaders dir]\n"
+                            "       [--connect host[:port] invite] [--world dir] [--assets dir] [--shaders dir]\n"
                             "       %s --server [--port n]\n",
                     argv[0], argv[0]);
             return false;
@@ -479,9 +489,10 @@ static bool parse_args(int argc, char* argv[])
     return true;
 }
 
-// Data directories, in order: --world / --shaders; world/ and shaders/ beside
-// the executable (a packaged game, see the dist target); the build tree the
-// binary was compiled in (WORLD_DIR, SHADER_DIR), so running from build/ works.
+// Data directories, in order: --world / --assets / --shaders; world/, assets/ and
+// shaders/ beside the executable (a packaged game, see the dist target); the
+// source and build trees the binary was compiled from (WORLD_DIR, ASSETS_DIR,
+// SHADER_DIR), so running from build/ works.
 static void resolve_data_dirs()
 {
     std::error_code ec;
@@ -492,12 +503,17 @@ static void resolve_data_dirs()
         const auto beside = base / "world";
         g_world_dir = std::filesystem::is_regular_file(beside / "manifest.json", ec) ? beside.string() : WORLD_DIR;
     }
+    if (g_assets_dir.empty()) {
+        const auto beside = base / "assets";
+        g_assets_dir = std::filesystem::is_directory(beside, ec) ? beside.string() : ASSETS_DIR;
+    }
     if (!g_shader_dir_arg.empty()) {
         render::set_shader_dir(g_shader_dir_arg);
     } else if (const auto beside = base / "shaders"; std::filesystem::is_directory(beside, ec)) {
         render::set_shader_dir(beside.string());
     }
-    printf("world:   %s\nshaders: %s\n", g_world_dir.c_str(), render::shader_dir().c_str());
+    printf("world:   %s\nassets:  %s\nshaders: %s\n", g_world_dir.c_str(), g_assets_dir.c_str(),
+           render::shader_dir().c_str());
 }
 
 // -----------------------------------------------------------------------

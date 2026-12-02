@@ -80,6 +80,20 @@ enum ProtoPart : uint16_t
     k_part_count
 };
 
+// Surface material of a building vertex, carried as BuildVertex::tan[3] = 1 + material
+// (the tangent's handedness is unused, every tangent is a plain wall direction).
+// prototypes.bin writes 1 throughout, so its meshes are all facade; the Forma-modelled
+// LOD0 exteriors (building_models.h) use the rest.
+enum BuildingMaterial : uint8_t
+{
+    k_mat_facade = 0,   // wall masonry; colour from the manifest's building material
+    k_mat_trim,         // dressed stone: mouldings, surrounds, cornice, balconies
+    k_mat_roof,         // zinc
+    k_mat_iron,         // railings
+    k_mat_frame,        // window casements
+    k_mat_count
+};
+
 struct PrototypeMesh
 {
     uint16_t                 type = 0;

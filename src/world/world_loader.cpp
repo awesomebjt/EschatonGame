@@ -130,6 +130,8 @@ std::optional<WorldData> load_world(const std::string& dir)
     WorldData w;
     w.manifest = std::move(*manifest);
     const Manifest& m = w.manifest;
+    for (auto& rgb : w.material_rgb)
+        for (size_t k = 0; k < 3; ++k) rgb[k] = m.building_rgb[k];
 
     auto index = load_prototype_index(dir + "/prototypes.json");
     if (!index) return std::nullopt;

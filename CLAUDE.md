@@ -212,11 +212,11 @@ Notes that will save time:
 
 ### Level of Detail Policy
 
-Building prototypes come from `tools/prototypes.py` (format v2: exterior, glazing, interior and collision parts; see `docs/WORLD_PIPELINE.md` and `tools/PROTOTYPES_INTEGRATION.md`). Band edges live in `prototypes.json`.
+Building prototypes come from `tools/prototypes.py` (format v2: exterior, glazing, interior and collision parts; see `docs/WORLD_PIPELINE.md` and `tools/PROTOTYPES_INTEGRATION.md`). Band edges live in `prototypes.json`. The LOD0 **exterior** is replaced by a detailed model per type from `tools/forma_buildings.py` (Forma, built from the same `BuildingPlan`), in `assets/models/buildings/` (see its README); a type without a model keeps the prototype greybox.
 
 | Distance | Geometry | Shading |
 |---|---|---|
-| 0–120 m | LOD0: real arched openings, deep reveals, sills, cornice, courtyard colonnade (4.5–23k tris); interior rooms within 150 m | Brick masonry; glazing with interior mapping |
+| 0–120 m | LOD0: Forma model — rusticated base, quoins, moulded surrounds, pediments, iron balconies, bracketed cornice, casements, arcaded courtyard (35–160k tris); prototype glazing and interior rooms (within 150 m) | Per-vertex material: brick masonry, ashlar trim, zinc roof, iron, paint; glazing with interior mapping |
 | 120–400 m | LOD1: real openings, 3-segment arches, shallow reveals (2–11k tris) | Same |
 | 400–1200 m | LOD2: plain walls (18–22 tris) | Windows redrawn on the bay grid with parallax |
 | 1.2 km+ | LOD3: same mesh as LOD2 | Windows redrawn flat, fading to average coverage |
@@ -382,6 +382,9 @@ python3 export_chunks.py --region 20080 13500 25100 18500 --out assets/world/
 
 # building prototypes only (seconds; export_chunks runs this too)
 python3 prototypes.py --out assets/world/ --report
+
+# detailed LOD0 building models (needs the `forma` CLI; ~25 s, writes assets/models/buildings/)
+python3 forma_buildings.py
 
 # everything, tile by tile (~1 hour, ~110 MB)
 python3 export_chunks.py --all --tile 5020 4000 --out assets/world/

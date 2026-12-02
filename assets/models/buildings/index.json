@@ -1,0 +1,797 @@
+{
+ "version": 1,
+ "generator": "tools/forma_buildings.py",
+ "note": "LOD0 building exteriors modelled in Forma. They replace only (lod 0, part exterior); glazing, door glazing, interiors and collision still come from world/prototypes*.bin.",
+ "lod": 0,
+ "part": "exterior",
+ "axes": "glTF Y-up; building-local (x along the street, y into the block, z up) = (x, -z, y) of glTF",
+ "materials": [
+  {
+   "name": "facade",
+   "color": [
+    0.8,
+    0.74,
+    0.62
+   ],
+   "roughness": 0.85
+  },
+  {
+   "name": "trim",
+   "color": [
+    0.88,
+    0.84,
+    0.75
+   ],
+   "roughness": 0.75
+  },
+  {
+   "name": "roof",
+   "color": [
+    0.4,
+    0.44,
+    0.48
+   ],
+   "roughness": 0.55
+  },
+  {
+   "name": "iron",
+   "color": [
+    0.07,
+    0.08,
+    0.08
+   ],
+   "roughness": 0.45
+  },
+  {
+   "name": "frame",
+   "color": [
+    0.74,
+    0.73,
+    0.68
+   ],
+   "roughness": 0.6
+  }
+ ],
+ "types": [
+  {
+   "type": 0,
+   "name": "Cube",
+   "lod0": "00_cube/lod0.glb",
+   "source": "00_cube/units.forma",
+   "height": 40.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -20.0,
+     0.0
+    ],
+    [
+     20.0,
+     0.0
+    ],
+    [
+     20.0,
+     40
+    ],
+    [
+     -20.0,
+     40
+    ]
+   ],
+   "triangles": 107258,
+   "vertices": 168449,
+   "parts": {
+    "facade": 13818,
+    "trim": 45716,
+    "roof": 12,
+    "iron": 16160,
+    "frame": 31552
+   },
+   "units": 41,
+   "placements": 2596
+  },
+  {
+   "type": 1,
+   "name": "Townhouse",
+   "lod0": "01_townhouse/lod0.glb",
+   "source": "01_townhouse/units.forma",
+   "height": 25.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -10.0,
+     0.0
+    ],
+    [
+     10.0,
+     0.0
+    ],
+    [
+     10.0,
+     40
+    ],
+    [
+     -10.0,
+     40
+    ]
+   ],
+   "triangles": 56242,
+   "vertices": 91198,
+   "parts": {
+    "facade": 7134,
+    "trim": 22640,
+    "roof": 12,
+    "iron": 12176,
+    "frame": 14280
+   },
+   "units": 41,
+   "placements": 1735
+  },
+  {
+   "type": 2,
+   "name": "Slim",
+   "lod0": "02_slim/lod0.glb",
+   "source": "02_slim/units.forma",
+   "height": 30.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -7.5,
+     0.0
+    ],
+    [
+     7.5,
+     0.0
+    ],
+    [
+     7.5,
+     40
+    ],
+    [
+     -7.5,
+     40
+    ]
+   ],
+   "triangles": 58940,
+   "vertices": 94797,
+   "parts": {
+    "facade": 7460,
+    "trim": 24796,
+    "roof": 12,
+    "iron": 11168,
+    "frame": 15504
+   },
+   "units": 41,
+   "placements": 1728
+  },
+  {
+   "type": 3,
+   "name": "Sliver",
+   "lod0": "03_sliver/lod0.glb",
+   "source": "03_sliver/units.forma",
+   "height": 20.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -5.0,
+     0.0
+    ],
+    [
+     5.0,
+     0.0
+    ],
+    [
+     5.0,
+     35
+    ],
+    [
+     -5.0,
+     35
+    ]
+   ],
+   "triangles": 35542,
+   "vertices": 56391,
+   "parts": {
+    "facade": 5086,
+    "trim": 16620,
+    "roof": 12,
+    "iron": 4576,
+    "frame": 9248
+   },
+   "units": 39,
+   "placements": 897
+  },
+  {
+   "type": 4,
+   "name": "Wide",
+   "lod0": "04_wide/lod0.glb",
+   "source": "04_wide/units.forma",
+   "height": 30.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -25.0,
+     0.0
+    ],
+    [
+     25.0,
+     0.0
+    ],
+    [
+     25.0,
+     40
+    ],
+    [
+     -25.0,
+     40
+    ]
+   ],
+   "triangles": 96466,
+   "vertices": 153490,
+   "parts": {
+    "facade": 12442,
+    "trim": 38908,
+    "roof": 12,
+    "iron": 18176,
+    "frame": 26928
+   },
+   "units": 41,
+   "placements": 2578
+  },
+  {
+   "type": 5,
+   "name": "LongBlock",
+   "lod0": "05_longblock/lod0.glb",
+   "source": "05_longblock/units.forma",
+   "height": 35.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -30.0,
+     0.0
+    ],
+    [
+     30.0,
+     0.0
+    ],
+    [
+     30.0,
+     40
+    ],
+    [
+     -30.0,
+     40
+    ]
+   ],
+   "triangles": 120690,
+   "vertices": 190033,
+   "parts": {
+    "facade": 15654,
+    "trim": 49608,
+    "roof": 12,
+    "iron": 20192,
+    "frame": 35224
+   },
+   "units": 41,
+   "placements": 2969
+  },
+  {
+   "type": 6,
+   "name": "Court65",
+   "lod0": "06_court65/lod0.glb",
+   "source": "06_court65/units.forma",
+   "height": 30.0,
+   "courtyard": true,
+   "footprint": [
+    [
+     -32.5,
+     0.0
+    ],
+    [
+     32.5,
+     0.0
+    ],
+    [
+     32.5,
+     40
+    ],
+    [
+     -32.5,
+     40
+    ]
+   ],
+   "triangles": 122528,
+   "vertices": 192856,
+   "parts": {
+    "facade": 14648,
+    "trim": 55144,
+    "roof": 32,
+    "iron": 21152,
+    "frame": 31552
+   },
+   "units": 49,
+   "placements": 2949
+  },
+  {
+   "type": 7,
+   "name": "Court80",
+   "lod0": "07_court80/lod0.glb",
+   "source": "07_court80/units.forma",
+   "height": 35.0,
+   "courtyard": true,
+   "footprint": [
+    [
+     -40.0,
+     0.0
+    ],
+    [
+     40.0,
+     0.0
+    ],
+    [
+     40.0,
+     40
+    ],
+    [
+     -40.0,
+     40
+    ]
+   ],
+   "triangles": 159214,
+   "vertices": 247837,
+   "parts": {
+    "facade": 18966,
+    "trim": 73472,
+    "roof": 32,
+    "iron": 24176,
+    "frame": 42568
+   },
+   "units": 49,
+   "placements": 3479
+  },
+  {
+   "type": 8,
+   "name": "Court100",
+   "lod0": "08_court100/lod0.glb",
+   "source": "08_court100/units.forma",
+   "height": 25.0,
+   "courtyard": true,
+   "footprint": [
+    [
+     -50.0,
+     0.0
+    ],
+    [
+     50.0,
+     0.0
+    ],
+    [
+     50.0,
+     40
+    ],
+    [
+     -50.0,
+     40
+    ]
+   ],
+   "triangles": 143806,
+   "vertices": 227876,
+   "parts": {
+    "facade": 17030,
+    "trim": 62816,
+    "roof": 32,
+    "iron": 28160,
+    "frame": 35768
+   },
+   "units": 49,
+   "placements": 3619
+  },
+  {
+   "type": 9,
+   "name": "Shallow",
+   "lod0": "09_shallow/lod0.glb",
+   "source": "09_shallow/units.forma",
+   "height": 20.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -15.0,
+     0.0
+    ],
+    [
+     15.0,
+     0.0
+    ],
+    [
+     15.0,
+     30
+    ],
+    [
+     -15.0,
+     30
+    ]
+   ],
+   "triangles": 43604,
+   "vertices": 69167,
+   "parts": {
+    "facade": 6132,
+    "trim": 19924,
+    "roof": 12,
+    "iron": 6112,
+    "frame": 11424
+   },
+   "units": 39,
+   "placements": 1095
+  },
+  {
+   "type": 10,
+   "name": "TaperedCube",
+   "lod0": "10_taperedcube/lod0.glb",
+   "source": "10_taperedcube/units.forma",
+   "height": 35.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -20.0,
+     0.0
+    ],
+    [
+     20.0,
+     0.0
+    ],
+    [
+     12.5,
+     40
+    ],
+    [
+     -12.5,
+     40
+    ]
+   ],
+   "triangles": 89954,
+   "vertices": 142258,
+   "parts": {
+    "facade": 11626,
+    "trim": 37796,
+    "roof": 12,
+    "iron": 14816,
+    "frame": 25704
+   },
+   "units": 41,
+   "placements": 2302
+  },
+  {
+   "type": 11,
+   "name": "Wedge",
+   "lod0": "11_wedge/lod0.glb",
+   "source": "11_wedge/units.forma",
+   "height": 30.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -20.0,
+     0.0
+    ],
+    [
+     20.0,
+     0.0
+    ],
+    [
+     2.5,
+     40
+    ],
+    [
+     -2.5,
+     40
+    ]
+   ],
+   "triangles": 78070,
+   "vertices": 123888,
+   "parts": {
+    "facade": 10298,
+    "trim": 32352,
+    "roof": 12,
+    "iron": 13376,
+    "frame": 22032
+   },
+   "units": 41,
+   "placements": 2035
+  },
+  {
+   "type": 12,
+   "name": "SmallWedge",
+   "lod0": "12_smallwedge/lod0.glb",
+   "source": "12_smallwedge/units.forma",
+   "height": 25.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -12.5,
+     0.0
+    ],
+    [
+     12.5,
+     0.0
+    ],
+    [
+     2.5,
+     35
+    ],
+    [
+     -2.5,
+     35
+    ]
+   ],
+   "triangles": 50804,
+   "vertices": 82237,
+   "parts": {
+    "facade": 6528,
+    "trim": 20896,
+    "roof": 12,
+    "iron": 10448,
+    "frame": 12920
+   },
+   "units": 41,
+   "placements": 1551
+  },
+  {
+   "type": 13,
+   "name": "InverseWedge",
+   "lod0": "13_inversewedge/lod0.glb",
+   "source": "13_inversewedge/units.forma",
+   "height": 20.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -2.5,
+     0.0
+    ],
+    [
+     2.5,
+     0.0
+    ],
+    [
+     15.0,
+     40
+    ],
+    [
+     -15.0,
+     40
+    ]
+   ],
+   "triangles": 40504,
+   "vertices": 64615,
+   "parts": {
+    "facade": 5600,
+    "trim": 18528,
+    "roof": 12,
+    "iron": 6028,
+    "frame": 10336
+   },
+   "units": 39,
+   "placements": 1069
+  },
+  {
+   "type": 14,
+   "name": "CornerL",
+   "lod0": "14_cornerl/lod0.glb",
+   "source": "14_cornerl/units.forma",
+   "height": 30.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -20.0,
+     0.0
+    ],
+    [
+     20.0,
+     0.0
+    ],
+    [
+     0.0,
+     40
+    ],
+    [
+     -20.0,
+     40
+    ]
+   ],
+   "triangles": 79694,
+   "vertices": 126957,
+   "parts": {
+    "facade": 10326,
+    "trim": 32676,
+    "roof": 12,
+    "iron": 14648,
+    "frame": 22032
+   },
+   "units": 41,
+   "placements": 2160
+  },
+  {
+   "type": 15,
+   "name": "CornerR",
+   "lod0": "15_cornerr/lod0.glb",
+   "source": "15_cornerr/units.forma",
+   "height": 30.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -20.0,
+     0.0
+    ],
+    [
+     20.0,
+     0.0
+    ],
+    [
+     20.0,
+     40
+    ],
+    [
+     0.0,
+     40
+    ]
+   ],
+   "triangles": 79680,
+   "vertices": 126991,
+   "parts": {
+    "facade": 10312,
+    "trim": 32676,
+    "roof": 12,
+    "iron": 14648,
+    "frame": 22032
+   },
+   "units": 41,
+   "placements": 2160
+  },
+  {
+   "type": 16,
+   "name": "TaperedCourt",
+   "lod0": "16_taperedcourt/lod0.glb",
+   "source": "16_taperedcourt/units.forma",
+   "height": 30.0,
+   "courtyard": true,
+   "footprint": [
+    [
+     -35.0,
+     0.0
+    ],
+    [
+     35.0,
+     0.0
+    ],
+    [
+     22.5,
+     40
+    ],
+    [
+     -22.5,
+     40
+    ]
+   ],
+   "triangles": 115754,
+   "vertices": 182372,
+   "parts": {
+    "facade": 13916,
+    "trim": 51838,
+    "roof": 32,
+    "iron": 20048,
+    "frame": 29920
+   },
+   "units": 49,
+   "placements": 2812
+  },
+  {
+   "type": 17,
+   "name": "TaperedTall",
+   "lod0": "17_taperedtall/lod0.glb",
+   "source": "17_taperedtall/units.forma",
+   "height": 40.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -27.5,
+     0.0
+    ],
+    [
+     27.5,
+     0.0
+    ],
+    [
+     17.5,
+     40
+    ],
+    [
+     -17.5,
+     40
+    ]
+   ],
+   "triangles": 114256,
+   "vertices": 179284,
+   "parts": {
+    "facade": 14728,
+    "trim": 48380,
+    "roof": 12,
+    "iron": 17408,
+    "frame": 33728
+   },
+   "units": 41,
+   "placements": 2748
+  },
+  {
+   "type": 18,
+   "name": "NarrowCornerL",
+   "lod0": "18_narrowcornerl/lod0.glb",
+   "source": "18_narrowcornerl/units.forma",
+   "height": 25.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -15.0,
+     0.0
+    ],
+    [
+     15.0,
+     0.0
+    ],
+    [
+     -5.0,
+     40
+    ],
+    [
+     -15.0,
+     40
+    ]
+   ],
+   "triangles": 60242,
+   "vertices": 97255,
+   "parts": {
+    "facade": 7774,
+    "trim": 24160,
+    "roof": 12,
+    "iron": 12656,
+    "frame": 15640
+   },
+   "units": 41,
+   "placements": 1799
+  },
+  {
+   "type": 19,
+   "name": "Flared",
+   "lod0": "19_flared/lod0.glb",
+   "source": "19_flared/units.forma",
+   "height": 35.0,
+   "courtyard": false,
+   "footprint": [
+    [
+     -15.0,
+     0.0
+    ],
+    [
+     15.0,
+     0.0
+    ],
+    [
+     22.5,
+     40
+    ],
+    [
+     -22.5,
+     40
+    ]
+   ],
+   "triangles": 95996,
+   "vertices": 151610,
+   "parts": {
+    "facade": 12428,
+    "trim": 40124,
+    "roof": 12,
+    "iron": 15824,
+    "frame": 27608
+   },
+   "units": 41,
+   "placements": 2428
+  }
+ ]
+}

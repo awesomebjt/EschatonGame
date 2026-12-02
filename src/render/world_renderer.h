@@ -128,6 +128,8 @@ private:
     float                             m_interior_max = 0;
     int                               m_ring = 0;       // near ring radius, in chunks
     std::array<float, 4>              m_facade{}, m_facade_color{};
+    // Colour per BuildingMaterial (xyz); the facade's comes from m_facade_color.
+    std::array<std::array<float, 4>, world::k_mat_count> m_palette{};
     // Per-frame scratch, kept to avoid reallocating: [type][lod], and [type]. Door
     // panes are bucketed apart: only instances whose interior isn't drawn get them.
     std::vector<std::vector<std::vector<world::BuildingInstance>>> m_near;
@@ -141,6 +143,7 @@ private:
     bgfx::UniformHandle u_ring          = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_facade        = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_facade_color  = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_palette       = BGFX_INVALID_HANDLE;
 
     bgfx::UniformHandle u_cylinder  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_offset    = BGFX_INVALID_HANDLE;

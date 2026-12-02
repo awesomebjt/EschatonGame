@@ -15,4 +15,4 @@ vec4 v_cloud     : TEXCOORD3 = vec4(0.0, 0.0, 0.0, 0.0);
 vec3 v_upView    : TEXCOORD4 = vec3(0.0, 1.0, 0.0);
 vec2 v_shadowUv  : TEXCOORD5 = vec2(0.0, 0.0);
 vec4 v_cloudAux  : TEXCOORD6 = vec4(0.0, 0.0, 0.0, 0.0);
-vec3 v_tangent   : TEXCOORD7 = vec3(1.0, 0.0, 0.0);
+vec4 v_tangent   : TEXCOORD7 = vec4(1.0, 0.0, 0.0, 0.0);

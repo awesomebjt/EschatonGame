@@ -2,9 +2,12 @@
 
 All builds produce the same thing: `cmake --build <dir> --target dist` assembles
 `<dir>/dist/eschaton/` (the game `eschaton`, the server `eschaton_server`,
-`shaders/`, `world/`) plus an archive of it, `.tar.gz` on Linux and `.zip` on
-Windows. Unpack it anywhere and run `eschaton`; it finds `world/` and `shaders/`
-beside itself.
+`shaders/`, `world/`, `assets/`) plus an archive of it, `.tar.gz` on Linux and `.zip` on
+Windows. Unpack it anywhere and run `eschaton`; it finds `world/`, `assets/` and
+`shaders/` beside itself. (`assets/` holds the LOD0 building models; without it
+the game draws the prototype greybox at LOD0.)
+
+The build also fetches cgltf (header only) to read those models.
 
 Every build needs network access on first configure (FetchContent pulls SDL3,
 bgfx, EnTT, ENet and mruby) and **Ruby with rake** on the build machine (mruby is

@@ -84,3 +84,11 @@ lifetime/threading rules.
   sideways (ω ∥ axis), so there are no cyclones; axial winds run straight.
 - **`clouds_check`** (target) checks floor coverage (target 12%, measured 13.4%) and the
   peak shadow, and can dump the shadow map as a PGM.
+- **Building materials.** `vs_building` reads the material from `a_tangent.w`
+  (1 + `world::BuildingMaterial`) and passes it in `v_tangent.w`; colour comes from
+  `u_facadeColor` for the facade and `u_palette[5]` (from the models' `index.json`) for
+  the rest. `fs_building`'s masonry mode shades them apart: brick (facade), large
+  ashlar blocks (trim), standing-seam zinc (roof), flat iron and paint. Up-facing
+  exterior faces above ground on the greybox LODs are drawn as roof too, so the roofline
+  doesn't change colour at the LOD0 → LOD1 handover. `v_tangent` became a vec4 for
+  this; the avatar shaders carry their visor position in `.xyz`.

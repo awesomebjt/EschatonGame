@@ -4,9 +4,10 @@
 #   <DIST_DIR>/eschaton_server      the multiplayer server alone (no window, world or shaders)
 #   <DIST_DIR>/shaders/<backend>/   compiled shaders
 #   <DIST_DIR>/world/               manifest, prototypes and chunks: what load_world reads
+#   <DIST_DIR>/assets/models/buildings/   LOD0 building models (index.json, */lod0.glb)
 #
 # plus <DIST_DIR>.tar.gz beside it (.zip for a Windows build). The executable
-# finds world/ and shaders/ next to itself (resolve_data_dirs in main.cpp). Run
+# finds world/, assets/ and shaders/ next to itself (resolve_data_dirs in main.cpp). Run
 # with cmake -P; globbing here rather than at configure time picks up a
 # re-export without re-running CMake.
 
@@ -34,6 +35,13 @@ file(GLOB world_files
      "${WORLD_DIR}/prototypes*.bin"
      "${WORLD_DIR}/chunk_*.bin")
 file(COPY ${world_files} DESTINATION "${DIST_DIR}/world")
+
+# The Forma-modelled LOD0 buildings: optional, the game falls back to the
+# prototypes.bin greybox without them. Sources (units.forma) stay behind.
+if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/buildings/index.json")
+    file(COPY "${ASSETS_DIR}/models/buildings/" DESTINATION "${DIST_DIR}/assets/models/buildings"
+         FILES_MATCHING PATTERN "index.json" PATTERN "lod0.glb")
+endif()
 
 list(LENGTH world_files n_world)
 get_filename_component(dist_parent "${DIST_DIR}" DIRECTORY)

@@ -110,6 +110,7 @@ bool WorldRenderer::create(const world::WorldData& w)
     u_ring         = bgfx::createUniform("u_ring",        bgfx::UniformType::Vec4);
     u_facade       = bgfx::createUniform("u_facade",      bgfx::UniformType::Vec4);
     u_facade_color = bgfx::createUniform("u_facadeColor", bgfx::UniformType::Vec4);
+    u_palette      = bgfx::createUniform("u_palette",     bgfx::UniformType::Vec4, world::k_mat_count);
     {
         const uint8_t zero = 0;
         m_no_shadow = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::R8, 0, bgfx::copy(&zero, 1));
@@ -142,6 +143,8 @@ bool WorldRenderer::create(const world::WorldData& w)
     m_interior_max = pi.interior_max_distance;
     m_facade       = {pi.bay, pi.window_w, pi.window_h, pi.window_sill};
     m_facade_color = {m.building_rgb[0], m.building_rgb[1], m.building_rgb[2], pi.recess};
+    for (size_t k = 0; k < m_palette.size(); ++k)
+        m_palette[k] = {w.material_rgb[k][0], w.material_rgb[k][1], w.material_rgb[k][2], 0};
     // The near ring must reach past every band but the last (plus hysteresis);
     // beyond it everything is the last LOD anyway.
     const float ring_reach =
@@ -263,6 +266,7 @@ void WorldRenderer::destroy()
     destroy_handle(u_ring);
     destroy_handle(u_facade);
     destroy_handle(u_facade_color);
+    destroy_handle(u_palette);
     destroy_handle(m_no_shadow);
 }
 
@@ -277,6 +281,7 @@ void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const 
     bgfx::setUniform(u_material, material);
     bgfx::setUniform(u_facade, m_facade.data());
     bgfx::setUniform(u_facade_color, m_facade_color.data());
+    bgfx::setUniform(u_palette, m_palette.data(), world::k_mat_count);
     bgfx::setVertexBuffer(0, mesh.vb);
     bgfx::setIndexBuffer(mesh.ib);
     if (near) bgfx::setInstanceDataBuffer(near);

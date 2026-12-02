@@ -44,6 +44,28 @@ float window_mask(vec2 uv, float aa)
     return mix(m, mean, smoothstep(0.08 * bay, 0.3 * bay, aa));
 }
 
+// Dressed stone (the LOD0 models' trim): large ashlar blocks with fine joints.
+vec3 ashlar(vec3 base, vec2 uv, float aa)
+{
+    float course = floor(uv.y / 0.36);
+    float bu     = mod(uv.x + mod(course, 2.0) * 0.45, 0.9);
+    float bv     = mod(uv.y, 0.36);
+    float edge   = min(min(bu, 0.9 - bu), min(bv, 0.36 - bv));
+    float joint  = 1.0 - smoothstep(0.004 - aa, 0.004 + aa, edge);
+    float fade   = 1.0 - smoothstep(0.006, 0.03, aa);
+    float tone   = 1.0 + 0.04 * (hash12(vec2(floor((uv.x + mod(course, 2.0) * 0.45) / 0.9), course)) - 0.5);
+    return base * mix(1.0, tone * (1.0 - 0.12 * joint), fade);
+}
+
+// Zinc roofing: standing seams every 0.5 m along the plan's x.
+vec3 zinc(vec3 base, vec2 uv, float aa)
+{
+    float s    = mod(uv.x, 0.5);
+    float seam = 1.0 - smoothstep(0.01 - aa, 0.01 + aa, min(s, 0.5 - s));
+    float fade = 1.0 - smoothstep(0.01, 0.05, aa);
+    return base * (1.0 + 0.15 * seam * fade);
+}
+
 // Sintered-regolith brick: running bond, faint mortar, gone once it would shimmer.
 vec3 masonry(vec3 base, vec2 uv, float aa)
 {
@@ -94,7 +116,8 @@ void main()
 {
     vec3  n    = normalize(v_normal);
     vec3  up   = normalize(v_up);
-    vec3  t    = normalize(v_tangent);
+    vec3  t    = normalize(v_tangent.xyz);
+    float mat  = v_tangent.w;   // world::BuildingMaterial; 0 on every prototypes.bin mesh
     vec2  uv   = v_texcoord0;
     float mode = u_material.y;
     vec3  view = normalize(v_relPos);   // camera to fragment
@@ -116,6 +139,12 @@ void main()
         col = room(uv, dir, v_color0.a) * (0.6 + 0.4 * light);
         float fres = 0.04 + 0.96 * pow(1.0 - clamp(dir.z, 0.0, 1.0), 5.0);
         col = mix(col, u_fogColor.rgb * 0.8, 0.5 * fres);
+    } else if (mat > 0.5) {
+        // The LOD0 models' detail materials. Only ever drawn as masonry mode.
+        if (mat < 1.5)      col = ashlar(base, uv, aa);
+        else if (mat < 2.5) col = zinc(base, uv, aa);
+        else                col = base;   // iron, painted casements
+        col *= light;
     } else {
         col = masonry(base, uv, aa);
         // Walls only: roofs and slabs carry plan uvs, not facade uvs.

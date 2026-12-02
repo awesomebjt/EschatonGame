@@ -56,6 +56,9 @@ struct WorldData
     std::vector<BuildingPrototype>             prototypes;   // indexed by building type
     std::vector<CollisionChunk>                collision;    // one per manifest chunk, same order
     size_t                                     monument_count = 0;
+    // Building colour by BuildingMaterial. load_world sets every entry to the
+    // manifest's building material; load_building_models sets the detail materials.
+    std::array<std::array<float, 3>, k_mat_count> material_rgb{};
 };
 
 // Loads every chunk listed in `dir`/manifest.json, subdivides terrain for the

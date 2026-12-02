@@ -27,6 +27,6 @@ void main()
     v_normal    = cyl_direction(n, tangent, up);
     v_up        = up;
     v_relPos    = p;
-    v_tangent   = a_position;   // local position, for the visor
+    v_tangent   = vec4(a_position, 0.0);   // local position, for the visor
     gl_Position = mul(u_viewProj, vec4(p, 1.0));
 }
