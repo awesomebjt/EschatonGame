@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "world/hull.h"
 #include "world/wrap.h"
 
 namespace physics {
@@ -284,11 +285,17 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     body.y  += p.y;
     body.alt += p.z;
 
-    // The end caps aren't built yet: hold the player inside the axial extent.
-    const double lo = shape.radius, hi = map_h - shape.radius;
-    if (body.y < lo || body.y > hi) {
-        body.y    = std::clamp(body.y, lo, hi);
-        body.v[1] = 0;
+    // Inside the hull. Between the ends the terrain is the floor; beyond them the
+    // mountains are, and the hemispherical caps above the range are a wall. The caps
+    // aren't collision geometry, so they act here, on the feet, with a capsule
+    // radius to spare.
+    const world::HullPush push = world::clamp_to_hull(body.y, body.alt, R, map_h, shape.radius);
+    if (push.moved) {
+        const double out = body.v[1] * push.n_y + body.v[2] * push.n_alt;
+        if (out > 0) {
+            body.v[1] -= static_cast<float>(out * push.n_y);
+            body.v[2] -= static_cast<float>(out * push.n_alt);
+        }
     }
     // Never past the light column.
     if (body.alt > R - 100.0) {

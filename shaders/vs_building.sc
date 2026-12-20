@@ -9,6 +9,7 @@ $output v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 uniform vec4 u_camChunk;    // xy: camera's chunk column and row, zw: camera minus that chunk's centre
 uniform vec4 u_grid;        // xy: chunk size in metres, z: column count
 uniform vec4 u_shadowUv;    // xy: camera's cloud-shadow uv, zw: uv per map metre
+uniform vec4 u_treeShadow;  // xy: camera's uv in the tree shade window, z: uv per map metre
 uniform vec4 u_ring;        // x: near ring radius in chunks; y: 1 = drop instances inside it
 uniform vec4 u_facadeColor; // rgb: building material
 uniform vec4 u_palette[5];  // rgb per material (facade, trim, roof, iron, frame); facade unused
@@ -67,7 +68,8 @@ void main()
     v_relPos    = p;
     v_texcoord0 = a_texcoord0;
     // Rigid footprint: shadow by the vertex's map position, ignoring the tiny tilt.
-    v_shadowUv  = u_shadowUv.xy + (origin + q.xy) * u_shadowUv.zw;
+    vec2 rel    = origin + q.xy;
+    v_shadowUv  = vec4(u_shadowUv.xy + rel * u_shadowUv.zw, u_treeShadow.xy + rel * u_treeShadow.z);
     gl_Position = mul(u_viewProj, vec4(p, 1.0));
 
     // The far draw covers the whole cylinder; the near ring draws its own chunks

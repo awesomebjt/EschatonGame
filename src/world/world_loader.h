@@ -30,6 +30,41 @@ struct BuildingInstance
 };
 static_assert(sizeof(BuildingInstance) == 32);
 
+// GPU instance record for a tree (two vec4s), laid out like BuildingInstance.
+// `spread` widens the crown of distant trees drawn for thinned-out neighbours
+// (1 = as modelled); the renderer sets it per frame.
+struct TreeInstance
+{
+    float x, y, z, rot;             // relative to the owning chunk's centre
+    float col, row, scale, spread;  // chunk indices; uniform scale
+};
+static_assert(sizeof(TreeInstance) == 32);
+
+// Every tree of the cylinder (trees.bin), grouped for the renderer's per-frame
+// selection: by chunk, then species, then a shuffled rank, so the first k of any
+// (chunk, species) range are an even random sample of it. start[(j * columns + i)
+// * species + s] is the first tree of species s in chunk (i, j).
+struct TreeSet
+{
+    std::vector<TreeSpecies>  species;
+    std::vector<TreeInstance> instances;
+    std::vector<uint32_t>     start;     // columns * rows * species + 1
+    int                       columns = 0, rows = 0;
+
+    bool   empty() const { return instances.empty(); }
+    size_t species_count() const { return species.size(); }
+    uint32_t first(int i, int j, size_t s) const
+    {
+        return start[(static_cast<size_t>(j) * columns + i) * species.size() + s];
+    }
+    uint32_t end(int i, int j, size_t s) const { return first(i, j, s) + count(i, j, s); }
+    uint32_t count(int i, int j, size_t s) const
+    {
+        const size_t k = (static_cast<size_t>(j) * columns + i) * species.size() + s;
+        return start[k + 1] - start[k];
+    }
+};
+
 // A chunk's terrain as the exporter wrote it, before the render-side cuts: flat
 // map space is what collision runs in, so the curvature subdivision isn't needed.
 struct CollisionChunk
@@ -56,6 +91,7 @@ struct WorldData
     std::vector<BuildingPrototype>             prototypes;   // indexed by building type
     std::vector<CollisionChunk>                collision;    // one per manifest chunk, same order
     size_t                                     monument_count = 0;
+    TreeSet                                    trees;        // empty if the world has none
     // Building colour by BuildingMaterial. load_world sets every entry to the
     // manifest's building material; load_building_models sets the detail materials.
     std::array<std::array<float, 3>, k_mat_count> material_rgb{};

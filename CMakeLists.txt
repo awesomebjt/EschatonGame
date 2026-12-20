@@ -105,7 +105,8 @@ endif()
 
 # --- cgltf (glTF / glb reader) ---------------------------------------------
 # Single header; the implementation is compiled in src/world/building_models.cpp.
-# Reads the Forma-modelled LOD0 buildings in assets/models/buildings/.
+# Reads the Forma-modelled LOD0 buildings in assets/models/buildings/ and the trees
+# in assets/models/trees/ (src/world/tree_models.cpp).
 FetchContent_Declare(
     cgltf
     GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
@@ -199,6 +200,9 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_overlay.sc
                 ${SHADER_SRC_DIR}/vs_cloud.sc
                 ${SHADER_SRC_DIR}/vs_avatar.sc
+                ${SHADER_SRC_DIR}/vs_endcap.sc
+                ${SHADER_SRC_DIR}/vs_tree.sc
+                ${SHADER_SRC_DIR}/vs_tree_shadow.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -213,6 +217,9 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_cloud.sc
                 ${SHADER_SRC_DIR}/fs_building.sc
                 ${SHADER_SRC_DIR}/fs_avatar.sc
+                ${SHADER_SRC_DIR}/fs_endcap.sc
+                ${SHADER_SRC_DIR}/fs_tree.sc
+                ${SHADER_SRC_DIR}/fs_tree_shadow.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -226,7 +233,8 @@ foreach(out ${VS_OUTPUT_FILES})
     add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh)
 endforeach()
 foreach(out ${FS_OUTPUT_FILES})
-    add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/fog.sh ${SHADER_SRC_DIR}/lighting.sh)
+    add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/fog.sh ${SHADER_SRC_DIR}/lighting.sh
+                                                    ${SHADER_SRC_DIR}/tree_shadow.sh)
 endforeach()
 
 add_custom_target(compile_shaders ALL DEPENDS ${VS_OUTPUT_FILES} ${FS_OUTPUT_FILES})
@@ -249,10 +257,13 @@ add_executable(eschaton
     src/render/avatar_renderer.cpp
     src/render/cloud_renderer.cpp
     src/render/shader.cpp
+    src/render/tree_renderer.cpp
+    src/render/tree_shadow.cpp
     src/render/world_renderer.cpp
     src/world/building_models.cpp
     src/world/clouds.cpp
     src/world/formats.cpp
+    src/world/tree_models.cpp
     src/world/world_loader.cpp
 )
 

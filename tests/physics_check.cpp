@@ -50,12 +50,14 @@ struct Sim
     void place(double x, double y, double alt) { game::place_player(reg, player, frame.radius, x, y, alt); }
 
     // Runs `secs` of 120 Hz steps, sampling penetration after each frame-sized slice.
-    void run(double secs, float forward = 0, float right = 0, float yaw = 0, bool jump = false)
+    void run(double secs, float forward = 0, float right = 0, float yaw = 0, bool jump = false,
+             bool sprint = false)
     {
         game::PlayerInput in;
         in.forward = forward;
         in.right   = right;
         in.yaw     = yaw;
+        in.sprint  = sprint;
         if (jump) game::queue_jump(reg, player);
         std::vector<physics::Tri> tris;
         for (double t = 0; t < secs - 1e-9; t += 1.0 / 60.0) {
@@ -244,6 +246,110 @@ int main()
                       t, v.alt, drift, estimate, v.y - y);
         check(drift < 0.8 * estimate && drift > 1.2 * estimate && std::fabs(v.y - y) < 0.01,
               "100 m drop drifts anti-spinward", buf);
+    }
+
+    // -- Trees: a park tree's trunk stops the capsule ----------------------------------
+    if (!w->trees.empty()) {
+        const world::TreeSet& ts = w->trees;
+        // A lone tree: in a chunk with few trees (a park, not a forest), tall enough to
+        // walk into, standing on flat ground with nothing in the 3 m before it.
+        bool tested = false;
+        for (int j = ts.rows / 2; j < ts.rows && !tested; ++j) {
+            for (int i = 0; i < ts.columns && !tested; ++i) {
+                uint32_t n = 0;
+                for (size_t s = 0; s < ts.species_count(); ++s) n += ts.count(i, j, s);
+                if (n == 0 || n > 60) continue;
+                for (size_t s = 0; s < ts.species_count() && !tested; ++s) {
+                    const world::TreeSpecies& sp = ts.species[s];
+                    for (uint32_t k = ts.first(i, j, s); k < ts.end(i, j, s) && !tested; ++k) {
+                        const world::TreeInstance& t = ts.instances[k];
+                        if (sp.collision_height * t.scale < 2.5f || t.z > 0.01f) continue;
+                        const double tx = world::wrap_x((i + 0.5) * m.chunk_x + t.x);
+                        const double ty = (j + 0.5) * m.chunk_y + t.y;
+                        bool clear = true;
+                        for (double d = 0.5; d <= 3.0 && clear; d += 0.5) {
+                            const auto g = cw.raycast_down(tx - d, ty, 2.0);
+                            clear = g && std::fabs(g->alt) < 0.05 && !g->building;
+                        }
+                        if (!clear) continue;
+                        tested = true;
+                        Sim sim(cw, m);
+                        sim.place(tx - 3.0, ty, 0.0);
+                        sim.run(0.5);
+                        sim.worst_penetration = 0;
+                        sim.run(3.0, 1.0f, 0, static_cast<float>(std::numbers::pi / 2));   // toward +x
+                        const auto   v = sim.view();
+                        const double d = std::hypot(world::wrap_dx(v.x - tx), v.y - ty);
+                        const double r = sp.trunk_radius * t.scale;   // modelled; it collides ~15% wider
+                        std::snprintf(buf, sizeof buf, "%s, trunk r %.2f m: stopped %.2f m from its axis, "
+                                      "penetration %.3f", sp.name.c_str(), r, d, sim.worst_penetration);
+                        check(d > r + 0.25 && d < 1.3 * r + 0.4 && v.x < tx && sim.worst_penetration < 0.03f,
+                              "a tree trunk stops the capsule", buf);
+                    }
+                }
+            }
+        }
+        if (!tested) check(false, "a tree trunk stops the capsule", "no lone park tree found");
+    }
+
+    // -- The ends: into the mountains, and the cap as a wall --------------------------
+    if (m.end_rows > 0) {
+        const double R = m.radius;
+        // How far outside the hull (y, alt) is, metres; negative inside.
+        auto hull_excess = [&](double y, double alt) {
+            const double u = y < 0 ? -y : y - m.map_h;
+            return u > 0 ? std::hypot(u, R - alt) - R : -1.0;
+        };
+        // Bare ground at the foot of the range, just beyond the green strip: the strip
+        // is forest now, and its trunks would stop a straight sprint long before the
+        // mountains.
+        constexpr double k_foot = 497.0;
+        double x = 0, ground = 1e9;
+        for (double cx = 0; cx < m.map_w; cx += 97.0) {
+            if (auto g = cw.raycast_down(cx, k_foot, 50.0); g && std::fabs(g->alt) < 0.3) {
+                x      = cx;
+                ground = g->alt;
+                break;
+            }
+        }
+        // Sprint at the near end for a minute: up the foothills until the slope or a
+        // crest stops it, never into the rock.
+        {
+            Sim sim(cw, m);
+            sim.place(x, k_foot, ground);
+            sim.run(1.0);
+            sim.worst_penetration = 0;
+            double worst_hull = -1e9;
+            for (int k = 0; k < 60; ++k) {
+                sim.run(1.0, 1.0f, 0, static_cast<float>(std::numbers::pi), false, true);
+                const auto v = sim.view();
+                worst_hull = std::max(worst_hull, hull_excess(v.y, v.alt));
+            }
+            const auto v = sim.view();
+            std::snprintf(buf, sizeof buf, "from y %.0f to y %.0f alt %.0f, penetration %.3f",
+                          k_foot, v.y, v.alt, sim.worst_penetration);
+            check(v.y < 400 && v.alt > 5 && sim.worst_penetration < 0.03f && worst_hull < 0,
+                  "climbs into the end mountains", buf);
+        }
+        // Dropped into the cap's bowl 3 km beyond the end, above whatever is there,
+        // then sprinting outward: the mountains or the cap stop it, nothing lets it out.
+        {
+            Sim sim(cw, m);
+            double alt = 2600.0;
+            if (auto g = cw.raycast_down(x, -3000.0, R - 50.0)) alt = std::max(alt, g->alt + 50.0);
+            sim.place(x, -3000.0, alt);
+            sim.worst_penetration = 0;
+            double worst_hull = -1e9;
+            for (int k = 0; k < 40; ++k) {
+                sim.run(1.0, k < 15 ? 0.0f : 1.0f, 0, static_cast<float>(std::numbers::pi), false, true);
+                const auto v = sim.view();
+                worst_hull = std::max(worst_hull, hull_excess(v.y, v.alt));
+            }
+            const auto v = sim.view();
+            std::snprintf(buf, sizeof buf, "ended at y %.0f alt %.0f, %.2f m inside the cap, penetration %.3f",
+                          v.y, v.alt, -hull_excess(v.y, v.alt), sim.worst_penetration);
+            check(worst_hull <= 0.01 && sim.worst_penetration < 0.03f, "the end cap holds", buf);
+        }
     }
 
     // -- Cost -------------------------------------------------------------------------

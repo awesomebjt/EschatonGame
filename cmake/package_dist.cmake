@@ -33,7 +33,8 @@ file(GLOB world_files
      "${WORLD_DIR}/manifest.json"
      "${WORLD_DIR}/prototypes.json"
      "${WORLD_DIR}/prototypes*.bin"
-     "${WORLD_DIR}/chunk_*.bin")
+     "${WORLD_DIR}/chunk_*.bin"
+     "${WORLD_DIR}/trees.bin")
 file(COPY ${world_files} DESTINATION "${DIST_DIR}/world")
 
 # The Forma-modelled LOD0 buildings: optional, the game falls back to the
@@ -41,6 +42,11 @@ file(COPY ${world_files} DESTINATION "${DIST_DIR}/world")
 if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/buildings/index.json")
     file(COPY "${ASSETS_DIR}/models/buildings/" DESTINATION "${DIST_DIR}/assets/models/buildings"
          FILES_MATCHING PATTERN "index.json" PATTERN "lod0.glb")
+endif()
+# The trees' models: without them the trees still collide but aren't drawn.
+if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/trees/index.json")
+    file(COPY "${ASSETS_DIR}/models/trees/" DESTINATION "${DIST_DIR}/assets/models/trees"
+         FILES_MATCHING PATTERN "index.json" PATTERN "lod*.glb")
 endif()
 
 list(LENGTH world_files n_world)

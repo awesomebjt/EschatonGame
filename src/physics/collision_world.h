@@ -22,13 +22,16 @@ struct RayHit
 };
 
 // Static collision geometry for a whole cylinder, in flat map space: the
-// exporter's terrain triangles (roads, platforms, bridge decks, monuments) and
+// exporter's terrain triangles (roads, platforms, bridge decks, monuments),
 // every building instance tested against its prototype's collision massing (a
-// few dozen triangles, not the detail shell), so courtyards and passages stay open. Flat space is close enough: next to a wall the rendered
-// (curved, rigid-building) world differs from it by about a millimetre.
+// few dozen triangles, not the detail shell), so courtyards and passages stay
+// open, and every tree's trunk as an open octagonal prism up to its crown. Flat
+// space is close enough: next to a wall the rendered (curved, rigid-building)
+// world differs from it by about a millimetre.
 //
 // A uniform grid over the map, wrapping in x, lists which terrain triangles and
-// building instances overlap each cell.
+// building instances overlap each cell. It runs past both ends over the end rows
+// (the mountains in the caps' bowls).
 class CollisionWorld
 {
 public:
@@ -52,9 +55,20 @@ private:
         float    cos_r, sin_r;
     };
 
+    struct Tree
+    {
+        int16_t chunk_col, chunk_row;
+        float   x, y, z;   // trunk base, relative to the chunk centre
+        float   r, h;      // collision radius and height
+    };
+    enum class Kind { Terrain, Building, Tree };
+
+    // Calls fn(kind, index within that kind) once per item listed in the cells the
+    // box touches.
     template <typename Fn> void for_each_in_box(double x, double y, float half, Fn&& fn) const;
 
     double m_map_w = 0, m_map_h = 0, m_chunk_x = 0, m_chunk_y = 0;
+    double m_y0 = 0;   // the grid's first row: the far edge of the terrain beyond y = 0
     int    m_columns = 0;
 
     // Terrain: 9 floats per triangle relative to its chunk centre, plus the chunk.
@@ -66,8 +80,9 @@ private:
     std::vector<std::vector<float>> m_proto_box;   // per type: local xy bounds per triangle,
                                                    // (x0, y0, x1, y1), to reject before rotating
 
-    // Grid: CSR lists of item ids; ids >= k_building_bit are buildings.
-    static constexpr uint32_t k_building_bit = 0x80000000u;
+    std::vector<Tree> m_trees;
+
+    // Grid: CSR lists of item ids, numbered terrain, then buildings, then trees.
     double                m_cell_w = 0, m_cell_h = 0;
     int                   m_cells_x = 0, m_cells_y = 0;
     std::vector<uint32_t> m_cell_start;   // m_cells_x * m_cells_y + 1

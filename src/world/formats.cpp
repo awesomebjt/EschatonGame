@@ -79,6 +79,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
     m.radius  = map["cylinder_radius"].as_double();
     m.columns = map["columns"].as_int();
     m.rows    = map["rows"].as_int();
+    m.end_rows = map["end_rows"].as_int(0);
 
     if (m.map_w != kMapW) {
         std::fprintf(stderr, "world: manifest map width %.3f != compiled wrap width %.3f\n",
@@ -86,6 +87,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
         return std::nullopt;
     }
     if (m.columns <= 0 || m.rows <= 0 || m.chunk_x <= 0 || m.chunk_y <= 0 || m.radius <= 0
+        || m.end_rows < 0
         || std::abs(m.columns * m.chunk_x - m.map_w) > 1e-6) {
         std::fprintf(stderr, "world: manifest map block is incomplete or inconsistent\n");
         return std::nullopt;
@@ -115,11 +117,41 @@ std::optional<Manifest> load_manifest(const std::string& path)
         c.i    = chunks[k]["i"].as_int(-1);
         c.j    = chunks[k]["j"].as_int(-1);
         c.file = chunks[k]["file"].as_string();
-        if (c.i < 0 || c.i >= m.columns || c.j < 0 || c.j >= m.rows || c.file.empty()) {
+        if (c.i < 0 || c.i >= m.columns || c.j < -m.end_rows || c.j >= m.rows + m.end_rows
+            || c.file.empty()) {
             std::fprintf(stderr, "world: manifest chunk entry %zu is malformed\n", k);
             return std::nullopt;
         }
         m.chunks.push_back(std::move(c));
+    }
+
+    const json::Value& trees = (*doc)["trees"];
+    if (trees.is_object()) {
+        TreeManifest t;
+        t.file     = trees["file"].as_string();
+        t.island_z = static_cast<float>(trees["island_z"].as_double(0.15));
+        const json::Value& sp = trees["species"];
+        for (size_t k = 0; k < sp.size(); ++k) {
+            const json::Value& e = sp[k];
+            TreeSpecies s;
+            s.name             = e["name"].as_string();
+            s.height           = static_cast<float>(e["height"].as_double());
+            s.crown_radius     = static_cast<float>(e["crown_radius"].as_double());
+            s.crown_base       = static_cast<float>(e["crown_base"].as_double());
+            s.trunk_radius     = static_cast<float>(e["trunk_radius"].as_double());
+            s.collision_height = static_cast<float>(e["collision_height"].as_double());
+            s.shadow           = static_cast<float>(e["shadow"].as_double());
+            if (s.name.empty() || s.height <= 0 || s.crown_radius <= 0 || s.trunk_radius <= 0) {
+                std::fprintf(stderr, "world: manifest tree species %zu is malformed\n", k);
+                return std::nullopt;
+            }
+            t.species.push_back(std::move(s));
+        }
+        if (t.file.empty() || t.species.empty() || t.species.size() > 127) {
+            std::fprintf(stderr, "world: manifest trees block is incomplete\n");
+            return std::nullopt;
+        }
+        m.trees = std::move(t);
     }
     return m;
 }
@@ -224,6 +256,44 @@ std::optional<std::vector<PrototypeMesh>> load_prototypes(const std::string& pat
         }
     }
     return meshes;
+}
+
+std::optional<TreeFile> load_tree_file(const std::string& path)
+{
+    const auto bytes = read_file(path);
+    if (!bytes) return std::nullopt;
+
+    Reader   r{*bytes};
+    char     magic[4];
+    uint32_t version = 0, count = 0;
+    TreeFile t;
+    if (!r.read(magic) || std::memcmp(magic, "TREE", 4) != 0 || !r.read(version) || version != 1
+        || !r.read(t.species) || !r.read(t.columns) || !r.read(t.rows) || !r.read(count)) {
+        std::fprintf(stderr, "world: %s is not a version-1 tree file\n", path.c_str());
+        return std::nullopt;
+    }
+    const size_t chunks = static_cast<size_t>(t.columns) * t.rows;
+    if (!r.read_array(t.offsets, chunks + 1) || !r.read_array(t.trees, count)) {
+        std::fprintf(stderr, "world: %s is truncated\n", path.c_str());
+        return std::nullopt;
+    }
+    for (size_t c = 0; c < chunks; ++c) {
+        if (t.offsets[c] > t.offsets[c + 1]) {
+            std::fprintf(stderr, "world: %s has a malformed chunk table\n", path.c_str());
+            return std::nullopt;
+        }
+    }
+    if (t.offsets[0] != 0 || t.offsets[chunks] != count) {
+        std::fprintf(stderr, "world: %s chunk table doesn't cover its trees\n", path.c_str());
+        return std::nullopt;
+    }
+    for (const TreeRecord& rec : t.trees) {
+        if ((rec.kind & 0x7f) >= t.species) {
+            std::fprintf(stderr, "world: %s has a tree of unknown species\n", path.c_str());
+            return std::nullopt;
+        }
+    }
+    return t;
 }
 
 } // namespace world

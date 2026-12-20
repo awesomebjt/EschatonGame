@@ -11,6 +11,7 @@ namespace render {
 
 struct CameraPos;
 struct FogParams;
+struct LightParams;
 
 // Scattered cumulus drawn as soft sphere-impostor puffs (one instanced draw,
 // sorted back to front each frame), plus the cloud shadow map the world shaders
@@ -34,7 +35,8 @@ public:
     }
 
     void update(double dt);   // wind drift
-    void submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog);
+    void submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
+                const LightParams& light);
 
     bgfx::TextureHandle shadow_texture() const { return m_shadow; }
     double offset_x() const { return m_offset_x; }
@@ -68,6 +70,7 @@ private:
     bgfx::UniformHandle      u_cylinder  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle      u_fog       = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle      u_fog_color = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle      u_light_color = BGFX_INVALID_HANDLE;
 };
 
 } // namespace render

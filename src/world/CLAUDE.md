@@ -11,15 +11,23 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
 
 ## Decisions & Notes
 
-- **Everything loads at once** (`world_loader.cpp`): all 3,200 chunks, worker threads
-  per terrain group, ~0.2 s on 16 cores. No streaming/eviction yet.
+- **Everything loads at once** (`world_loader.cpp`): all 3,200 chunks plus the
+  `end_rows` (8) terrain-only rows beyond each end, worker threads per terrain group,
+  ~0.2 s on 16 cores. No streaming/eviction yet. Rows run from −`end_rows`; groups are
+  counted from there (`row0`), so `j` may be negative anywhere a chunk row is handled.
+  Buildings only ever sit in rows 0 … rows − 1.
+- **`hull.h`** holds the gas-tank hull: `clamp_to_hull` (beyond an end, within R of the
+  cap's centre on the axis) and `cap_altitude`. The player controller, free-fly and the
+  console's `Camera.y` all use it; the caps themselves are drawn by `WorldRenderer`.
 - **Terrain subdivision happens at load, not in the exporter or on the GPU.** Each
   exported face is regrouped from its fan and clipped at map-X lines every
   `chunk_x / ceil(chunk_x / 25)` ≈ 23.9 m, measured from a chunk edge. Because the lines
   are global, neighbouring faces split at identical points (no T-junction cracks) and
-  stacked layers (ground / water / park / road) stay parallel within every strip, so
-  chord sag can't reorder them. Only X is cut: the cylinder is straight along Y.
-  1.7M → 6.2M triangles. Exporter-side cutting with the same rule would be equivalent.
+  stacked layers (water over ground) stay parallel within every strip, so chord sag
+  can't reorder them. Only X is cut: the cylinder is straight along Y. The exporter now
+  pre-cuts ground, park and road areas on the same lines before triangulating them
+  (roads are holes cut 12 cm into the ground, so their areas are general polygons), so
+  those faces arrive already inside one strip; curbs and bridge decks are still cut here.
 - **Monument instance tables are not drawn**: the monuments are already baked into the
   terrain mesh by `build_chunk_meshes`. The tables are counted and kept for scripting.
 - **Known data bug (generator):** parks stop 2 m short of every chunk's +X edge
@@ -38,3 +46,17 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   writes 1, the facade, everywhere. `physics_check` doesn't load the models (collision
   never sees render meshes). cgltf's implementation lives in this file; don't define
   `CGLTF_IMPLEMENTATION` anywhere else.
+- **Trees** (`formats.cpp` `load_tree_file`, `world_loader.cpp`, `tree_models.cpp`):
+  - **Loading.** Optional: a manifest without a `trees` block has none. `trees.bin` is
+    checked against the manifest's species and chunk grid, then expanded to
+    `TreeInstance` (the 32-byte GPU record).
+  - **Ordering.** Instances are re-sorted within each chunk by (species, hash of chunk and
+    index), and `TreeSet::start` holds CSR offsets per (chunk, species). The renderer's
+    distance thinning relies on that shuffled order.
+  - **Ownership.** `main.cpp` moves the `TreeSet` into `TreeRenderer` after
+    `CollisionWorld::build` has copied the trunks.
+  - **Models.** `load_tree_models(<assets>/models/trees, species)` reads `index.json` and
+    four glbs per species, matched by name. glTF Y-up becomes tree-local (x, −z, y), with
+    COLOR_0 kept as the vertex rgba (alpha = material + occlusion). Missing models mean
+    no trees are drawn; they still collide.
+  - **Format.** `docs/WORLD_PIPELINE.md` → "Trees".

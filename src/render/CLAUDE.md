@@ -84,6 +84,29 @@ lifetime/threading rules.
   sideways (ω ∥ axis), so there are no cyclones; axial winds run straight.
 - **`clouds_check`** (target) checks floor coverage (target 12%, measured 13.4%) and the
   peak shadow, and can dump the shadow map as a PGM.
+- **End caps** (`build_cap`, `vs_endcap`/`fs_endcap`): one lat/long hemisphere per end,
+  512 × 128 quads, authored in map space (y beyond the end, z = R(1 − cos φ) up to R at
+  the pole) so `cyl_position` puts it exactly on the sphere; drawn without culling.
+  Texcoords are metres around at the rim and metres of arc from it. Shading:
+  - Plating: staggered rows of ~36 × 24 m plates with seams, per-plate tint and roughness
+    that fade before plates are a few pixels wide.
+  - 3-D value noise on the sphere for grain, blotches and weathering, because 2-D noise
+    in (u, v) seams where the circumference wraps.
+  - Diffuse lit as floor (`column_light(n, n)`: every normal of a sphere points at its
+    centre, on the column).
+  - A GGX reflection of the column: the representative point on the axis segment
+    nearest the reflected ray (`u_column`), with the lobe widened by the tube's angular
+    radius.
+  - All of it scaled by `u_lightColor`.
+  The light column now runs pole to pole (±sqrt(R² − 30²) past the ends).
+- **Light colour** (`LightParams`, `u_lightColor`, console `Light.color`): every lit
+  shader multiplies by it (`fs_world` incl. the emissive column, `fs_building`,
+  `fs_avatar`, `fs_cloud`, `fs_endcap`), and the haze colour sent to shaders and the
+  view clear is `haze_color(fog, light)`, so `FogParams` stays the haze under white
+  light. Nothing animates it yet.
+- **Beyond the ends** there are no clouds (`CloudRenderer::submit` skips clouds whose
+  centre is past y = 0 / map_h; the field itself repeats) and no cloud shadow
+  (`u_cloudShadow.yz` = camera y and map length, `fs_world` masks outside [0, map_h]).
 - **Building materials.** `vs_building` reads the material from `a_tangent.w`
   (1 + `world::BuildingMaterial`) and passes it in `v_tangent.w`; colour comes from
   `u_facadeColor` for the facade and `u_palette[5]` (from the models' `index.json`) for
@@ -92,3 +115,43 @@ lifetime/threading rules.
   exterior faces above ground on the greybox LODs are drawn as roof too, so the roofline
   doesn't change colour at the LOD0 → LOD1 handover. `v_tangent` became a vec4 for
   this; the avatar shaders carry their visor position in `.xyz`.
+- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.46M instances, so nothing is
+  drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
+  - It skips a chunk past the opaque haze or outside the four side planes of view × proj
+    (`main.cpp` passes `bx::mtxMul(view, proj)`).
+  - Chunks within 430 m: each tree is frustum-tested and gets LOD 0–3 by its own distance
+    (bands from `index.json`, 40 / 120 / 400 m, no hysteresis yet).
+  - Farther chunks are LOD3. Past `thin_distance` (900 m) they take only the first
+    ⌈n·(900/d)²⌉ of each species' list, with `spread` set so the crown widens (xy, and
+    z by a quarter as much) to cover the rest, at most 2.5×. `world_loader` stores each
+    (chunk, species) list in a hashed order, so any prefix is an even sample.
+  - Instances (32 bytes, like the buildings') are bucketed per (species, LOD) and drawn
+    from transient instance buffers: about 20 draws, 100–200k instances, 3–6M triangles.
+
+  `init.limits.minTransientVbSize` is 32 MB (this bgfx grows the pool, it has no
+  maximum). Cull is CW like the buildings (the glb → render mapping mirrors).
+  `fs_tree` does leaf noise and per-tree tone, ragged silhouettes by discard at LOD0/1,
+  and a little translucency on undersides. Bark is procedural by `u_tree.x`: furrowed,
+  birch (lenticels, black blots, dark foot), cherry bands, smooth. Measured +3.6 ms GPU
+  (RX 7600, Debug) over a 27 km² forest from 60 m up.
+- **Tree shade** (`tree_shadow.{h,sh,cpp}`): the crowns shade straight down.
+  - **Near window.** Two RGBA8 2048² render targets over 2048 m, map space, centred on
+    the camera snapped to 64 m. View 2 draws the crowns into one of them with
+    `vs_tree_shadow`/`fs_tree_shadow` (LOD2 within 400 m of the centre, LOD3 beyond; bark
+    discarded). It blends R = species shade with MAX and A = altitude / 64 m with MIN,
+    cleared to (0, 1), so A keeps each texel's lowest crown surface.
+  - **Redraw.** After 256 m of travel the window is regathered and drawn
+    `shadow_slice` (60k) trees a frame. It is swapped in a frame after the last slice,
+    because view 2 renders after view 0 within a frame. `--shot` waits for
+    `shadow_settled()`.
+  - **Far map.** An R8 3138 × 4000 map (~8 m) of crown optical depth, splatted bilinearly
+    at load and blurred twice with [1 2 1]. It replaces the window beyond ~600–760 m from
+    the camera, and only within ~4–10 m of the ground.
+  - **Sampling.** `tree_shadow()` in `fs_world`, `fs_building` and `fs_tree`: shaded where
+    the fragment's altitude (from `v_relPos`) is below the window's underside, with
+    ground-fixed flecks. `column_light_shaded()` removes the direct light and 45% of the
+    ambient.
+  - **Uniforms.** `v_shadowUv` became a vec4: xy is the cloud uv (the far map is that plus
+    `u_treeShadowFar.xy`), zw the window uv. Samplers 1 and 2. `WorldRenderer::tree_shadow`
+    takes `TreeRenderer::shadow()` each frame; the default binding (strength 0, 1×1
+    textures) means no trees. The console's `Trees.enabled = false` drops the shade too.

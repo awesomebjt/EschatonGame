@@ -6,6 +6,7 @@ $output v_color0, v_normal, v_up, v_relPos, v_shadowUv
 
 uniform vec4 u_offset;      // xy: mesh origin minus camera, map space, x wrapped
 uniform vec4 u_shadowUv;    // xy: camera's cloud-shadow uv, zw: uv per map metre
+uniform vec4 u_treeShadow;  // xy: camera's uv in the tree shade window, z: uv per map metre
 
 void main()
 {
@@ -17,6 +18,6 @@ void main()
     v_normal = cyl_direction(a_normal, tangent, up);
     v_up     = up;
     v_relPos = p;
-    v_shadowUv = u_shadowUv.xy + rel * u_shadowUv.zw;
+    v_shadowUv = vec4(u_shadowUv.xy + rel * u_shadowUv.zw, u_treeShadow.xy + rel * u_treeShadow.z);
     gl_Position = mul(u_viewProj, vec4(p, 1.0));
 }

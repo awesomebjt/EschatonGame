@@ -169,18 +169,22 @@ std::optional<WorldData> load_world(const std::string& dir)
         }
     }
 
-    // Bucket the manifest's chunk list into groups.
+    // Bucket the manifest's chunk list into groups. Rows run from -end_rows (the
+    // terrain beyond y = 0) to rows + end_rows; groups count from the first.
+    const int row0  = -m.end_rows;
+    const int nrows = m.rows + 2 * m.end_rows;
     const int gcols = (m.columns + k_group_cols - 1) / k_group_cols;
-    const int grows = (m.rows + k_group_rows - 1) / k_group_rows;
+    const int grows = (nrows + k_group_rows - 1) / k_group_rows;
     std::vector<std::vector<const ChunkEntry*>> members(static_cast<size_t>(gcols * grows));
     for (const ChunkEntry& c : m.chunks)
-        members[static_cast<size_t>((c.j / k_group_rows) * gcols + c.i / k_group_cols)].push_back(&c);
+        members[static_cast<size_t>(((c.j - row0) / k_group_rows) * gcols + c.i / k_group_cols)]
+            .push_back(&c);
 
     w.groups.resize(members.size());
     for (int gj = 0; gj < grows; ++gj) {
         for (int gi = 0; gi < gcols; ++gi) {
             const int c0 = gi * k_group_cols, c1 = std::min(m.columns, c0 + k_group_cols);
-            const int r0 = gj * k_group_rows, r1 = std::min(m.rows, r0 + k_group_rows);
+            const int r0 = row0 + gj * k_group_rows, r1 = std::min(row0 + nrows, r0 + k_group_rows);
             TerrainGroup& g = w.groups[static_cast<size_t>(gj * gcols + gi)];
             g.centre_x = 0.5 * (c0 + c1) * m.chunk_x;
             g.centre_y = 0.5 * (r0 + r1) * m.chunk_y;
@@ -249,6 +253,53 @@ std::optional<WorldData> load_world(const std::string& dir)
     for (unsigned k = 0; k < thread_count; ++k) threads.emplace_back(worker);
     for (std::thread& th : threads) th.join();
     if (failed) return std::nullopt;
+
+    // Trees: optional (worlds planted before them have no trees block).
+    if (m.trees) {
+        auto file = load_tree_file(dir + "/" + m.trees->file);
+        if (!file) return std::nullopt;
+        const size_t S = m.trees->species.size();
+        if (file->species != S || file->columns != static_cast<uint32_t>(m.columns)
+            || file->rows != static_cast<uint32_t>(m.rows)) {
+            std::fprintf(stderr, "world: %s doesn't match the manifest (species or chunk grid)\n",
+                         m.trees->file.c_str());
+            return std::nullopt;
+        }
+        TreeSet& ts = w.trees;
+        ts.species = m.trees->species;
+        ts.columns = m.columns;
+        ts.rows    = m.rows;
+        const size_t chunk_count = static_cast<size_t>(m.columns) * m.rows;
+        ts.start.assign(chunk_count * S + 1, 0);
+        ts.instances.resize(file->trees.size());
+        constexpr float k_tau = 6.28318530717958647692f;
+        std::vector<std::pair<uint32_t, uint32_t>> order;   // (species << 24 | rank hash, index)
+        for (size_t c = 0; c < chunk_count; ++c) {
+            const uint32_t b = file->offsets[c], e = file->offsets[c + 1];
+            const int i = static_cast<int>(c % m.columns), j = static_cast<int>(c / m.columns);
+            order.clear();
+            for (uint32_t k = b; k < e; ++k) {
+                const uint32_t sp   = file->trees[k].kind & 0x7f;
+                const uint32_t rank = static_cast<uint32_t>(hash01(static_cast<uint32_t>(c), k, 0x7EE5u) * 16777215.0f);
+                order.push_back({(sp << 24) | rank, k});
+                ++ts.start[c * S + sp + 1];
+            }
+            std::sort(order.begin(), order.end());
+            for (size_t n = 0; n < order.size(); ++n) {
+                const TreeRecord& r = file->trees[order[n].second];
+                TreeInstance& t = ts.instances[b + n];
+                t.x      = static_cast<float>((r.x / 65535.0 - 0.5) * m.chunk_x);
+                t.y      = static_cast<float>((r.y / 65535.0 - 0.5) * m.chunk_y);
+                t.z      = (r.kind & 0x80) ? m.trees->island_z : 0.0f;
+                t.rot    = r.rot * (k_tau / 65536.0f);
+                t.col    = static_cast<float>(i);
+                t.row    = static_cast<float>(j);
+                t.scale  = 0.5f + r.scale / 255.0f;
+                t.spread = 1.0f;
+            }
+        }
+        for (size_t k = 0; k < chunk_count * S; ++k) ts.start[k + 1] += ts.start[k];
+    }
 
     // Merge in group order so the result is deterministic regardless of scheduling.
     w.buildings.resize(type_count);

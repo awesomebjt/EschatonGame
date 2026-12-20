@@ -30,6 +30,10 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paris_city as pc
 
+# This overview draws overlapping flat layers, so it keeps its own stacking offsets
+# (a few cm apart, roads on top); the exported chunks cut roads into the ground instead.
+Z_PARK, Z_MAJOR, Z_ROUNDABOUT = 0.10, 0.25, 0.30
+
 
 # --------------------------------------------------------------------------- #
 def preview_network(seed=pc.SEED, cull_bridges=True):
@@ -60,7 +64,7 @@ def preview_network(seed=pc.SEED, cull_bridges=True):
     acc = pc.MeshAcc()
     acc.quad_xy([(0, 0), (pc.MAP_W, 0), (pc.MAP_W, pc.MAP_H), (0, pc.MAP_H)], pc.Z_GROUND, G)
     for y0, y1 in ((0.0, pc.GREEN_BORDER), (pc.MAP_H - pc.GREEN_BORDER, pc.MAP_H)):
-        acc.quad_xy([(0, y0), (pc.MAP_W, y0), (pc.MAP_W, y1), (0, y1)], pc.Z_PARK, P)
+        acc.quad_xy([(0, y0), (pc.MAP_W, y0), (pc.MAP_W, y1), (0, y1)], Z_PARK, P)
 
     wx = river.x % pc.MAP_W                       # water + islands, split at the seam
     for i in range(len(wx) - 1):
@@ -88,11 +92,11 @@ def preview_network(seed=pc.SEED, cull_bridges=True):
                 continue
             c = pc.clip_segment(aa, bb, 0.0, ylo, pc.MAP_W, yhi)
             if c and math.dist(*c) > 1.0:
-                acc.quad_xy(pc.rect_poly(c[0], c[1], pc.MAJOR_WIDTH / 2), pc.Z_MAJOR, R)
+                acc.quad_xy(pc.rect_poly(c[0], c[1], pc.MAJOR_WIDTH / 2), Z_MAJOR, R)
     for i, h in enumerate(hubs):
         _, road_r, plat_r, _ = pc.ROUNDABOUT_TYPES[sizes[i]]
-        acc.quad_xy(pc.circle_poly(h, road_r, 16), pc.Z_ROUNDABOUT, R)
-        acc.quad_xy(pc.circle_poly(h, plat_r, 12), pc.Z_ROUNDABOUT + 0.05, PL)
+        acc.quad_xy(pc.circle_poly(h, road_r, 16), Z_ROUNDABOUT, R)
+        acc.quad_xy(pc.circle_poly(h, plat_r, 12), Z_ROUNDABOUT + 0.05, PL)
 
     pc.make_object("MapPreview", acc, mats, coll)
     print(f"  preview mesh: {len(acc.faces)} faces")

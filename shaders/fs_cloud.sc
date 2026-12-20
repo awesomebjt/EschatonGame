@@ -3,6 +3,8 @@ $input v_texcoord0, v_cloud, v_upView, v_relPos, v_cloudAux
 #include <bgfx_shader.sh>
 #include "fog.sh"
 
+uniform vec4 u_lightColor;   // the column's colour, as in lighting.sh
+
 // v_cloud:    x cloud base relative to the puff centre (m, along up; negative),
 //             y puff radius, z cloud height, w cloud shade seed
 // v_cloudAux: xyz puff centre in view space, w opacity (fades puffs near the eye)
@@ -80,6 +82,7 @@ void main()
     vec3  top_c  = vec3(1.00, 0.985, 0.95);
     vec3  col    = mix(base_c, top_c, smoothstep(0.0, 0.6, t)) * lit * (0.94 + 0.08 * v_cloud.w);
 
+    col *= u_lightColor.rgb;
     col = mix(col, u_fogColor.rgb, fog_amount(length(c)));
     gl_FragColor = vec4(col, alpha);
 }

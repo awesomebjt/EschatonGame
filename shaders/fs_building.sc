@@ -3,6 +3,7 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 #include <bgfx_shader.sh>
 #include "fog.sh"
 #include "lighting.sh"
+#include "tree_shadow.sh"
 
 // Building surfaces. UVs are metric (u along the wall, v up from the base) and
 // every wall is phased so its bay centres sit at u = bay/2 (mod bay), which is
@@ -11,6 +12,7 @@ uniform vec4 u_material;      // y: mode, see world_renderer.cpp (masonry, paral
 uniform vec4 u_facade;        // x: bay, y: window width, z: window height incl. arch, w: sill
 uniform vec4 u_facadeColor;   // rgb: building material, w: opening recess depth
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off)
+uniform vec4 u_cylinder;      // x: radius R, y: camera altitude
 SAMPLER2D(s_cloudShadow, 0);
 
 float hash12(vec2 p)
@@ -122,8 +124,9 @@ void main()
     float mode = u_material.y;
     vec3  view = normalize(v_relPos);   // camera to fragment
 
-    float shadow = min(texture2D(s_cloudShadow, v_shadowUv).r * u_cloudShadow.x, 1.0);
-    float light  = column_light(n, up, shadow);
+    float shadow = min(texture2D(s_cloudShadow, v_shadowUv.xy).r * u_cloudShadow.x, 1.0);
+    float trees  = tree_shadow(v_shadowUv, tree_altitude(v_relPos, u_cylinder));
+    float light  = column_light_shaded(n, up, shadow, trees);
     float aa     = max(length(fwidth(uv)), 1e-4);
     vec3  base   = v_color0.rgb;
     // Window glass seen from far off: the average of what the rooms show.
@@ -165,6 +168,7 @@ void main()
         col *= light;
     }
 
+    col *= u_lightColor.rgb;
     float fog = fog_amount(length(v_relPos));
     gl_FragColor = vec4(mix(col, u_fogColor.rgb, fog), 1.0);
 }

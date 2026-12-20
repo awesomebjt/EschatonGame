@@ -1,0 +1,62 @@
+// Tree crowns' shade, cast straight down: the column is overhead everywhere on
+// the floor, so a crown shades what is directly below it. Shared by every lit
+// fragment shader that stands on the floor (terrain, buildings, trees).
+//
+// Two maps, both in map space (see render/tree_renderer.h):
+//   near  a window around the camera, re-rendered as it moves: r is the fraction
+//         of the column's light the crowns stop, a the altitude of the lowest crown
+//         surface above (/ u_treeShadowMap.z metres), so only what is below a crown
+//         is in its shade (the crown's own leaves are not).
+//   far   coverage over the whole floor at a few metres a texel, splatted from the
+//         trees' positions, for whatever is beyond the window and near the ground.
+// v_shadowUv.xy is the cloud map's uv (the far map is that plus an offset), .zw
+// the near window's.
+
+uniform vec4 u_treeShadow;      // xy: camera's uv in the near window, z: uv per metre, w: strength (0 = no trees)
+uniform vec4 u_treeShadowFar;   // xy: far uv minus cloud uv, z: near fade start, w: near fade end (m from the camera)
+uniform vec4 u_treeShadowMap;   // xy: map width and length (m), z: metres per unit of the near map's a
+SAMPLER2D(s_treeShadow, 1);
+SAMPLER2D(s_treeShadowFar, 2);
+
+float tree_hash(vec2 p)
+{
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+float tree_noise(vec2 p)
+{
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(tree_hash(i), tree_hash(i + vec2(1.0, 0.0)), f.x),
+               mix(tree_hash(i + vec2(0.0, 1.0)), tree_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Altitude above the floor of a fragment at render-space offset p from the eye
+// (the axis is at (0, R - camera altitude) in render x, y). Needs u_cylinder.
+float tree_altitude(vec3 p, vec4 cyl)
+{
+    return cyl.x - length(vec2(p.x, cyl.x - cyl.y - p.y));
+}
+
+// Fraction of the column's light stopped by crowns above a fragment.
+float tree_shadow(vec4 uv, float alt)
+{
+    if (u_treeShadow.w <= 0.0)
+        return 0.0;
+    vec2  rel  = (uv.zw - u_treeShadow.xy) / u_treeShadow.z;   // map metres from the camera
+    float near = 1.0 - smoothstep(u_treeShadowFar.z, u_treeShadowFar.w, length(rel));
+    vec2  far_uv = uv.xy + u_treeShadowFar.xy;
+
+    vec4  s = texture2D(s_treeShadow, uv.zw);
+    float under = s.a * u_treeShadowMap.z;
+    float s_near = s.r * smoothstep(under + 0.3, under - 1.0, alt);
+    // Sun flecks: light through the gaps between leaves, fixed to the ground.
+    vec2  m = far_uv * u_treeShadowMap.xy;
+    s_near *= 0.72 + 0.28 * tree_noise(m * 0.9) + 0.12 * tree_noise(m * 2.3) - 0.06;
+
+    float s_far = texture2D(s_treeShadowFar, far_uv).r * (1.0 - smoothstep(4.0, 10.0, alt));
+    return clamp(mix(s_far, s_near, near), 0.0, 1.0) * u_treeShadow.w;
+}

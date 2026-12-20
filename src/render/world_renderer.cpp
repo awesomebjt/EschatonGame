@@ -19,6 +19,60 @@ constexpr double   k_column_radius   = 30.0;
 constexpr int      k_column_segments = 64;
 constexpr uint8_t  k_column_rgb[3]   = {255, 246, 222};
 
+// End caps: a latitude/longitude grid per hemisphere. 512 columns keep the chord
+// within 8 cm of the sphere at the rim (the rim is under the mountains anyway);
+// 128 rows put one every 0.7 degrees, 49 m of arc.
+constexpr int k_cap_columns = 512;
+constexpr int k_cap_rows    = 128;
+
+#pragma pack(push, 1)
+struct CapVertex
+{
+    float pos[3];   // map space, y relative to the end
+    float nrm[3];   // into the habitat
+    float uv[2];    // metres around at the rim, metres of arc from the rim
+};
+#pragma pack(pop)
+
+bgfx::VertexLayout cap_layout()
+{
+    bgfx::VertexLayout l;
+    l.begin()
+        .add(bgfx::Attrib::Position,  3, bgfx::AttribType::Float)
+        .add(bgfx::Attrib::Normal,    3, bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
+        .end();
+    return l;
+}
+
+// One hemisphere in map space: latitude phi from the rim (0) to the pole (pi/2),
+// at axial offset R sin(phi) beyond the end and altitude R (1 - cos phi). The
+// cylindrical projection then puts it exactly on the sphere. `beyond` is -1 for
+// the cap past y = 0 and +1 for the one past map_h.
+void build_cap(double radius, double map_w, double beyond, std::vector<CapVertex>& v,
+               std::vector<uint32_t>& idx)
+{
+    const double half_pi = 0.5 * 3.14159265358979323846;
+    for (int r = 0; r <= k_cap_rows; ++r) {
+        const double phi = half_pi * r / k_cap_rows;
+        const double s = std::sin(phi), c = std::cos(phi);
+        for (int k = 0; k <= k_cap_columns; ++k) {
+            const double x = map_w * k / k_cap_columns;
+            v.push_back({{static_cast<float>(x), static_cast<float>(beyond * radius * s),
+                          static_cast<float>(radius * (1.0 - c))},
+                         {0.0f, static_cast<float>(-beyond * s), static_cast<float>(c)},
+                         {static_cast<float>(x), static_cast<float>(radius * phi)}});
+        }
+    }
+    const uint32_t stride = k_cap_columns + 1;
+    for (uint32_t r = 0; r < k_cap_rows; ++r) {
+        for (uint32_t k = 0; k < k_cap_columns; ++k) {
+            const uint32_t a = r * stride + k, b = a + 1, c = a + stride, d = c + 1;
+            idx.insert(idx.end(), {a, b, d, a, d, c});
+        }
+    }
+}
+
 bgfx::VertexLayout terrain_layout()
 {
     bgfx::VertexLayout l;
@@ -92,7 +146,8 @@ bool WorldRenderer::create(const world::WorldData& w)
 
     m_terrain_prog  = load_program("vs_terrain.sc", "fs_world.sc");
     m_building_prog = load_program("vs_building.sc", "fs_building.sc");
-    if (!bgfx::isValid(m_terrain_prog) || !bgfx::isValid(m_building_prog)) {
+    m_cap_prog      = load_program("vs_endcap.sc", "fs_endcap.sc");
+    if (!bgfx::isValid(m_terrain_prog) || !bgfx::isValid(m_building_prog) || !bgfx::isValid(m_cap_prog)) {
         destroy();
         return false;
     }
@@ -111,9 +166,13 @@ bool WorldRenderer::create(const world::WorldData& w)
     u_facade       = bgfx::createUniform("u_facade",      bgfx::UniformType::Vec4);
     u_facade_color = bgfx::createUniform("u_facadeColor", bgfx::UniformType::Vec4);
     u_palette      = bgfx::createUniform("u_palette",     bgfx::UniformType::Vec4, world::k_mat_count);
+    u_light_color  = bgfx::createUniform("u_lightColor",  bgfx::UniformType::Vec4);
+    u_column       = bgfx::createUniform("u_column",      bgfx::UniformType::Vec4);
+    u_cap          = bgfx::createUniform("u_cap",         bgfx::UniformType::Vec4);
     {
         const uint8_t zero = 0;
         m_no_shadow = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::R8, 0, bgfx::copy(&zero, 1));
+        m_tree_shadow.create();
     }
 
     const bgfx::VertexLayout layout = terrain_layout();
@@ -128,7 +187,7 @@ bool WorldRenderer::create(const world::WorldData& w)
         m_groups.push_back(out);
         m_stats.terrain_triangles += g.indices.size() / 3;
     }
-    m_stats.terrain_draws = static_cast<uint32_t>(m_groups.size()) + 1;   // + light column
+    m_stats.terrain_draws = static_cast<uint32_t>(m_groups.size()) + 3;   // + light column, end caps
 
     // -- Buildings --------------------------------------------------------------
     // Instancing needs no caps check: bgfx's renderer baseline guarantees it on
@@ -206,12 +265,14 @@ bool WorldRenderer::create(const world::WorldData& w)
 
     // Light column, authored directly in map space: X sweeps the full circumference
     // (so the projection wraps it into a tube), Z puts it k_column_radius off the axis.
+    // It runs pole to pole: past each end until it meets the cap.
     std::vector<world::Vertex>   cv;
     std::vector<uint32_t>        ci;
     const float z = static_cast<float>(m_radius - k_column_radius);
+    m_column_reach = std::sqrt(m_radius * m_radius - k_column_radius * k_column_radius);
     for (int k = 0; k <= k_column_segments; ++k) {
         const float x = static_cast<float>(m_map_w * k / k_column_segments);
-        for (const float y : {0.0f, static_cast<float>(m_map_h)}) {
+        for (const float y : {static_cast<float>(-m_column_reach), static_cast<float>(m_map_h + m_column_reach)}) {
             cv.push_back({{x, y, z}, {0.0f, 0.0f, -1.0f},
                           {k_column_rgb[0], k_column_rgb[1], k_column_rgb[2], 255}});
         }
@@ -222,6 +283,16 @@ bool WorldRenderer::create(const world::WorldData& w)
     }
     m_column_vb = bgfx::createVertexBuffer(copy_vector(cv), layout);
     m_column_ib = bgfx::createIndexBuffer(copy_vector(ci), BGFX_BUFFER_INDEX32);
+
+    const bgfx::VertexLayout clayout = cap_layout();
+    for (int side = 0; side < 2; ++side) {
+        std::vector<CapVertex> v;
+        std::vector<uint32_t>  idx;
+        build_cap(m_radius, m_map_w, side == 0 ? -1.0 : 1.0, v, idx);
+        m_cap_vb[side] = bgfx::createVertexBuffer(copy_vector(v), clayout);
+        m_cap_ib[side] = bgfx::createIndexBuffer(copy_vector(idx), BGFX_BUFFER_INDEX32);
+        m_stats.terrain_triangles += idx.size() / 3;
+    }
     return true;
 }
 
@@ -251,8 +322,16 @@ void WorldRenderer::destroy()
     m_near_interior.clear();
     destroy_handle(m_column_vb);
     destroy_handle(m_column_ib);
+    for (int side = 0; side < 2; ++side) {
+        destroy_handle(m_cap_vb[side]);
+        destroy_handle(m_cap_ib[side]);
+    }
     destroy_handle(m_terrain_prog);
     destroy_handle(m_building_prog);
+    destroy_handle(m_cap_prog);
+    destroy_handle(u_light_color);
+    destroy_handle(u_column);
+    destroy_handle(u_cap);
     destroy_handle(u_cylinder);
     destroy_handle(u_offset);
     destroy_handle(u_cam_chunk);
@@ -268,6 +347,7 @@ void WorldRenderer::destroy()
     destroy_handle(u_facade_color);
     destroy_handle(u_palette);
     destroy_handle(m_no_shadow);
+    m_tree_shadow.destroy();
 }
 
 void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const bgfx::InstanceDataBuffer* near,
@@ -302,7 +382,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
     const float fog_u[4]    = {fog.density, fog.opaque, fog.clear, 0};
     float fog_color[4];
-    fog.color(fog_color);
+    haze_color(fog, light, fog_color);
     // Shadow uv at the camera, taken modulo 1 in double so the per-vertex offset
     // added in the shader stays small.
     const bool  has_shadow = bgfx::isValid(cloud_shadow.texture) && cloud_shadow.strength > 0;
@@ -311,11 +391,18 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
     const double sv = (cam.y - cloud_shadow.offset_y) / m_map_h;
     const float shadow_uv[4] = {static_cast<float>(su - std::floor(su)), static_cast<float>(sv - std::floor(sv)),
                                 static_cast<float>(1.0 / m_map_w), static_cast<float>(1.0 / m_map_h)};
-    const float shadow_k[4]  = {has_shadow ? cloud_shadow.strength : 0.0f, 0, 0, 0};
+    // y, z: the camera's map y and the map length, so fs_world can drop the shadow
+    // beyond the ends (the map repeats along the axis; the clouds don't).
+    const float shadow_k[4]  = {has_shadow ? cloud_shadow.strength : 0.0f, static_cast<float>(cam.y),
+                                static_cast<float>(m_map_h), 0};
+    float light_color[4];
+    light.color(light_color);
     auto bind_shadow = [&] {
         bgfx::setUniform(u_shadow_uv, shadow_uv);
         bgfx::setUniform(u_cloud_shadow, shadow_k);
         bgfx::setTexture(0, s_cloud_shadow, shadow_tex);
+        bgfx::setUniform(u_light_color, light_color);
+        m_tree_shadow.bind(tree_shadow, cam, shadow_uv, m_map_w, m_map_h);
     };
 
     const float lit[4]      = {0, 0, 0, 0};
@@ -351,6 +438,30 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
         bgfx::setIndexBuffer(m_column_ib);
         bgfx::setState(state);
         bgfx::submit(view, m_terrain_prog);
+    }
+
+    // -- End caps (from inside a convex hull every face looks inward: no culling) --
+    {
+        const float column[4] = {static_cast<float>(m_radius - cam.alt),
+                                 static_cast<float>(-m_column_reach - cam.y),
+                                 static_cast<float>(m_map_h + m_column_reach - cam.y),
+                                 static_cast<float>(k_column_radius)};
+        const float cap[4] = {static_cast<float>(m_map_w), static_cast<float>(m_radius), 0, 0};
+        for (int side = 0; side < 2; ++side) {
+            const float offset[4] = {static_cast<float>(world::wrap_dx(-cam.x)),
+                                     static_cast<float>((side == 0 ? 0.0 : m_map_h) - cam.y), 0, 0};
+            bgfx::setUniform(u_cylinder, cylinder);
+            bgfx::setUniform(u_fog, fog_u);
+            bgfx::setUniform(u_fog_color, fog_color);
+            bgfx::setUniform(u_light_color, light_color);
+            bgfx::setUniform(u_offset, offset);
+            bgfx::setUniform(u_column, column);
+            bgfx::setUniform(u_cap, cap);
+            bgfx::setVertexBuffer(0, m_cap_vb[side]);
+            bgfx::setIndexBuffer(m_cap_ib[side]);
+            bgfx::setState(state);
+            bgfx::submit(view, m_cap_prog);
+        }
     }
 
     // -- Buildings: one instanced draw per type for the whole cylinder ---------

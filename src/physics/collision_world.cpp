@@ -12,6 +12,10 @@ namespace physics {
 namespace {
 
 constexpr double k_cell_target = 32.0;   // m; a capsule query touches 1–4 cells
+constexpr int    k_trunk_sides = 8;      // trunks are octagonal prisms
+// A trunk collides a little wider than its modelled radius: the model flares at the
+// foot and its bark is lumpy, and an octagon's flats are inside its circle.
+constexpr float  k_trunk_margin = 1.15f;
 
 int pack_chunk(int col, int row) { return col | (row << 16); }
 int chunk_col(int packed) { return packed & 0xffff; }
@@ -28,10 +32,13 @@ bool CollisionWorld::build(const world::WorldData& w)
     m_chunk_y = m.chunk_y;
     m_columns = m.columns;
 
+    // In y the grid also covers the end rows beyond each end, where the mountains are.
+    const double beyond = m.end_rows * m.chunk_y;
+    m_y0      = -beyond;
     m_cells_x = std::max(1, static_cast<int>(std::lround(m_map_w / k_cell_target)));
-    m_cells_y = std::max(1, static_cast<int>(std::ceil(m_map_h / k_cell_target)));
+    m_cells_y = std::max(1, static_cast<int>(std::ceil((m_map_h + 2 * beyond) / k_cell_target)));
     m_cell_w  = m_map_w / m_cells_x;   // exact division keeps the x wrap seamless
-    m_cell_h  = m_map_h / m_cells_y;
+    m_cell_h  = (m_map_h + 2 * beyond) / m_cells_y;
 
     // -- Gather items ---------------------------------------------------------
     size_t tri_total = 0;
@@ -73,8 +80,25 @@ bool CollisionWorld::build(const world::WorldData& w)
                                    std::cos(b.rot), std::sin(b.rot)});
         }
     }
-    const size_t terrain_count = m_terrain_chunk.size();
-    if (terrain_count + m_buildings.size() >= k_building_bit) {
+    m_trees.clear();
+    if (!w.trees.empty()) {
+        m_trees.reserve(w.trees.instances.size());
+        const size_t S = w.trees.species_count();
+        for (int j = 0; j < w.trees.rows; ++j)
+            for (int i = 0; i < w.trees.columns; ++i)
+                for (size_t s = 0; s < S; ++s) {
+                    const world::TreeSpecies& sp = w.trees.species[s];
+                    for (uint32_t k = w.trees.first(i, j, s); k < w.trees.end(i, j, s); ++k) {
+                        const world::TreeInstance& t = w.trees.instances[k];
+                        m_trees.push_back({static_cast<int16_t>(i), static_cast<int16_t>(j), t.x, t.y, t.z,
+                                           sp.trunk_radius * k_trunk_margin * t.scale,
+                                           sp.collision_height * t.scale});
+                    }
+                }
+    }
+    const size_t terrain_count  = m_terrain_chunk.size();
+    const size_t building_end   = terrain_count + m_buildings.size();
+    if (building_end + m_trees.size() >= 0xffffffffu) {
         std::fprintf(stderr, "collision: too many items for the grid id space\n");
         return false;
     }
@@ -99,11 +123,17 @@ bool CollisionWorld::build(const world::WorldData& w)
         const double r  = proto_reach[bd.type];
         b[0] = cx - r; b[1] = cx + r; b[2] = cy - r; b[3] = cy + r;
     };
+    auto tree_bounds = [&](size_t k, double b[4]) {
+        const Tree&  t  = m_trees[k];
+        const double cx = (t.chunk_col + 0.5) * m_chunk_x + t.x;
+        const double cy = (t.chunk_row + 0.5) * m_chunk_y + t.y;
+        b[0] = cx - t.r; b[1] = cx + t.r; b[2] = cy - t.r; b[3] = cy + t.r;
+    };
     auto for_cells = [&](const double b[4], auto&& fn) {
         const int x0 = static_cast<int>(std::floor(b[0] / m_cell_w));
         const int x1 = std::min(x0 + m_cells_x - 1, static_cast<int>(std::floor(b[1] / m_cell_w)));
-        const int y0 = std::clamp(static_cast<int>(std::floor(b[2] / m_cell_h)), 0, m_cells_y - 1);
-        const int y1 = std::clamp(static_cast<int>(std::floor(b[3] / m_cell_h)), 0, m_cells_y - 1);
+        const int y0 = std::clamp(static_cast<int>(std::floor((b[2] - m_y0) / m_cell_h)), 0, m_cells_y - 1);
+        const int y1 = std::clamp(static_cast<int>(std::floor((b[3] - m_y0) / m_cell_h)), 0, m_cells_y - 1);
         for (int y = y0; y <= y1; ++y)
             for (int x = x0; x <= x1; ++x)
                 fn(static_cast<size_t>(y) * m_cells_x + ((x % m_cells_x) + m_cells_x) % m_cells_x);
@@ -120,6 +150,10 @@ bool CollisionWorld::build(const world::WorldData& w)
         building_bounds(k, b);
         for_cells(b, [&](size_t c) { ++counts[c]; });
     }
+    for (size_t k = 0; k < m_trees.size(); ++k) {
+        tree_bounds(k, b);
+        for_cells(b, [&](size_t c) { ++counts[c]; });
+    }
 
     m_cell_start.assign(cell_count + 1, 0);
     for (size_t c = 0; c < cell_count; ++c) m_cell_start[c + 1] = m_cell_start[c] + counts[c];
@@ -131,12 +165,14 @@ bool CollisionWorld::build(const world::WorldData& w)
     }
     for (size_t k = 0; k < m_buildings.size(); ++k) {
         building_bounds(k, b);
-        for_cells(b, [&](size_t c) {
-            m_cells[fill[c]++] = static_cast<uint32_t>(terrain_count + k) | k_building_bit;
-        });
+        for_cells(b, [&](size_t c) { m_cells[fill[c]++] = static_cast<uint32_t>(terrain_count + k); });
+    }
+    for (size_t k = 0; k < m_trees.size(); ++k) {
+        tree_bounds(k, b);
+        for_cells(b, [&](size_t c) { m_cells[fill[c]++] = static_cast<uint32_t>(building_end + k); });
     }
 
-    m_stamp.assign(terrain_count + m_buildings.size(), 0);
+    m_stamp.assign(building_end + m_trees.size(), 0);
     m_query = 0;
     return true;
 }
@@ -150,18 +186,20 @@ void CollisionWorld::for_each_in_box(double x, double y, float half, Fn&& fn) co
     }
     const int x0 = static_cast<int>(std::floor((x - half) / m_cell_w));
     const int x1 = std::min(x0 + m_cells_x - 1, static_cast<int>(std::floor((x + half) / m_cell_w)));
-    const int y0 = std::clamp(static_cast<int>(std::floor((y - half) / m_cell_h)), 0, m_cells_y - 1);
-    const int y1 = std::clamp(static_cast<int>(std::floor((y + half) / m_cell_h)), 0, m_cells_y - 1);
+    const int y0 = std::clamp(static_cast<int>(std::floor((y - half - m_y0) / m_cell_h)), 0, m_cells_y - 1);
+    const int y1 = std::clamp(static_cast<int>(std::floor((y + half - m_y0) / m_cell_h)), 0, m_cells_y - 1);
     const size_t terrain_count = m_terrain_chunk.size();
+    const size_t building_end  = terrain_count + m_buildings.size();
     for (int cy = y0; cy <= y1; ++cy) {
         for (int cx = x0; cx <= x1; ++cx) {
             const size_t c = static_cast<size_t>(cy) * m_cells_x + ((cx % m_cells_x) + m_cells_x) % m_cells_x;
             for (uint32_t k = m_cell_start[c]; k < m_cell_start[c + 1]; ++k) {
-                const uint32_t id   = m_cells[k] & ~k_building_bit;
+                const uint32_t id = m_cells[k];
                 if (m_stamp[id] == m_query) continue;
                 m_stamp[id] = m_query;
-                if (m_cells[k] & k_building_bit) fn(false, id - terrain_count);
-                else                            fn(true, id);
+                if (id < terrain_count)     fn(Kind::Terrain, static_cast<size_t>(id));
+                else if (id < building_end) fn(Kind::Building, id - terrain_count);
+                else                        fn(Kind::Tree, id - building_end);
             }
         }
     }
@@ -170,8 +208,25 @@ void CollisionWorld::for_each_in_box(double x, double y, float half, Fn&& fn) co
 void CollisionWorld::gather(double ox, double oy, double oz, float half, std::vector<Tri>& out) const
 {
     if (empty()) return;
-    for_each_in_box(ox, oy, half, [&](bool terrain, size_t id) {
-        if (terrain) {
+    for_each_in_box(ox, oy, half, [&](Kind kind, size_t id) {
+        if (kind == Kind::Tree) {
+            // An open prism: the walls are all a capsule on the ground can touch.
+            const Tree&  tr = m_trees[id];
+            const float  dx = static_cast<float>(world::wrap_dx((tr.chunk_col + 0.5) * m_chunk_x + tr.x - ox));
+            const float  dy = static_cast<float>((tr.chunk_row + 0.5) * m_chunk_y + tr.y - oy);
+            if (std::fabs(dx) > half + tr.r || std::fabs(dy) > half + tr.r) return;
+            const float z0 = static_cast<float>(tr.z - 0.3 - oz), z1 = static_cast<float>(tr.z + tr.h - oz);
+            const float step = 6.28318531f / k_trunk_sides;
+            for (int s = 0; s < k_trunk_sides; ++s) {
+                const float ax = dx + tr.r * std::cos(s * step),       ay = dy + tr.r * std::sin(s * step);
+                const float bx = dx + tr.r * std::cos((s + 1) * step), by = dy + tr.r * std::sin((s + 1) * step);
+                // Outward-facing (counter-clockwise seen from outside).
+                out.push_back(Tri{{ax, ay, z0}, {bx, by, z0}, {bx, by, z1}});
+                out.push_back(Tri{{ax, ay, z0}, {bx, by, z1}, {ax, ay, z1}});
+            }
+            return;
+        }
+        if (kind == Kind::Terrain) {
             const int    pc = m_terrain_chunk[id];
             const float  dx = static_cast<float>(world::wrap_dx((chunk_col(pc) + 0.5) * m_chunk_x - ox));
             const float  dy = static_cast<float>((chunk_row(pc) + 0.5) * m_chunk_y - oy);
@@ -237,8 +292,9 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
         if (!best || z > best->alt) best = RayHit{z, building};
     };
 
-    for_each_in_box(x, y, 0.01f, [&](bool terrain, size_t id) {
-        if (terrain) {
+    for_each_in_box(x, y, 0.01f, [&](Kind kind, size_t id) {
+        if (kind == Kind::Tree) return;   // trunks have no top to stand on
+        if (kind == Kind::Terrain) {
             const int    pc = m_terrain_chunk[id];
             const float  dx = static_cast<float>(world::wrap_dx((chunk_col(pc) + 0.5) * m_chunk_x - x));
             const float  dy = static_cast<float>((chunk_row(pc) + 0.5) * m_chunk_y - y);

@@ -9,6 +9,7 @@ namespace render {
 
 struct CameraPos;
 struct FogParams;
+struct LightParams;
 
 // One player to draw: map position of the feet, facing, colour.
 struct Avatar
@@ -27,7 +28,7 @@ public:
     void destroy();
 
     void submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
-                const std::vector<Avatar>& avatars);
+                const LightParams& light, const std::vector<Avatar>& avatars);
 
 private:
     double                   m_radius = 0;
@@ -37,6 +38,7 @@ private:
     bgfx::UniformHandle      u_cylinder  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle      u_fog       = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle      u_fog_color = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle      u_light_color = BGFX_INVALID_HANDLE;
 };
 
 } // namespace render

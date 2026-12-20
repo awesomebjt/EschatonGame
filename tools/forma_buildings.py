@@ -840,8 +840,15 @@ def main():
     ap.add_argument("--out", default=os.path.join(here, "..", "assets", "models", "buildings"))
     ap.add_argument("--types", default="", help="comma-separated names or indices (default: all)")
     ap.add_argument("--forma", default=shutil.which("forma") or "forma")
-    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
+    # Sustained load on every core has crashed the development machine (see
+    # export_chunks.py), so the forma processes stay on 3/4 of the logical CPUs.
+    max_jobs = max(1, (os.cpu_count() or 4) * 3 // 4)
+    ap.add_argument("--jobs", type=int, default=max_jobs,
+                    help="parallel forma processes (default and ceiling: 3/4 of the logical CPUs)")
     a = ap.parse_args()
+    if a.jobs > max_jobs:
+        print(f"--jobs {a.jobs} clamped to {max_jobs} (3/4 of the logical CPUs)", file=sys.stderr)
+    a.jobs = max(1, min(a.jobs, max_jobs))
     out_dir = os.path.abspath(a.out)
     os.makedirs(out_dir, exist_ok=True)
 

@@ -74,6 +74,7 @@ bool AvatarRenderer::create(double radius, float capsule_radius, float capsule_h
     u_cylinder  = bgfx::createUniform("u_cylinder", bgfx::UniformType::Vec4);
     u_fog       = bgfx::createUniform("u_fog", bgfx::UniformType::Vec4);
     u_fog_color = bgfx::createUniform("u_fogColor", bgfx::UniformType::Vec4);
+    u_light_color = bgfx::createUniform("u_lightColor", bgfx::UniformType::Vec4);
     return true;
 }
 
@@ -82,15 +83,15 @@ void AvatarRenderer::destroy()
     if (bgfx::isValid(m_vb)) bgfx::destroy(m_vb);
     if (bgfx::isValid(m_ib)) bgfx::destroy(m_ib);
     if (bgfx::isValid(m_prog)) bgfx::destroy(m_prog);
-    for (auto* u : {&u_cylinder, &u_fog, &u_fog_color}) if (bgfx::isValid(*u)) bgfx::destroy(*u);
+    for (auto* u : {&u_cylinder, &u_fog, &u_fog_color, &u_light_color}) if (bgfx::isValid(*u)) bgfx::destroy(*u);
     m_vb = BGFX_INVALID_HANDLE;
     m_ib = BGFX_INVALID_HANDLE;
     m_prog = BGFX_INVALID_HANDLE;
-    u_cylinder = u_fog = u_fog_color = BGFX_INVALID_HANDLE;
+    u_cylinder = u_fog = u_fog_color = u_light_color = BGFX_INVALID_HANDLE;
 }
 
 void AvatarRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
-                            const std::vector<Avatar>& avatars)
+                            const LightParams& light, const std::vector<Avatar>& avatars)
 {
     if (!bgfx::isValid(m_prog) || avatars.empty()) return;
     const uint32_t n      = static_cast<uint32_t>(avatars.size());
@@ -116,10 +117,13 @@ void AvatarRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
     const float fog_u[4]    = {fog.density, fog.opaque, fog.clear, 0};
     float fog_color[4];
-    fog.color(fog_color);
+    haze_color(fog, light, fog_color);
     bgfx::setUniform(u_cylinder, cylinder);
     bgfx::setUniform(u_fog, fog_u);
     bgfx::setUniform(u_fog_color, fog_color);
+    float light_color[4];
+    light.color(light_color);
+    bgfx::setUniform(u_light_color, light_color);
     bgfx::setVertexBuffer(0, m_vb);
     bgfx::setIndexBuffer(m_ib);
     bgfx::setInstanceDataBuffer(&idb);

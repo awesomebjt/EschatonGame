@@ -26,8 +26,11 @@
 #include "render/avatar_renderer.h"
 #include "render/cloud_renderer.h"
 #include "render/shader.h"
+#include "render/tree_renderer.h"
 #include "render/world_renderer.h"
 #include "world/building_models.h"
+#include "world/hull.h"
+#include "world/tree_models.h"
 #include "world/world_loader.h"
 #include "world/wrap.h"
 
@@ -46,6 +49,8 @@ enum class Screen { Title, Menu, Game };
 // Scene state — created once on first Game entry, destroyed on shutdown.
 static render::WorldRenderer g_world;
 static render::CloudRenderer g_clouds;
+static render::TreeRenderer  g_trees;
+static constexpr bgfx::ViewId k_view_tree_shadow = 2;   // the trees' shade window (render target)
 static bool                  g_scene_loaded = false;
 static bool                  g_load_failed  = false;
 static int                   g_load_wait    = 0;   // frames the LOADING card has been up
@@ -188,6 +193,16 @@ static bool load_scene()
     g_frame = physics::RotatingFrame::for_radius(m.radius);
     const uint64_t t3 = SDL_GetTicksNS();
 
+    // Trees: drawn if their models are there (they collide either way). The renderer
+    // takes the tree list, the largest part of the world in memory.
+    if (!world->trees.empty()) {
+        const size_t count = world->trees.instances.size();
+        if (auto tm = world::load_tree_models(g_assets_dir + "/models/trees", world->trees.species)) {
+            if (g_trees.create(m, std::move(world->trees), *tm))
+                printf("trees: %zu in %zu species\n", count, tm->species.size());
+        }
+    }
+
     // Clouds are decoration: without them the world still runs.
     if (!g_clouds.create(m.radius, m.map_w, m.map_h))
         fprintf(stderr, "load_scene: cloud shaders missing; no clouds\n");
@@ -266,7 +281,9 @@ static void update_camera(double dt)
     const double R = g_cylinder_radius;
     g_cam.x   = world::wrap_x(g_cam.x + mx * speed * R / (R - g_cam.alt));
     g_cam.alt = bx::clamp(g_cam.alt + my * speed, 1.5, R - 100.0);
-    g_cam.y   = bx::clamp(g_cam.y + mz * speed, 0.0, g_map_h);
+    g_cam.y   = bx::clamp(g_cam.y + mz * speed, -R, g_map_h + R);
+    // Free-fly may go out over the mountains into the caps' bowls, not through them.
+    world::clamp_to_hull(g_cam.y, g_cam.alt, R, g_map_h, 5.0);
 }
 
 // Walking: feed WASD to the player's controller and put the camera at its eyes.
@@ -338,7 +355,7 @@ static void render_scene()
     else
         bx::mtxProj(proj, 70.0f, aspect, k_near_gl, 40000.0f, true);
 
-    bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, g_world.fog.rgba,
+    bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, render::haze_rgba(g_world.fog, g_world.light),
                        reversed_z ? 0.0f : 1.0f, 0);
     // setViewTransform is per-view and persists for all draws to view 0 this frame.
     bgfx::setViewTransform(0, view, proj);
@@ -346,10 +363,15 @@ static void render_scene()
                                                      : bgfx::TextureHandle BGFX_INVALID_HANDLE;
     g_world.cloud_shadow.offset_x = g_clouds.offset_x();
     g_world.cloud_shadow.offset_y = g_clouds.offset_y();
+    if (g_trees.enabled) g_trees.update_shadow(k_view_tree_shadow, g_cam);
+    g_world.tree_shadow = g_trees.enabled ? g_trees.shadow() : render::TreeShadowBinding{};
     g_world.submit(0, g_cam, reversed_z);
-    g_avatars.submit(0, g_cam, reversed_z, g_world.fog, g_avatar_list);
+    float view_proj[16];
+    bx::mtxMul(view_proj, view, proj);
+    g_trees.submit(0, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
+    g_avatars.submit(0, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
-    g_clouds.submit(0, g_cam, reversed_z, g_world.fog);
+    g_clouds.submit(0, g_cam, reversed_z, g_world.fog, g_world.light);
 }
 
 // -----------------------------------------------------------------------
@@ -413,6 +435,7 @@ static void free_scene()
 {
     g_avatars.destroy();
     g_clouds.destroy();
+    g_trees.destroy();
     g_world.destroy();
     g_scene_loaded = false;
 }
@@ -557,6 +580,10 @@ int main(int argc, char* argv[])
     // 32-bit float depth for reversed-Z (see render_scene).
     init.swapChain.formatDepthStencil = bgfx::TextureFormat::D32F;
     init.callback          = &g_bgfx_callback;
+    // Instance data comes from the transient vertex pool: the near ring of buildings
+    // and every tree drawn each frame (up to ~200k of them, 32 bytes each). The pool
+    // grows on demand; start it large enough not to.
+    init.limits.minTransientVbSize = 32 << 20;
 
     SDL_PropertiesID props = SDL_GetWindowProperties(window);
 
@@ -597,7 +624,7 @@ int main(int argc, char* argv[])
         g_debug_host = {&g_cam, &g_cam_yaw, &g_cam_pitch, k_pitch_max, &g_fly_speed,
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
-                        &g_net, &g_net_time};
+                        &g_net, &g_net_time, &g_trees};
         debug::install_bindings(g_console, g_debug_host);
     }
 
@@ -775,6 +802,12 @@ int main(int argc, char* argv[])
                         "frame %5.2f ms  gpu %5.2f ms  %u draws",
                         g_cam.x, g_cam.y, g_cam.alt, bx::toDeg(g_cam_yaw), bx::toDeg(g_cam_pitch),
                         cpu_ms, gpu_ms, st->numDraw);
+                    if (g_trees.ready() && g_trees.enabled) {
+                        const render::TreeStats& ts = g_trees.stats();
+                        bgfx::dbgTextPrintf(1, 4, 0x07, "trees %u / %u / %u / %u  %.2fM tris%s",
+                                            ts.drawn[0], ts.drawn[1], ts.drawn[2], ts.drawn[3], ts.triangles / 1e6,
+                                            ts.dropped ? "  (some dropped: transient pool full)" : "");
+                    }
                     if (g_net.status() != net::Client::Status::Idle)
                         bgfx::dbgTextPrintf(1, 3, g_net.in_session() ? 0x0B : 0x0C, "NET  %s",
                                             g_net.describe().c_str());
@@ -790,7 +823,7 @@ int main(int argc, char* argv[])
 
                     // --shot: let a few frames settle, capture, wait for the
                     // render thread to hand the image back, then exit.
-                    if (g_shot_path && g_startup_done) {
+                    if (g_shot_path && g_startup_done && g_trees.shadow_settled()) {
                         ++shot_frame;
                         if (shot_frame == 4)
                             bgfx::requestScreenShot(bgfx::FrameBufferHandle BGFX_INVALID_HANDLE, g_shot_path);

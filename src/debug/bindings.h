@@ -6,7 +6,7 @@
 
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
-namespace render { struct CameraPos; class CloudRenderer; class WorldRenderer; }
+namespace render { struct CameraPos; class CloudRenderer; class TreeRenderer; class WorldRenderer; }
 
 namespace debug {
 
@@ -37,9 +37,11 @@ struct DebugHost
     // Multiplayer: the session (idle when not connected) and its clock.
     const net::Client*              net       = nullptr;
     const double*                   net_time  = nullptr;   // seconds
+
+    render::TreeRenderer*           trees     = nullptr;
 };
 
-// Defines Camera, Player, Fog, Clouds, Players and the top-level helpers (me, teleport, look,
+// Defines Camera, Player, Fog, Clouds, Trees, Players and the top-level helpers (me, teleport, look,
 // screenshot, quit, help, clear) in the console's VM.
 void install_bindings(Console& console, DebugHost& host);
 

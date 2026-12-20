@@ -12,6 +12,9 @@ paris_city.py ──► export_chunks.py ──► world/                 ──
   (generator)       (no Blender)         manifest.json             loader
                                          prototypes.bin            chunk streamer
                                          chunk_III_JJJ.bin         bgfx renderer
+                         │
+                         └─► place_trees.py ──► world/trees.bin  (from the chunks)
+forma_trees.py ──────────────────────────► assets/models/trees/  (4 LODs per species)
 
 paris_city.py ──► render_map.py   ──► backdrop colour plate  ──► POM cylinder shader
               └─► bake_height.py  ──► backdrop height map
@@ -42,10 +45,11 @@ meshes. The instance table for the whole map is about 7 MB.
 |---|---|
 | Units | metres |
 | X | around the cylinder, **wraps** at 25,100 m (50 chunk columns × 502 m) |
-| Y | along the axis, 0 … 32,000 m, does **not** wrap (1 km green border at each end) |
+| Y | along the axis, 0 … 32,000 m, does **not** wrap (a 500 m green strip, then the foot of the end mountains, 500 m from each end) |
 | Z | up, away from the inner surface (toward the axis if gravity is radial) |
 | Cylinder radius | 25100 / 2π ≈ 3,994.8 m (diameter ≈ 7,990 m — Island Three proportions) |
-| Chunk | 502 × 500 m; 50 columns × 64 rows = 3,200 chunks |
+| Chunk | 502 × 500 m; 50 columns × 64 rows = 3,200 chunks, plus 8 terrain-only rows beyond each end (j = −8 … −1 and 64 … 71, 800 chunks) holding the mountains inside the end caps |
+| Ends | hemispherical caps of the cylinder's radius, centred on the axis at y = 0 and 32,000 (not in the chunk data; the engine builds them) |
 
 The generator is Z-up. bgfx imposes no world convention — you build your own view and
 projection matrices — so the simplest thing is to keep Z-up throughout and be consistent in
@@ -76,7 +80,10 @@ All little-endian, tightly packed, no padding beyond what's written below.
   "version": 1,
   "map": { "width": 25100, "height": 32000, "wrap_x": true,
            "chunk_x": 502, "chunk_y": 500, "columns": 50, "rows": 64,
-           "green_border": 1000, "cylinder_radius": 3994.79 },
+           "green_border": 1000, "cylinder_radius": 3994.79,
+           "end_rows": 8 },                                // chunk rows beyond each end
+  "mountains": { "depth": 500, "crest": 800, "back": 855, "height": 850 },
+  "end_caps": { "shape": "hemisphere", "radius": 3994.79 },
   "materials": { "0": [0.60,0.52,0.39], "1": [...], ... },   // id → linear-ish RGB
   "building_types": [
     { "name": "Wedge", "front": 40, "back": 5, "depth": 40, "height": 30,
@@ -120,11 +127,25 @@ monument { u16 size; u16 pad;     f32 x, y, z; }              // 16 bytes
 
 Positions in a chunk file — mesh vertices *and* instances — are **relative to the chunk
 centre**. The world transform of a chunk is therefore a pure translation, which is exactly
-what the snap-to-origin scheme needs: when you rebase, you change 3,200 translations and
-touch no vertex data.
+what the snap-to-origin scheme needs: when you rebase, you change the chunk translations and
+touch no vertex data. `j` is negative for the rows beyond y = 0 (file names keep the sign:
+`chunk_007_-03.bin`).
 
-The terrain mesh in a chunk covers ground, parks, water, islands, roads, bridge decks,
-roundabout roadways and platforms. It is flat-shaded: vertices are duplicated per face so
+**The end mountains.** From 500 m in from each end (`mountains.depth`) the range climbs
+steeply to a crest line about 800 m further out (`crest`; ~850 m summits, within about 1 km
+of the foot), then its back falls over ~855 m (`back`) until it passes under the cap
+about 1 km beyond the end; behind it the cap's bowl is empty. Rows 0 and 63 and the end
+rows carry it (the outer end rows are empty): a heightfield on a 23.9 m × 12.5 m lattice (columns on the engine's curvature strips),
+material 9 (slate). Unlike every other face, mountain vertices carry **smooth normals**
+and a **per-vertex rock shade** in `rgba`; the normals already account for map x being
+compressed by (R − z) / R at altitude. Triangles wholly outside the hull (below the cap's
+surface) are dropped. The river runs into a gorge that closes just past the end.
+
+The terrain mesh in a chunk covers ground, parks, water, islands, roads, curbs, bridge
+decks, roundabout roadways and platforms. Ground, parks and roads partition the chunk:
+roads are cut out of the ground and sit 12 cm below it, with vertical curb faces
+(material 8) along the cut. Areas are pre-cut on the engine's ~23.9 m map-X strips before
+triangulation. It is flat-shaded: vertices are duplicated per face so
 each triangle carries a hard normal, and the material colour is baked into `rgba`. One
 draw call per chunk, one shader, no textures, until you replace it.
 
@@ -150,6 +171,16 @@ Prototype local space:
 
 An instance is placed with `translate(x, y, z) · rotateZ(rot)`. Nothing else. I verified
 the round trip against the generator's own footprints: maximum vertex error 0.000000 m.
+
+### 3.4 `trees.bin`
+
+Every park and forest tree, planted by `place_trees.py` from the exported chunks
+(`export_chunks.py` reruns it after `--all` and `--ends`): ~2.46 million trees, 8 bytes
+each, grouped by chunk with an offsets table, each a position within its chunk, a
+species, a scale and a rotation. The four largest connected green expanses (the two end
+strips with the parks beside them, ~27–30 km² each, and two ~1.5–2 km² riverside parks
+mid-map) are forest at one tree per 25 m²; all other green gets one per 2,500 m².
+Species, models and the byte layout: `docs/WORLD_PIPELINE.md` → "Trees".
 
 ---
 
@@ -467,8 +498,14 @@ LOD2/LOD3 geometry cover the transition.
 # one region, for iterating
 python3 export_chunks.py --region 20080 13500 25100 18500 --out world/
 
-# everything, tile by tile (~1 hour, ~110 MB)
+# everything, tile by tile (~1 hour, ~110 MB); replants the trees at the end
 python3 export_chunks.py --all --tile 5020 4000 --out world/
+
+# the trees alone, on an existing export (~1 minute, ~20 MB)
+python3 place_trees.py --world world/
+
+# the tree models (needs the `forma` CLI; seconds, writes assets/models/trees/)
+python3 forma_trees.py
 
 # backdrop textures (needs Blender)
 blender city.blend --background --python render_map.py  -- --atlas --ppm 0.32
@@ -504,12 +541,17 @@ backdrop, height map — so pin it in version control alongside the exported dat
 - **Tile seams.** Regions exported separately can leave a few overlapping buildings within
   ~100 m of a tile border (about 5 pairs per 1,000 buildings). Export with `pad ≈ 1500 m`
   and trim if that matters for playable areas; it is invisible in the backdrop bake.
-- **Layered ground.** Ground, water, parks, roads and roundabouts are stacked 5 cm apart
-  rather than cut out of a single surface. Fine for a blockout; replace with a real terrain
-  mesh and a masked material when you get there, at which point the chunk terrain mesh
-  becomes a heightfield plus splat maps instead of coloured triangles.
+- **Cut ground, stacked water.** Ground and parks are one surface at z = 0 (pavement
+  level), with every road cut out of it and laid 12 cm lower (z = −0.12) behind a vertical
+  curb. Water (z = 0.05) and islands (0.15) are still stacked over the ground rather than
+  cut in. Replace with a real terrain mesh and a masked material when you get there, at
+  which point the chunk terrain mesh becomes a heightfield plus splat maps instead of
+  coloured triangles.
+- **The end mountains end at the hull.** Where the range's back passes under the cap,
+  the cap hides the rest, so the mesh just stops; no skirt is needed because the cap is
+  opaque and convex.
 - **No collision data** is exported. Building footprints and heights are in the manifest and
-  the instance table, so boxes are trivial to derive; road surfaces are flat at z ≈ 0.2–0.3
-  except bridge decks at 6 m.
+  the instance table, so boxes are trivial to derive; road surfaces are flat at z = −0.12
+  except bridge decks, which ramp to 6 m.
 - **The river is water-flat**, not carved. Bridge decks ramp to 6 m over 80 m; there is no
   bank geometry below z = 0.

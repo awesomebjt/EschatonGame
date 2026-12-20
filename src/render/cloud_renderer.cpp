@@ -44,6 +44,7 @@ bool CloudRenderer::create(double radius, double map_w, double map_h)
     u_cylinder  = bgfx::createUniform("u_cylinder", bgfx::UniformType::Vec4);
     u_fog       = bgfx::createUniform("u_fog", bgfx::UniformType::Vec4);
     u_fog_color = bgfx::createUniform("u_fogColor", bgfx::UniformType::Vec4);
+    u_light_color = bgfx::createUniform("u_lightColor", bgfx::UniformType::Vec4);
 
     set_params(m_params);
     return true;
@@ -54,11 +55,11 @@ void CloudRenderer::destroy()
     if (bgfx::isValid(m_prog))   bgfx::destroy(m_prog);
     if (bgfx::isValid(m_quad))   bgfx::destroy(m_quad);
     if (bgfx::isValid(m_shadow)) bgfx::destroy(m_shadow);
-    for (auto* u : {&u_cylinder, &u_fog, &u_fog_color}) if (bgfx::isValid(*u)) bgfx::destroy(*u);
+    for (auto* u : {&u_cylinder, &u_fog, &u_fog_color, &u_light_color}) if (bgfx::isValid(*u)) bgfx::destroy(*u);
     m_prog = BGFX_INVALID_HANDLE;
     m_quad = BGFX_INVALID_HANDLE;
     m_shadow = BGFX_INVALID_HANDLE;
-    u_cylinder = u_fog = u_fog_color = BGFX_INVALID_HANDLE;
+    u_cylinder = u_fog = u_fog_color = u_light_color = BGFX_INVALID_HANDLE;
     m_field = {};
 }
 
@@ -84,7 +85,8 @@ void CloudRenderer::update(double dt)
     m_offset_y = std::fmod(m_offset_y + m_params.wind_y * dt, m_map_h);
 }
 
-void CloudRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog)
+void CloudRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
+                           const LightParams& light)
 {
     m_drawn = 0;
     if (!enabled || !bgfx::isValid(m_prog) || m_field.clouds.empty()) return;
@@ -100,6 +102,10 @@ void CloudRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reverse
         cdy -= m_map_h * std::round(cdy / m_map_h);
         // Coarse reject: a whole cloud far beyond the fog in map distance.
         if (std::fabs(cdy) > fog.opaque + 1000.0) continue;
+        // The field repeats along the axis, but the habitat doesn't: no clouds over
+        // the mountains beyond the ends, where they would sit inside the range.
+        const double cy = cam.y + cdy;
+        if (cy < 0.0 || cy > m_map_h) continue;
 
         for (uint32_t k = 0; k < c.puff_count; ++k) {
             const uint32_t   pi  = c.first_puff + k;
@@ -139,10 +145,13 @@ void CloudRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reverse
     const float cylinder[4]  = {static_cast<float>(R), static_cast<float>(cam.alt), 0, 0};
     const float fog_u[4]     = {fog.density, fog.opaque, fog.clear, 0};
     float fog_color[4];
-    fog.color(fog_color);
+    haze_color(fog, light, fog_color);
     bgfx::setUniform(u_cylinder, cylinder);
     bgfx::setUniform(u_fog, fog_u);
     bgfx::setUniform(u_fog_color, fog_color);
+    float light_color[4];
+    light.color(light_color);
+    bgfx::setUniform(u_light_color, light_color);
     bgfx::setVertexBuffer(0, m_quad);
     bgfx::setInstanceDataBuffer(&idb);
     // Depth-tested against the city (towers can hide low clouds near the horizon),

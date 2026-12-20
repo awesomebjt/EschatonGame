@@ -14,7 +14,12 @@ assets/world/
 ├── prototypes.bin           exterior + glazing, 20 types × LOD0–3        (format v2)
 ├── prototypes_interior.bin  interior rooms, LOD0 only                    (format v2)
 ├── prototypes_collision.bin solid massing the player collides with       (format v2)
-└── chunk_III_JJJ.bin        terrain mesh + building/monument instances, chunk-local
+├── chunk_III_JJJ.bin        terrain mesh + building/monument instances, chunk-local
+└── trees.bin                every park and forest tree (tools/place_trees.py)
+
+assets/models/trees/
+├── index.json               species → glb per LOD, LOD bands, triangle counts
+└── NN_<species>/lod0…3.glb  tree models (tools/forma_trees.py), plus tree.forma sources
 ```
 
 `manifest.json` is the human-readable index: map constants (map size, chunk size, wrap
@@ -54,6 +59,17 @@ Use `BGFX_BUFFER_INDEX32` — dense chunks exceed 65,535 vertices.
 All positions in a chunk file are relative to the chunk centre. Measured sizes: ~35 KB
 per chunk, ~110 MB for the full map, of which the building instances for all ~375k
 buildings are about 7 MB.
+
+**End rows.** `map.end_rows` (8) more chunk rows lie beyond each end: `j` from
+−`end_rows` to −1 and from `rows` to `rows + end_rows − 1`, terrain only (no buildings or
+monuments), holding the mountains under the hemispherical end caps. The manifest's `mountains`
+block gives the range's foot (`depth`, 500 m in from each end), its crest line (`crest`,
+800 m out from the foot), the run of its back slope (`back`, 855 m) and the median crest
+height (`height`, 850 m); `end_caps` gives the cap radius. The caps themselves aren't in the chunk data.
+
+**Normals and colours.** Terrain faces are flat-shaded (each face's own normal,
+material colour in `rgba`), except the mountains (material 9), whose vertices carry
+smooth normals and a per-vertex shade of the slate colour.
 
 ## Prototype Format (v2)
 
@@ -120,3 +136,51 @@ catalogue height, model at true metres, keep the 2 × 3 m passage and ~10 m wing
 courtyard types. Ornament may overhang by about a metre — there is 3 m of curb and 4 m
 of alley — but buildings are placed with party walls touching, so anything more
 intersects a neighbour.
+
+## Trees
+
+Planted after the export, from the exported chunks themselves, by
+`tools/place_trees.py` (`export_chunks.py` runs it after `--all` and `--ends`). Green is
+every park-coloured terrain face (parks, the green strips, river islands) minus water,
+rasterised at 2.5 m; its connected expanses (wrapping in x) are found, and the four
+largest are forest at one tree per 25 m², the rest park at one per 2,500 m². Both are
+jittered grids with too-close trunks thinned, species weighted per setting and grouped
+into stands by slow noise, crowns held inside the green but for a 2 m overhang.
+
+### `trees.bin`
+
+```
+0    4   magic "TREE"
+4    4   u32 version (1)
+8    4   u32 species        // manifest trees.species, in order
+12   4   u32 columns        // chunk columns (50)
+16   4   u32 rows           // chunk rows (64); trees only grow in rows 0 … rows − 1
+20   4   u32 count
+24   …   u32 offsets[columns * rows + 1]   // first tree of chunk (i, j) at j * columns + i
+then count × 8 bytes, sorted by chunk:
+    u16 x, y     across the chunk: (x / 65535 − 0.5) · chunk_x from its centre (2 mm steps)
+    u8  kind     bits 0–6 species; bit 7: on a river island (z = trees.island_z), else z = 0
+    u8  scale    0.5 + scale / 255, uniform (0.78 … 1.25 in practice)
+    u16 rot      about z, rot / 65536 · 2π
+```
+
+`manifest.json` gains a `trees` block: `file`, `version`, `count`, `island_z`,
+`park_spacing`, `forest_spacing`, the four `forests` (area, y range), per-`settings`
+totals, and `species` — `name`, `label`, `height`, `crown_radius`, `crown_base`,
+`trunk_radius`, `collision_height` (the trunk collider's height at scale 1, up to the
+crown or the first fork), `shadow` (fraction of the column's light the crown stops) and
+`count`. The engine matches models to species by `name`. A world without the block has
+no trees.
+
+### Tree models
+
+`assets/models/trees/index.json` lists, per species, the glb for each LOD (bands in
+`lod_bands`: 40, 120, 400 m, LOD3 beyond) plus `height`, `crown_radius` and
+`crown_bottom` as modelled at scale 1. Each glb is glTF Y-up with tree-local
+(x, y horizontal, z up, origin at the trunk's foot) = (x, −z, y) of glTF, two primitives
+(`bark`, `leaf`) carrying POSITION, NORMAL and COLOR_0 as unsigned normalised bytes.
+COLOR_0's rgb is the colour; its alpha is the material and ambient occlusion: below 128
+bark (occlusion a / 127), from 128 foliage (occlusion (a − 128) / 127). Every LOD of a
+species comes from one plan, so the coarse ones keep the fine one's silhouette, and
+foliage is one watertight union per LOD (the shade pass relies on there being no
+hidden faces inside a crown).

@@ -41,6 +41,15 @@ struct MonumentInst
     float    x, y, z;
 };
 
+// A tree in trees.bin (tools/place_trees.py), chunk-local in fixed point.
+struct TreeRecord
+{
+    uint16_t x, y;      // across the chunk: (x / 65535 - 0.5) * chunk_x from its centre
+    uint8_t  kind;      // bits 0-6 species (manifest order); bit 7: stands on a river island
+    uint8_t  scale;     // 0.5 + scale / 255, uniform
+    uint16_t rot;       // about z, rot / 65536 * 2 pi
+};
+
 // Building prototype vertex (prototypes.bin v2), its own bgfx layout. UVs are
 // metric: u along the wall, phased so bay centres sit at u = bay/2 (mod bay), and
 // v above the building base. Tangent is the wall direction; w is always +1.
@@ -58,6 +67,7 @@ static_assert(sizeof(Vertex) == 28);
 static_assert(sizeof(BuildingInst) == 20);
 static_assert(sizeof(MonumentInst) == 16);
 static_assert(sizeof(BuildVertex) == 48);
+static_assert(sizeof(TreeRecord) == 8);
 
 struct ChunkData
 {
@@ -133,6 +143,35 @@ struct BuildingType
     bool        courtyard = false;
 };
 
+// One tree species as the manifest's trees block lists it. The models are matched
+// by name (assets/models/trees/index.json); these numbers are what the world
+// itself needs without them: collision and the coarse shadow.
+struct TreeSpecies
+{
+    std::string name;
+    float       height           = 0;   // at scale 1
+    float       crown_radius     = 0;
+    float       crown_base       = 0;   // lowest foliage, roughly
+    float       trunk_radius     = 0;
+    float       collision_height = 0;   // trunk collider, from the ground
+    float       shadow           = 0;   // fraction of the column's light the crown stops
+};
+
+struct TreeManifest
+{
+    std::string              file;            // relative to the world directory
+    float                    island_z = 0.15f;
+    std::vector<TreeSpecies> species;
+};
+
+// trees.bin: every tree, sorted by chunk (offsets[j * columns + i] is chunk (i, j)'s first).
+struct TreeFile
+{
+    uint32_t                columns = 0, rows = 0, species = 0;
+    std::vector<uint32_t>   offsets;   // columns * rows + 1
+    std::vector<TreeRecord> trees;
+};
+
 struct ChunkEntry
 {
     int         i = 0, j = 0;
@@ -145,15 +184,20 @@ struct Manifest
     double chunk_x = 0, chunk_y = 0;
     double radius = 0;
     int    columns = 0, rows = 0;
+    // Chunk rows beyond each end (j in [-end_rows, 0) and [rows, rows + end_rows)):
+    // terrain only: the end mountains, under the caps. 0 in older worlds.
+    int    end_rows = 0;
 
     std::vector<BuildingType> building_types;
     float                     building_rgb[3] = {1, 1, 1};   // the building material
     std::vector<ChunkEntry>   chunks;
+    std::optional<TreeManifest> trees;   // absent in worlds planted before trees
 };
 
 std::optional<Manifest>                   load_manifest(const std::string& path);
 std::optional<ChunkData>                  load_chunk(const std::string& path);
 std::optional<PrototypeIndex>             load_prototype_index(const std::string& path);
 std::optional<std::vector<PrototypeMesh>> load_prototypes(const std::string& path);
+std::optional<TreeFile>                   load_tree_file(const std::string& path);
 
 } // namespace world

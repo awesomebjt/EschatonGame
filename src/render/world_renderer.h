@@ -6,6 +6,7 @@
 
 #include <bgfx/bgfx.h>
 
+#include "render/tree_shadow.h"
 #include "world/world_loader.h"   // BuildingInstance, held by value for the near ring
 
 namespace render {
@@ -41,6 +42,44 @@ struct FogParams
     }
 };
 
+// The light column's colour. Everything is lit by the column alone, so every lit
+// shader multiplies by it (u_lightColor); the end caps' metal reflects it most
+// visibly. White leaves the world as authored. Nothing animates it yet: a day/night
+// cycle would drive it, and the console's Light.color sets it.
+struct LightParams
+{
+    float rgb[3] = {1.0f, 1.0f, 1.0f};
+
+    void color(float out[4]) const
+    {
+        out[0] = rgb[0];
+        out[1] = rgb[1];
+        out[2] = rgb[2];
+        out[3] = 1.0f;
+    }
+};
+
+// The haze as drawn: the fog's colour under the column's light (the haze is lit by
+// it like everything else). FogParams keeps the colour under white light.
+inline void haze_color(const FogParams& fog, const LightParams& light, float out[4])
+{
+    fog.color(out);
+    for (int k = 0; k < 3; ++k) out[k] *= light.rgb[k];
+}
+
+// The same as 0xRRGGBBAA, for bgfx::setViewClear.
+inline uint32_t haze_rgba(const FogParams& fog, const LightParams& light)
+{
+    float c[4];
+    haze_color(fog, light, c);
+    uint32_t rgba = 0xff;
+    for (int k = 0; k < 3; ++k) {
+        const float v = c[k] < 0.0f ? 0.0f : c[k] > 1.0f ? 1.0f : c[k];
+        rgba |= static_cast<uint32_t>(v * 255.0f + 0.5f) << (24 - 8 * k);
+    }
+    return rgba;
+}
+
 // Cloud shadow map over the whole floor (u = x / map_w, v = y / map_h, both
 // repeating), sampled by map position. The cloud field drifts as one, so the map
 // never changes as it moves; the drift is an offset into it.
@@ -53,7 +92,7 @@ struct CloudShadowBinding
 
 struct WorldStats
 {
-    uint32_t terrain_draws = 0;
+    uint32_t terrain_draws = 0;           // terrain groups, the light column and the end caps
     uint32_t building_draws = 0;          // last frame, far + near
     uint64_t terrain_triangles = 0;
     uint64_t building_instances = 0;
@@ -62,7 +101,8 @@ struct WorldStats
 };
 
 // Owns the GPU copy of a loaded cylinder: merged terrain groups, building
-// prototypes at every LOD, and the central light column.
+// prototypes at every LOD, the central light column and the two hemispherical end
+// caps (built here from the radius; the mountains under them are terrain).
 //
 // Buildings draw in two parts. Far: one instanced draw per type for the whole
 // cylinder at the coarsest LOD, from a static buffer; the vertex shader drops
@@ -84,7 +124,9 @@ public:
 
     // Read every submit, so they can be tuned live (the debug console does).
     FogParams          fog;
+    LightParams        light;
     CloudShadowBinding cloud_shadow;
+    TreeShadowBinding  tree_shadow;   // from TreeRenderer::shadow(); default: no trees
 
 private:
     struct Group
@@ -137,9 +179,18 @@ private:
     std::vector<std::vector<world::BuildingInstance>>              m_near_interior;
     bgfx::VertexBufferHandle  m_column_vb = BGFX_INVALID_HANDLE;
     bgfx::IndexBufferHandle   m_column_ib = BGFX_INVALID_HANDLE;
+    double                    m_column_reach = 0;   // the column runs from -reach to map_h + reach
+    // End caps: [0] beyond y = 0, [1] beyond y = map_h.
+    std::array<bgfx::VertexBufferHandle, 2> m_cap_vb{{BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE}};
+    std::array<bgfx::IndexBufferHandle, 2>  m_cap_ib{{BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE}};
 
+    TreeShadowUniforms  m_tree_shadow;
     bgfx::ProgramHandle m_terrain_prog  = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_building_prog = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_cap_prog      = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_light_color   = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_column        = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_cap           = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_ring          = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_facade        = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_facade_color  = BGFX_INVALID_HANDLE;

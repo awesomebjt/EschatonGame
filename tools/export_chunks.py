@@ -2,15 +2,26 @@
 export_chunks.py  --  write the generated world as engine-ready binaries.
 
 No Blender required: this imports paris_city directly and runs the generator in plain
-CPython (needs only numpy).
+CPython (needs numpy, and shapely >= 2.1 to cut the roads into the ground).
 
     python3 export_chunks.py --region 20080 13500 25100 18500 --out world/
     python3 export_chunks.py --all --tile 5020 4000 --out world/ [--jobs N]
+    python3 export_chunks.py --all --ends --out world/
 
---all runs tiles in parallel worker processes (default: half the logical CPUs, at low
-priority, one BLAS thread each). The whole-map
+--all runs tiles in parallel worker processes (default: a quarter of the logical CPUs,
+never more than half, at low priority, one BLAS thread each). The whole-map
 network (river, hubs, boulevards) is computed once in the parent and shared, and only
 the parent writes manifest.json and the building prototypes, after every tile has finished.
+
+The cap is deliberate: sustained load on (nearly) every core has crashed and rebooted
+the development machine (Oct 2 at full core, Dec 18 and 19 at 14 of 16 threads), taking
+worker processes down with it. A --jobs above half the logical CPUs is clamped.
+
+--ends exports only the tiles touching the two ends of the map, which hold the
+mountains and the chunk rows beyond each end. It patches an existing export: the other
+tiles' chunks, the prototypes and the rest of the manifest are left as they are, so use
+it after a change that only touches the ends (it is a quarter of the tiles, and the
+quickest ones).
 
 What it writes
 --------------
@@ -18,6 +29,9 @@ world/manifest.json         map constants, material palette, building catalogue,
 world/prototypes*.bin       the 20 building types, via prototypes.py (format v2, see
                             PROTOTYPES_INTEGRATION.md); rerun that alone for model changes
 world/chunk_<i>_<j>.bin     one file per chunk: terrain mesh + building/monument instances
+world/trees.bin             the park and forest trees, via place_trees.py, replanted after
+                            --all and --ends (the green changes with the chunks; --no-trees
+                            skips it, and --region never replants: rerun place_trees.py)
 
 Everything is little-endian. Chunk geometry is stored relative to the chunk centre, so a
 chunk's world transform is just a translation - which is what you want when you rebase the
@@ -51,6 +65,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paris_city as pc
+import place_trees
 import prototypes
 
 pc.bpy = None                      # make sure the generator stays on the pure-Python path
@@ -65,12 +80,17 @@ PALETTE = {
     pc.MAT_GOLD: pc.COL_GOLD,
     pc.MAT_MONUMENT: pc.COL_MONUMENT,
     pc.MAT_BUILDING: pc.COL_BUILDING,
+    pc.MAT_CURB: pc.COL_CURB,
+    pc.MAT_MOUNTAIN: pc.COL_MOUNTAIN,
 }
 
 
 # --------------------------------------------------------------------------- #
 def _rgba(mat):
-    c = PALETTE.get(mat, (1.0, 0.0, 1.0))
+    return _rgb_bytes(PALETTE.get(mat, (1.0, 0.0, 1.0)))
+
+
+def _rgb_bytes(c):
     return bytes(int(max(0.0, min(1.0, v)) * 255 + 0.5) for v in c) + b"\xff"
 
 
@@ -100,7 +120,9 @@ def triangulate(acc, origin=(0.0, 0.0), default_mat=pc.MAT_BUILDING):
         base = count
         for vi in face:
             x, y, z = acc.verts[vi]
-            vtx += struct.pack("<6f", x - ox, y - oy, z, *nrm) + colour
+            vc = acc.vcolors.get(vi)
+            vtx += (struct.pack("<6f", x - ox, y - oy, z, *acc.vnormals.get(vi, nrm))
+                    + (colour if vc is None else _rgb_bytes(vc)))
             count += 1
         for k in range(1, len(face) - 1):    # fan: every face here is convex
             idx += struct.pack("<3I", base, base + k, base + k + 1)
@@ -180,7 +202,14 @@ def write_manifest(out_dir, chunk_list):
                  columns=int(round(pc.MAP_W / pc.CHUNK_X)),
                  rows=int(round(pc.MAP_H / pc.CHUNK_Y)),
                  green_border=pc.GREEN_BORDER,
-                 cylinder_radius=pc.MAP_W / (2 * math.pi)),
+                 cylinder_radius=pc.MAP_W / (2 * math.pi),
+                 # chunk rows beyond each end (j < 0 and j >= rows): the mountains
+                 # in the end caps' bowls; no buildings
+                 end_rows=pc.END_ROWS),
+        # foot (in from the end), crest line (out from the foot), back (crest to floor)
+        mountains=dict(depth=pc.MOUNTAIN_DEPTH, crest=pc.MOUNTAIN_CREST,
+                       back=pc.MOUNTAIN_BACK, height=pc.MOUNTAIN_HEIGHT),
+        end_caps=dict(shape="hemisphere", radius=pc.CYL_RADIUS),
         materials={str(m): list(c) for m, c in PALETTE.items()},
         building_types=[dict(name=T.name, front=T.F, back=T.B, depth=T.D, height=T.H,
                              courtyard=T.courtyard,
@@ -243,17 +272,37 @@ def _export_tile(job):
     return key, chunk_list, time.time() - t0, None
 
 
-def export_all(tile, out_dir, jobs):
+def default_jobs():
+    return max(1, (os.cpu_count() or 4) // 4)
+
+
+def max_jobs():
+    return max(1, (os.cpu_count() or 2) // 2)
+
+
+def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
     tw, th = tile
     cols, rows = int(round(pc.MAP_W / tw)), int(round(pc.MAP_H / th))
+    if jobs > max_jobs():
+        print(f"--jobs {jobs} clamped to {max_jobs()} (half the logical CPUs): sustained "
+              f"load on nearly every core has crashed this machine", file=sys.stderr)
+        jobs = max_jobs()
+    if ends_only and not os.path.exists(os.path.join(out_dir, "manifest.json")):
+        # The manifest merge would otherwise list only the end chunks, and the engine
+        # would load a world with nothing in the middle.
+        print(f"--ends patches an existing export, but {out_dir} has no manifest.json; "
+              f"run a full --all first", file=sys.stderr)
+        return False
     os.makedirs(out_dir, exist_ok=True)
     t0 = time.time()
     network = pc.generate_network()
-    print(f"network ready in {time.time() - t0:.1f} s; "
-          f"{rows * cols} tiles on {jobs} processes")
 
+    tile_rows = sorted({0, rows - 1}) if ends_only else range(rows)
     tasks = [((rr, cc), (cc * tw, rr * th, (cc + 1) * tw, (rr + 1) * th), out_dir)
-             for rr in range(rows) for cc in range(cols)]
+             for rr in tile_rows for cc in range(cols)]
+    jobs = min(jobs, len(tasks))
+    print(f"network ready in {time.time() - t0:.1f} s; "
+          f"{len(tasks)} tiles on {jobs} processes")
     chunk_list, failed = [], []
     # Spawned workers inherit this before importing numpy; without it every worker
     # starts its own BLAS pool sized to the whole machine and oversubscribes it.
@@ -278,8 +327,13 @@ def export_all(tile, out_dir, jobs):
         print(f"{len(failed)} tile(s) failed: {sorted(failed)}; manifest not written",
               file=sys.stderr)
         return False
-    prototypes.build_all(out_dir)
+    if not ends_only:                    # the prototypes don't depend on the ends
+        prototypes.build_all(out_dir)
     write_manifest(out_dir, chunk_list)
+    if trees:
+        # Plants from the chunks just written (every chunk, since the four largest
+        # green expanses decide where the forests go), so it runs after the manifest.
+        place_trees.place(out_dir)
     print(f"done: {len(chunk_list)} chunks, "
           f"{time.time() - t0:.0f} s total")
     return True
@@ -292,10 +346,21 @@ if __name__ == "__main__":
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--tile", nargs=2, type=float, default=[5020.0, 4000.0])
     ap.add_argument("--out", default="world")
-    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2),
-                    help="worker processes for --all (default: half the logical CPUs)")
+    ap.add_argument("--jobs", type=int, default=default_jobs(),
+                    help="worker processes for --all (default: a quarter of the logical "
+                         "CPUs; more than half is clamped)")
+    ap.add_argument("--ends", action="store_true",
+                    help="with --all: only the tiles touching the map ends (the mountains), "
+                         "patched into the existing export in --out")
+    ap.add_argument("--no-trees", action="store_true",
+                    help="with --all: don't replant the trees afterwards (place_trees.py)")
     a = ap.parse_args()
+    if a.ends and not a.all:
+        ap.error("--ends goes with --all")
     if a.all:
-        sys.exit(0 if export_all(a.tile, a.out, max(1, a.jobs)) else 1)
+        sys.exit(0 if export_all(a.tile, a.out, max(1, a.jobs), a.ends, not a.no_trees) else 1)
     else:
         export_and_index(tuple(a.region) if a.region else "river", a.out)
+        if os.path.exists(os.path.join(a.out, "trees.bin")):
+            print("note: trees.bin was planted on the old chunks; rerun place_trees.py "
+                  "once the export is complete", file=sys.stderr)

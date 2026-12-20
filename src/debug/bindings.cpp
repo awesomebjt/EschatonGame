@@ -1,5 +1,6 @@
 #include "debug/bindings.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -20,7 +21,9 @@
 #include "physics/collision_world.h"
 #include "physics/rotating_frame.h"
 #include "render/cloud_renderer.h"
+#include "render/tree_renderer.h"
 #include "render/world_renderer.h"
+#include "world/hull.h"
 #include "world/wrap.h"
 
 namespace debug {
@@ -62,10 +65,13 @@ mrb_value cam_set_x(mrb_state* mrb, mrb_value)
 mrb_value cam_set_y(mrb_state* mrb, mrb_value)
 {
     const mrb_float v = arg_float(mrb);
-    if (g_host->map_h > 0 && (v < 0 || v > g_host->map_h))
-        mrb_raisef(mrb, E_RANGE_ERROR, "y must be within 0..%f", g_host->map_h);
+    // Out to the caps' poles: the ends are closed by hemispheres of the cylinder's radius.
+    const double r = g_host->radius;
+    if (g_host->map_h > 0 && (v < -r || v > g_host->map_h + r))
+        mrb_raisef(mrb, E_RANGE_ERROR, "y must be within %f..%f", -r, g_host->map_h + r);
     g_host->cam->y = v;
-    return mrb_float_value(mrb, v);
+    world::clamp_to_hull(g_host->cam->y, g_host->cam->alt, r, g_host->map_h, 5.0);
+    return mrb_float_value(mrb, g_host->cam->y);
 }
 
 mrb_value cam_set_alt(mrb_state* mrb, mrb_value)
@@ -232,11 +238,10 @@ mrb_value fog_color(mrb_state* mrb, mrb_value)
     return mrb_str_new_cstr(mrb, hex);
 }
 
-// Takes "#rgb", "#rrggbb" (the # optional) or an Integer 0xRRGGBB.
-mrb_value fog_set_color(mrb_state* mrb, mrb_value)
+// Parses "#rgb", "#rrggbb" (the # optional) or an Integer 0xRRGGBB into 0xRRGGBB;
+// raises on anything else.
+uint32_t arg_hex_color(mrb_state* mrb, mrb_value v)
 {
-    mrb_value v;
-    mrb_get_args(mrb, "o", &v);
     uint32_t rgb = 0;
     if (mrb_integer_p(v)) {
         const mrb_int n = mrb_integer(v);
@@ -258,13 +263,48 @@ mrb_value fog_set_color(mrb_state* mrb, mrb_value)
     } else {
         mrb_raise(mrb, E_TYPE_ERROR, "expected a hex String or an Integer");
     }
-    g_host->world->fog.rgba = (rgb << 8) | 0xff;
+    return rgb;
+}
+
+mrb_value fog_set_color(mrb_state* mrb, mrb_value)
+{
+    mrb_value v;
+    mrb_get_args(mrb, "o", &v);
+    g_host->world->fog.rgba = (arg_hex_color(mrb, v) << 8) | 0xff;
     return v;
 }
 
 mrb_value fog_reset(mrb_state*, mrb_value)
 {
     g_host->world->fog = render::FogParams{};
+    return mrb_nil_value();
+}
+
+// -- Light (the column's colour) -------------------------------------------------
+mrb_value light_color(mrb_state* mrb, mrb_value)
+{
+    const float* c = g_host->world->light.rgb;
+    auto byte = [](float f) { return unsigned(std::lround(std::clamp(f, 0.0f, 1.0f) * 255.0f)); };
+    char hex[8];
+    std::snprintf(hex, sizeof hex, "#%02x%02x%02x", byte(c[0]), byte(c[1]), byte(c[2]));
+    return mrb_str_new_cstr(mrb, hex);
+}
+
+mrb_value light_set_color(mrb_state* mrb, mrb_value)
+{
+    mrb_value v;
+    mrb_get_args(mrb, "o", &v);
+    const uint32_t rgb = arg_hex_color(mrb, v);
+    float* c = g_host->world->light.rgb;
+    c[0] = float((rgb >> 16) & 0xff) / 255.0f;
+    c[1] = float((rgb >> 8) & 0xff) / 255.0f;
+    c[2] = float(rgb & 0xff) / 255.0f;
+    return v;
+}
+
+mrb_value light_reset(mrb_state*, mrb_value)
+{
+    g_host->world->light = render::LightParams{};
     return mrb_nil_value();
 }
 
@@ -348,6 +388,60 @@ mrb_value clouds_count(mrb_state* mrb, mrb_value)
                             mrb_int_value(mrb, static_cast<mrb_int>(g_host->clouds->puff_count())),
                             mrb_int_value(mrb, static_cast<mrb_int>(g_host->clouds->drawn_puffs()))};
     return mrb_ary_new_from_values(mrb, 3, v);
+}
+
+// -- Trees ---------------------------------------------------------------------
+// All live: what is drawn and how distant forests are thinned, and the shade.
+
+mrb_value trees_enabled(mrb_state*, mrb_value) { return mrb_bool_value(g_host->trees->enabled); }
+
+mrb_value trees_set_enabled(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    g_host->trees->enabled = on;
+    return mrb_bool_value(on);
+}
+
+mrb_value trees_thin(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->trees->thin_distance); }
+
+mrb_value trees_set_thin(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (v < 100 || v > 10000) mrb_raise(mrb, E_ARGUMENT_ERROR, "thin must be within 100..10000 m");
+    g_host->trees->thin_distance = static_cast<float>(v);
+    return mrb_float_value(mrb, v);
+}
+
+mrb_value trees_spread(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->trees->max_spread); }
+
+mrb_value trees_set_spread(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (v < 1 || v > 6) mrb_raise(mrb, E_ARGUMENT_ERROR, "spread must be within 1..6");
+    g_host->trees->max_spread = static_cast<float>(v);
+    return mrb_float_value(mrb, v);
+}
+
+mrb_value trees_shadow(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->trees->shadow_strength); }
+
+mrb_value trees_set_shadow(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (v < 0 || v > 1) mrb_raise(mrb, E_ARGUMENT_ERROR, "shadow must be within 0..1");
+    g_host->trees->shadow_strength = static_cast<float>(v);
+    return mrb_float_value(mrb, v);
+}
+
+// [in the world, drawn at LOD0, LOD1, LOD2, LOD3, triangles], last frame.
+mrb_value trees_counts(mrb_state* mrb, mrb_value)
+{
+    const render::TreeStats& st = g_host->trees->stats();
+    const mrb_value v[6] = {mrb_int_value(mrb, static_cast<mrb_int>(st.trees)),
+                            mrb_int_value(mrb, st.drawn[0]), mrb_int_value(mrb, st.drawn[1]),
+                            mrb_int_value(mrb, st.drawn[2]), mrb_int_value(mrb, st.drawn[3]),
+                            mrb_int_value(mrb, static_cast<mrb_int>(st.triangles))};
+    return mrb_ary_new_from_values(mrb, 6, v);
 }
 
 // -- Multiplayer ---------------------------------------------------------------
@@ -505,9 +599,23 @@ module Clouds
   end
 end
 
+module Trees
+  def self.inspect
+    n, l0, l1, l2, l3, tris = counts
+    format("#<Trees %d, drawn %d / %d / %d / %d (%.2fM tris) thin=%.0f spread=%.1f shadow=%.2f%s>",
+           n, l0, l1, l2, l3, tris / 1.0e6, thin, spread, shadow, enabled ? "" : " off")
+  end
+end
+
 module Fog
   def self.inspect
     format("#<Fog density=%g opaque=%.0f clear=%.0f color=%s>", density, opaque, clear, color)
+  end
+end
+
+module Light
+  def self.inspect
+    format("#<Light color=%s>", color)
   end
 end
 
@@ -612,7 +720,9 @@ def help
     Player.simulate(secs, forward: 1, right: 0, sprint: false, jump: false)   run physics now
     Fog                         haze; Fog.density .opaque .clear .color (settable), Fog.reset
     Fog.color = "#c8a0ff"       haze colour as hex ("#rgb", "#rrggbb" or 0xRRGGBB); also the sky
+    Light.color = "#ffb070"     the light column's colour (tints everything; the end caps show it most), Light.reset
     Clouds                      .coverage .alt .lean .seed (regenerate), .shadow .enabled, .set_wind(x, y)
+    Trees                       .enabled, .thin (m; distant forests thinned past it), .spread, .shadow
     screenshot("file.png")      save the next frame (console included)
     clear                       clear this console      quit    exit the game
     Keys: Enter run, Up/Down history, PgUp/PgDn or wheel scroll, Ctrl+C cancel block,
@@ -643,6 +753,10 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, fog, "color", fog_color, fog_set_color);
     mrb_define_module_function(mrb, fog, "reset", fog_reset, MRB_ARGS_NONE());
 
+    RClass* light = mrb_define_module(mrb, "Light");
+    define_accessor(mrb, light, "color", light_color, light_set_color);
+    mrb_define_module_function(mrb, light, "reset", light_reset, MRB_ARGS_NONE());
+
     mrb_define_method(mrb, mrb->kernel_module, "screenshot", screenshot, MRB_ARGS_REQ(1));
     mrb_define_method(mrb, mrb->kernel_module, "quit", quit, MRB_ARGS_NONE());
     mrb_define_method(mrb, mrb->kernel_module, "clear", clear, MRB_ARGS_NONE());
@@ -665,6 +779,13 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, clouds, "wind", clouds_wind, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, clouds, "set_wind", clouds_set_wind, MRB_ARGS_REQ(2));
     mrb_define_module_function(mrb, clouds, "counts", clouds_count, MRB_ARGS_NONE());
+
+    RClass* trees = mrb_define_module(mrb, "Trees");
+    define_accessor(mrb, trees, "enabled", trees_enabled, trees_set_enabled);
+    define_accessor(mrb, trees, "thin", trees_thin, trees_set_thin);
+    define_accessor(mrb, trees, "spread", trees_spread, trees_set_spread);
+    define_accessor(mrb, trees, "shadow", trees_shadow, trees_set_shadow);
+    mrb_define_module_function(mrb, trees, "counts", trees_counts, MRB_ARGS_NONE());
 
     mrb_define_method(mrb, mrb->kernel_module, "__net_status", net_status, MRB_ARGS_NONE());
     mrb_define_method(mrb, mrb->kernel_module, "__net_me_color", net_me_color, MRB_ARGS_NONE());

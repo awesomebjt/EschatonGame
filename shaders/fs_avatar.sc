@@ -10,7 +10,7 @@ void main()
 {
     vec3 n  = normalize(v_normal);
     vec3 up = normalize(v_up);
-    vec3 col = v_color0.rgb * column_light(n, up, 0.0);
+    vec3 col = v_color0.rgb * column_light(n, up, 0.0) * u_lightColor.rgb;
 
     vec3  lp    = v_tangent.xyz;
     float front = lp.y / max(length(lp.xy), 1e-4);

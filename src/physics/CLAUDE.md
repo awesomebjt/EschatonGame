@@ -38,6 +38,24 @@ tricks, tuning constants that deviate from the reference formulas and why.
   ~4% of the small-height estimate (2/3)·ω·sqrt(2h³/g), anti-spinward.
 - **Cost:** ~85 µs per 120 Hz step for the player (≈ 0.2 ms per frame at 60 fps).
   `physics_check` fails above 500 µs.
+- **The ends.** The collision grid runs over the end rows too (`m_y0` = −end_rows ×
+  chunk_y), so the mountains collide like any terrain. The caps aren't triangles: after
+  the move, `world::clamp_to_hull` pushes the feet back within R − capsule radius of the
+  cap's centre and drops the outward velocity. This replaced the old axial clamp at
+  y = 0 / map_h. `physics_check` sprints from the foot of the range into the near range
+  and drops the player into the cap's bowl to check both.
 - **Not covered by `physics_check` yet:** bridge ramps and roundabout platforms (the
   monument table isn't kept in `WorldData`). Platforms are 1.5 m: above the 0.35 m
   step and the ~1.25 m jump, so they're unreachable by design for now.
+- **Tree trunks** are a third item kind in the grid (ids numbered terrain, buildings,
+  trees, so the old building bit is gone). Each tree is {chunk, x, y, z, r, h} with
+  r = trunk radius × 1.15 × scale (for the flare and lumpy bark, and the octagon's flats)
+  and h = `collision_height` × scale. `gather` emits an open 8-sided prism (16 triangles)
+  from 0.3 m below the base; `raycast_down` ignores trunks.
+  - Cost: 2.46M trees add ~80 MB (records, grid entries, stamps), and the step cost
+    went 164 → 175 µs.
+  - Forests are dense (one tree per 25 m², trunks at least 0.5 m apart surface to
+    surface), so a straight sprint through one gets stuck between trunks. The mountain
+    climb in `physics_check` therefore starts at the foot of the range (y 497), not on
+    the green strip.
+  - `physics_check` walks into a lone park tree and checks it stops at r + capsule radius.

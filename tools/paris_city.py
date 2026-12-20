@@ -54,6 +54,34 @@ WORK_MARGIN = 3000.0        # network context generated around the region
 
 CHUNK_X = 502.0             # 25100 / 502 = 50 chunks, so chunks tile with the map
 CHUNK_Y = 500.0             # 32000 / 500 = 64 chunks
+CYL_RADIUS = MAP_W / (2 * math.pi)   # 3,994.8 m; also the radius of the hemispherical end caps
+
+# Mountains and end caps
+# A hemispherical cap closes each end of the cylinder (the habitat is a gas-tank
+# shape). A steep mountain range stands across each end in front of the cap: its foot
+# is MOUNTAIN_DEPTH in from the end (the outer half of the green border), its front
+# climbs from foothills to cliffs and a crest line MOUNTAIN_CREST further out (~850 m
+# peaks within about 1 km of the green strip), and its back falls over MOUNTAIN_BACK
+# until it passes under the cap ~1 km beyond the end. Behind the range the cap's bowl is
+# empty, lined only by the cap. The terrain beyond the ends lives in END_ROWS extra
+# chunk rows at each end (j < 0, j >= rows), enough to reach the cap's pole.
+# The cap itself is built by the engine at load.
+MOUNTAIN_DEPTH = GREEN_BORDER / 2
+MOUNTAIN_CREST = 800.0          # foot to crest line, on average
+MOUNTAIN_CREST_WANDER = 100.0   # the crest line wanders this far either way around the ring
+MOUNTAIN_CREST_WAVELENGTH = 3000.0
+MOUNTAIN_BACK = 855.0           # crest line to where the back's envelope reaches the floor
+MOUNTAIN_FRONT_POWER = 1.8      # front envelope ~ (t / crest)^p: foothills, then cliffs
+MOUNTAIN_HEIGHT = 850.0         # median crest, for the manifest (follows from the tuning below)
+MOUNTAIN_GRID_Y = 12.5      # heightfield rows; columns follow the engine's ~23.9 m strips
+MOUNTAIN_WAVELENGTH = 1600.0   # main ridge spacing
+# Envelope scale at the crest and the valley-floor / crest fractions of it. Tuned on
+# the default seed for a median crest of ~850 m (passes ~0.7 km, peaks ~1.1 km).
+MOUNTAIN_ENVELOPE = 940.0
+MOUNTAIN_FLOOR, MOUNTAIN_RELIEF = 0.50, 0.70
+END_ROWS = int(math.ceil(CYL_RADIUS / CHUNK_Y))   # 8
+GORGE_BANK = 8.0            # flat bank between the water and the gorge walls
+GORGE_HEAD = 80.0           # beyond the end, the gorge closes over this much axial run
 
 # Hubs / boulevards
 # Hub spacing is 500 m / 1 km scaled by √2, which halves the roundabout density.
@@ -81,6 +109,7 @@ QUAI_ROADS = True           # minor street following each bank (never crosses, o
 QUAI_STEP = 40.0
 BRIDGE_HEIGHT = 6.0
 BRIDGE_RAMP = 80.0
+EMBANKMENT_MAX = 2.5         # ramp decks below this stand on solid walls; above, quays pass under
 MAX_BRIDGE_SPAN = 900.0     # 3 × the widest river; boulevards that would graze the river for longer are dropped
 
 # Roads
@@ -122,10 +151,14 @@ PARK_MIN_AREA = 500.0
 PARK_OPENING = 5.0
 
 # Z layering
-# ground layers are stacked a few cm apart so they never z-fight; swap them for a single
-# terrain material with masks once you move to real textures
-Z_GROUND, Z_WATER, Z_PARK, Z_ISLAND = 0.0, 0.05, 0.10, 0.15
-Z_MINOR, Z_MAJOR, Z_ROUNDABOUT = 0.20, 0.25, 0.30
+# Ground and parks are one surface at Z_GROUND (pavement level: buildings stand on it).
+# Every road - streets, boulevards, roundabout roadways - is cut out of it and laid
+# ROAD_DEPTH lower, with a vertical curb along the cut. Water and islands are still
+# stacked a few cm over the ground so they never z-fight; the river has no channel yet.
+Z_GROUND, Z_WATER, Z_ISLAND = 0.0, 0.05, 0.15
+Z_PARK = Z_GROUND
+ROAD_DEPTH = 0.12
+Z_ROAD = Z_GROUND - ROAD_DEPTH
 
 COL_GROUND = (0.60, 0.52, 0.39)
 COL_BUILDING = (0.87, 0.81, 0.68)
@@ -135,6 +168,10 @@ COL_PLATFORM = (0.78, 0.76, 0.72)
 COL_WATER = (0.16, 0.27, 0.34)
 MAT_GROUND, MAT_PARK, MAT_ROAD, MAT_PLATFORM, MAT_WATER, MAT_GOLD, MAT_MONUMENT = range(7)
 MAT_BUILDING = 7
+MAT_CURB = 8
+COL_CURB = (0.58, 0.57, 0.54)
+MAT_MOUNTAIN = 9
+COL_MOUNTAIN = (0.40, 0.43, 0.47)   # slate grey; vertices vary it by +/- 10%
 
 COL_GOLD = (0.83, 0.66, 0.20)
 COL_MONUMENT = (0.93, 0.91, 0.86)
@@ -1141,10 +1178,18 @@ def mask_to_rects(mask, x_off, y_off, cell):
 class MeshAcc:
     def __init__(self):
         self.verts, self.faces, self.mats = [], [], []
+        self.vnormals, self.vcolors = {}, {}     # optional, by vertex index
 
-    def vert(self, x, y, z):
+    def vert(self, x, y, z, n=None, c=None):
+        """Add a vertex. By default the exporter gives it its face's flat normal and its
+        material's colour; `n` (unit, map space) and `c` (rgb 0..1) override them."""
         self.verts.append((x, y, z))
-        return len(self.verts) - 1
+        k = len(self.verts) - 1
+        if n is not None:
+            self.vnormals[k] = n
+        if c is not None:
+            self.vcolors[k] = c
+        return k
 
     def face(self, idx, mat=0):
         self.faces.append(tuple(idx))
@@ -1476,16 +1521,366 @@ def generate(seed=SEED, region=REGION, network=None):
     return result
 
 
+def _polygons(geom):
+    """Every Polygon in a shapely geometry, whatever collection it came back as."""
+    if geom.is_empty:
+        return []
+    if geom.geom_type == "Polygon":
+        return [geom]
+    return [p for g in getattr(geom, "geoms", ()) for p in _polygons(g)]
+
+
+# The engine cuts terrain faces along global map-X lines this far apart so they follow
+# the curvature (src/world/CLAUDE.md). Areas are cut on the same lines before they are
+# triangulated: a Delaunay triangle spanning many strips would otherwise be chopped into
+# a fan per strip, tripling the loaded triangle count.
+CURVE_STRIP = CHUNK_X / math.ceil(CHUNK_X / 25.0)
+
+
+# --------------------------------------------------------------------------- #
+# MOUNTAINS  (a heightfield over each end, from the foot of the range to the cap)
+# --------------------------------------------------------------------------- #
+MOUNTAIN_COLUMNS = int(round(MAP_W / CURVE_STRIP))     # 1050: one per engine strip
+_GRAD3 = np.array([(1, 1, 0), (-1, 1, 0), (1, -1, 0), (-1, -1, 0), (1, 0, 1), (-1, 0, 1),
+                   (1, 0, -1), (-1, 0, -1), (0, 1, 1), (0, -1, 1), (0, 1, -1), (0, -1, -1)], float)
+
+
+def smoothstep_np(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _hash3(ix, iy, iz, seed):
+    """Integer lattice hash (uint32 maths in uint64, so overflow just wraps)."""
+    m = np.uint64(0xffffffff)
+    h = (ix.astype(np.uint64) * np.uint64(73856093)) ^ (iy.astype(np.uint64) * np.uint64(19349663)) \
+        ^ (iz.astype(np.uint64) * np.uint64(83492791)) ^ np.uint64((seed * 2654435761) & 0xffffffff)
+    h &= m
+    h ^= h >> np.uint64(16)
+    h = (h * np.uint64(0x7feb352d)) & m
+    h ^= h >> np.uint64(15)
+    h = (h * np.uint64(0x846ca68b)) & m
+    h ^= h >> np.uint64(16)
+    return h
+
+
+def gradient_noise3(p, seed):
+    """3-D gradient (Perlin) noise, roughly in [-1, 1], for points p (..., 3)."""
+    base = np.floor(p)
+    f = p - base
+    ii = base.astype(np.int64)
+    u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0)
+    out = np.zeros(p.shape[:-1])
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                g = _GRAD3[(_hash3(ii[..., 0] + dx, ii[..., 1] + dy, ii[..., 2] + dz, seed)
+                            % np.uint64(12)).astype(np.int64)]
+                d = f - np.array([dx, dy, dz], float)
+                w = ((u[..., 0] if dx else 1.0 - u[..., 0]) * (u[..., 1] if dy else 1.0 - u[..., 1])
+                     * (u[..., 2] if dz else 1.0 - u[..., 2]))
+                out += w * (g * d).sum(-1)
+    return out
+
+
+def ridged_noise3(p, seed, octaves=6):
+    """Ridged multifractal in [0, 1]: sharp crests, smooth valleys, detail on the crests."""
+    warp = np.stack([gradient_noise3(p * 0.5 + 17.3 * k, seed + 101 + k) for k in range(3)], -1)
+    p = p + 0.35 * warp
+    total, norm, amp, weight = np.zeros(p.shape[:-1]), 0.0, 1.0, np.ones(p.shape[:-1])
+    for o in range(octaves):
+        n = gradient_noise3(p * (2.0 ** o), seed + o)
+        sig = (1.0 - np.abs(n)) ** 2 * weight
+        weight = np.clip(sig * 2.0, 0.0, 1.0)
+        total += sig * amp
+        norm += amp
+        amp *= 0.5
+    return total / norm
+
+
+def cap_height(u):
+    """Altitude of the end cap's inner surface `u` metres beyond the end (numpy).
+    Zero inside the cylinder; infinite past the pole, where there is no hull."""
+    u = np.asarray(u, float)
+    h = CYL_RADIUS - np.sqrt(np.clip(CYL_RADIUS ** 2 - u * u, 0.0, None))
+    return np.where(u < 0.0, 0.0, np.where(u > CYL_RADIUS, np.inf, h))
+
+
+def mountain_domain(side):
+    """Axial extent of one end's heightfield: from the far edge of its outermost end
+    row to the foot of the range."""
+    if side == 0:
+        return -END_ROWS * CHUNK_Y, MOUNTAIN_DEPTH
+    return MAP_H - MOUNTAIN_DEPTH, MAP_H + END_ROWS * CHUNK_Y
+
+
+def _river_distance(px, py, river, side):
+    """Distance from each point to the river centreline near one end, and the river's
+    width there. x wraps; only river samples near that end are considered."""
+    if side == 0:
+        sel = river.y < MOUNTAIN_DEPTH + 400.0
+    else:
+        sel = river.y > MAP_H - MOUNTAIN_DEPTH - 400.0
+    idx = np.nonzero(sel)[0]
+    idx = idx[idx < len(river.x) - 1]
+    ax, ay = river.x[idx], river.y[idx]
+    bx, by = river.x[idx + 1], river.y[idx + 1]
+    wa = 0.5 * (river.w[idx] + river.w[idx + 1])
+    best = np.full(px.shape, np.inf)
+    width = np.zeros(px.shape)
+    for s in range(0, len(idx), 64):
+        e = slice(s, s + 64)
+        apx = px[:, None] - ax[None, e]
+        apx -= MAP_W * np.round(apx / MAP_W)
+        apy = py[:, None] - ay[None, e]
+        abx, aby = (bx - ax)[None, e], (by - ay)[None, e]
+        t = np.clip((apx * abx + apy * aby) / np.maximum(abx * abx + aby * aby, 1e-9), 0.0, 1.0)
+        d = np.hypot(apx - t * abx, apy - t * aby)
+        k = np.argmin(d, axis=1)
+        dk = d[np.arange(len(px)), k]
+        better = dk < best
+        best = np.where(better, dk, best)
+        width = np.where(better, wa[e][k], width)
+    return best, width
+
+
+def mountain_height(X, Y, side, river):
+    """Height and rock shade of the range at map points (X, Y) near one end.
+
+    The envelope rises from 0 at the foot (MOUNTAIN_DEPTH in from the end), gently at
+    first and then ever more steeply, to MOUNTAIN_ENVELOPE at the crest line, then falls
+    in a straight run of MOUNTAIN_BACK until the back passes under the cap. Ridged noise carves peaks, spurs and gullies into it. Noise
+    is sampled on a cylinder of the envelope's radius, so it wraps exactly around the
+    circumference and features are about as wide around as they are long at any
+    altitude (map x shrinks by (R - h) / R up there)."""
+    if side == 0:
+        t, u = MOUNTAIN_DEPTH - Y, -Y
+    else:
+        t, u = Y - (MAP_H - MOUNTAIN_DEPTH), Y - MAP_H
+    t = np.maximum(t, 0.0)
+    theta = X / CYL_RADIUS
+    # The crest line wanders around the ring, so the summits don't stand in a row.
+    q = np.stack([np.cos(theta), np.sin(theta), np.full_like(theta, 7.0 * side)], -1) \
+        * (CYL_RADIUS / MOUNTAIN_CREST_WAVELENGTH)
+    crest = MOUNTAIN_CREST + MOUNTAIN_CREST_WANDER * np.clip(
+        2.0 * gradient_noise3(q, SEED * 31 + side), -1.0, 1.0)
+    front = (np.minimum(t, crest) / crest) ** MOUNTAIN_FRONT_POWER
+    back = np.clip(1.0 - (t - crest) / MOUNTAIN_BACK, 0.0, 1.0)
+    env = MOUNTAIN_ENVELOPE * np.where(t <= crest, front, back)
+    rho = CYL_RADIUS - np.minimum(env, 0.8 * CYL_RADIUS)
+    p = np.stack([rho * np.cos(theta), rho * np.sin(theta), u], -1) / MOUNTAIN_WAVELENGTH
+    ridge = ridged_noise3(p, SEED * 7919 + side * 131)
+    h = env * (MOUNTAIN_FLOOR + MOUNTAIN_RELIEF * ridge)
+    shade = np.clip(0.90 + 0.30 * (ridge - 0.5), 0.82, 1.08)
+
+    # The river's gorge: a flat floor at Z_GROUND under the water and its banks, walls
+    # widening with the height they climb, closing into a headwall just past the end
+    # (the water stops at the end of the floor).
+    near = (u > -MOUNTAIN_DEPTH - 1.0) & (u < GORGE_HEAD + 1.0)
+    if river is not None and near.any():
+        d, w = _river_distance(X[near], Y[near], river, side)
+        floor = 0.5 * w + GORGE_BANK
+        c = smoothstep_np(floor, floor + 40.0 + 1.0 * env[near], d)
+        head = 1.0 - smoothstep_np(0.0, GORGE_HEAD, u[near])
+        hn = h[near]
+        h[near] = hn * (1.0 - (1.0 - c) * head)
+    return h, shade
+
+
+class MountainField:
+    """One end's heightfield on the global lattice: columns every CURVE_STRIP around
+    (so cells never straddle the engine's curvature cuts), rows every MOUNTAIN_GRID_Y,
+    plus a ring of extra rows for the normals."""
+
+    def __init__(self, side, river):
+        y0, y1 = mountain_domain(side)
+        self.side = side
+        self.l0 = int(round(y0 / MOUNTAIN_GRID_Y)) - 1
+        rows = int(round((y1 - y0) / MOUNTAIN_GRID_Y)) + 3
+        ys = (self.l0 + np.arange(rows)) * MOUNTAIN_GRID_Y
+        xs = np.arange(MOUNTAIN_COLUMNS) * CURVE_STRIP
+        X, Y = np.meshgrid(xs, ys)
+        self.h, self.shade = mountain_height(X, Y, side, river)
+        h = self.h
+        dhdx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) / (2.0 * CURVE_STRIP)
+        dhdy = np.gradient(h, MOUNTAIN_GRID_Y, axis=0)
+        # Map x shrinks to (R - h) / R real metres up the range; the normal wants the
+        # real slope, because the vertex shader rotates it without rescaling.
+        scale = CYL_RADIUS / np.maximum(CYL_RADIUS - h, 1.0)
+        n = np.stack([-dhdx * scale, -dhdy, np.ones_like(h)], -1)
+        self.n = n / np.linalg.norm(n, axis=-1, keepdims=True)
+        u = -ys if side == 0 else ys - MAP_H
+        self.cap = cap_height(u)[:, None] * np.ones((1, MOUNTAIN_COLUMNS))
+
+
+_MOUNTAIN_FIELDS = {}
+
+
+def mountain_field(side, river):
+    key = (side, id(river))
+    if key not in _MOUNTAIN_FIELDS:
+        _MOUNTAIN_FIELDS[key] = MountainField(side, river)
+    return _MOUNTAIN_FIELDS[key]
+
+
+def add_mountains(terrain, river):
+    """Emit the range into every chunk that overlaps it: a triangle pair per lattice
+    cell, split on the flatter diagonal, with smooth normals and a per-vertex rock
+    shade. Triangles wholly outside the hull (behind the range, where its back passes
+    under the cap) are dropped; the cap hides them anyway."""
+    per_chunk = int(round(CHUNK_X / CURVE_STRIP))
+    for (i, j), acc in terrain.items():
+        y0, y1 = j * CHUNK_Y, (j + 1) * CHUNK_Y
+        for side in (0, 1):
+            lo, hi = mountain_domain(side)
+            a, b = max(y0, lo), min(y1, hi)
+            if b <= a:
+                continue
+            F = mountain_field(side, river)
+            la, lb = int(round(a / MOUNTAIN_GRID_Y)), int(round(b / MOUNTAIN_GRID_Y))
+            for l in range(la, lb):
+                r0, r1 = l - F.l0, l + 1 - F.l0
+                for kk in range(per_chunk):
+                    k = i * per_chunk + kk
+                    k0, k1 = k % MOUNTAIN_COLUMNS, (k + 1) % MOUNTAIN_COLUMNS
+                    x0 = i * CHUNK_X + kk * CURVE_STRIP
+                    x1 = i * CHUNK_X + (kk + 1) * CURVE_STRIP if kk + 1 < per_chunk else (i + 1) * CHUNK_X
+                    ya, yb = l * MOUNTAIN_GRID_Y, (l + 1) * MOUNTAIN_GRID_Y
+                    c = {(0, 0): (x0, ya, r0, k0), (1, 0): (x1, ya, r0, k1),
+                         (1, 1): (x1, yb, r1, k1), (0, 1): (x0, yb, r1, k0)}
+                    hh = {q: F.h[v[2], v[3]] for q, v in c.items()}
+                    if abs(hh[(0, 0)] - hh[(1, 1)]) <= abs(hh[(1, 0)] - hh[(0, 1)]):
+                        tris = (((0, 0), (1, 0), (1, 1)), ((0, 0), (1, 1), (0, 1)))
+                    else:
+                        tris = (((0, 0), (1, 0), (0, 1)), ((1, 0), (1, 1), (0, 1)))
+                    for tri in tris:
+                        if all(hh[q] < F.cap[c[q][2], c[q][3]] - 1.0 for q in tri):
+                            continue
+                        vs = []
+                        for q in tri:
+                            x, y, r, kc = c[q]
+                            s = float(F.shade[r, kc])
+                            vs.append(acc.vert(x, y, float(hh[q]), n=tuple(F.n[r, kc]),
+                                               c=tuple(v * s for v in COL_MOUNTAIN)))
+                        acc.face(vs, MAT_MOUNTAIN)
+
+
+def _emit_area(acc, geom, z, mat):
+    """Triangulate a flat (multi)polygon, holes included, into counter-clockwise faces."""
+    import shapely
+    from shapely.geometry import box
+    pieces = []
+    for poly in _polygons(geom):
+        x0, y0, x1, y1 = poly.bounds
+        k0, k1 = math.floor(x0 / CURVE_STRIP + 1e-9), math.ceil(x1 / CURVE_STRIP - 1e-9)
+        if k1 - k0 <= 1:
+            pieces.append(poly)
+            continue
+        for k in range(k0, k1):
+            strip = box(k * CURVE_STRIP, y0 - 1.0, (k + 1) * CURVE_STRIP, y1 + 1.0)
+            pieces += _polygons(poly.intersection(strip))
+    for poly in pieces:
+        if poly.area < 1e-3:
+            continue
+        for tri in _polygons(shapely.constrained_delaunay_triangles(poly)):
+            pts = list(tri.exterior.coords)[:3]
+            a = poly_area(pts)
+            if abs(a) < 1e-6:
+                continue
+            if a < 0:
+                pts.reverse()
+            acc.face([acc.vert(x, y, z) for x, y in pts], mat)
+
+
+def cut_terrain(terrain, park_rects, flat_polys, sloped):
+    """Partition every chunk into ground, park and road, with curbs on the road edges.
+
+    The road area is the union of every footprint touching the chunk, so a road
+    overhanging a chunk edge is cut from both chunks. It is laid at Z_ROAD, except under
+    the sloped ramp pieces, which carry their own deck. Curbs are the vertical faces from
+    the road surface up to Z_GROUND along the road area's outline, facing the road;
+    outline that runs along the chunk edge is the seam with a neighbour, not a curb."""
+    import shapely
+    import shapely.affinity
+    from shapely.geometry import Polygon, box
+    from shapely.geometry.polygon import orient
+
+    flat = [Polygon(q) for q in flat_polys]
+    ramps = [(Polygon(q), pa, pb, za, zb) for q, pa, pb, za, zb in sloped]
+    tree = shapely.STRtree(flat + [rp[0] for rp in ramps])
+    nflat = len(flat)
+    eps = 1e-6
+
+    for (i, j), acc in terrain.items():
+        # Ground, parks and roads stop at the foot of the mountains; add_mountains
+        # covers the rest (all of rows 0 and 63, and every row beyond the ends).
+        x0, y0 = i * CHUNK_X, max(j * CHUNK_Y, MOUNTAIN_DEPTH)
+        x1, y1 = x0 + CHUNK_X, min((j + 1) * CHUNK_Y, MAP_H - MOUNTAIN_DEPTH)
+        if y1 - y0 < 1e-6:
+            continue
+        cell = box(x0, y0, x1, y1)
+
+        here, ramps_here = [], []
+        for sh in (0.0, MAP_W, -MAP_W):         # either image of a road across the X seam
+            for k in tree.query(box(x0 + sh, y0, x1 + sh, y1)):
+                if k < nflat:
+                    here.append(flat[k] if sh == 0.0 else shapely.affinity.translate(flat[k], -sh))
+                elif sh == 0.0:                 # ramps are drawn in their own image only
+                    ramps_here.append(ramps[k - nflat])
+        roads = shapely.union_all(here + [rp[0] for rp in ramps_here]).intersection(cell)
+        parks = shapely.union_all([box(*b) for b in park_rects[(i, j)]]).difference(roads)
+        ground = cell.difference(roads).difference(parks)
+
+        _emit_area(acc, ground, Z_GROUND, MAT_GROUND)
+        _emit_area(acc, parks, Z_GROUND, MAT_PARK)
+        ramp_area = shapely.union_all([rp[0] for rp in ramps_here])
+        _emit_area(acc, roads.difference(ramp_area), Z_ROAD, MAT_ROAD)
+
+        def floor_z(x, y):
+            for poly, pa, pb, za, zb in ramps_here:
+                if poly.distance(shapely.Point(x, y)) < 1e-3:
+                    dx, dy = pb[0] - pa[0], pb[1] - pa[1]
+                    t = ((x - pa[0]) * dx + (y - pa[1]) * dy) / (dx * dx + dy * dy)
+                    return za + (zb - za) * min(1.0, max(0.0, t))
+            return Z_ROAD
+
+        def on_cell_edge(ax, ay, bx, by):
+            return ((abs(ax - x0) < eps and abs(bx - x0) < eps) or
+                    (abs(ax - x1) < eps and abs(bx - x1) < eps) or
+                    (abs(ay - y0) < eps and abs(by - y0) < eps) or
+                    (abs(ay - y1) < eps and abs(by - y1) < eps))
+
+        for poly in _polygons(roads):
+            poly = orient(poly, 1.0)            # road on the left of every ring
+            for ring in (poly.exterior, *poly.interiors):
+                pts = list(ring.coords)
+                for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                    if on_cell_edge(ax, ay, bx, by) or math.hypot(bx - ax, by - ay) < 1e-4:
+                        continue
+                    za, zb = floor_z(ax, ay), floor_z(bx, by)
+                    if Z_GROUND - za < 1e-4 and Z_GROUND - zb < 1e-4:
+                        continue
+                    quad = [(bx, by, zb), (ax, ay, za), (ax, ay, Z_GROUND), (bx, by, Z_GROUND)]
+                    quad = [v for k, v in enumerate(quad) if v != quad[k - 1]]
+                    acc.face([acc.vert(*v) for v in quad], MAT_CURB)
+
+
 def build_chunk_meshes(r, include_buildings=True):
     """Bin everything into per-chunk MeshAccs. Pure Python - no Blender needed, so the
     exporter can call it too. Returns (terrain, lod0, lod1, monuments, bridge_count)."""
     reg = r["region"]
     river = r["river"]
-    G, P, R, PL, WA, GOLD, MON = (MAT_GROUND, MAT_PARK, MAT_ROAD, MAT_PLATFORM,
-                                  MAT_WATER, MAT_GOLD, MAT_MONUMENT)
+    R, PL, WA, GOLD, MON, CU = (MAT_ROAD, MAT_PLATFORM, MAT_WATER, MAT_GOLD, MAT_MONUMENT,
+                                MAT_CURB)
 
     ci0, cj0 = int(reg[0] // CHUNK_X), int(reg[1] // CHUNK_Y)
     ci1, cj1 = int(math.ceil(reg[2] / CHUNK_X)), int(math.ceil(reg[3] / CHUNK_Y))
+    # A region touching an end also owns the rows beyond it, where the mountains
+    # stand under the cap.
+    if reg[1] <= 0.0:
+        cj0 = -END_ROWS
+    if reg[3] >= MAP_H:
+        cj1 = int(round(MAP_H / CHUNK_Y)) + END_ROWS
     terrain, lod0, lod1 = {}, {}, {}
     for i in range(ci0, ci1):
         for j in range(cj0, cj1):
@@ -1499,18 +1894,22 @@ def build_chunk_meshes(r, include_buildings=True):
     def acc_at(store, x, y):
         return store.get(chunk_of(x, y))
 
-    for (i, j), acc in terrain.items():                      # ground + green border band
+    # Ground, parks and roads are a partition of each chunk rather than stacked layers,
+    # because the roads sit below the ground: the ground needs real holes. The park
+    # rectangles are only collected here; the partition is cut once the roads are known.
+    park_rects = {k: [] for k in terrain}
+    for (i, j) in terrain:                                   # green border band
         x0, y0 = i * CHUNK_X, j * CHUNK_Y
         x1, y1 = x0 + CHUNK_X, min(MAP_H, y0 + CHUNK_Y)
-        acc.quad_xy([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], Z_GROUND, G)
-        for by0, by1 in ((0.0, GREEN_BORDER), (MAP_H - GREEN_BORDER, MAP_H)):
+        for by0, by1 in ((MOUNTAIN_DEPTH, GREEN_BORDER),       # the outer half is mountain
+                         (MAP_H - GREEN_BORDER, MAP_H - MOUNTAIN_DEPTH)):
             gy0, gy1 = max(y0, by0), min(y1, by1)
             if gy1 > gy0:
-                acc.quad_xy([(x0, gy0), (x1, gy0), (x1, gy1), (x0, gy1)], Z_PARK, P)
+                park_rects[(i, j)].append((x0, gy0, x1, gy1))
 
     px0, py0 = r["park_origin"]                              # parks
     pmask = r["parks"]
-    for (i, j), acc in terrain.items():
+    for (i, j) in terrain:
         # CHUNK_X is not a whole number of cells (502 / 2.5 = 200.8), so chunk edges
         # fall mid-cell. Take every cell the chunk overlaps, keep the rects at their
         # true raster position, and clip them to the chunk: neighbours then meet
@@ -1530,7 +1929,7 @@ def build_chunk_meshes(r, include_buildings=True):
             rx0, ry0 = max(rx0, x0), max(ry0, y0)
             rx1, ry1 = min(rx1, x1), min(ry1, y1)
             if rx1 - rx0 > 1e-6 and ry1 - ry0 > 1e-6:
-                acc.quad_xy([(rx0, ry0), (rx1, ry0), (rx1, ry1), (rx0, ry1)], Z_PARK, P)
+                park_rects[(i, j)].append((rx0, ry0, rx1, ry1))
 
     for i in range(len(river.x) - 1):                        # water + islands
         if not (reg[1] - 200 < river.y[i] < reg[3] + 200):
@@ -1545,7 +1944,7 @@ def build_chunk_meshes(r, include_buildings=True):
                 continue
             for half_a, half_b, z, mat in (
                     (river.w[i] / 2, river.w[i + 1] / 2, Z_WATER, WA),
-                    (river.ih[i], river.ih[i + 1], Z_ISLAND, P)):
+                    (river.ih[i], river.ih[i + 1], Z_ISLAND, MAT_PARK)):
                 if half_a < 0.5 or half_b < 0.5:
                     continue
                 l0, r0 = river.bank_points(i, half_a)
@@ -1556,28 +1955,75 @@ def build_chunk_meshes(r, include_buildings=True):
                     quad.reverse()
                 acc.quad_xy(quad, z, mat)
 
-    def emit_road(a, b, width, z_base, bridging):
-        pieces = [(a, b)]
+    # Roads. Everything at grade is collected as 2-D footprints; their union is cut out
+    # of the ground and laid at Z_ROAD. Bridge decks are emitted directly: a ramp rises
+    # out of the cut to BRIDGE_HEIGHT and, once it clears the ground, stands on solid
+    # side walls over land up to EMBANKMENT_MAX, then continues as an open deck.
+    flat_polys = []      # at-grade footprints: road surface at Z_ROAD
+    sloped = []          # ramp pieces still below ground: (quad, pa, pb, za, zb)
+
+    def deck_z(p):                       # Z_ROAD at the foot of the ramp, BRIDGE_HEIGHT on top
+        return Z_ROAD + river.bridge_z(p) * (BRIDGE_HEIGHT - Z_ROAD) / BRIDGE_HEIGHT
+
+    def ramp_pieces(a, b):
         Ltot = math.dist(a, b)
-        if bridging and Ltot > 1e-6:
-            n = max(1, int(Ltot / 25.0))
-            t = unit(sub(b, a))
-            pieces = [(add(a, mul(t, Ltot * k / n)), add(a, mul(t, Ltot * (k + 1) / n)))
-                      for k in range(n)]
-        for pa, pb in pieces:
-            za = z_base + (river.bridge_z(pa) if bridging else 0.0)
-            zb = z_base + (river.bridge_z(pb) if bridging else 0.0)
-            seg_len = max(1e-6, math.dist(pa, pb))
-            for (i, j), acc in terrain.items():
-                c = clip_segment(pa, pb, i * CHUNK_X, j * CHUNK_Y,
-                                 (i + 1) * CHUNK_X, (j + 1) * CHUNK_Y)
-                if not c or math.dist(*c) < 0.01:
-                    continue
-                q = rect_poly(c[0], c[1], width / 2)
-                z0 = za + (zb - za) * math.dist(pa, c[0]) / seg_len
-                z1 = za + (zb - za) * math.dist(pa, c[1]) / seg_len
-                acc.face([acc.vert(q[0][0], q[0][1], z0), acc.vert(q[1][0], q[1][1], z1),
-                          acc.vert(q[2][0], q[2][1], z1), acc.vert(q[3][0], q[3][1], z0)], R)
+        n = max(1, int(Ltot / 25.0))
+        t = unit(sub(b, a))
+        out = []
+        for k in range(n):
+            pa, pb = add(a, mul(t, Ltot * k / n)), add(a, mul(t, Ltot * (k + 1) / n))
+            za, zb = deck_z(pa), deck_z(pb)
+            cuts = sorted((za, zb))
+            levels = [lv for lv in (Z_GROUND, EMBANKMENT_MAX) if cuts[0] < lv < cuts[1]]
+            ts = sorted((lv - za) / (zb - za) for lv in levels)   # where it leaves the cut,
+            for t0, t1 in zip([0.0] + ts, ts + [1.0]):             # and where the bank ends
+                out.append((add(pa, mul(sub(pb, pa), t0)), add(pa, mul(sub(pb, pa), t1)),
+                            za + (zb - za) * t0, za + (zb - za) * t1))
+        return out
+
+    def emit_deck(pa, pb, za, zb, half, walls, end=None):
+        seg_len = max(1e-6, math.dist(pa, pb))
+        for (i, j), acc in terrain.items():
+            c = clip_segment(pa, pb, i * CHUNK_X, j * CHUNK_Y,
+                             (i + 1) * CHUNK_X, (j + 1) * CHUNK_Y)
+            if not c or math.dist(*c) < 0.01:
+                continue
+            q = rect_poly(c[0], c[1], half)       # q0, q1 right side; q2, q3 left side
+            z0 = za + (zb - za) * math.dist(pa, c[0]) / seg_len
+            z1 = za + (zb - za) * math.dist(pa, c[1]) / seg_len
+            acc.face([acc.vert(q[0][0], q[0][1], z0), acc.vert(q[1][0], q[1][1], z1),
+                      acc.vert(q[2][0], q[2][1], z1), acc.vert(q[3][0], q[3][1], z0)], R)
+            if walls:                             # embankment sides, facing outward
+                acc.face([acc.vert(q[0][0], q[0][1], Z_GROUND),
+                          acc.vert(q[1][0], q[1][1], Z_GROUND),
+                          acc.vert(q[1][0], q[1][1], z1), acc.vert(q[0][0], q[0][1], z0)], CU)
+                acc.face([acc.vert(q[2][0], q[2][1], Z_GROUND),
+                          acc.vert(q[3][0], q[3][1], Z_GROUND),
+                          acc.vert(q[3][0], q[3][1], z0), acc.vert(q[2][0], q[2][1], z1)], CU)
+            # abutment: the embankment's open end, facing the underpass beneath the deck
+            if end == "b" and math.dist(c[1], pb) < 1e-6:
+                acc.face([acc.vert(q[1][0], q[1][1], Z_GROUND), acc.vert(q[2][0], q[2][1], Z_GROUND),
+                          acc.vert(q[2][0], q[2][1], z1), acc.vert(q[1][0], q[1][1], z1)], CU)
+            elif end == "a" and math.dist(c[0], pa) < 1e-6:
+                acc.face([acc.vert(q[3][0], q[3][1], Z_GROUND), acc.vert(q[0][0], q[0][1], Z_GROUND),
+                          acc.vert(q[0][0], q[0][1], z0), acc.vert(q[3][0], q[3][1], z0)], CU)
+
+    def emit_road(a, b, width, bridging):
+        if not bridging:
+            flat_polys.append(rect_poly(a, b, width / 2))
+            return
+        for pa, pb, za, zb in ramp_pieces(a, b):
+            if max(za, zb) <= Z_ROAD + 1e-6:
+                flat_polys.append(rect_poly(pa, pb, width / 2))
+            elif max(za, zb) <= Z_GROUND + 1e-6:
+                sloped.append((rect_poly(pa, pb, width / 2), pa, pb, za, zb))
+                emit_deck(pa, pb, za, zb, width / 2, False)
+            elif max(za, zb) <= EMBANKMENT_MAX + 1e-6 and river.signed(mul(add(pa, pb), 0.5)) > 0:
+                end = ("b" if abs(zb - EMBANKMENT_MAX) < 1e-6 and zb > za else
+                       "a" if abs(za - EMBANKMENT_MAX) < 1e-6 and za > zb else None)
+                emit_deck(pa, pb, za, zb, width / 2, True, end)
+            else:                                 # open deck: over water, or high enough
+                emit_deck(pa, pb, za, zb, width / 2, False)   # for a quay to pass under
 
     bridges = 0
     for a, b, _ in r["majors"]:
@@ -1589,14 +2035,12 @@ def build_chunk_meshes(r, include_buildings=True):
         bridging = any(river.signed(add(a, mul(t, float(d)))) < BRIDGE_RAMP
                        for d in np.linspace(0, math.dist(a, b), 30))
         bridges += bool(bridging)
-        emit_road(a, b, MAJOR_WIDTH, Z_MAJOR, bridging)
+        emit_road(a, b, MAJOR_WIDTH, bridging)
     for s in r["streets"]:
         for a, b in zip(s, s[1:]):
-            emit_road(a, b, MINOR_WIDTH, Z_MINOR, False)
+            emit_road(a, b, MINOR_WIDTH, False)
         for p in s[1:-1]:
-            acc = acc_at(terrain, *p)
-            if acc:
-                acc.quad_xy(circle_poly(p, MINOR_WIDTH / 2, 12), Z_MINOR, R)
+            flat_polys.append(circle_poly(p, MINOR_WIDTH / 2, 12))
 
     monuments = []
     for i, h in enumerate(r["hubs"]):
@@ -1604,13 +2048,19 @@ def build_chunk_meshes(r, include_buildings=True):
         _, road_r, plat_r, _ = ROUNDABOUT_TYPES[size]
         for sh in (-MAP_W, 0.0, MAP_W):
             p = (h[0] + sh, h[1])
+            if not (reg[0] - 200 < p[0] < reg[2] + 200 and reg[1] - 200 < p[1] < reg[3] + 200):
+                continue
+            flat_polys.append(circle_poly(p, road_r, 32))
             acc = acc_at(terrain, *p)
             if acc is None:
                 continue
-            acc.quad_xy(circle_poly(p, road_r, 32), Z_ROUNDABOUT, R)
-            add_prism(acc, circle_poly(p, plat_r, 32), PLATFORM_HEIGHT, PL)
+            # the platform stands on the sunken roadway, so its kerb starts at Z_ROAD
+            add_prism(acc, circle_poly(p, plat_r, 32), PLATFORM_HEIGHT - Z_ROAD, PL, z0=Z_ROAD)
             add_monument(acc, p, size, GOLD, MON)
             monuments.append((p, size))
+
+    cut_terrain(terrain, park_rects, flat_polys, sloped)
+    add_mountains(terrain, river)
 
     if include_buildings:
         for T, poly in r["buildings"]:
@@ -1641,6 +2091,8 @@ def build_blender(r):
             get_material("City_Water", COL_WATER), get_material("City_Gold", COL_GOLD),
             get_material("City_Monument", COL_MONUMENT)]
     m_bld = get_material("City_Building", COL_BUILDING)
+    mats += [m_bld, get_material("City_Curb", COL_CURB),       # indices 7, 8, 9
+             get_material("City_Mountain", COL_MOUNTAIN)]
     terrain, lod0, lod1, monuments, bridges = build_chunk_meshes(r)
 
     def chunk_of(x, y):
