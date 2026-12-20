@@ -14,6 +14,14 @@ bgfx, EnTT, ENet and mruby) and **Ruby with rake** on the build machine (mruby i
 built by rake). A first build compiles ~2,300 files, most of them bgfx's shader
 compiler; keep parallelism modest (`-j4`) on machines under 16 GB.
 
+Every dependency is pinned to a tag or commit, bgfx included: `bgfx.cmake` is
+pinned in `CMakeLists.txt` and pins bgfx, bx and bimg itself, fetching them to
+`_deps/bgfx-src` and so on. shaderc reads the shader headers (`bgfx_shader.sh`)
+from wherever `bgfx.cmake` found bgfx; configure prints the path. To update
+bgfx, move that pin to a newer `bgfx.cmake` commit. A build directory configured
+before December 2026 may warn about leftover `bgfx_cmake-src/{bgfx,bx,bimg}`
+submodule checkouts from the old layout; delete those folders.
+
 ## Linux (development, Fedora toolbox)
 
 ```bash

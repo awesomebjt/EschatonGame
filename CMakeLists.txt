@@ -63,18 +63,21 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(SDL3)
 
 # --- bgfx (via bgfx.cmake community CMake wrapper) --------------------------
-# bgfx.cmake wraps bgfx + bx + bimg and exposes them as CMake targets.
-# bgfx, bx, and bimg are included as git submodules inside the wrapper repo.
+# bgfx.cmake wraps bgfx + bx + bimg and exposes them as CMake targets. It used
+# to carry them as git submodules (bgfx_cmake-src/bgfx, …); since late 2026 it
+# fetches each one itself with FetchContent (_deps/bgfx-src, …) at commits it
+# pins. Pin the wrapper too: its master moves every few days, and a fresh clone
+# should build the bgfx this tree was tested with. To update bgfx, move this to
+# a newer bgfx.cmake commit, then rebuild and look at the game.
 set(BGFX_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BGFX_BUILD_TOOLS    ON  CACHE BOOL "" FORCE)   # shaderc required for shader compilation
 set(BGFX_INSTALL        OFF CACHE BOOL "" FORCE)
 
 FetchContent_Declare(
     bgfx_cmake
-    GIT_REPOSITORY        https://github.com/bkaradzic/bgfx.cmake.git
-    GIT_TAG               master
-    GIT_SHALLOW           FALSE   # bgfx.cmake uses submodules; shallow breaks them
-    GIT_SUBMODULES_RECURSE TRUE
+    GIT_REPOSITORY https://github.com/bkaradzic/bgfx.cmake.git
+    # 2026-12-17: bgfx 991098b, bx 48c6256, bimg 8ac8ecf
+    GIT_TAG        bde764cb5c705241fb9cb1bab22cc9e7327e61cb
 )
 FetchContent_MakeAvailable(bgfx_cmake)
 
@@ -82,9 +85,27 @@ FetchContent_MakeAvailable(bgfx_cmake)
 # manually so bgfx_compile_shaders() and friends are available.
 include(${bgfx_cmake_SOURCE_DIR}/cmake/bgfxToolUtils.cmake)
 
-# Point shaderc at the bgfx shader common headers (bgfx_shader.sh, etc.)
-set(BGFX_SHADER_INCLUDE_PATH "${bgfx_cmake_SOURCE_DIR}/bgfx/src"
+# Point shaderc at the shader headers (bgfx_shader.sh, …) of the bgfx that is
+# linked, wherever bgfx.cmake found it: a checkout passed as -DBGFX_DIR=…, its
+# own FetchContent download (FetchContent properties are global, so readable
+# from here), or an in-tree copy inside the wrapper. Don't hard-code a path
+# into _deps: the layout changed once already, and a stale folder left by the
+# old layout silently paired old shader headers with a new bgfx.
+if(BGFX_DIR)
+    get_filename_component(_bgfx_dir "${BGFX_DIR}" ABSOLUTE BASE_DIR "${bgfx_cmake_SOURCE_DIR}")
+else()
+    FetchContent_GetProperties(bgfx SOURCE_DIR _bgfx_dir)
+    if(NOT _bgfx_dir)
+        set(_bgfx_dir "${bgfx_cmake_SOURCE_DIR}/bgfx")
+    endif()
+endif()
+if(NOT EXISTS "${_bgfx_dir}/src/bgfx_shader.sh")
+    message(FATAL_ERROR "bgfx_shader.sh not found in ${_bgfx_dir}/src: "
+                        "has bgfx.cmake changed where it puts bgfx?")
+endif()
+set(BGFX_SHADER_INCLUDE_PATH "${_bgfx_dir}/src"
     CACHE STRING "bgfx shader include directory" FORCE)
+message(STATUS "bgfx shader headers: ${BGFX_SHADER_INCLUDE_PATH}")
 
 # --- ENet (UDP networking for multiplayer) ----------------------------------
 # Reliable and unreliable channels over UDP, connection management, no

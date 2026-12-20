@@ -9,18 +9,10 @@ Last reviewed: 2026-12-19.
 
 ## Broken
 
-- [ ] **A fresh CMake configure fails** in `compile_shaders` ("Could not open include
-  file 'bgfx_shader.sh'").
-  - Cause: `bgfx.cmake` is fetched at `master`, which now puts bgfx in `_deps/bgfx-src`,
-    but `CMakeLists.txt` forces `BGFX_SHADER_INCLUDE_PATH` to
-    `${bgfx_cmake_SOURCE_DIR}/bgfx/src`.
-  - `build/` only works because an older checkout left that path behind, so its shader
-    headers may not match the bgfx it links.
-  - Fix: point the include path at the bgfx source that `bgfx.cmake` actually uses, and
-    pin `GIT_TAG` to a commit so a fresh clone builds the same thing.
 - [ ] **`build-release/` doesn't build**: the mruby rake step fails ("Don't know how to
-  build task …/mruby-compiler/core/y.tab.o"). Probably stale state; try deleting
-  `build-release/mruby` (or the whole directory, once the configure above is fixed).
+  build task …/mruby-compiler/core/y.tab.o"). It's stale state in that directory: a
+  Release directory configured from scratch builds and runs, mruby included. Delete
+  `build-release/` and configure it again.
 - [ ] **Parks stop 2 m short of every chunk's +X edge** (generator,
   `step = int(CHUNK_X / PARK_CELL)` truncates 200.8 cells to 200 in
   `build_chunk_meshes`). This leaves a ground-coloured seam through parks every 502 m.
