@@ -9,10 +9,6 @@ Last reviewed: 2026-12-19.
 
 ## Broken
 
-- [ ] **`build-release/` doesn't build**: the mruby rake step fails ("Don't know how to
-  build task …/mruby-compiler/core/y.tab.o"). It's stale state in that directory: a
-  Release directory configured from scratch builds and runs, mruby included. Delete
-  `build-release/` and configure it again.
 - [ ] **Parks stop 2 m short of every chunk's +X edge** (generator,
   `step = int(CHUNK_X / PARK_CELL)` truncates 200.8 cells to 200 in
   `build_chunk_meshes`). This leaves a ground-coloured seam through parks every 502 m.
