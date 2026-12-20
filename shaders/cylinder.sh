@@ -9,6 +9,9 @@
 // Because the camera sits at theta = 0 every frame, moving around the cylinder
 // never accumulates large render-space coordinates; the wrap is free.
 
+#ifndef CYLINDER_SH
+#define CYLINDER_SH
+
 uniform vec4 u_cylinder;    // x: radius R, y: camera altitude above the wall
 
 vec3 cyl_position(vec3 m, out vec3 tangent, out vec3 up)
@@ -31,3 +34,5 @@ vec3 cyl_direction(vec3 d, vec3 tangent, vec3 up)
 {
     return d.x * tangent + d.z * up + vec3(0.0, 0.0, d.y);
 }
+
+#endif // CYLINDER_SH

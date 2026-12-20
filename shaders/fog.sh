@@ -1,13 +1,69 @@
-// Haze shared by every world fragment shader.
-uniform vec4 u_fog;         // x: density per metre, y: opaque distance, z: clear distance
-uniform vec4 u_fogColor;
+// Haze shared by every world shader: clear air, thin enough that the far side of the
+// habitat stays in view (FogParams in world_renderer.h has the physics). Each colour
+// has its own extinction, so distant dark ground turns blue and distant bright ground
+// a little warm, and an endless view would end on the air's own colour.
+//
+// It is the last step of every world fragment shader, so it also takes out colour
+// for night (LightParams::saturation, in u_fogColor.w).
 
-// Exponential haze rescaled so it reaches exactly 1 at the opaque distance; a bare
-// exponential only approaches it.
-float fog_amount(float dist)
+#ifndef FOG_SH
+#define FOG_SH
+
+#include "cylinder.sh"      // u_cylinder: x radius R, y camera altitude
+
+uniform vec4 u_fog[2];      // [0] xyz: clear-air extinction per metre at the floor (r, g, b),
+                            //     w: R / 2H; [1] x: night mist per metre at the floor
+uniform vec4 u_fogColor;    // rgb: the air where it is optically thick, lit by the column;
+                            // w: the light's saturation (1 = full colour)
+
+// Air density relative to the floor at e, a point in the cross-section in units of R
+// measured from the axis: exp(-(R/2H)(1 - r²/R²)), the centrifugal pressure gradient.
+float air_density(vec2 e)
 {
-    float span = u_fog.y - u_fog.z;
-    float fog  = (1.0 - exp(-max(dist - u_fog.z, 0.0) * u_fog.x))
-               / (1.0 - exp(-span * u_fog.x));
-    return min(fog, 1.0);
+    return exp(-u_fog[0].w * (1.0 - dot(e, e)));
 }
+
+// Metres of floor-density air from the eye to p (render space: +y toward the axis,
+// which is at (0, R - alt)). Simpson's rule over the eye, the midpoint and p: the
+// density's exponent is quadratic along the ray and changes by at most ~1 across
+// the habitat, so three samples are within half a percent.
+float air_path(vec3 p)
+{
+    float inv_r = 1.0 / u_cylinder.x;
+    float rc    = 1.0 - u_cylinder.y * inv_r;   // the eye's distance from the axis
+    vec2  q     = p.xy * inv_r;
+    float d0    = air_density(vec2(0.0, rc));
+    float d1    = air_density(vec2(0.5 * q.x, rc - 0.5 * q.y));
+    float d2    = air_density(vec2(q.x, rc - q.y));
+    return length(p) * (d0 + 4.0 * d1 + d2) * (1.0 / 6.0);
+}
+
+// Optical depth, per colour, from the eye to p: clear air plus the night's mist.
+vec3 haze_depth(vec3 p)
+{
+    return (u_fog[0].xyz + u_fog[1].x) * air_path(p);
+}
+
+vec3 haze_transmittance(vec3 p)
+{
+    return exp(-haze_depth(p));
+}
+
+// What reaches the eye from colour col behind air of transmittance t: what the air
+// lets through, plus what it scatters in from the column's light. Then, by a dim
+// light (saturation < 1), the surfaces' own colours fade, toward grey tinted like
+// the lit air: silver-blue by night, so moonlight stays cool rather than going grey.
+vec3 haze_apply(vec3 col, vec3 t)
+{
+    vec3  w    = vec3(0.2126, 0.7152, 0.0722);
+    vec3  c    = col * t + u_fogColor.rgb * (1.0 - t);
+    vec3  tint = u_fogColor.rgb / max(dot(u_fogColor.rgb, w), 1e-4);
+    return mix(dot(c, w) * tint, c, u_fogColor.w);
+}
+
+vec3 haze(vec3 col, vec3 p)
+{
+    return haze_apply(col, haze_transmittance(p));
+}
+
+#endif // FOG_SH

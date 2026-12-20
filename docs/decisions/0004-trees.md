@@ -37,7 +37,7 @@ area of the world, about 2.46 million trees.
     pairs were too tight to pass, some overlapping.)
 - **Drawing.** Each frame the CPU picks trees from per-chunk lists into transient
   instance buffers, one draw per (species, LOD), about 20 draws:
-  - Chunks are culled by the haze and by the frustum.
+  - Chunks are culled by the frustum only (the air is clear: `0005-clear-air-haze.md`).
   - Within the LOD2 band's reach (plus a chunk), each tree gets its own LOD and its own
     cull.
   - Beyond that, LOD3. Past 900 m only a share (900 / d)² of each chunk's trees is drawn,

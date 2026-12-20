@@ -26,8 +26,8 @@ struct TreeStats
 // Draws the park and forest trees (tools/forma_trees.py models, world/trees.bin
 // placement), and makes their shade.
 //
-// Every frame the CPU picks what to draw from per-chunk lists: chunks past the
-// haze or outside the view are skipped; trees within the LOD2 band's reach get
+// Every frame the CPU picks what to draw from per-chunk lists: chunks outside the
+// view are skipped; trees within the LOD2 band's reach get
 // their own LOD by distance; beyond, a chunk is drawn at LOD3 and, past
 // `thin_distance`, only a share of its trees (each chunk's trees are stored in a
 // shuffled order, so the first k are an even sample), each with its crown spread

@@ -7,9 +7,9 @@
 // shadow (0..1, the fraction of the column hidden) dims the column's share, not
 // the ambient.
 //
-// u_lightColor is the column's colour (white by default; a day/night cycle or the
-// console's Light.color changes it). Every lit shader multiplies its result by it,
-// since the column is the only light there is.
+// u_lightColor is the column's light, colour times strength (white by day; the light
+// modes in light_modes.h and the console's Light set it). Every lit shader multiplies
+// its result by it, since the column is the only light there is.
 uniform vec4 u_lightColor;
 
 // Tree crowns (trees, 0..1, see tree_shadow.sh) stop the column's light like a

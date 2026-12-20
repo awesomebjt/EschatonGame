@@ -12,7 +12,6 @@ uniform vec4 u_material;      // y: mode, see world_renderer.cpp (masonry, paral
 uniform vec4 u_facade;        // x: bay, y: window width, z: window height incl. arch, w: sill
 uniform vec4 u_facadeColor;   // rgb: building material, w: opening recess depth
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off)
-uniform vec4 u_cylinder;      // x: radius R, y: camera altitude
 SAMPLER2D(s_cloudShadow, 0);
 
 float hash12(vec2 p)
@@ -169,6 +168,5 @@ void main()
     }
 
     col *= u_lightColor.rgb;
-    float fog = fog_amount(length(v_relPos));
-    gl_FragColor = vec4(mix(col, u_fogColor.rgb, fog), 1.0);
+    gl_FragColor = vec4(haze(col, v_relPos), 1.0);
 }

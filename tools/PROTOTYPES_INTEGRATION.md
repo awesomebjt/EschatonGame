@@ -230,7 +230,7 @@ not from the detail mesh. This is faster anyway.
 **9. Backdrop transition.** The backdrop cylinder is at radius 3,947 m and therefore passes
 over your head and wraps the ground you are standing on — you cannot "switch to it" at a
 distance. It needs a fragment discard for anything closer than the transition radius, with a
-blend band matching the fog ramp. Do this before widening any LOD band.
+blend band (the air is clear, so no fog hides the seam). Do this before widening any LOD band.
 
 ---
 

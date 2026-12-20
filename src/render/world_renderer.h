@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -19,18 +20,42 @@ struct CameraPos
     double x = 0, y = 0, alt = 0;
 };
 
-// Haze: none inside `clear` metres, then exponential at `density` per metre,
-// rescaled to reach full opacity at `opaque`. The far side (~8 km overhead) is
-// lost in it entirely until the backdrop shell exists.
-// Default haze colour; also the clear colour, so unlit space reads as distant air.
-inline constexpr uint32_t k_fog_rgba = 0xB4C3D2ff;
+// Haze: clear air, thin enough that the far side of the habitat stays in view
+// (docs/decisions/0005-clear-air-haze.md). Each colour has its own extinction:
+// molecules (Rayleigh, ~1/λ⁴, scaled by the pressure) plus aerosol, alike for every
+// colour. Density falls toward the axis with the centrifugal pressure gradient,
+// exp(-(R/2H)(1 - r²/R²)), 21% thinner at the axis, so a look across the diameter
+// crosses less air than one along the floor. `shaders/fog.sh` integrates it.
+//
+// The defaults are Earth air at 1.5 atm (oxygen at its usual 21 kPa), humidity held
+// down and coarse particles filtered: ~130 km visibility. Looking up at the far side
+// costs a third of the blue and an eighth of the red; 16 km along the floor, 60% of
+// the blue. Dark distant ground turns blue, bright distant ground a little warm.
+// The air's own colour where it is optically thick; also the view clear colour.
+inline constexpr uint32_t k_fog_rgba = 0xC4D0E0ff;
 
 struct FogParams
 {
-    float    density = 3.0e-4f;
-    float    opaque  = 7000.0f;
-    float    clear   = 1500.0f;
-    uint32_t rgba    = k_fog_rgba;  // 0xRRGGBBAA, as bgfx::setViewClear takes it
+    float    pressure     = 1.5f;       // atmospheres at the floor; scales the molecular part
+    float    aerosol      = 1.0e-5f;    // per metre at the floor, every colour alike
+    float    scale_height = 8400.0f;    // m: kT / mg for air at 15 °C
+    uint32_t rgba         = k_fog_rgba; // 0xRRGGBBAA, as bgfx::setViewClear takes it; under white light
+
+    // Rayleigh extinction of sea-level air (1 atm, 15 °C) per metre, at 680, 550 and
+    // 440 nm: the usual stand-ins for red, green and blue.
+    static constexpr float k_rayleigh[3] = {5.802e-6f, 13.558e-6f, 33.1e-6f};
+
+    // Clear-air extinction per metre at the floor (r, g, b).
+    void extinction(float out[3]) const
+    {
+        for (int k = 0; k < 3; ++k) out[k] = pressure * k_rayleigh[k] + aerosol;
+    }
+
+    // R / 2H: how fast the air thins toward the axis (shaders/fog.sh).
+    float falloff(double radius) const
+    {
+        return scale_height > 0 ? static_cast<float>(radius / (2.0 * scale_height)) : 0.0f;
+    }
 
     // The colour as the u_fogColor uniform wants it.
     void color(float out[4]) const
@@ -42,13 +67,27 @@ struct FogParams
     }
 };
 
-// The light column's colour. Everything is lit by the column alone, so every lit
-// shader multiplies by it (u_lightColor); the end caps' metal reflects it most
-// visibly. White leaves the world as authored. Nothing animates it yet: a day/night
-// cycle would drive it, and the console's Light.color sets it.
+// The light the column gives: its colour times its strength. Everything is lit by
+// the column alone, so every lit shader multiplies by it (u_lightColor); the end
+// caps' metal reflects it most visibly. White leaves the world as authored. The
+// light modes (day, dawn, dusk, night: light_modes.h) and the console set it.
 struct LightParams
 {
-    float rgb[3] = {1.0f, 1.0f, 1.0f};
+    float rgb[3]    = {1.0f, 1.0f, 1.0f};
+    // Colour left in the final image, 1 = all. Night lowers it: by moonlight the eye
+    // sees with its rods, which don't see colour. Applied at the end of every world
+    // fragment shader (shaders/fog.sh), through u_fogColor.w.
+    float saturation = 1.0f;
+    // Night mist: extinction per metre at the floor, every colour alike, on top of the
+    // clear air. As the air cools at night its humidity rises and a thin mist forms.
+    float mist = 0.0f;
+    // How brightly the air glows, relative to lit air (1). Night takes it near 0, so
+    // the mist is a dark veil: physically a moonlit mist glows a little, but night
+    // vision loses faint distant detail, and this is how the far side overhead goes
+    // nearly black for the monuments' lights to read as stars against.
+    float air = 1.0f;
+    // Strength of the monuments' lights (MonumentLights): 0 by day, 1 at night.
+    float beacons = 0.0f;
 
     void color(float out[4]) const
     {
@@ -57,14 +96,36 @@ struct LightParams
         out[2] = rgb[2];
         out[3] = 1.0f;
     }
+
+    // The column as seen, rather than the light it gives. Like the moon, it stays
+    // the brightest thing in view when it lights the floor dimly, which an LDR image
+    // can only show by not dimming it as far: its hue, at 55% plus 45% of its strength.
+    void glow(float out[3]) const
+    {
+        const float peak = std::max(std::max(rgb[0], rgb[1]), std::max(rgb[2], 1e-4f));
+        const float level = 0.55f + 0.45f * std::min(peak, 1.0f);
+        for (int k = 0; k < 3; ++k) out[k] = rgb[k] / peak * level;
+    }
 };
 
 // The haze as drawn: the fog's colour under the column's light (the haze is lit by
-// it like everything else). FogParams keeps the colour under white light.
+// it like everything else), times how brightly the air glows. FogParams keeps the
+// colour under white light. w carries the light's saturation to the shaders.
 inline void haze_color(const FogParams& fog, const LightParams& light, float out[4])
 {
     fog.color(out);
-    for (int k = 0; k < 3; ++k) out[k] *= light.rgb[k];
+    for (int k = 0; k < 3; ++k) out[k] *= light.rgb[k] * light.air;
+    out[3] = light.saturation;
+}
+
+// The u_fog uniform, two vec4s (shaders/fog.sh): [0] clear-air extinction per metre
+// at the floor (r, g, b) and R / 2H; [1] x the light's mist.
+inline void haze_uniform(const FogParams& fog, const LightParams& light, double radius, float out[8])
+{
+    fog.extinction(out);
+    out[3] = fog.falloff(radius);
+    out[4] = light.mist;
+    out[5] = out[6] = out[7] = 0.0f;
 }
 
 // The same as 0xRRGGBBAA, for bgfx::setViewClear.

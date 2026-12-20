@@ -1,7 +1,7 @@
 # src/render — bgfx Renderer, Instancing, LOD, Backdrop
 
 Scope: bgfx setup, per-type instanced building draws, chunk terrain draw, LOD
-swapping, the fog ramp, and the backdrop shell (baked plan-view mesh with parallax
+swapping, the haze, and the backdrop shell (baked plan-view mesh with parallax
 occlusion mapping, re-rendered only on lighting change). See root `CLAUDE.md` →
 "Rendering" (Backdrop Shell, Level of Detail Policy, Draw Call Budget) and →
 "Terrain System" → "GPU Curvature Strategy" for the design intent. This file is for
@@ -46,10 +46,24 @@ lifetime/threading rules.
   0.05 m because the eye can be a capsule radius (0.3 m) from a wall. OpenGL
   (`homogeneousDepth`) falls back to a normal projection with near = 0.1 m and
   accepts distant z-fighting.
-- **Haze, not the 4–7 km fog wall.** Fog is exponential from 1.5 km, rescaled to be
-  fully opaque at 7 km (`FogParams` in `world_renderer.h`, live-tunable via `WorldRenderer::fog`), so the far side is hidden
-  until the backdrop shell exists. The light column is only 30% fogged so it stays
-  visible end to end.
+- **Clear-air haze, no fog wall** (`docs/decisions/0005-clear-air-haze.md`). `FogParams`
+  (`world_renderer.h`, live via `WorldRenderer::fog` and the console's `Fog`) holds
+  pressure (1.5 atm), aerosol (1e-5 /m), scale height and the thick-haze colour.
+  `haze_uniform(fog, light, R)` packs `u_fog[2]`: [0] per-colour extinction at the floor
+  (Rayleigh at 680/550/440 nm × pressure, plus aerosol) and R / 2H, [1].x the light's
+  night mist (below). `shaders/fog.sh`: `air_path` integrates metres of floor-density
+  air eye → fragment by Simpson's rule over three points, with density
+  exp(-(R/2H)(1 - r²/R²)) from the axis distance (it includes `cylinder.sh` for
+  `u_cylinder`; both headers have include guards); `haze_depth` multiplies it by
+  extinction + mist; then `col·T + u_fogColor·(1 - T)`. Visibility is ~130 km by day:
+  the far side keeps a faint blue cast and nothing is hidden, so nothing culls by
+  distance any more. The light column takes half the clear air's optical depth and none
+  of the mist's, standing in for the brightness an LDR image can't hold. Clouds take
+  theirs per puff in `vs_cloud` (passed in `v_color0`).
+- **Views, in render order:** 0 the world (cleared to the haze colour), 1 the clouds
+  (same camera and target, no clear), 2 the trees' shade window (a render target), 3 the
+  console. The clouds can't share view 0: bgfx sorts a view's blended draws by program,
+  not submission, and they must cover the monuments' lights, which are blended too.
 - **`BGFX_CAPS_INSTANCING` no longer exists.** bgfx raised its renderer baseline
   (upstream 8c8b6b569) and removed caps every backend supports; no fallback needed.
 - **`--shot file.png [--pos x y alt] [--view yaw pitch] [--noclip] [--console ruby]... [--exec ruby]...`** renders one frame and exits,
@@ -58,9 +72,11 @@ lifetime/threading rules.
   `main.cpp`.
 - **Clouds are sorted sphere-impostor puffs** (`cloud_renderer.*`, `vs_cloud`/`fs_cloud`):
   ~370 cumulus × ~14 puffs from `world/clouds.*` (seeded, wraps in x and y). Each frame
-  the CPU builds camera-relative instances, culls past the opaque fog, sorts back to
-  front and submits one instanced draw; blended, so bgfx sorts it after the opaque
-  world in view 0. The fragment shader ray-traces each puff as a sphere sliced flat at
+  the CPU builds camera-relative instances for all ~5k puffs (no distance cull; each cloud
+  at its one position along the axis), sorts back to front and submits one instanced
+  draw, in view 1 after the whole world. Between 2 and 7 km
+  a puff's rim goes soft all the way in and its shading flattens, so far clouds (the far
+  side's, seen from above) read as soft masses rather than clusters of shaded balls. The fragment shader ray-traces each puff as a sphere sliced flat at
   the cloud base: a ray meeting the sphere below the base may still enter through the
   base and then sees the flat underside. (Merely discarding below-base fragments, the
   first version, showed rings and crescents from underneath: the near cap is cut away
@@ -89,9 +105,13 @@ lifetime/threading rules.
   the pole) so `cyl_position` puts it exactly on the sphere; drawn without culling.
   Texcoords are metres around at the rim and metres of arc from it. Shading:
   - Plating: staggered rows of ~36 × 24 m plates with seams, per-plate tint and roughness
-    that fade before plates are a few pixels wide.
+    that fade before plates are a few pixels wide. The pixel footprint comes from the
+    smooth texcoords (`fwidth(uv.x)·cos φ`, `fwidth(uv.y)`), not the staggered plate
+    coordinate, which jumps at every row.
   - 3-D value noise on the sphere for grain, blotches and weathering, because 2-D noise
-    in (u, v) seams where the circumference wraps.
+    in (u, v) seams where the circumference wraps. Every octave, the 83 m and 32 m
+    weathering included, fades to its mean while its cells are still several pixels
+    across; unfiltered, the cap glittered past a few km once the haze stopped hiding it.
   - Diffuse lit as floor (`column_light(n, n)`: every normal of a sphere points at its
     centre, on the column).
   - A GGX reflection of the column: the representative point on the axis segment
@@ -99,11 +119,53 @@ lifetime/threading rules.
     radius.
   - All of it scaled by `u_lightColor`.
   The light column now runs pole to pole (±sqrt(R² − 30²) past the ends).
-- **Light colour** (`LightParams`, `u_lightColor`, console `Light.color`): every lit
-  shader multiplies by it (`fs_world` incl. the emissive column, `fs_building`,
+- **Light colour** (`LightParams`, `u_lightColor`): the column's light, colour times
+  strength. Every lit shader multiplies by it (`fs_building`, `fs_world`, `fs_tree`,
   `fs_avatar`, `fs_cloud`, `fs_endcap`), and the haze colour sent to shaders and the
   view clear is `haze_color(fog, light)`, so `FogParams` stays the haze under white
-  light. Nothing animates it yet.
+  light. Five more parts:
+  - `saturation` (night 0.5) rides in `u_fogColor.w`; `haze_apply` in `fog.sh`, the last
+    step of every world fragment shader, fades surface colour toward grey tinted like
+    the lit air, so night is silver-blue rather than plain grey.
+  - The column itself draws its **glow** (`LightParams::glow`, in `u_material.yzw` for
+    the emissive draw): its hue at 55% + 45% of its strength, so it stays the brightest
+    thing in view at night, like the moon, while lighting the floor dimly.
+  - `mist` (night 3e-4 /m, else 0): grey extinction added to the clear air's in
+    `haze_depth`.
+  - `air` (night 0.1, else 1) scales the haze colour, so the mist is a dark veil rather
+    than a grey one. Together they take the far side overhead nearly to black at night
+    (`docs/decisions/0006-night-sky.md`); 26% at 1 km, 3% at 100 m.
+  - `beacons` (night 1, dusk 0.5, dawn 0.2, day 0): the monuments' lights.
+- **Light modes** (`light_modes.{h,cpp}`): dawn 4,200 K at 0.8, day 6,600 K (white) at
+  1, dusk 3,500 K at 0.7, night 9,000 K at 0.25 with saturation 0.5 and the mist, in one
+  table (with each mode's mist, air and beacons; a fade blends all of them).
+  Colour temperature → RGB is Tanner Helland's fit, normalised so 6,600 K is exactly
+  white. Dawn and dusk are milder than a real sunrise because the column is the only
+  light (no blue sky fill), so warmer turns the whole scene sepia. `LightControl`
+  (`g_light` in `main.cpp`, updated each frame) switches at once or cross-fades with a
+  smoothstep. Console: `Light.mode = :night`, `Light.dusk(30)` (fade over 30 s),
+  `Light.fade_to(:dawn, 30)`, `Light.kelvin(k, intensity, seconds)`, `Light.color`,
+  `Light.saturation`, `Light.mist`, `Light.air`, `Light.beacons`, `Light.modes`,
+  `Light.reset`. No clock drives it yet, and it is per client (not synced in
+  multiplayer).
+- **Monument lights** (`monument_lights.*`, `vs_beacon`/`fs_beacon`; `g_beacons` in
+  `main.cpp`): a painted light above each of the 800 monuments, which at night read as
+  stars across the darkened far side (`docs/decisions/0006-night-sky.md`). Positions come
+  from the chunks' monument tables (`WorldData::monuments`, absolute map metres), heights
+  from the manifest (`Manifest::monument_top`: 6.5 / 11.5 / 106.5 m) plus a small lift.
+  - Each frame the CPU builds 32-byte instances: the camera-relative position (x
+    wrapped), the core's radius in metres and its least radius in pixels, and the colour
+    times `LightParams::beacons` × `scale` × the clear air's transmittance (the CPU
+    mirror of `air_path`; the mist doesn't dim them) × a twinkle that grows from 1.5 to
+    8 km. One instanced draw in view 0: additive, depth-tested, no depth write.
+  - `vs_beacon` sizes the camera-facing quad at max(metres, pixels × metres-per-pixel),
+    so a far light stays 1–2 px instead of vanishing, and pulls it toward the eye by its
+    halo's reach (scaled to keep its size) so the monument under it can't cut the halo.
+    A building within that reach in front of the light won't hide it: 6 core radii, 30 m
+    for a near dome, ~190 m for one 8 km away (seen from below there, nothing is in front).
+  - Per size (S, M, L): gold, gold, warm white; the domes' level is 1.8, which saturates
+    the core and brightens the halo, so they read as the brightest stars.
+  - They light nothing. Console: `Beacons.enabled`, `Beacons.scale`, `Beacons.drawn`.
 - **Beyond the ends** there are no clouds (`CloudRenderer::submit` skips clouds whose
   centre is past y = 0 / map_h; the field itself repeats) and no cloud shadow
   (`u_cloudShadow.yz` = camera y and map length, `fs_world` masks outside [0, map_h]).
@@ -117,8 +179,9 @@ lifetime/threading rules.
   this; the avatar shaders carry their visor position in `.xyz`.
 - **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.45M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
-  - It skips a chunk past the opaque haze or outside the four side planes of view × proj
-    (`main.cpp` passes `bx::mtxMul(view, proj)`).
+  - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes
+    `bx::mtxMul(view, proj)`); there is no distance cull, the thinning keeps far chunks
+    to a few trees.
   - Chunks within 430 m: each tree is frustum-tested and gets LOD 0–3 by its own distance
     (bands from `index.json`, 40 / 120 / 400 m, no hysteresis yet).
   - Farther chunks are LOD3. Past `thin_distance` (900 m) they take only the first

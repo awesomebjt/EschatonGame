@@ -5,9 +5,8 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv
 #include "lighting.sh"
 #include "tree_shadow.sh"
 
-uniform vec4 u_material;      // x: 1 = emissive (the light column), 0 = lit
+uniform vec4 u_material;      // x: 1 = emissive (the light column), 0 = lit; yzw: the column's glow
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off), y: camera map y, z: map length
-uniform vec4 u_cylinder;      // x: radius R, y: camera altitude
 SAMPLER2D(s_cloudShadow, 0);  // fraction of the column hidden by cloud, over the map
 
 void main()
@@ -22,8 +21,13 @@ void main()
     float shadow = min(texture2D(s_cloudShadow, v_shadowUv.xy).r * u_cloudShadow.x * floor_, 1.0);
     float trees  = tree_shadow(v_shadowUv, tree_altitude(v_relPos, u_cylinder)) * (1.0 - u_material.x);
     float light  = column_light_shaded(n, up, shadow, trees);
-    vec3 col = v_color0.rgb * mix(light, 1.0, u_material.x) * u_lightColor.rgb;
+    // The column shows its glow (LightParams::glow), not the light it gives.
+    vec3 col = v_color0.rgb * mix(light * u_lightColor.rgb, u_material.yzw, u_material.x);
 
-    float fog = fog_amount(length(v_relPos)) * (1.0 - 0.7 * u_material.x);
-    gl_FragColor = vec4(mix(col, u_fogColor.rgb, fog), 1.0);
+    // The column is far brighter than anything it lights, more than this image can
+    // hold; at full strength the haze would bury its far reaches, so it takes half
+    // the clear air's and none of the night mist's.
+    float e = u_material.x;
+    vec3  t = exp(-(u_fog[0].xyz * (1.0 - 0.5 * e) + u_fog[1].x * (1.0 - e)) * air_path(v_relPos));
+    gl_FragColor = vec4(haze_apply(col, t), 1.0);
 }

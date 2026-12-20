@@ -157,7 +157,7 @@ bool WorldRenderer::create(const world::WorldData& w)
     u_cam_chunk = bgfx::createUniform("u_camChunk",  bgfx::UniformType::Vec4);
     u_grid      = bgfx::createUniform("u_grid",      bgfx::UniformType::Vec4);
     u_material  = bgfx::createUniform("u_material",  bgfx::UniformType::Vec4);
-    u_fog       = bgfx::createUniform("u_fog",       bgfx::UniformType::Vec4);
+    u_fog       = bgfx::createUniform("u_fog",       bgfx::UniformType::Vec4, 2);
     u_fog_color = bgfx::createUniform("u_fogColor",  bgfx::UniformType::Vec4);
     u_shadow_uv    = bgfx::createUniform("u_shadowUv",    bgfx::UniformType::Vec4);
     u_cloud_shadow = bgfx::createUniform("u_cloudShadow", bgfx::UniformType::Vec4);
@@ -380,7 +380,8 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
                          | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS);
 
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
-    const float fog_u[4]    = {fog.density, fog.opaque, fog.clear, 0};
+    float fog_u[8];
+    haze_uniform(fog, light, m_radius, fog_u);
     float fog_color[4];
     haze_color(fog, light, fog_color);
     // Shadow uv at the camera, taken modulo 1 in double so the per-vertex offset
@@ -406,14 +407,16 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
     };
 
     const float lit[4]      = {0, 0, 0, 0};
-    const float emissive[4] = {1, 0, 0, 0};
+    float glow[3];
+    light.glow(glow);
+    const float emissive[4] = {1, glow[0], glow[1], glow[2]};
 
     // -- Terrain groups ------------------------------------------------------
     for (const Group& g : m_groups) {
         const float offset[4] = {static_cast<float>(world::wrap_dx(g.centre_x - cam.x)),
                                  static_cast<float>(g.centre_y - cam.y), 0, 0};
         bgfx::setUniform(u_cylinder, cylinder);
-        bgfx::setUniform(u_fog, fog_u);
+        bgfx::setUniform(u_fog, fog_u, 2);
         bgfx::setUniform(u_fog_color, fog_color);
         bind_shadow();
         bgfx::setUniform(u_material, lit);
@@ -429,7 +432,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
         const float offset[4] = {static_cast<float>(world::wrap_dx(-cam.x)),
                                  static_cast<float>(-cam.y), 0, 0};
         bgfx::setUniform(u_cylinder, cylinder);
-        bgfx::setUniform(u_fog, fog_u);
+        bgfx::setUniform(u_fog, fog_u, 2);
         bgfx::setUniform(u_fog_color, fog_color);
         bind_shadow();
         bgfx::setUniform(u_material, emissive);
@@ -451,7 +454,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
             const float offset[4] = {static_cast<float>(world::wrap_dx(-cam.x)),
                                      static_cast<float>((side == 0 ? 0.0 : m_map_h) - cam.y), 0, 0};
             bgfx::setUniform(u_cylinder, cylinder);
-            bgfx::setUniform(u_fog, fog_u);
+            bgfx::setUniform(u_fog, fog_u, 2);
             bgfx::setUniform(u_fog_color, fog_color);
             bgfx::setUniform(u_light_color, light_color);
             bgfx::setUniform(u_offset, offset);
@@ -476,7 +479,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
     // Uniforms every building draw shares; bgfx clears them after each submit.
     auto bind_common = [&] {
         bgfx::setUniform(u_cylinder, cylinder);
-        bgfx::setUniform(u_fog, fog_u);
+        bgfx::setUniform(u_fog, fog_u, 2);
         bgfx::setUniform(u_fog_color, fog_color);
         bind_shadow();
         bgfx::setUniform(u_cam_chunk, cam_chunk);

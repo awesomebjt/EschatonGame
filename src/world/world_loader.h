@@ -82,6 +82,16 @@ struct BuildingPrototype
     PrototypeMesh                                            collision;
 };
 
+// A monument, in absolute map metres: the base at (x, y, z), size 0 = S, 1 = M, 2 = L.
+// The geometry is baked into the terrain; this is for what needs to know where they
+// are (their lights at night).
+struct Monument
+{
+    double  x = 0, y = 0;
+    float   z = 0;
+    uint8_t size = 0;
+};
+
 struct WorldData
 {
     Manifest                                   manifest;
@@ -91,6 +101,7 @@ struct WorldData
     std::vector<BuildingPrototype>             prototypes;   // indexed by building type
     std::vector<CollisionChunk>                collision;    // one per manifest chunk, same order
     size_t                                     monument_count = 0;
+    std::vector<Monument>                      monuments;
     TreeSet                                    trees;        // empty if the world has none
     // Building colour by BuildingMaterial. load_world sets every entry to the
     // manifest's building material; load_building_models sets the detail materials.

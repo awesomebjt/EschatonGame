@@ -6,7 +6,7 @@
 
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
-namespace render { struct CameraPos; class CloudRenderer; class TreeRenderer; class WorldRenderer; }
+namespace render { struct CameraPos; class CloudRenderer; class LightControl; class MonumentLights; class TreeRenderer; class WorldRenderer; }
 
 namespace debug {
 
@@ -39,9 +39,11 @@ struct DebugHost
     const double*                   net_time  = nullptr;   // seconds
 
     render::TreeRenderer*           trees     = nullptr;
+    render::LightControl*           light     = nullptr;   // the column's mode (Light)
+    render::MonumentLights*         beacons   = nullptr;   // the monuments' night lights (Beacons)
 };
 
-// Defines Camera, Player, Fog, Clouds, Trees, Players and the top-level helpers (me, teleport, look,
+// Defines Camera, Player, Fog, Light, Clouds, Trees, Players and the top-level helpers (me, teleport, look,
 // screenshot, quit, help, clear) in the console's VM.
 void install_bindings(Console& console, DebugHost& host);
 

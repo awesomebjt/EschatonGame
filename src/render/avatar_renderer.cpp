@@ -72,7 +72,7 @@ bool AvatarRenderer::create(double radius, float capsule_radius, float capsule_h
     m_ib = bgfx::createIndexBuffer(bgfx::copy(indices.data(), uint32_t(indices.size() * sizeof(uint16_t))));
 
     u_cylinder  = bgfx::createUniform("u_cylinder", bgfx::UniformType::Vec4);
-    u_fog       = bgfx::createUniform("u_fog", bgfx::UniformType::Vec4);
+    u_fog       = bgfx::createUniform("u_fog", bgfx::UniformType::Vec4, 2);
     u_fog_color = bgfx::createUniform("u_fogColor", bgfx::UniformType::Vec4);
     u_light_color = bgfx::createUniform("u_lightColor", bgfx::UniformType::Vec4);
     return true;
@@ -115,11 +115,12 @@ void AvatarRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
     }
 
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
-    const float fog_u[4]    = {fog.density, fog.opaque, fog.clear, 0};
+    float fog_u[8];
+    haze_uniform(fog, light, m_radius, fog_u);
     float fog_color[4];
     haze_color(fog, light, fog_color);
     bgfx::setUniform(u_cylinder, cylinder);
-    bgfx::setUniform(u_fog, fog_u);
+    bgfx::setUniform(u_fog, fog_u, 2);
     bgfx::setUniform(u_fog_color, fog_color);
     float light_color[4];
     light.color(light_color);

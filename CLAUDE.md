@@ -57,7 +57,7 @@ The game world consists of two O'Neill cylinders. Only one cylinder is loaded in
 
 > **Reconciliation note.** Earlier drafts specified a 4,000 m radius, implying a 25,132.7 m circumference. The generator uses a circumference of **25,100 m** because it factors cleanly into 50 chunk columns of 502 m, which the seamless wrap depends on. The resulting radius is 3,994.8 m — 5.2 m under the nominal 4 km, which changes ω by 0.05% and is invisible in play. **25,100 m is now canonical.** Do not reintroduce 25,132.7 anywhere; the wrap arithmetic depends on the exact figure.
 
-The cylinders are **fully enclosed** — there is no sky, no windows. Each end is closed by a **concave hemispherical cap** (rough whitish metal plating), and a **slate mountain range** runs around the circumference at each end: from its foot 500 m in front of the end it climbs steeply to ~850 m peaks within about 1 km of the green strip, then falls away to pass under the cap ~1 km beyond the end, leaving an empty bowl behind it lined only by the cap. The interior is lit by a **central luminous column** suspended along the rotational axis, running pole to pole. This column provides the day/night cycle and all ambient light; its colour (`LightParams`, `u_lightColor`) tints everything, the haze included, and shows most in the caps' metal.
+The cylinders are **fully enclosed** — there is no sky, no windows. Each end is closed by a **concave hemispherical cap** (rough whitish metal plating), and a **slate mountain range** runs around the circumference at each end: from its foot 500 m in front of the end it climbs steeply to ~850 m peaks within about 1 km of the green strip, then falls away to pass under the cap ~1 km beyond the end, leaving an empty bowl behind it lined only by the cap. The interior is lit by a **central luminous column** suspended along the rotational axis, running pole to pole. This column provides the day/night cycle and all ambient light; its colour (`LightParams`, `u_lightColor`) tints everything, the haze included, and shows most in the caps' metal. Four light modes set it (`src/render/light_modes.*`): white day, warm dimmer dawn and dusk, and a dim, cool silver night with the colour partly drained, as moonlight looks to the eye. At night a dark mist takes the far side overhead nearly to black, and a light on every monument turns the far side's 800 monuments into a star field, the 32 domes brightest (`docs/decisions/0006-night-sky.md`). The console switches or fades between them (`Light.mode`, `Light.dusk(30)`); no clock drives them yet.
 
 The "floor" is the **inner wall** of the cylinder. Gravity points radially outward from the axis of rotation. The player walks on the concave interior surface. Looking up, the landscape curves away and eventually arcs overhead.
 
@@ -175,7 +175,7 @@ The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a 
 The visual strategy prioritizes **shaders over high-resolution textures** to keep memory footprint low and maximize hardware compatibility.
 
 - **Procedural texturing** — noise-based materials for terrain, concrete, vegetation
-- **Atmospheric scattering** — simulated atmosphere with haze and distance fog matching the curved interior
+- **Atmospheric scattering** — clear-air haze, per colour, thinning toward the axis; the far side stays in view with a faint blue cast
 - **Clouds** — scattered cumulus at ~1.5 km as sorted soft puffs, with a whole-floor shadow map shaped by the line light; winds aloft run spinward (see `src/render/CLAUDE.md`)
 - **Central column lighting** — the light column is a massive linear area light; approximate with a multi-sample linear light model
 - **Curved horizon rendering** — the ground curves up on all sides; this must feel natural and not produce visual artifacts
@@ -185,15 +185,11 @@ The visual strategy prioritizes **shaders over high-resolution textures** to kee
 
 Standard rendering assumes a flat ground plane. In an O'Neill cylinder the ground curves **upward** in every direction, the horizon is **above** the player, and objects overhead are the far side, ~8 km away with an entire city visible.
 
-**Solution: atmospheric fog + a cylindrical backdrop shell.**
-
-- **0–4 km**: No fog. Full geometry at the appropriate LOD tier.
-- **4–7 km**: Linear fog ramp. Geometry fades out; impostor tiers live here, so cheapness is masked by haze.
-- **7 km+**: Fully fogged. No discrete geometry.
+**Solution: draw it, in clear air.** The renderer draws the whole cylinder every frame: all terrain, every building (LOD3 beyond a near ring), and the trees (thinned with distance). The air is a thin, colour-dependent haze (`FogParams` in `src/render/world_renderer.h`, integrated per fragment in `shaders/fog.sh`): Earth air at 1.5 atm with humidity held down and coarse particles filtered, ~130 km visibility, density falling 21% toward the axis. It hides nothing. The far side overhead keeps a faint sky-blue cast, the end mountains turn blue at 16 km, and dark distant ground reads bluer than bright. An earlier 4–7 km fog wall hid the far side but saved no work, because everything behind it was drawn anyway; see `docs/decisions/0005-clear-air-haze.md`. Distant detail has to hold up without haze: anything procedural fades its pattern to its average before the pattern nears pixel size (the end caps' plating and weathering, building masonry), and distant clouds get softer rims.
 
 ### The Backdrop Shell
 
-Beyond the fog wall, a cylinder mesh carries a baked plan view of the habitat. This replaces the old "regenerate a cylindrical skybox every 30–60 s" plan for static content, though the runtime re-render is still the right mechanism for **lighting changes** (day/night, city lights) — render into a bgfx render target with the same orthographic framing and swap the texture.
+Not built, and not needed while the whole-cylinder draw fits the budget. If it stops fitting, a cylinder mesh carrying a baked plan view of the habitat can stand in for distant geometry. This replaces the old "regenerate a cylindrical skybox every 30–60 s" plan for static content, though the runtime re-render is still the right mechanism for **lighting changes** (day/night, city lights) — render into a bgfx render target with the same orthographic framing and swap the texture.
 
 | Property | Value |
 |---|---|
@@ -207,7 +203,7 @@ Beyond the fog wall, a cylinder mesh carries a baked plan view of the habitat. T
 Notes that will save time:
 
 - Sample the height map with an **explicit LOD**; automatic mip selection fights the raymarch at grazing angles.
-- POM restores interior parallax (streets read as recessed, courtyards as holes) but **not silhouettes** — the skyline at the visible edge stays a flat cut, so let fog or a band of real LOD2/LOD3 geometry cover the transition.
+- POM restores interior parallax (streets read as recessed, courtyards as holes) but **not silhouettes** — the skyline at the visible edge stays a flat cut, so keep a band of real LOD2/LOD3 geometry over the transition (the clear-air haze is far too thin to hide it).
 - Flipping the cylinder's normals inward mirrors the texture; flip U or the image and verify against a known landmark.
 - **On rebase, rotate the backdrop, do not translate it.** Shifting by *k* columns means rotating about the axis by `k × 7.2°`, or offsetting U by `k × 0.02`.
 - The height ceiling is 112 m because large monuments reach ~106 m. If the monument spec changes, rebake — the old normalization would clip domes flat.
@@ -222,15 +218,15 @@ Building prototypes come from `tools/prototypes.py` (format v2: exterior, glazin
 | 120–400 m | LOD1: real openings, 3-segment arches, shallow reveals (2–11k tris) | Same |
 | 400–1200 m | LOD2: plain walls (18–22 tris) | Windows redrawn on the bay grid with parallax |
 | 1.2 km+ | LOD3: same mesh as LOD2 | Windows redrawn flat, fading to average coverage |
-| 4 km+ | Backdrop shell (not built yet; LOD3 continues into the haze) | Fog blend |
+| 4 km+ | LOD3, to the far side and the ends (a backdrop shell only if this gets too heavy) | Clear-air haze |
 
 LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hysteresis), and LOD3 for everything else, drawn as one whole-cylinder instanced draw per type. Per-chunk LOD was right when LOD0 was 12 triangles; at 15–23k it isn't. Building shadows (box proxies, not the thin-walled shell) are not implemented yet.
 
-**Trees** have four LODs too (Forma models, `assets/models/trees/`): LOD0 ~6k triangles to 40 m, LOD1 ~1.5k to 120 m, LOD2 ~200–450 to 400 m, LOD3 ~50–110 beyond. They are picked on the CPU every frame (frustum and haze culled; per-tree LOD near; distant forests thinned past 900 m with crowns spread to cover) and drawn from transient instance buffers, ~20 draws. Crowns **shade straight down**: a 2 km window of crown shade and underside height around the camera, plus a coarse whole-floor map, sampled by terrain, buildings and trees. Details: `src/render/CLAUDE.md`, `docs/decisions/0004-trees.md`.
+**Trees** have four LODs too (Forma models, `assets/models/trees/`): LOD0 ~6k triangles to 40 m, LOD1 ~1.5k to 120 m, LOD2 ~200–450 to 400 m, LOD3 ~50–110 beyond. They are picked on the CPU every frame (frustum culled; per-tree LOD near; distant forests thinned past 900 m with crowns spread to cover) and drawn from transient instance buffers, ~20 draws. Crowns **shade straight down**: a 2 km window of crown shade and underside height around the camera, plus a coarse whole-floor map, sampled by terrain, buildings and trees. Details: `src/render/CLAUDE.md`, `docs/decisions/0004-trees.md`.
 
 ### Draw Call Budget
 
-The fog radius holds far too many chunks to draw individually at full fidelity (7 km ≈ 613 chunks). The working budget:
+A 7 km radius holds far too many chunks to draw individually at full fidelity (≈ 613 chunks). The original per-chunk budget, now superseded by the whole-cylinder draw (`src/render/CLAUDE.md`):
 
 | Band | Chunks | Per chunk | Draws |
 |---|---|---|---|
@@ -272,7 +268,7 @@ Unchanged in principle — flat-authored geometry is projected onto the cylinder
 
 ### Chunk Streaming
 
-Load chunks within the fog radius, with a preload ring at ~8 km. Column identity wraps `mod 50`. Chunk work splits cleanly: file read and parse on a worker thread, `bgfx::create*Buffer` on the render thread (or a thread owning an `Encoder`).
+Not built: the whole cylinder loads at once. With clear air everything stays in view, so streaming can't simply drop distant chunks; it would stream detail within a few km and keep a coarse representation of the rest (LOD3 instances, or the backdrop shell). Column identity wraps `mod 50`. Chunk work splits cleanly: file read and parse on a worker thread, `bgfx::create*Buffer` on the render thread (or a thread owning an `Encoder`).
 
 **Pad chunk bounding volumes by 110 m horizontally** and by the tallest object vertically (40 m buildings, ~106 m monuments). Buildings are assigned to the chunk containing their centroid and are allowed to overhang; tight bounds pop geometry at chunk edges.
 
@@ -332,7 +328,7 @@ Three sizes in a fixed **31 : 17 : 2** ratio, which is why the hub count is forc
 | M | 70 m | 40 m | gold cylinder, r 3 m, h 10 m | 272 |
 | L | 100 m | 70 m | off-white drum r 65 m × 40 m + 65 m hemisphere (~106 m total) | 32 |
 
-Platform height is 1.5 m; monuments sit at z = 1.5. Large roundabouts require clearance from the river and are placed at least ~2.5 km apart, making the 32 domes the natural long-range landmark set for navigation inside the shell.
+Platform height is 1.5 m; monuments sit at z = 1.5. Large roundabouts require clearance from the river and are placed at least ~2.5 km apart, making the 32 domes the natural long-range landmark set for navigation inside the shell. At night each monument carries a light on its top (`src/render/monument_lights.*`); seen across the cylinder they are the stars.
 
 ### Mountains and End Caps
 
@@ -662,6 +658,8 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **Why roads are cut into the ground (curbs, partitioned terrain)**: `docs/decisions/0002-roads-cut-into-the-ground.md`
 - **How the end mountains and caps are built**: `docs/decisions/0003-end-mountains-and-caps.md`
 - **How the trees are modelled, planted, drawn and shaded**: `docs/decisions/0004-trees.md`
+- **Why the air is clear (no fog wall) and what it's made of**: `docs/decisions/0005-clear-air-haze.md`
+- **How night darkens the far side and makes the monuments into stars**: `docs/decisions/0006-night-sky.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius
 - **bgfx documentation**: https://bkaradzic.github.io/bgfx/
 - **bgfx shaderc**: https://bkaradzic.github.io/bgfx/tools.html#shader-compiler-shaderc

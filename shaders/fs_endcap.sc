@@ -76,7 +76,9 @@ void main()
     float plate_w = u_cap.x * cos(lat) / count;           // real metres
     vec2  f     = vec2(fract(pu), fract(uv.y / row_h));
     float d_edge = min(min(f.x, 1.0 - f.x) * plate_w, min(f.y, 1.0 - f.y) * row_h);
-    float px    = max(fwidth(pu) * plate_w, fwidth(uv.y));  // metres per pixel
+    // Metres per pixel, from coordinates that run on smoothly across plate rows (pu
+    // jumps at every row by its stagger, which would make px spike along row lines).
+    float px    = max(fwidth(uv.x) * cos(uv.y / u_cap.y), fwidth(uv.y));
     float seam  = 1.0 - smoothstep(0.12, 0.12 + 1.5 * px, d_edge);
     seam *= 1.0 - smoothstep(0.4, 1.5, px);                 // gone before it shimmers
 
@@ -91,8 +93,12 @@ void main()
     vec3  S     = u_cap.y * vec3(cos(ph) * cos(th), cos(ph) * sin(th), sin(ph));
     float fine  = (value_noise3(S * 0.9) - 0.5) * (1.0 - smoothstep(0.2, 0.8, px));
     float blot  = (value_noise3(S * 0.08 + 5.1) - 0.5) * (1.0 - smoothstep(2.0, 8.0, px));
-    // Weathering on the scale of tens to hundreds of metres: what reads as rough from afar.
-    float mottle = value_noise3(S * 0.012) + 0.5 * value_noise3(S * 0.031 + 3.7) - 0.75;
+    // Weathering on the scale of tens to hundreds of metres: what reads as rough from
+    // afar. Each octave fades to its mean while its cells (83 and 32 m) are still
+    // several pixels across; smaller, it only sparkles, in the albedo and in the
+    // column's reflection through the roughness.
+    float mottle = (value_noise3(S * 0.012) - 0.5) * (1.0 - smoothstep(10.0, 30.0, px))
+                 + 0.5 * (value_noise3(S * 0.031 + 3.7) - 0.5) * (1.0 - smoothstep(4.0, 12.0, px));
     vec3  albedo = vec3(0.86, 0.87, 0.88)
                  * (1.0 + 0.05 * h1) * (1.0 + 0.10 * fine) * (1.0 + 0.10 * blot)
                  * (1.0 + 0.12 * mottle);
@@ -130,6 +136,5 @@ void main()
 
     vec3 col = (albedo * diff * 0.60 + spec * 0.15) * u_lightColor.rgb + env;
 
-    float fog = fog_amount(dist);
-    gl_FragColor = vec4(mix(col, u_fogColor.rgb, fog), 1.0);
+    gl_FragColor = vec4(haze(col, P), 1.0);
 }

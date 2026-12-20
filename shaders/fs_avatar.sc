@@ -17,6 +17,5 @@ void main()
     if (lp.z > 1.48 && lp.z < 1.70 && front > 0.35)
         col = vec3(0.05, 0.06, 0.08) + 0.25 * max(dot(n, up), 0.0);
 
-    float fog = fog_amount(length(v_relPos));
-    gl_FragColor = vec4(mix(col, u_fogColor.rgb, fog), 1.0);
+    gl_FragColor = vec4(haze(col, v_relPos), 1.0);
 }

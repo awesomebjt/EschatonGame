@@ -1,4 +1,4 @@
-$input v_texcoord0, v_cloud, v_upView, v_relPos, v_cloudAux
+$input v_texcoord0, v_cloud, v_upView, v_relPos, v_cloudAux, v_color0
 
 #include <bgfx_shader.sh>
 #include "fog.sh"
@@ -10,6 +10,7 @@ uniform vec4 u_lightColor;   // the column's colour, as in lighting.sh
 // v_cloudAux: xyz puff centre in view space, w opacity (fades puffs near the eye)
 // v_relPos:   this fragment's view-space position on the quad; the ray is from the
 //             eye (the origin) through it
+// v_color0:   rgb the haze's transmittance to the puff's centre
 
 float hash12(vec2 p)
 {
@@ -64,9 +65,12 @@ void main()
         base_fade = smoothstep(0.0, 0.15, rise);
     }
 
-    // Soft, slightly ragged rim by how near the ray passes the sphere's edge.
+    // Soft, slightly ragged rim by how near the ray passes the sphere's edge. Far
+    // puffs get a rim that is soft all the way in, and flatter shading below, so a
+    // distant cloud reads as one soft mass rather than a cluster of shaded balls.
+    float far_   = smoothstep(2000.0, 7000.0, length(c));
     float ragged = value_noise(v_texcoord0 * 2.7 + vec2(r * 0.37, base * 0.013));
-    float alpha  = smoothstep(1.0, 0.62 + 0.12 * ragged, sqrt(q2));
+    float alpha  = smoothstep(1.0, mix(0.62 + 0.12 * ragged, 0.0, far_), sqrt(q2));
     // Nearly opaque, so overlapping puffs under one cloud read as one surface
     // rather than showing their circles.
     alpha *= 0.98 * v_cloudAux.w * base_fade;
@@ -76,13 +80,13 @@ void main()
     // Anything facing down gets only ambient, all alike, so the flat base and the
     // undersides of neighbouring puffs meet without seams.
     float facing = dot(n, upv);
-    float lit    = 0.74 + 0.26 * max(facing, 0.0);
+    float lit    = mix(0.74 + 0.26 * max(facing, 0.0), 0.93, 0.7 * far_);
     float t      = clamp(above / max(v_cloud.z, 1.0), 0.0, 1.0);
     vec3  base_c = vec3(0.70, 0.73, 0.79);
     vec3  top_c  = vec3(1.00, 0.985, 0.95);
     vec3  col    = mix(base_c, top_c, smoothstep(0.0, 0.6, t)) * lit * (0.94 + 0.08 * v_cloud.w);
 
     col *= u_lightColor.rgb;
-    col = mix(col, u_fogColor.rgb, fog_amount(length(c)));
+    col = haze_apply(col, v_color0.rgb);
     gl_FragColor = vec4(col, alpha);
 }

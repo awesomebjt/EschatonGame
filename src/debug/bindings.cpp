@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <string_view>
 
 #include <bgfx/bgfx.h>
 #include <bx/math.h>
@@ -21,6 +23,8 @@
 #include "physics/collision_world.h"
 #include "physics/rotating_frame.h"
 #include "render/cloud_renderer.h"
+#include "render/light_modes.h"
+#include "render/monument_lights.h"
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
 #include "world/hull.h"
@@ -201,33 +205,30 @@ mrb_value player_simulate(mrb_state* mrb, mrb_value)
 
 // -- Fog ---------------------------------------------------------------------
 
-mrb_value fog_density(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->world->fog.density); }
-mrb_value fog_opaque(mrb_state* mrb, mrb_value)  { return mrb_float_value(mrb, g_host->world->fog.opaque); }
-mrb_value fog_clear(mrb_state* mrb, mrb_value)   { return mrb_float_value(mrb, g_host->world->fog.clear); }
+mrb_value fog_pressure(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->world->fog.pressure); }
+mrb_value fog_aerosol(mrb_state* mrb, mrb_value)  { return mrb_float_value(mrb, g_host->world->fog.aerosol); }
 
-mrb_value fog_set_density(mrb_state* mrb, mrb_value)
+// Meteorological visibility in km: where green light keeps 2% contrast at the floor.
+mrb_value fog_visibility(mrb_state* mrb, mrb_value)
+{
+    const render::FogParams& f = g_host->world->fog;
+    const double beta = f.pressure * render::FogParams::k_rayleigh[1] + f.aerosol;
+    return beta > 0 ? mrb_float_value(mrb, 3.912 / beta / 1000.0) : mrb_float_value(mrb, INFINITY);
+}
+
+mrb_value fog_set_pressure(mrb_state* mrb, mrb_value)
 {
     const mrb_float v = arg_float(mrb);
-    if (v <= 0) mrb_raise(mrb, E_ARGUMENT_ERROR, "density must be positive");
-    g_host->world->fog.density = float(v);
+    if (v < 0) mrb_raise(mrb, E_ARGUMENT_ERROR, "pressure can't be negative");
+    g_host->world->fog.pressure = float(v);
     return mrb_float_value(mrb, v);
 }
 
-// The shader divides by the exponential over (opaque - clear), so keep a gap.
-mrb_value fog_set_opaque(mrb_state* mrb, mrb_value)
+mrb_value fog_set_aerosol(mrb_state* mrb, mrb_value)
 {
     const mrb_float v = arg_float(mrb);
-    if (v <= g_host->world->fog.clear) mrb_raise(mrb, E_ARGUMENT_ERROR, "opaque must be beyond Fog.clear");
-    g_host->world->fog.opaque = float(v);
-    return mrb_float_value(mrb, v);
-}
-
-mrb_value fog_set_clear(mrb_state* mrb, mrb_value)
-{
-    const mrb_float v = arg_float(mrb);
-    if (v < 0 || v >= g_host->world->fog.opaque)
-        mrb_raise(mrb, E_ARGUMENT_ERROR, "clear must be within 0...Fog.opaque");
-    g_host->world->fog.clear = float(v);
+    if (v < 0) mrb_raise(mrb, E_ARGUMENT_ERROR, "aerosol can't be negative");
+    g_host->world->fog.aerosol = float(v);
     return mrb_float_value(mrb, v);
 }
 
@@ -295,17 +296,135 @@ mrb_value light_set_color(mrb_state* mrb, mrb_value)
     mrb_value v;
     mrb_get_args(mrb, "o", &v);
     const uint32_t rgb = arg_hex_color(mrb, v);
-    float* c = g_host->world->light.rgb;
-    c[0] = float((rgb >> 16) & 0xff) / 255.0f;
-    c[1] = float((rgb >> 8) & 0xff) / 255.0f;
-    c[2] = float(rgb & 0xff) / 255.0f;
+    render::LightParams& live = g_host->world->light;
+    render::LightParams  to   = live;
+    to.rgb[0] = float((rgb >> 16) & 0xff) / 255.0f;
+    to.rgb[1] = float((rgb >> 8) & 0xff) / 255.0f;
+    to.rgb[2] = float(rgb & 0xff) / 255.0f;
+    g_host->light->set(live, to, 0.0f, "custom");
     return v;
 }
 
 mrb_value light_reset(mrb_state*, mrb_value)
 {
-    g_host->world->light = render::LightParams{};
+    g_host->light->set(g_host->world->light, render::LightMode::Day, 0.0f);
     return mrb_nil_value();
+}
+
+// A mode given as a Symbol or a String.
+render::LightMode arg_light_mode(mrb_state* mrb, mrb_value v)
+{
+    std::string_view name;
+    if (mrb_symbol_p(v)) {
+        mrb_int len = 0;
+        const char* s = mrb_sym_name_len(mrb, mrb_symbol(v), &len);
+        name = {s, size_t(len)};
+    } else if (mrb_string_p(v)) {
+        name = {RSTRING_PTR(v), size_t(RSTRING_LEN(v))};
+    } else {
+        mrb_raise(mrb, E_TYPE_ERROR, "expected a mode as a Symbol or String (:dawn, :day, :dusk, :night)");
+    }
+    if (const auto mode = render::light_mode_named(name)) return *mode;
+    const std::string copy(name);
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "no light mode '%s' (dawn, day, dusk, night)", copy.c_str());
+    return render::LightMode::Day;
+}
+
+mrb_value light_mode(mrb_state* mrb, mrb_value) { return mrb_str_new_cstr(mrb, g_host->light->mode()); }
+
+mrb_value light_modes(mrb_state* mrb, mrb_value)
+{
+    mrb_value out = mrb_ary_new(mrb);
+    for (const render::LightPreset& p : render::light_presets()) mrb_ary_push(mrb, out, mrb_str_new_cstr(mrb, p.name));
+    return out;
+}
+
+// Light.fade_to(mode, seconds = 0): the mode at once, or fading to it.
+mrb_value light_fade_to(mrb_state* mrb, mrb_value)
+{
+    mrb_value v;
+    mrb_float seconds = 0;
+    mrb_get_args(mrb, "o|f", &v, &seconds);
+    if (seconds < 0) mrb_raise(mrb, E_ARGUMENT_ERROR, "seconds can't be negative");
+    const render::LightMode mode = arg_light_mode(mrb, v);
+    g_host->light->set(g_host->world->light, mode, float(seconds));
+    return mrb_str_new_cstr(mrb, g_host->light->mode());
+}
+
+// Light.kelvin(k, intensity = 1, seconds = 0): a custom colour temperature, keeping
+// the rest (saturation, mist, air, beacons).
+mrb_value light_kelvin(mrb_state* mrb, mrb_value)
+{
+    mrb_float k = 0, intensity = 1, seconds = 0;
+    mrb_get_args(mrb, "f|ff", &k, &intensity, &seconds);
+    if (k < 1000 || k > 40000) mrb_raise(mrb, E_RANGE_ERROR, "kelvin must be within 1000..40000");
+    if (intensity < 0 || seconds < 0) mrb_raise(mrb, E_ARGUMENT_ERROR, "intensity and seconds can't be negative");
+    render::LightParams& live = g_host->world->light;
+    const render::LightParams to = render::light_params(float(k), float(intensity), live);
+    g_host->light->set(live, to, float(seconds), "custom");
+    return mrb_float_value(mrb, k);
+}
+
+// One of the light's scalar settings, set at once; the light becomes "custom".
+mrb_value light_set_field(mrb_state* mrb, float render::LightParams::*field, const char* name, mrb_float hi)
+{
+    const mrb_float v = arg_float(mrb);
+    if (v < 0 || v > hi) mrb_raisef(mrb, E_ARGUMENT_ERROR, "%s must be within 0..%f", name, hi);
+    render::LightParams& live = g_host->world->light;
+    render::LightParams  to   = live;
+    to.*field = float(v);
+    g_host->light->set(live, to, 0.0f, "custom");
+    return mrb_float_value(mrb, v);
+}
+
+mrb_value light_saturation(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->world->light.saturation); }
+mrb_value light_set_saturation(mrb_state* mrb, mrb_value)
+{
+    return light_set_field(mrb, &render::LightParams::saturation, "saturation", 4.0);
+}
+mrb_value light_mist(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->world->light.mist); }
+mrb_value light_set_mist(mrb_state* mrb, mrb_value)
+{
+    return light_set_field(mrb, &render::LightParams::mist, "mist", 0.1);
+}
+mrb_value light_air(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->world->light.air); }
+mrb_value light_set_air(mrb_state* mrb, mrb_value)
+{
+    return light_set_field(mrb, &render::LightParams::air, "air", 4.0);
+}
+mrb_value light_beacons(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->world->light.beacons); }
+mrb_value light_set_beacons(mrb_state* mrb, mrb_value)
+{
+    return light_set_field(mrb, &render::LightParams::beacons, "beacons", 4.0);
+}
+
+mrb_value light_fade_left(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->light->fade_left()); }
+
+// -- Beacons -------------------------------------------------------------------
+
+mrb_value beacons_enabled(mrb_state*, mrb_value) { return mrb_bool_value(g_host->beacons->enabled); }
+
+mrb_value beacons_set_enabled(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    g_host->beacons->enabled = on;
+    return mrb_bool_value(on);
+}
+
+mrb_value beacons_scale(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->beacons->scale); }
+
+mrb_value beacons_set_scale(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (v < 0 || v > 16) mrb_raise(mrb, E_ARGUMENT_ERROR, "scale must be within 0..16");
+    g_host->beacons->scale = static_cast<float>(v);
+    return mrb_float_value(mrb, v);
+}
+
+mrb_value beacons_drawn(mrb_state* mrb, mrb_value)
+{
+    return mrb_int_value(mrb, static_cast<mrb_int>(g_host->beacons->drawn()));
 }
 
 // -- Clouds --------------------------------------------------------------------
@@ -607,16 +726,35 @@ module Trees
   end
 end
 
+module Beacons
+  def self.inspect
+    format("#<Beacons %d drawn, scale=%.2f (strength %.2f from the light)%s>",
+           drawn, scale, Light.beacons, enabled ? "" : " off")
+  end
+end
+
 module Fog
   def self.inspect
-    format("#<Fog density=%g opaque=%.0f clear=%.0f color=%s>", density, opaque, clear, color)
+    format("#<Fog pressure=%g atm aerosol=%g/m visibility=%.0f km color=%s>", pressure, aerosol, visibility, color)
   end
 end
 
 module Light
   def self.inspect
-    format("#<Light color=%s>", color)
+    fading = fade_left > 0 ? format(", fading (%.1f s left)", fade_left) : ""
+    format("#<Light %s color=%s saturation=%.2f mist=%g air=%.2f beacons=%.2f%s>",
+           mode, color, saturation, mist, air, beacons, fading)
   end
+
+  def self.mode=(m)
+    fade_to(m, 0)
+  end
+
+  # Light.night, or Light.night(30) to fade there over 30 s.
+  def self.dawn(seconds = 0);  fade_to(:dawn, seconds);  end
+  def self.day(seconds = 0);   fade_to(:day, seconds);   end
+  def self.dusk(seconds = 0);  fade_to(:dusk, seconds);  end
+  def self.night(seconds = 0); fade_to(:night, seconds); end
 end
 
 # A player in a multiplayer session, by colour, or this player (me). Reading a
@@ -718,9 +856,15 @@ def help
     Player                      Player.pos .vel (map metres, feet), .grounded?, .noclip (settable; F key)
     Player.drop(x, y)           put the player on the nearest street near (x, y)
     Player.simulate(secs, forward: 1, right: 0, sprint: false, jump: false)   run physics now
-    Fog                         haze; Fog.density .opaque .clear .color (settable), Fog.reset
-    Fog.color = "#c8a0ff"       haze colour as hex ("#rgb", "#rrggbb" or 0xRRGGBB); also the sky
-    Light.color = "#ffb070"     the light column's colour (tints everything; the end caps show it most), Light.reset
+    Fog                         haze; Fog.pressure (atm) .aerosol (per m) .color (settable), .visibility, Fog.reset
+    Fog.pressure = 0            clear the air (and Fog.aerosol = 0); 3 for a thick blue haze
+    Fog.color = "#c8a0ff"       colour of thick haze as hex ("#rgb", "#rrggbb" or 0xRRGGBB); also the sky
+    Light                       the column: Light.mode (settable: :dawn :day :dusk :night), .modes, .reset (day)
+    Light.night  Light.dusk(30) a mode at once, or fading over 30 s; also Light.fade_to(:dawn, 30)
+    Light.kelvin(2700, 0.6)     a custom colour temperature and strength (6600 K at 1 is day's white)
+    Light.color = "#ffb070"     the column's colour directly (tints everything); Light.saturation (night 0.5)
+    Light.mist  .air  .beacons  night mist (per m), air glow (night 0.1), monument lights (night 1)
+    Beacons                     the monuments' lights: .enabled, .scale (on top of Light.beacons), .drawn
     Clouds                      .coverage .alt .lean .seed (regenerate), .shadow .enabled, .set_wind(x, y)
     Trees                       .enabled, .thin (m; distant forests thinned past it), .spread, .shadow
     screenshot("file.png")      save the next frame (console included)
@@ -747,15 +891,24 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, cam, "speed", cam_speed, cam_set_speed);
 
     RClass* fog = mrb_define_module(mrb, "Fog");
-    define_accessor(mrb, fog, "density", fog_density, fog_set_density);
-    define_accessor(mrb, fog, "opaque", fog_opaque, fog_set_opaque);
-    define_accessor(mrb, fog, "clear", fog_clear, fog_set_clear);
+    define_accessor(mrb, fog, "pressure", fog_pressure, fog_set_pressure);
+    define_accessor(mrb, fog, "aerosol", fog_aerosol, fog_set_aerosol);
+    mrb_define_module_function(mrb, fog, "visibility", fog_visibility, MRB_ARGS_NONE());
     define_accessor(mrb, fog, "color", fog_color, fog_set_color);
     mrb_define_module_function(mrb, fog, "reset", fog_reset, MRB_ARGS_NONE());
 
     RClass* light = mrb_define_module(mrb, "Light");
     define_accessor(mrb, light, "color", light_color, light_set_color);
+    define_accessor(mrb, light, "saturation", light_saturation, light_set_saturation);
+    define_accessor(mrb, light, "mist", light_mist, light_set_mist);
+    define_accessor(mrb, light, "air", light_air, light_set_air);
+    define_accessor(mrb, light, "beacons", light_beacons, light_set_beacons);
     mrb_define_module_function(mrb, light, "reset", light_reset, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, light, "mode", light_mode, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, light, "modes", light_modes, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, light, "fade_to", light_fade_to, MRB_ARGS_ARG(1, 1));
+    mrb_define_module_function(mrb, light, "kelvin", light_kelvin, MRB_ARGS_ARG(1, 2));
+    mrb_define_module_function(mrb, light, "fade_left", light_fade_left, MRB_ARGS_NONE());
 
     mrb_define_method(mrb, mrb->kernel_module, "screenshot", screenshot, MRB_ARGS_REQ(1));
     mrb_define_method(mrb, mrb->kernel_module, "quit", quit, MRB_ARGS_NONE());
@@ -779,6 +932,11 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, clouds, "wind", clouds_wind, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, clouds, "set_wind", clouds_set_wind, MRB_ARGS_REQ(2));
     mrb_define_module_function(mrb, clouds, "counts", clouds_count, MRB_ARGS_NONE());
+
+    RClass* beacons = mrb_define_module(mrb, "Beacons");
+    define_accessor(mrb, beacons, "enabled", beacons_enabled, beacons_set_enabled);
+    define_accessor(mrb, beacons, "scale", beacons_scale, beacons_set_scale);
+    mrb_define_module_function(mrb, beacons, "drawn", beacons_drawn, MRB_ARGS_NONE());
 
     RClass* trees = mrb_define_module(mrb, "Trees");
     define_accessor(mrb, trees, "enabled", trees_enabled, trees_set_enabled);

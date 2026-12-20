@@ -192,6 +192,9 @@ struct Manifest
     float                     building_rgb[3] = {1, 1, 1};   // the building material
     std::vector<ChunkEntry>   chunks;
     std::optional<TreeManifest> trees;   // absent in worlds planted before trees
+    // Each monument size's top above the floor (S, M, L): platform plus monument, the
+    // dome's apex for L. From the manifest's monuments block; 0 if it has none.
+    float                     monument_top[3] = {0, 0, 0};
 };
 
 std::optional<Manifest>                   load_manifest(const std::string& path);

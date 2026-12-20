@@ -9,7 +9,6 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_tangent
 // occlusion in what is left (see tools/forma_trees.py). v_tangent.xyz is the
 // tree-local position in metres, .w a per-tree seed.
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off)
-uniform vec4 u_cylinder;      // x: radius R, y: camera altitude
 uniform vec4 u_tree;          // x: bark (0 furrowed, 1 birch, 2 cherry, 3 smooth), y: 1 = ragged leaf edges
 SAMPLER2D(s_cloudShadow, 0);
 
@@ -87,6 +86,5 @@ void main()
     light += leaf * 0.1 * max(-dot(n, up), 0.0) * (1.0 - trees) * (1.0 - shadow);
     col *= light * u_lightColor.rgb;
 
-    float fog = fog_amount(length(v_relPos));
-    gl_FragColor = vec4(mix(col, u_fogColor.rgb, fog), 1.0);
+    gl_FragColor = vec4(haze(col, v_relPos), 1.0);
 }

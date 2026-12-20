@@ -487,8 +487,8 @@ the inward-facing normals mirror it. Sample the height with an explicit LOD — 
 selection fights the raymarch at grazing angles.
 
 POM restores interior parallax (streets read as recessed, courtyards as holes) but not
-silhouettes; the skyline at the visible edge stays a flat cut, so let fog or a band of real
-LOD2/LOD3 geometry cover the transition.
+silhouettes; the skyline at the visible edge stays a flat cut, so keep a band of real
+LOD2/LOD3 geometry over the transition (the clear-air haze is far too thin to hide it).
 
 ---
 

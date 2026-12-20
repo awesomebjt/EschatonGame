@@ -25,6 +25,8 @@
 #include "physics/rotating_frame.h"
 #include "render/avatar_renderer.h"
 #include "render/cloud_renderer.h"
+#include "render/light_modes.h"
+#include "render/monument_lights.h"
 #include "render/shader.h"
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
@@ -49,8 +51,16 @@ enum class Screen { Title, Menu, Game };
 // Scene state — created once on first Game entry, destroyed on shutdown.
 static render::WorldRenderer g_world;
 static render::CloudRenderer g_clouds;
+static render::LightControl  g_light;    // the column's mode and fades; drives g_world.light
+static render::MonumentLights g_beacons; // the monuments' lights at night
 static render::TreeRenderer  g_trees;
+// Views render in id order. The clouds have a view of their own after the world's
+// because bgfx sorts a view's blended draws by program, not by submission, and they
+// must cover the monuments' lights (blended too, in the world's view).
+static constexpr bgfx::ViewId k_view_world       = 0;
+static constexpr bgfx::ViewId k_view_clouds      = 1;   // same camera and target, no clear
 static constexpr bgfx::ViewId k_view_tree_shadow = 2;   // the trees' shade window (render target)
+static constexpr bgfx::ViewId k_view_console     = 3;
 static bool                  g_scene_loaded = false;
 static bool                  g_load_failed  = false;
 static int                   g_load_wait    = 0;   // frames the LOADING card has been up
@@ -206,6 +216,8 @@ static bool load_scene()
     // Clouds are decoration: without them the world still runs.
     if (!g_clouds.create(m.radius, m.map_w, m.map_h))
         fprintf(stderr, "load_scene: cloud shaders missing; no clouds\n");
+    if (!g_beacons.create(m.radius, m.map_w, world->monuments, m.monument_top))
+        fprintf(stderr, "load_scene: beacon shaders missing; no monument lights\n");
     const uint64_t t4 = SDL_GetTicksNS();
     const ecs::CapsuleCollider capsule;   // other players are drawn as the same capsule
     if (!g_avatars.create(m.radius, capsule.radius, capsule.height))
@@ -355,23 +367,27 @@ static void render_scene()
     else
         bx::mtxProj(proj, 70.0f, aspect, k_near_gl, 40000.0f, true);
 
-    bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, render::haze_rgba(g_world.fog, g_world.light),
-                       reversed_z ? 0.0f : 1.0f, 0);
-    // setViewTransform is per-view and persists for all draws to view 0 this frame.
-    bgfx::setViewTransform(0, view, proj);
+    bgfx::setViewClear(k_view_world, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
+                       render::haze_rgba(g_world.fog, g_world.light), reversed_z ? 0.0f : 1.0f, 0);
+    // setViewTransform is per-view and persists for all draws to the view this frame.
+    bgfx::setViewTransform(k_view_world, view, proj);
+    bgfx::setViewClear(k_view_clouds, BGFX_CLEAR_NONE);
+    bgfx::setViewRect(k_view_clouds, 0, 0, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height));
+    bgfx::setViewTransform(k_view_clouds, view, proj);
     g_world.cloud_shadow.texture  = g_clouds.enabled ? g_clouds.shadow_texture()
                                                      : bgfx::TextureHandle BGFX_INVALID_HANDLE;
     g_world.cloud_shadow.offset_x = g_clouds.offset_x();
     g_world.cloud_shadow.offset_y = g_clouds.offset_y();
     if (g_trees.enabled) g_trees.update_shadow(k_view_tree_shadow, g_cam);
     g_world.tree_shadow = g_trees.enabled ? g_trees.shadow() : render::TreeShadowBinding{};
-    g_world.submit(0, g_cam, reversed_z);
+    g_world.submit(k_view_world, g_cam, reversed_z);
     float view_proj[16];
     bx::mtxMul(view_proj, view, proj);
-    g_trees.submit(0, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
-    g_avatars.submit(0, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
+    g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
+    g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
-    g_clouds.submit(0, g_cam, reversed_z, g_world.fog, g_world.light);
+    g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
+    g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
 }
 
 // -----------------------------------------------------------------------
@@ -434,6 +450,7 @@ static void update_net(bool world_ready)
 static void free_scene()
 {
     g_avatars.destroy();
+    g_beacons.destroy();
     g_clouds.destroy();
     g_trees.destroy();
     g_world.destroy();
@@ -624,7 +641,7 @@ int main(int argc, char* argv[])
         g_debug_host = {&g_cam, &g_cam_yaw, &g_cam_pitch, k_pitch_max, &g_fly_speed,
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
-                        &g_net, &g_net_time, &g_trees};
+                        &g_net, &g_net_time, &g_trees, &g_light, &g_beacons};
         debug::install_bindings(g_console, g_debug_host);
     }
 
@@ -781,6 +798,8 @@ int main(int argc, char* argv[])
                         }
                     }
                     g_clouds.update(dt);
+                    g_light.update(dt, g_world.light);
+                    g_beacons.update(dt);
                     // The player keeps simulating (and falling) while the console is
                     // open; it just doesn't hear the keyboard.
                     const bool take_input = !g_shot_path && !g_console.is_open();
@@ -834,8 +853,8 @@ int main(int argc, char* argv[])
                 break;
         }
 
-        // View 1: drawn after the scene, so the console backdrop covers it.
-        g_console.draw(1, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height), k_cols, k_rows);
+        // Drawn after the scene, so the console backdrop covers it.
+        g_console.draw(k_view_console, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height), k_cols, k_rows);
 
         bgfx::frame();
     }

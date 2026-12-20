@@ -5,7 +5,7 @@ when you find a problem you aren't fixing on the spot; delete it when it's fixed
 knowledge wins: if an item here disagrees with the code, check the code and fix this
 file.
 
-Last reviewed: 2026-12-19.
+Last reviewed: 2026-12-20.
 
 ## Broken
 
@@ -31,20 +31,33 @@ Nothing known. Add it here when you find it.
 ### Rendering
 
 - [ ] No frustum culling for terrain or buildings: the whole cylinder is submitted every
-  frame (~180 terrain and building draws). The trees do cull.
-- [ ] The OpenGL backend has no reversed-Z and z-fights at distance.
-- [ ] The light colour exists (`LightParams`, `Light.color`) but nothing animates it:
-  there is no day/night cycle.
+  frame (~180 terrain and building draws). The trees cull to the frustum.
+- [ ] The OpenGL backend has no reversed-Z and z-fights at distance, which the clear air
+  now leaves in view.
+- [ ] Light modes exist (dawn, day, dusk, night; the console's `Light`), but no clock
+  runs a day/night cycle and the light isn't synced between players. At night only the
+  monuments light up: windows stay dark and streets unlit, so the near city is one dim
+  silver. Window lights must stay dimmer and sparser than the monuments' or the stars
+  overhead are lost among them (`docs/decisions/0006-night-sky.md`).
+- [ ] The monuments' night lights are painted points: they light nothing, not even the
+  dome or plaza under them. A building within a light's halo reach in front of it (30 m
+  for a near dome, growing with distance) doesn't hide it.
 - [ ] No building shadows (box proxies are planned).
+- [ ] The far side is in plain view now that the air is clear, but only checked in still
+  frames: its 1-pixel streets and 6–10-pixel buildings may shimmer in motion. The cost
+  of the whole-cylinder view on GTX 1060-class hardware is also unmeasured (draw counts
+  didn't change; the far trees and all ~5k cloud puffs are new).
+- [ ] Distant clouds over the far side, seen from above, still read as soft white puffs
+  rather than cumulus tops; real self-shadowing (or volumetrics) would fix it.
 
 ### World and physics
 
 - [ ] The river is a flat, solid surface: no channel, no swimming, no flow.
 - [ ] Roundabout platforms (1.5 m) are unreachable: above the 0.35 m step and the
-  ~1.25 m jump. `physics_check` doesn't cover bridge ramps or platforms (the monument
-  table isn't kept in `WorldData`).
-- [ ] Monument instance tables are loaded and counted but unused (the monuments are
-  baked into the terrain), so there are no scripted landmarks yet.
+  ~1.25 m jump. `physics_check` doesn't cover bridge ramps or platforms
+  (`WorldData::monuments` now gives their positions).
+- [ ] Monument positions are loaded (`WorldData::monuments`) but only the night lights
+  use them (the monuments are baked into the terrain): no scripted landmarks yet.
 - [ ] Tile seams show the odd narrow gap in a frontage. `resolve_overlaps.py` drops one
   of each pair of buildings two tiles placed inside each other and refills the plot,
   but about a quarter of a dropped plot stays empty: slivers where two streets'
@@ -61,8 +74,8 @@ Nothing known. Add it here when you find it.
 
 Designed in `CLAUDE.md` but missing:
 
-- [ ] **Backdrop shell**: the far side is lost in haze, and the LOD3 buildings continue
-  into it.
+- [ ] **Backdrop shell**: only needed if the whole-cylinder draw outgrows the budget
+  (the air is clear and LOD3 geometry runs to the far side).
 - [ ] **Chunk streaming and eviction**: the whole cylinder loads at once.
 - [ ] **Input layer**: an action map, remappable bindings from a config file, and gamepad
   support. Input is raw SDL keys in `main.cpp`.

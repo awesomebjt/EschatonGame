@@ -196,7 +196,7 @@ std::optional<WorldData> load_world(const std::string& dir)
 
     std::vector<std::vector<std::vector<BuildingInstance>>> group_buildings(
         members.size(), std::vector<std::vector<BuildingInstance>>(type_count));
-    std::vector<size_t> group_monuments(members.size(), 0);
+    std::vector<std::vector<Monument>> group_monuments(members.size());
     w.collision.resize(m.chunks.size());
     std::atomic<size_t> next{0};
     std::atomic<bool>   failed{false};
@@ -241,9 +241,12 @@ std::optional<WorldData> load_world(const std::string& dir)
                                 static_cast<uint32_t>(k)),
                          0.0f});
                 }
-                // Monuments are already baked into the terrain mesh; the table only
-                // matters for scripted landmarks later.
-                group_monuments[gidx] += chunk->monuments.size();
+                // Monuments are already baked into the terrain mesh; the table says
+                // where they are (their night lights, scripted landmarks later).
+                // (cx, cy, the chunk's centre, from above.)
+                for (const MonumentInst& mi : chunk->monuments)
+                    group_monuments[gidx].push_back({cx + mi.x, cy + mi.y, mi.z,
+                                                     static_cast<uint8_t>(std::min<uint16_t>(mi.size, 2))});
             }
         }
     };
@@ -308,8 +311,9 @@ std::optional<WorldData> load_world(const std::string& dir)
             auto& src = group_buildings[gidx][t];
             w.buildings[t].insert(w.buildings[t].end(), src.begin(), src.end());
         }
-        w.monument_count += group_monuments[gidx];
+        w.monuments.insert(w.monuments.end(), group_monuments[gidx].begin(), group_monuments[gidx].end());
     }
+    w.monument_count = w.monuments.size();
     return w;
 }
 

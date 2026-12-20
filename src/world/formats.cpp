@@ -125,6 +125,15 @@ std::optional<Manifest> load_manifest(const std::string& path)
         m.chunks.push_back(std::move(c));
     }
 
+    const json::Value& mon = (*doc)["monuments"];
+    if (mon.is_object()) {
+        const double platform = mon["platform_height"].as_double();
+        m.monument_top[0] = static_cast<float>(platform + mon["S"]["height"].as_double());
+        m.monument_top[1] = static_cast<float>(platform + mon["M"]["height"].as_double());
+        m.monument_top[2] = static_cast<float>(platform + mon["L"]["drum_height"].as_double()
+                                               + mon["L"]["dome_radius"].as_double());
+    }
+
     const json::Value& trees = (*doc)["trees"];
     if (trees.is_object()) {
         TreeManifest t;

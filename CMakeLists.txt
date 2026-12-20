@@ -224,6 +224,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_endcap.sc
                 ${SHADER_SRC_DIR}/vs_tree.sc
                 ${SHADER_SRC_DIR}/vs_tree_shadow.sc
+                ${SHADER_SRC_DIR}/vs_beacon.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -241,6 +242,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_endcap.sc
                 ${SHADER_SRC_DIR}/fs_tree.sc
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
+                ${SHADER_SRC_DIR}/fs_beacon.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -249,13 +251,14 @@ bgfx_compile_shaders(
 )
 
 # bgfx_compile_shaders only tracks the .sc and varying.def; make the shared
-# include rebuild its users too.
+# includes rebuild their users too (fog.sh includes cylinder.sh, and vs_cloud
+# includes fog.sh, so both stages depend on both).
 foreach(out ${VS_OUTPUT_FILES})
-    add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh)
+    add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh)
 endforeach()
 foreach(out ${FS_OUTPUT_FILES})
-    add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/fog.sh ${SHADER_SRC_DIR}/lighting.sh
-                                                    ${SHADER_SRC_DIR}/tree_shadow.sh)
+    add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh
+                                                    ${SHADER_SRC_DIR}/lighting.sh ${SHADER_SRC_DIR}/tree_shadow.sh)
 endforeach()
 
 add_custom_target(compile_shaders ALL DEPENDS ${VS_OUTPUT_FILES} ${FS_OUTPUT_FILES})
@@ -277,6 +280,8 @@ add_executable(eschaton
     src/physics/collision_world.cpp
     src/render/avatar_renderer.cpp
     src/render/cloud_renderer.cpp
+    src/render/light_modes.cpp
+    src/render/monument_lights.cpp
     src/render/shader.cpp
     src/render/tree_renderer.cpp
     src/render/tree_shadow.cpp

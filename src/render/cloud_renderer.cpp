@@ -42,7 +42,7 @@ bool CloudRenderer::create(double radius, double map_w, double map_h)
 
     // Shared by name with the world renderer; bgfx refcounts them.
     u_cylinder  = bgfx::createUniform("u_cylinder", bgfx::UniformType::Vec4);
-    u_fog       = bgfx::createUniform("u_fog", bgfx::UniformType::Vec4);
+    u_fog       = bgfx::createUniform("u_fog", bgfx::UniformType::Vec4, 2);
     u_fog_color = bgfx::createUniform("u_fogColor", bgfx::UniformType::Vec4);
     u_light_color = bgfx::createUniform("u_lightColor", bgfx::UniformType::Vec4);
 
@@ -91,21 +91,20 @@ void CloudRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reverse
     m_drawn = 0;
     if (!enabled || !bgfx::isValid(m_prog) || m_field.clouds.empty()) return;
 
-    // Gather visible puffs with their camera distance, using the same projection as
-    // cyl_position. Anything past the opaque fog distance is invisible anyway.
+    // Gather every puff with its camera distance, using the same projection as
+    // cyl_position. The haze no longer hides anything, and the whole field is ~5k
+    // puffs, so there is no distance cull.
     const double R = m_radius;
     m_sorted.clear();
     for (uint32_t ci = 0; ci < m_field.clouds.size(); ++ci) {
         const world::Cloud& c = m_field.clouds[ci];
         const double cdx = world::wrap_dx(c.x + m_offset_x - cam.x);
-        double       cdy = c.y + m_offset_y - cam.y;
-        cdy -= m_map_h * std::round(cdy / m_map_h);
-        // Coarse reject: a whole cloud far beyond the fog in map distance.
-        if (std::fabs(cdy) > fog.opaque + 1000.0) continue;
-        // The field repeats along the axis, but the habitat doesn't: no clouds over
-        // the mountains beyond the ends, where they would sit inside the range.
-        const double cy = cam.y + cdy;
-        if (cy < 0.0 || cy > m_map_h) continue;
+        // The field repeats along the axis (so the wind can carry it), but the habitat
+        // doesn't: each cloud is drawn once, at its position within [0, map_h), and
+        // never over the mountains beyond the ends, where it would sit inside the range.
+        double cy = std::fmod(c.y + m_offset_y, m_map_h);
+        if (cy < 0.0) cy += m_map_h;
+        const double cdy = cy - cam.y;
 
         for (uint32_t k = 0; k < c.puff_count; ++k) {
             const uint32_t   pi  = c.first_puff + k;
@@ -117,7 +116,6 @@ void CloudRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reverse
             const double rx  = r * std::sin(th);
             const double ry  = alt - cam.alt + 2.0 * r * s * s;
             const double d   = std::sqrt(rx * rx + ry * ry + dy * dy);
-            if (d - p.radius > fog.opaque) continue;
             m_sorted.push_back({static_cast<float>(d), ci, pi,
                                 {static_cast<float>(dx), static_cast<float>(dy), static_cast<float>(alt)}});
         }
@@ -143,11 +141,12 @@ void CloudRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reverse
     m_drawn = n;
 
     const float cylinder[4]  = {static_cast<float>(R), static_cast<float>(cam.alt), 0, 0};
-    const float fog_u[4]     = {fog.density, fog.opaque, fog.clear, 0};
+    float fog_u[8];
+    haze_uniform(fog, light, R, fog_u);
     float fog_color[4];
     haze_color(fog, light, fog_color);
     bgfx::setUniform(u_cylinder, cylinder);
-    bgfx::setUniform(u_fog, fog_u);
+    bgfx::setUniform(u_fog, fog_u, 2);
     bgfx::setUniform(u_fog_color, fog_color);
     float light_color[4];
     light.color(light_color);

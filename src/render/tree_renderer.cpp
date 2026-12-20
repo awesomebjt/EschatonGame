@@ -58,7 +58,8 @@ void cyl_position(double R, double cam_alt, double dx, double dy, double z, floa
 
 // The four side planes of a view-projection matrix (bx: row vectors, clip = v · M),
 // as (a, b, c, d) with a unit normal pointing into the frustum. Near and far are
-// left out: the projection is infinite, and the haze cut stands in for far.
+// left out: the projection is infinite, and nothing in the habitat is more than
+// ~40 km away (the far thinning keeps distant chunks to a few trees each).
 void frustum_planes(const float m[16], float planes[4][4])
 {
     for (int p = 0; p < 4; ++p) {
@@ -133,7 +134,7 @@ bool TreeRenderer::create(const world::Manifest& m, world::TreeSet trees, const 
     u_cylinder     = bgfx::createUniform("u_cylinder",    bgfx::UniformType::Vec4);
     u_cam_chunk    = bgfx::createUniform("u_camChunk",    bgfx::UniformType::Vec4);
     u_grid         = bgfx::createUniform("u_grid",        bgfx::UniformType::Vec4);
-    u_fog          = bgfx::createUniform("u_fog",         bgfx::UniformType::Vec4);
+    u_fog          = bgfx::createUniform("u_fog",         bgfx::UniformType::Vec4, 2);
     u_fog_color    = bgfx::createUniform("u_fogColor",    bgfx::UniformType::Vec4);
     u_shadow_uv    = bgfx::createUniform("u_shadowUv",    bgfx::UniformType::Vec4);
     u_cloud_shadow = bgfx::createUniform("u_cloudShadow", bgfx::UniformType::Vec4);
@@ -409,7 +410,6 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
         float centre[3];
         cyl_position(m_radius, cam.alt, dx, dy, k_chunk_mid, centre);
         const float dist = std::sqrt(centre[0] * centre[0] + centre[1] * centre[1] + centre[2] * centre[2]);
-        if (dist - k_chunk_radius > fog.opaque) continue;
         if (!sphere_visible(planes, centre, k_chunk_radius)) continue;
         ++m_stats.chunks_drawn;
         const float dmin = std::max(dist - k_chunk_radius, 0.0f);
@@ -449,7 +449,8 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
 
     // -- Submit: one draw per (species, LOD) ---------------------------------
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
-    const float fog_u[4]    = {fog.density, fog.opaque, fog.clear, 0};
+    float fog_u[8];
+    haze_uniform(fog, light, m_radius, fog_u);
     float fog_color[4], light_color[4];
     haze_color(fog, light, fog_color);
     light.color(light_color);
@@ -474,7 +475,7 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
             if (list.empty()) continue;
             const float tree[4] = {m_species[s].bark, l < 2 ? 1.0f : 0.0f, 0, 0};
             bgfx::setUniform(u_cylinder, cylinder);
-            bgfx::setUniform(u_fog, fog_u);
+            bgfx::setUniform(u_fog, fog_u, 2);
             bgfx::setUniform(u_fog_color, fog_color);
             bgfx::setUniform(u_light_color, light_color);
             bgfx::setUniform(u_shadow_uv, shadow_uv);
