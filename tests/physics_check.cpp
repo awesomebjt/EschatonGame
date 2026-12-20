@@ -2,8 +2,9 @@
 // window, no GPU. Loads world/, builds collision, runs scripted scenarios through
 // the same ECS player code the game uses, and prints PASS/FAIL per scenario.
 //
-//   ./build/physics_check
+//   ./build/physics_check [world dir]      (default: the source tree's world/)
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <numbers>
@@ -93,13 +94,14 @@ void map_to_building(const world::Manifest& m, const world::BuildingInstance& b,
 
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
     using clock = std::chrono::steady_clock;
-    const auto t0 = clock::now();
-    auto w = world::load_world(WORLD_DIR);
+    const char* world_dir = argc > 1 ? argv[1] : WORLD_DIR;
+    const auto  t0        = clock::now();
+    auto w = world::load_world(world_dir);
     if (!w) {
-        std::fprintf(stderr, "could not load %s\n", WORLD_DIR);
+        std::fprintf(stderr, "could not load %s\n", world_dir);
         return 2;
     }
     physics::CollisionWorld cw;
@@ -290,6 +292,120 @@ int main()
             }
         }
         if (!tested) check(false, "a tree trunk stops the capsule", "no lone park tree found");
+    }
+
+    // -- Trees: the capsule fits between any two trunks ----------------------------------
+    // Touching two trunks at once, the capsule can wedge between them and a straight run
+    // stops dead. tools/place_trees.py keeps 0.8 m of air between trunk colliders so it
+    // never can; check every pair, then walk through the tightest one.
+    if (!w->trees.empty()) {
+        const world::TreeSet& ts      = w->trees;
+        const float           capsule = 2.0f * physics::CapsuleShape{}.radius;
+        struct Trunk { double x, y; float r, h; uint32_t species; };
+        std::vector<Trunk> trunks;
+        trunks.reserve(ts.instances.size());
+        float rmax = 0;
+        for (int j = 0; j < ts.rows; ++j)
+            for (int i = 0; i < ts.columns; ++i)
+                for (size_t s = 0; s < ts.species_count(); ++s)
+                    for (uint32_t k = ts.first(i, j, s); k < ts.end(i, j, s); ++k) {
+                        const world::TreeInstance& t  = ts.instances[k];
+                        const world::TreeSpecies&  sp = ts.species[s];
+                        trunks.push_back({world::wrap_x((i + 0.5) * m.chunk_x + t.x), (j + 0.5) * m.chunk_y + t.y,
+                                          sp.trunk_radius * physics::k_trunk_margin * t.scale,
+                                          sp.collision_height * t.scale, static_cast<uint32_t>(s)});
+                        rmax = std::max(rmax, trunks.back().r);
+                    }
+        // Cells at least as wide as two trunks and a metre, so close pairs are neighbours.
+        const double reach = 2.0 * rmax + 1.0;
+        const int    ncx   = static_cast<int>(m.map_w / reach);
+        const double cell_w = m.map_w / ncx;
+        auto cell_of = [&](double x, double y, int dx, int dy) {
+            const int64_t cx = ((static_cast<int64_t>(std::floor(x / cell_w)) + dx) % ncx + ncx) % ncx;
+            return (static_cast<int64_t>(std::floor(y / reach)) + dy) * ncx + cx;
+        };
+        std::vector<std::pair<int64_t, uint32_t>> keyed(trunks.size());
+        for (uint32_t n = 0; n < trunks.size(); ++n) keyed[n] = {cell_of(trunks[n].x, trunks[n].y, 0, 0), n};
+        std::sort(keyed.begin(), keyed.end());
+        auto in_cell = [&](int64_t key, auto&& fn) {
+            for (auto it = std::lower_bound(keyed.begin(), keyed.end(), std::pair<int64_t, uint32_t>{key, 0});
+                 it != keyed.end() && it->first == key; ++it)
+                fn(it->second);
+        };
+        auto gap_between = [&](const Trunk& a, const Trunk& b) {
+            return std::hypot(world::wrap_dx(b.x - a.x), b.y - a.y) - a.r - b.r;
+        };
+
+        struct Pair { double gap; uint32_t a, b; };
+        std::vector<Pair> tight;   // under a metre of air
+        size_t too_close = 0;
+        double narrowest = 1e9;
+        static constexpr int k_ahead[5][2] = {{0, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};   // each pair once
+        for (uint32_t n = 0; n < trunks.size(); ++n)
+            for (const auto& o : k_ahead)
+                in_cell(cell_of(trunks[n].x, trunks[n].y, o[0], o[1]), [&](uint32_t q) {
+                    if (o[0] == 0 && o[1] == 0 && q <= n) return;
+                    const double g = gap_between(trunks[n], trunks[q]);
+                    narrowest = std::min(narrowest, g);
+                    if (g < capsule) ++too_close;
+                    if (g < 1.0) tight.push_back({g, n, q});
+                });
+        std::snprintf(buf, sizeof buf, "%zu trunks: narrowest gap %.2f m, %zu pairs under the %.1f m capsule",
+                      trunks.size(), narrowest, too_close, capsule);
+        check(too_close == 0, "the capsule fits between any two trunks", buf);
+
+        // The tightest pair with flat ground and no other trunk near the way through.
+        std::sort(tight.begin(), tight.end(), [](const Pair& a, const Pair& b) { return a.gap < b.gap; });
+        bool walked = false;
+        for (const Pair& p : tight) {
+            const Trunk& A = trunks[p.a];
+            const Trunk& B = trunks[p.b];
+            if (std::min(A.h, B.h) < 2.0f) continue;
+            const double ax = world::wrap_dx(B.x - A.x), ay = B.y - A.y, len = std::hypot(ax, ay);
+            const double dx = -ay / len, dy = ax / len;              // the way through
+            const double mx = world::wrap_x(A.x + 0.5 * ax), my = A.y + 0.5 * ay;
+            bool clear = true;
+            for (double s = -3.0; s <= 3.0 && clear; s += 0.5) {
+                const auto g = cw.raycast_down(world::wrap_x(mx + s * dx), my + s * dy, 2.0);
+                clear = g && std::fabs(g->alt) < 0.05 && !g->building;
+            }
+            for (int ox = -2; ox <= 2 && clear; ++ox)
+                for (int oy = -2; oy <= 2 && clear; ++oy)
+                    in_cell(cell_of(mx, my, ox, oy), [&](uint32_t q) {
+                        if (q == p.a || q == p.b) return;
+                        const double qx = world::wrap_dx(trunks[q].x - mx), qy = trunks[q].y - my;
+                        const double along = std::clamp(qx * dx + qy * dy, -3.0, 3.0);
+                        if (std::hypot(qx - along * dx, qy - along * dy) < trunks[q].r + capsule)
+                            clear = false;
+                    });
+            if (!clear) continue;
+            walked = true;
+            Sim sim(cw, m);
+            sim.place(world::wrap_x(mx - 2.5 * dx), my - 2.5 * dy, 0.0);
+            sim.run(0.5);
+            sim.worst_penetration = 0;
+            // Where it crosses the line through both trunks: between them, or around?
+            // (Sliding around the pair also ends up past it.)
+            double along = -2.5, crossed = 1e9;
+            for (int k = 0; k < 100; ++k) {
+                sim.run(0.05, 1.0f, 0, static_cast<float>(std::atan2(dx, dy)));
+                const auto   v   = sim.view();
+                const double rx  = world::wrap_dx(v.x - mx), ry = v.y - my;
+                const double now = rx * dx + ry * dy;
+                if (along < 0 && now >= 0 && crossed > 1e8) crossed = (rx * ax + ry * ay) / len;
+                along = now;
+            }
+            const bool between = crossed > -0.5 * len + A.r && crossed < 0.5 * len - B.r;
+            char where[48];
+            if (crossed > 1e8) std::snprintf(where, sizeof where, "never crossed between them");
+            else std::snprintf(where, sizeof where, "crossed %.2f m off centre", crossed);
+            std::snprintf(buf, sizeof buf, "%.2f m between a %s and a %s: %s, ended %.2f m past, penetration %.3f",
+                          p.gap, ts.species[A.species].name.c_str(), ts.species[B.species].name.c_str(), where,
+                          along, sim.worst_penetration);
+            check(between && along > 1.0 && sim.worst_penetration < 0.03f, "walks between the tightest trunks", buf);
+            break;
+        }
+        if (!walked) check(false, "walks between the tightest trunks", "no tight pair with a clear way through");
     }
 
     // -- The ends: into the mountains, and the cap as a wall --------------------------

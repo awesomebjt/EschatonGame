@@ -538,9 +538,12 @@ backdrop, height map — so pin it in version control alongside the exported dat
 
 ## 10. Known rough edges
 
-- **Tile seams.** Regions exported separately can leave a few overlapping buildings within
-  ~100 m of a tile border (about 5 pairs per 1,000 buildings). Export with `pad ≈ 1500 m`
-  and trim if that matters for playable areas; it is invisible in the backdrop bake.
+- **Tile seams.** Tiles are generated separately and can place different buildings near a
+  shared border; each keeps its own side, so ~560 pairs stood inside each other on the
+  default seed. `export_chunks.py` now runs `resolve_overlaps.py` after every export: it
+  drops the smaller of each pair and refills the plot with the largest types that fit.
+  About a quarter of a dropped plot stays empty (slivers where two streets' frontages
+  meet at an angle), so a seam shows the odd narrow gap in a frontage instead.
 - **Cut ground, stacked water.** Ground and parks are one surface at z = 0 (pavement
   level), with every road cut out of it and laid 12 cm lower (z = −0.12) behind a vertical
   curb. Water (z = 0.05) and islands (0.15) are still stacked over the ground rather than

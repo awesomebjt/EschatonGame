@@ -29,7 +29,12 @@ area of the world, about 2.46 million trees.
   - The two largest are the end strips. Each has merged with the park superblocks
     against it, so they are 27 and 30 km².
   - The other two are riverside parks mid-map, of 2.0 and 1.5 km².
-  - The forest total is 2.42M trees on 60.6 km²; the parks hold 40.7k trees on 101 km².
+  - The forest total is 2.41M trees on 60.6 km²; the parks hold 40.8k trees on 101 km².
+  - Trunks are thinned so their colliders (15% wider than modelled) keep 0.8 m of air,
+    more than the player's 0.6 m capsule: it can never touch two at once and wedge.
+    (The first planting kept 0.5 m between modelled trunks, thinned each 500 m band
+    alone, and wrote the grid's overrun past x = 25,100 into column 0 at x = 502: 15.6k
+    pairs were too tight to pass, some overlapping.)
 - **Drawing.** Each frame the CPU picks trees from per-chunk lists into transient
   instance buffers, one draw per (species, LOD), about 20 draws:
   - Chunks are culled by the haze and by the frustum.

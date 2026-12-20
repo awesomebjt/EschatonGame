@@ -115,7 +115,7 @@ lifetime/threading rules.
   exterior faces above ground on the greybox LODs are drawn as roof too, so the roofline
   doesn't change colour at the LOD0 → LOD1 handover. `v_tangent` became a vec4 for
   this; the avatar shaders carry their visor position in `.xyz`.
-- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.46M instances, so nothing is
+- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.45M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk past the opaque haze or outside the four side planes of view × proj
     (`main.cpp` passes `bx::mtxMul(view, proj)`).

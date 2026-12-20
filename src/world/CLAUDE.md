@@ -30,9 +30,6 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   those faces arrive already inside one strip; curbs and bridge decks are still cut here.
 - **Monument instance tables are not drawn**: the monuments are already baked into the
   terrain mesh by `build_chunk_meshes`. The tables are counted and kept for scripting.
-- **Known data bug (generator):** parks stop 2 m short of every chunk's +X edge
-  (`step = int(CHUNK_X / PARK_CELL)` truncates 200.8 cells to 200 in
-  `build_chunk_meshes`), leaving a ground-coloured seam through parks every 502 m.
 - **LOD0 building models** (`building_models.cpp`): after `load_world`, `main.cpp` calls
   `load_building_models(<assets>/models/buildings)`, which swaps each type's
   (LOD 0, exterior) prototype mesh for the Forma-modelled glb named in `index.json`.

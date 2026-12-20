@@ -49,13 +49,18 @@ tricks, tuning constants that deviate from the reference formulas and why.
   step and the ~1.25 m jump, so they're unreachable by design for now.
 - **Tree trunks** are a third item kind in the grid (ids numbered terrain, buildings,
   trees, so the old building bit is gone). Each tree is {chunk, x, y, z, r, h} with
-  r = trunk radius × 1.15 × scale (for the flare and lumpy bark, and the octagon's flats)
-  and h = `collision_height` × scale. `gather` emits an open 8-sided prism (16 triangles)
-  from 0.3 m below the base; `raycast_down` ignores trunks.
-  - Cost: 2.46M trees add ~80 MB (records, grid entries, stamps), and the step cost
+  r = trunk radius × `k_trunk_margin` (1.15, in the header) × scale (for the flare and
+  lumpy bark, and the octagon's flats) and h = `collision_height` × scale. `gather` emits
+  an open 8-sided prism (16 triangles) from 0.3 m below the base; `raycast_down` ignores
+  trunks.
+  - Cost: 2.45M trees add ~80 MB (records, grid entries, stamps), and the step cost
     went 164 → 175 µs.
-  - Forests are dense (one tree per 25 m², trunks at least 0.5 m apart surface to
-    surface), so a straight sprint through one gets stuck between trunks. The mountain
-    climb in `physics_check` therefore starts at the foot of the range (y 497), not on
-    the green strip.
-  - `physics_check` walks into a lone park tree and checks it stops at r + capsule radius.
+  - Forests are dense (one tree per 25 m²), but `place_trees.py` keeps 0.8 m of air
+    between trunk colliders (with the same 1.15), more than the 0.6 m capsule, so it
+    never touches two trunks at once and can't wedge. A straight run still stops on a
+    trunk it meets head-on, so the mountain climb in `physics_check` starts at the foot
+    of the range (y 497), not in the forest on the green strip.
+  - `physics_check` walks into a lone park tree and checks it stops at r + capsule radius,
+    checks every pair of trunks for a capsule's width of air, and walks between the
+    tightest pair with a clear way through, checking it crosses between them rather than
+    sliding around.

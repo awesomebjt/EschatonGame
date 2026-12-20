@@ -15,6 +15,11 @@ struct Tri
     float a[3], b[3], c[3];
 };
 
+// A trunk collides a little wider than its modelled radius: the model flares at the
+// foot and its bark is lumpy, and an octagon's flats are inside its circle.
+// tools/place_trees.py (TRUNK_MARGIN) plants with the same figure.
+inline constexpr float k_trunk_margin = 1.15f;
+
 struct RayHit
 {
     double alt      = 0;       // map altitude of the hit

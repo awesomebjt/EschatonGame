@@ -33,6 +33,10 @@ world/trees.bin             the park and forest trees, via place_trees.py, repla
                             --all and --ends (the green changes with the chunks; --no-trees
                             skips it, and --region never replants: rerun place_trees.py)
 
+After every export, resolve_overlaps.py removes the buildings that stand inside one
+another where tiles (or a --region and the chunks around it) meet, and refills their
+plots: tiles are generated separately and can choose differently near a shared border.
+
 Everything is little-endian. Chunk geometry is stored relative to the chunk centre, so a
 chunk's world transform is just a translation - which is what you want when you rebase the
 origin around the player.
@@ -66,6 +70,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paris_city as pc
 import place_trees
+import resolve_overlaps
 import prototypes
 
 pc.bpy = None                      # make sure the generator stays on the pure-Python path
@@ -330,6 +335,7 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
     if not ends_only:                    # the prototypes don't depend on the ends
         prototypes.build_all(out_dir)
     write_manifest(out_dir, chunk_list)
+    resolve_overlaps.resolve(out_dir)    # buildings two tiles both placed at their seam
     if trees:
         # Plants from the chunks just written (every chunk, since the four largest
         # green expanses decide where the forests go), so it runs after the manifest.
@@ -361,6 +367,7 @@ if __name__ == "__main__":
         sys.exit(0 if export_all(a.tile, a.out, max(1, a.jobs), a.ends, not a.no_trees) else 1)
     else:
         export_and_index(tuple(a.region) if a.region else "river", a.out)
+        resolve_overlaps.resolve(a.out)   # where the region meets the chunks around it
         if os.path.exists(os.path.join(a.out, "trees.bin")):
             print("note: trees.bin was planted on the old chunks; rerun place_trees.py "
                   "once the export is complete", file=sys.stderr)

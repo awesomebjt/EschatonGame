@@ -64,7 +64,7 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 ### Interior Composition
 
 - **Urban zones** — Haussmann-style city: boulevards between monumental roundabouts, minor street grids, continuous block frontage
-- **Green zones** — 7.5% of city superblocks are parkland, plus a 500 m green strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~2.46M trees), the four largest expanses as dense forest (see "Trees" under World Generation)
+- **Green zones** — 7.5% of city superblocks are parkland, plus a 500 m green strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~2.45M trees), the four largest expanses as dense forest (see "Trees" under World Generation)
 - **Mountains** — a ring range at each end, under the end cap (see "Mountains and End Caps" below)
 - **Water features** — a single river making five helical laps of the circumference (lakes and canals not yet generated)
 - **Infrastructure** — bridges carrying boulevards over the river, quay streets along both banks, monument platforms at every roundabout
@@ -161,10 +161,10 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Terrain** — the exporter's own triangles, before the render-side curvature cuts. They already include roads (sunk 12 cm below the pavement behind vertical curbs, an easy step at 0.35 m step height), roundabout platforms (1.5 m), bridge decks (ramping to 6 m over 80 m, on solid embankments below 2.5 m) and the baked monuments.
 - **Buildings** — each instance tested against its type's collision shell (`prototypes_collision.bin`, 74–556 triangles) rather than a footprint box or the detail render mesh: 12 cm wall slabs open at every street door (1.6 × 3 m), the 2 m × 3 m carriage passage and between the courtyard pillars, so the player can walk into ground floors and courtyards. Windows are solid (glazed); upper floors are unreachable (no stairs).
 - **Water** — the river is a flat **solid** surface for now; there is no carved channel. Swimming comes with the water work.
-- **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide.
+- **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide. Planting keeps 0.8 m of air between trunk colliders, more than the capsule's 0.6 m, so the player can't wedge between two.
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
-The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world.
+The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument).
 
 ---
 
@@ -340,7 +340,7 @@ The axial ends are closed by hemispheres of the cylinder's own radius, centred o
 
 ### Trees
 
-Planted after the export from the exported chunks, not by the generator (`tools/place_trees.py`, rerun by `export_chunks.py` after `--all`/`--ends`). Green (park-coloured terrain minus water, at 2.5 m) is split into connected expanses; the **four largest become forest at one tree per 25 m²** (5 m mean spacing), every other green area gets **one per 2,500 m²** (50 m). On the default seed the forests are the two end strips merged with the parks against them (27 and 30 km²) and two riverside parks mid-map (2.0 and 1.5 km²): 2.42M forest trees and 41k park trees. Species (`tools/tree_species.py`): English oak, sugar maple, Japanese maple, silver birch, flowering cherry; weighted per setting (forests are mostly oak, maple and birch), grouped into stands by slow noise, scaled 0.78–1.25. Crowns may overhang their green by 2 m. Format: `docs/WORLD_PIPELINE.md` → "Trees". Rationale: `docs/decisions/0004-trees.md`.
+Planted after the export from the exported chunks, not by the generator (`tools/place_trees.py`, rerun by `export_chunks.py` after `--all`/`--ends`). Green (park-coloured terrain minus water, at 2.5 m) is split into connected expanses; the **four largest become forest at one tree per 25 m²** (5 m mean spacing), every other green area gets **one per 2,500 m²** (50 m). On the default seed the forests are the two end strips merged with the parks against them (27 and 30 km²) and two riverside parks mid-map (2.0 and 1.5 km²): 2.41M forest trees and 41k park trees. Species (`tools/tree_species.py`): English oak, sugar maple, Japanese maple, silver birch, flowering cherry; weighted per setting (forests are mostly oak, maple and birch), grouped into stands by slow noise, scaled 0.78–1.25. Crowns may overhang their green by 2 m. Trunks are thinned so their colliders keep 0.8 m of air (`WALK_GAP`): a forest is always passable. Format: `docs/WORLD_PIPELINE.md` → "Trees". Rationale: `docs/decisions/0004-trees.md`.
 
 ### Not Yet Generated
 
@@ -407,6 +407,9 @@ python3 export_chunks.py --all --tile 5020 4000 --out assets/world/
 # the trees alone on an existing export (~1 min, ~20 MB trees.bin + the manifest's trees block)
 python3 place_trees.py --world assets/world/
 
+# resolve buildings standing inside one another at tile seams (~1 min; export_chunks runs it)
+python3 resolve_overlaps.py --world assets/world/
+
 # the tree models, four LODs per species (needs the `forma` CLI; seconds, writes assets/models/trees/)
 python3 forma_trees.py
 
@@ -421,7 +424,7 @@ blender city.blend --background --python bake_height.py -- --frame 0 0 25100 320
 
 **Keep exports at or under half the logical CPUs.** Sustained load on nearly every core has crashed and rebooted the development machine three times (taking worker processes down with it), while each worker needs only ~0.2 GB. `export_chunks.py` defaults `--jobs` to a quarter of the CPUs and clamps anything above half; `forma_buildings.py` and `forma_trees.py` (short runs) default to and clamp at 3/4. Don't work around the clamps.
 
-Run from `tools/CityGenerator/`. Known rough edge: regions exported separately can leave a few overlapping buildings within ~100 m of a tile border (about 5 pairs per 1,000 buildings in the seam band). Export with `pad ≈ 1500 m` and trim when it matters for playable areas; it is invisible in the backdrop bake.
+Run from `tools/CityGenerator/`. Tiles are generated separately and can place different buildings near a shared border (~560 pairs inside each other on the default seed); `export_chunks.py` runs `resolve_overlaps.py` after every export (`--all`, `--ends` and `--region`), which drops the smaller of each pair and refills its plot with the largest types that fit, leaving the odd narrow gap in a frontage at a seam.
 
 ---
 

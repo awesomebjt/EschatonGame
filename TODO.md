@@ -9,17 +9,7 @@ Last reviewed: 2026-12-19.
 
 ## Broken
 
-- [ ] **Parks stop 2 m short of every chunk's +X edge** (generator,
-  `step = int(CHUNK_X / PARK_CELL)` truncates 200.8 cells to 200 in
-  `build_chunk_meshes`). This leaves a ground-coloured seam through parks every 502 m.
-  `place_trees.py` bridges it when finding green expanses; the terrain still shows it.
-- [ ] **Overlapping buildings at tile seams**: regions exported separately leave about 5
-  overlapping pairs per 1,000 buildings within ~100 m of a tile border. Export with a
-  ~1.5 km pad and trim, or resolve overlaps in a merge pass.
-- [ ] **Dense forests are hard to walk through.** Thinning keeps trunks at least 0.5 m
-  apart surface to surface, less than the 0.6 m capsule, so a straight run gets caught
-  between trunks. Options: a minimum gap of ~0.8 m in `place_trees.py` `thin()`,
-  narrower trunk colliders, or deliberate paths through the forests.
+Nothing known. Add it here when you find it.
 
 ## Rough edges
 
@@ -55,6 +45,11 @@ Last reviewed: 2026-12-19.
   table isn't kept in `WorldData`).
 - [ ] Monument instance tables are loaded and counted but unused (the monuments are
   baked into the terrain), so there are no scripted landmarks yet.
+- [ ] Tile seams show the odd narrow gap in a frontage. `resolve_overlaps.py` drops one
+  of each pair of buildings two tiles placed inside each other and refills the plot,
+  but about a quarter of a dropped plot stays empty: slivers where two streets'
+  frontages meet at an angle, which no catalogue type fits. Generating each seam band
+  once, for both tiles, would avoid the conflicts in the first place.
 
 ### Tooling
 

@@ -12,10 +12,7 @@ namespace physics {
 namespace {
 
 constexpr double k_cell_target = 32.0;   // m; a capsule query touches 1–4 cells
-constexpr int    k_trunk_sides = 8;      // trunks are octagonal prisms
-// A trunk collides a little wider than its modelled radius: the model flares at the
-// foot and its bark is lumpy, and an octagon's flats are inside its circle.
-constexpr float  k_trunk_margin = 1.15f;
+constexpr int    k_trunk_sides = 8;      // trunks are octagonal prisms (k_trunk_margin wider)
 
 int pack_chunk(int col, int row) { return col | (row << 16); }
 int chunk_col(int packed) { return packed & 0xffff; }

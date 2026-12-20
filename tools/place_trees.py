@@ -11,14 +11,15 @@ export and needs no regeneration: export_chunks.py calls it after --all and
    every park-coloured face (parks, the green strips in front of the mountains,
    river islands), minus wherever water lies over it.
 2. The green expanses: connected regions of that raster, wrapping around the
-   circumference. Gaps of one cell are bridged first, because the exporter leaves
-   parks 2 m short of every chunk's +X edge (a known generator bug) and no road
-   is that narrow.
+   circumference. Gaps of one cell are bridged first: no road or river is that
+   narrow, so such a gap is a rasterising sliver where two green faces meet.
 3. The four largest expanses become forest, at a mean spacing of FOREST_SPACING
    (one tree per 25 m^2); everywhere else in the green gets one per PARK_SPACING^2
    (one per 2,500 m^2). Both are a jittered grid (each cell one uniformly random
-   candidate), so the density is exact on average and nothing lines up; trunks
-   closer than they could stand are thinned.
+   candidate), so the density is exact on average and nothing lines up. Trunks are
+   thinned so the player can always pass between two: their colliders (TRUNK_MARGIN
+   wider than modelled) keep WALK_GAP of air, more than the 0.6 m capsule, so it can
+   never touch two at once and wedge.
 4. Species by weight per setting (tree_species.py), modulated by slow noise so
    trees grow in stands rather than salt-and-pepper. A tree near the edge of its
    green is held to a crown that fits (it may overhang a road by a couple of
@@ -63,6 +64,8 @@ EDGE_CELLS = 1              # trunks stand at least this many cells inside the g
 DIST_CAP = 6                # edge distance is measured out to this many cells (15 m)
 CROWN_OVERHANG = 2.0        # m a crown may reach past the edge of its green
 STAND_WAVELENGTH = 400.0    # m; size of the species stands
+TRUNK_MARGIN = 1.15         # trunks collide this much wider (physics/collision_world.cpp)
+WALK_GAP = 0.8              # m of air between trunk colliders: the 0.6 m capsule and 0.2 m spare
 SEED_SALT = 0x7EE5
 
 VERSION = 1
@@ -169,7 +172,7 @@ def rasterise(world, manifest):
 # 2. Green expanses: connected components, wrapping in x
 # --------------------------------------------------------------------------- #
 def bridge_gaps(green):
-    """Fills single-cell gaps along x (the chunk-edge seam), wrapping."""
+    """Fills single-cell gaps along x (rasterising slivers between green faces), wrapping."""
     return green | (np.roll(green, 1, axis=1) & np.roll(green, -1, axis=1))
 
 
@@ -268,20 +271,33 @@ def jittered(rng, x0, y0, x1, y1, step):
     return px, py, gx.ravel(), gy.ravel(), nx, ny
 
 
-def thin(px, py, gx, gy, nx, keep, min_d):
-    """Drops the later of any two kept candidates in neighbouring cells that stand
-    closer than min_d (per candidate)."""
-    key = np.full((gy.max() + 2 if len(gy) else 1, nx + 2), -1, np.int64)
-    idx = np.nonzero(keep)[0]
-    key[gy[idx], gx[idx]] = idx
-    drop = np.zeros(len(px), bool)
-    for dx, dy in ((1, 0), (-1, 1), (0, 1), (1, 1)):
-        nb = key[gy[idx] + dy, (gx[idx] + dx) % (nx + 2)] if dx >= 0 else key[gy[idx] + dy, gx[idx] + dx]
-        ok = nb >= 0
-        a, b = idx[ok], nb[ok]
-        close = np.hypot(px[a] - px[b], py[a] - py[b]) < np.maximum(min_d[a], min_d[b])
-        drop[b[close]] = True
-    return keep & ~drop
+def separate(x, y, r, gap, width):
+    """Which trees to keep so that no two trunks (collider radius r) leave less than
+    gap between them: of each pair too close, the later one goes. x wraps at width."""
+    keep = np.ones(len(x), bool)
+    if len(x) < 2:
+        return keep
+    reach = 2.0 * r.max() + gap                  # the farthest apart a close pair can be
+    ncx = max(3, int(width // reach))
+    ix = np.floor(x / (width / ncx)).astype(np.int64) % ncx
+    iy = np.floor((y - y.min()) / reach).astype(np.int64)
+    key = iy * ncx + ix
+    order = np.argsort(key, kind="stable")
+    sorted_key = key[order]
+    for dx, dy in ((0, 0), (1, 0), (-1, 1), (0, 1), (1, 1)):   # each neighbouring pair once
+        nk = (iy + dy) * ncx + (ix + dx) % ncx
+        lo = np.searchsorted(sorted_key, nk, "left")
+        span = np.searchsorted(sorted_key, nk, "right") - lo
+        for t in range(int(span.max())):
+            p = np.nonzero(span > t)[0]
+            q = order[lo[p] + t]
+            if dx == 0 and dy == 0:
+                p, q = p[p < q], q[p < q]
+            ddx = x[p] - x[q]
+            ddx -= width * np.round(ddx / width)
+            close = np.hypot(ddx, y[p] - y[q]) < r[p] + r[q] + gap
+            keep[np.maximum(p[close], q[close])] = False
+    return keep
 
 
 def plant(green, island, forest_mask, dist, manifest, seed):
@@ -304,8 +320,11 @@ def plant(green, island, forest_mask, dist, manifest, seed):
     def band_trees(k, setting_id, band, step, area_mask, base_w):
         rng = np.random.default_rng([seed, setting_id, band, k])
         y0 = band * band_h
-        px, py, gx, gy, gnx, _ = jittered(rng, 0.0, y0, W, y0 + band_h, step)
-        inside = py < y0 + band_h
+        px, py, _, _, _, _ = jittered(rng, 0.0, y0, W, y0 + band_h, step)
+        # The grid's last row and column overrun the band and the circumference: drop
+        # what falls past them, which leaves the density exactly uniform. (Wrapping x
+        # instead would double it in a sliver at x = 0.)
+        inside = (py < y0 + band_h) & (px < W)
         iy, ix = cells(px, py)
         keep = inside & area_mask[iy, ix] & (dist[iy, ix] > EDGE_CELLS)
         sel = np.nonzero(keep)[0]
@@ -328,9 +347,6 @@ def plant(green, island, forest_mask, dist, manifest, seed):
             sp[sel] = s_sel
             scale[sel] = np.minimum(sc, allow / crown[s_sel])
             keep[sel[tot <= 0]] = False
-        # Trunks may not overlap: half a metre of air between neighbours at least.
-        min_d = trunk[sp] * scale * 2.0 + 0.5
-        keep = thin(px, py, gx, gy, gnx, keep, min_d)
         return px[keep], py[keep], sp[keep], scale[keep]
 
     for setting_id, (setting, step, weights) in enumerate(
@@ -350,10 +366,13 @@ def plant(green, island, forest_mask, dist, manifest, seed):
         want = area / (step * step)
         for attempt in range(2):
             got = [band_trees(attempt, setting_id, b, step_eff, area_mask, base_w) for b in rows]
-            n = sum(len(g[0]) for g in got)
+            px, py, sp, scale = (np.concatenate([g[k] for g in got]) for k in range(4))
+            # Thinned over the whole setting at once, so pairs across band edges count.
+            keep = separate(px, py, trunk[sp] * scale * TRUNK_MARGIN, WALK_GAP, W)
+            n = int(keep.sum())
             if attempt == 0 and n:
                 step_eff *= math.sqrt(n / want)
-        px, py, sp, scale = (np.concatenate([g[k] for g in got]) for k in range(4))
+        px, py, sp, scale = px[keep], py[keep], sp[keep], scale[keep]
         iy, ix = cells(px, py)
         out.append(dict(setting=setting, x=px, y=py, species=sp, scale=scale,
                         island=island[iy, ix], area=area))
@@ -366,7 +385,7 @@ def write(world, manifest, plantings, seed):
     cols, rows = m["columns"], m["rows"]
     nx = int(round(m["width"] / CELL))
     ny = int(round(m["height"] / CELL))
-    px = np.concatenate([p["x"] for p in plantings])
+    px = np.mod(np.concatenate([p["x"] for p in plantings]), m["width"])
     py = np.concatenate([p["y"] for p in plantings])
     sp = np.concatenate([p["species"] for p in plantings]).astype(np.uint8)
     sc = np.concatenate([p["scale"] for p in plantings])
