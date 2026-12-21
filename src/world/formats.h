@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -28,13 +29,14 @@ struct Vertex                              // maps 1:1 onto the bgfx terrain lay
 };
 
 // What a terrain vertex's surface is, for the shader (fs_world). The files carry it only
-// as colour (rgba[3] is 255, or 254 on the hills' tinted grass); load_world recognises
-// the palette's park and water and puts this in rgba[3] instead.
+// as colour (rgba[3] is 255; 254 marks the hills' tinted grass, 253 the river's banks);
+// load_world recognises the palette's park and water and puts this in rgba[3] instead.
 enum TerrainSurface : uint8_t
 {
     k_surface_plain = 0,
     k_surface_grass = 1,
     k_surface_water = 2,
+    k_surface_bank  = 3,   // the river channel's concrete: rgb is its slab pattern (shaders/bank.sh)
 };
 
 struct BuildingInst                        // chunk-local, placed as translate · rotateZ(rot)
@@ -70,6 +72,17 @@ struct TreeRecordV1
     uint16_t rot;
 };
 
+// One stone module of a bridge in bridges.bin (tools/export_chunks.py). Module-local
+// (x along the road, y across it, z up from the roadway) goes to
+// translate(x, y, z) · rotateZ(rot) of (stretch · x, y, z + slope · stretch · x).
+struct BridgeRecord
+{
+    uint16_t type;                         // into BridgeManifest::types
+    uint16_t bridge;                       // which bridge it belongs to
+    int16_t  i, j;                         // the chunk whose centre x, y are relative to
+    float    x, y, z, rot, stretch, slope;
+};
+
 // Building prototype vertex (prototypes.bin v2), its own bgfx layout. UVs are
 // metric: u along the wall, phased so bay centres sit at u = bay/2 (mod bay), and
 // v above the building base. Tangent is the wall direction; w is always +1.
@@ -89,6 +102,7 @@ static_assert(sizeof(MonumentInst) == 16);
 static_assert(sizeof(BuildVertex) == 48);
 static_assert(sizeof(TreeRecord) == 10);
 static_assert(sizeof(TreeRecordV1) == 8);
+static_assert(sizeof(BridgeRecord) == 32);
 
 struct ChunkData
 {
@@ -218,6 +232,21 @@ struct TreeFile
     std::vector<TreeRecord> trees;
 };
 
+// The manifest's bridges block: where the modules are listed, and what of each the
+// player collides with. The models are matched by name (assets/models/bridges/index.json).
+struct BridgeType
+{
+    std::string                       name;
+    std::vector<std::array<float, 6>> boxes;   // module-local (x0, y0, z0, x1, y1, z1)
+};
+
+struct BridgeManifest
+{
+    std::string             file;              // relative to the world directory
+    float                   width = 0;         // of the roadway, metres
+    std::vector<BridgeType> types;
+};
+
 struct ChunkEntry
 {
     int         i = 0, j = 0;
@@ -238,8 +267,11 @@ struct Manifest
     float                     building_rgb[3] = {1, 1, 1};   // the building material
     std::vector<Facade>       facades;   // empty in older worlds: all building_rgb
     uint8_t                   park_rgb[3] = {0, 0, 0}, water_rgb[3] = {0, 0, 0};   // as in the chunks
+    float                     bank_rgb[3] = {1, 1, 1};   // the river channel's concrete (its vertices carry data)
+    float                     water_z = 0;               // the river's level, metres from the ground
     std::vector<ChunkEntry>   chunks;
     std::optional<TreeManifest> trees;   // absent in worlds planted before trees
+    std::optional<BridgeManifest> bridges;   // absent in worlds from before the stone bridges
     // Each monument size's top above the floor (S, M, L): platform plus monument, the
     // dome's apex for L. From the manifest's monuments block; 0 if it has none.
     float                     monument_top[3] = {0, 0, 0};
@@ -250,5 +282,6 @@ std::optional<ChunkData>                  load_chunk(const std::string& path);
 std::optional<PrototypeIndex>             load_prototype_index(const std::string& path);
 std::optional<std::vector<PrototypeMesh>> load_prototypes(const std::string& path);
 std::optional<TreeFile>                   load_tree_file(const std::string& path);
+std::optional<std::vector<BridgeRecord>>  load_bridge_file(const std::string& path);
 
 } // namespace world

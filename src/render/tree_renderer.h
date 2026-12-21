@@ -23,6 +23,16 @@ struct TreeStats
     uint32_t dropped = 0;                // last frame: instances the transient buffer couldn't hold
 };
 
+// Something flat overhead that shades what is below it like a crown does: one length of
+// a bridge's deck, a rectangle in map space.
+struct ShadeCover
+{
+    double x = 0, y = 0;          // its middle, map metres
+    float  ax = 0, ay = 0;        // from there to the middle of its far end
+    float  half_width = 0;
+    float  z0 = 0, z1 = 0;        // altitude of the underside at the near and far end
+};
+
 // Draws the park and forest trees (tools/forma_trees.py models, world/trees.bin
 // placement), and makes their shade.
 //
@@ -52,6 +62,9 @@ public:
     // `view_proj` is view × proj (bx row-vector order), for culling.
     void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud);
+
+    // Shades the window as well; set before the first update_shadow.
+    std::vector<ShadeCover> covers;
 
     // What the lit world shaders sample; WorldRenderer::tree_shadow takes a copy each frame.
     const TreeShadowBinding& shadow() const { return m_binding; }
@@ -88,6 +101,7 @@ private:
     using Bucket = std::vector<world::TreeInstance>;
 
     void build_far_shadow();
+    void draw_covers(bgfx::ViewId view, uint64_t state);   // into the pending window
     // Instanced draw of list[first, first + count); returns how many the transient
     // pool had room for.
     uint32_t draw(bgfx::ViewId view, bgfx::ProgramHandle prog, const Mesh& mesh, const Bucket& list, size_t first,
@@ -119,6 +133,7 @@ private:
 
     bgfx::ProgramHandle m_prog         = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_shadow_prog  = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_cover_prog   = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_cylinder     = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_cam_chunk    = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_grid         = BGFX_INVALID_HANDLE;

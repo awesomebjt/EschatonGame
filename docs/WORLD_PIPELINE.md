@@ -17,7 +17,12 @@ assets/world/
 ├── chunk_III_JJJ.bin        terrain mesh + building/monument instances, chunk-local
 ├── hills.npz                the rolling hills' heightfield (tools/hills.py), already
 │                            meshed into the chunks; read by place_trees.py
+├── bridges.bin              every stone module of every bridge (tools/export_chunks.py)
 └── trees.bin                every park and forest tree (tools/place_trees.py)
+
+assets/models/bridges/
+├── index.json               module → glb per LOD, LOD bands, stone colour, triangle counts
+└── NN_<module>/lod0…3.glb   bridge modules (tools/forma_bridges.py), plus units.forma sources
 
 assets/models/trees/
 ├── index.json               species → glb per LOD, LOD bands, triangle counts
@@ -78,6 +83,14 @@ same with the park colour (lighter and yellower on crests, darker in hollows) an
 254 instead of 255. The tools and the engine both use 254 to recognise hill grass as park.
 The engine draws grass on it and on anything in the exact park colour, and water on
 anything in the exact water colour.
+
+**River banks.** Vertices of the river's concrete (material 10: slopes, copings, islands,
+gorge walls) have alpha 253, and their `rgb` is a pattern rather than a colour; the colour
+is the manifest's `materials["10"]`. `r` runs 0 → 255 along each 20 m section of bank, which
+`shaders/bank.sh` divides into four slabs, so the joints follow the river's bends; `g` is the
+section's own number, for the slabs' tones; `b` is 0. Faces with no sections (walls, prows)
+have (32, 0, 0), the middle of a slab, so no joint crosses them. The manifest's `river` block
+gives `drop`, `bank_run`, `coping`, `water_z` and `laps`.
 
 **Hills.** `tools/hills.py` raises the large green expanses after the export (and
 `export_chunks.py` runs it after `--all` and `--ends`): 0–20 m of smooth noise, only
@@ -159,6 +172,43 @@ catalogue height, model at true metres, keep the 2 × 3 m passage and ~10 m wing
 courtyard types. Ornament may overhang by about a metre — there is 3 m of curb and 4 m
 of alley — but plots are packed edge to edge and the walls stand only 1.25 m inside them
 at the sides and back, so anything more intersects a neighbour.
+
+## Bridges
+
+`paris_city.plan_bridges` lays out every bridge. Its roadway is terrain, in the chunks; its
+stonework is instances of five modules, listed in one file for the whole map.
+
+### `bridges.bin`
+
+```
+0    4   magic "BRDG"
+4    4   u32 version (1)
+8    4   u32 count
+then count × 32 bytes:
+    u16 module   into the manifest's bridges.types
+    u16 bridge   which bridge it belongs to
+    i16 i, j     the chunk x, y are relative to
+    f32 x, y, z  on the road's centreline, at the roadway's height
+    f32 rot      about z: the road's direction
+    f32 stretch  along the road, to fill the length between two pillars (0.5 … 1.3)
+    f32 slope    the ramp's grade along the module's own x
+```
+
+A module-local point (x along the road, y across it, z up from the roadway) goes to
+translate(x, y, z) · rotateZ(rot) of (stretch · x, y, z + slope · stretch · x): sheared, so
+pillars stay upright on a ramp.
+
+The manifest's `bridges` block has `file`, `bridges`, `modules`, `deck_height`,
+`width` (the roadway's) and `types`: `name` and `collision`, the module-local boxes
+`[x0, y0, z0, x1, y1, z1]` the player meets. A world without the block has bare roadways.
+
+### Bridge models
+
+`assets/models/bridges/index.json`: `lod_bands` (120, 400, 1200 m), `color` (the stone) and,
+per module, a glb for each LOD, matched to the manifest by `name`. The glb conventions are
+the buildings' (one primitive, material `trim`). Dimensions the models and the collision
+boxes share are in `tools/bridge_shapes.py`; change them there and rerun
+`forma_bridges.py`, then rewrite the manifest (any export does).
 
 ## Trees
 

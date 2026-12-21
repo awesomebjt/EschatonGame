@@ -15,6 +15,8 @@ Water and islands are still stacked over the ground.
 
 Bridge ramps rise out of the cut to 6 m. Over land they stand on solid side walls until
 the deck reaches `EMBANKMENT_MAX` (2.5 m), where an abutment closes the embankment.
+(Superseded by [0009](0009-river-channel-and-bridges.md): the walls and abutments are now
+stone modules, and only the roadway is terrain.)
 Beyond that the deck stays open, so quay streets 13–21 m from the bank still pass under
 it.
 

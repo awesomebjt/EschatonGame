@@ -29,6 +29,8 @@ world/manifest.json         map constants, material palette, building catalogue,
 world/prototypes*.bin       the 20 building types, via prototypes.py (format v2, see
                             PROTOTYPES_INTEGRATION.md); rerun that alone for model changes
 world/chunk_<i>_<j>.bin     one file per chunk: terrain mesh + building/monument instances
+world/bridges.bin           every bridge's stone modules (paris_city.Bridge), whole map, rewritten
+                            by every export; the models are forma_bridges.py's
 world/hills.npz             the rolling hills on the large green expanses, via hills.py,
                             which raises them in the chunks just written (after --all and
                             --ends; --region doesn't: rerun hills.py, then place_trees.py)
@@ -50,10 +52,17 @@ chunk_<i>_<j>.bin
     i, j       i32      chunk indices (i wraps modulo the column count)
     origin     f32[2]   chunk centre in map coordinates
     counts     u32[4]   vertices, indices, building instances, monument instances
-    vertices   { f32 pos[3]; f32 nrm[3]; u8 rgba[4] }   28 bytes each
+    vertices   { f32 pos[3]; f32 nrm[3]; u8 rgba[4] }   28 bytes each; rgba is a colour, or
+               on the river's banks (a = 253) their slab pattern, see WORLD_PIPELINE.md
     indices    u32
     buildings  { u16 type; u16 lod_hint; f32 x, y, z; f32 rot }   20 bytes each
     monuments  { u16 size; u16 pad;      f32 x, y, z }            16 bytes each
+
+bridges.bin
+    magic      char[4]  "BRDG"
+    version    u32      1
+    count      u32
+    modules    { u16 module; u16 bridge; i16 i, j; f32 x, y, z, rot, stretch, slope }   32 bytes each
 
 Building instances are placed with: translate(x, y, z) * rotateZ(rot). No scaling - every
 type has fixed dimensions, which is why the catalogue instances cleanly.
@@ -72,6 +81,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paris_city as pc
+import bridge_shapes
 import hills
 import place_trees
 import resolve_overlaps
@@ -91,16 +101,20 @@ PALETTE = {
     pc.MAT_BUILDING: pc.COL_BUILDING,
     pc.MAT_CURB: pc.COL_CURB,
     pc.MAT_MOUNTAIN: pc.COL_MOUNTAIN,
+    pc.MAT_BANK: pc.COL_BANK,
 }
+BRIDGES_VERSION = 1
+BANK_ALPHA = 253                   # vertex alpha marking the river's concrete, whose rgb is
+                                   # pc.BANK_PLAIN's pattern, not a colour (hills use 254)
 
 
 # --------------------------------------------------------------------------- #
-def _rgba(mat):
-    return _rgb_bytes(PALETTE.get(mat, (1.0, 0.0, 1.0)))
-
-
-def _rgb_bytes(c):
-    return bytes(int(max(0.0, min(1.0, v)) * 255 + 0.5) for v in c) + b"\xff"
+def _rgba(mat, c=None):
+    """A vertex's four bytes: its own colour `c`, or its material's."""
+    if c is None:
+        c = pc.BANK_PLAIN if mat == pc.MAT_BANK else PALETTE.get(mat, (1.0, 0.0, 1.0))
+    alpha = BANK_ALPHA if mat == pc.MAT_BANK else 255
+    return bytes(int(max(0.0, min(1.0, v)) * 255 + 0.5) for v in c) + bytes([alpha])
 
 
 def _face_normal(verts, face):
@@ -131,7 +145,7 @@ def triangulate(acc, origin=(0.0, 0.0), default_mat=pc.MAT_BUILDING):
             x, y, z = acc.verts[vi]
             vc = acc.vcolors.get(vi)
             vtx += (struct.pack("<6f", x - ox, y - oy, z, *acc.vnormals.get(vi, nrm))
-                    + (colour if vc is None else _rgb_bytes(vc)))
+                    + (colour if vc is None else _rgba(mat, vc)))
             count += 1
         for k in range(1, len(face) - 1):    # fan: every face here is convex
             idx += struct.pack("<3I", base, base + k, base + k + 1)
@@ -199,7 +213,36 @@ def export_region(region, out_dir, network=None):
     return chunk_list
 
 
-def write_manifest(out_dir, chunk_list):
+def write_bridges(out_dir, bridges):
+    """bridges.bin: every module of every bridge, relative to the chunk it stands in. A point
+    at module-local (x, y, z) goes to translate(x, y, z) * rotateZ(rot) of
+    (x * stretch, y, z + slope * x * stretch). Returns the manifest's bridges block."""
+    out, n = bytearray(), 0
+    columns = int(round(pc.MAP_W / pc.CHUNK_X))
+    for number, (_, br) in enumerate(sorted(bridges.items())):
+        heading = math.atan2(br.t[1], br.t[0])
+        for kind, s, z, stretch, slope, turned in br.modules:
+            x, y = br.at(s)
+            x %= pc.MAP_W
+            i, j = int(x // pc.CHUNK_X) % columns, int(y // pc.CHUNK_Y)
+            out += struct.pack("<2H2h6f", pc.BRIDGE_MODULES.index(kind), number, i, j,
+                               x - (i + 0.5) * pc.CHUNK_X, y - (j + 0.5) * pc.CHUNK_Y, z,
+                               heading + (math.pi if turned else 0.0), stretch, slope)
+            n += 1
+    path = os.path.join(out_dir, "bridges.bin")
+    with open(path + ".tmp", "wb") as f:
+        f.write(b"BRDG" + struct.pack("<2I", BRIDGES_VERSION, n) + out)
+    os.replace(path + ".tmp", path)
+    boxes = bridge_shapes.collision()
+    return dict(file="bridges.bin", bridges=len(bridges), modules=n,
+                deck_height=pc.BRIDGE_HEIGHT, width=pc.MAJOR_WIDTH,
+                # collision: boxes [x0, y0, z0, x1, y1, z1] in module-local metres
+                types=[dict(name=k, collision=[[round(v, 3) for v in b] for b in boxes[k]])
+                       for k in pc.BRIDGE_MODULES])
+
+
+def write_manifest(out_dir, chunk_list, bridges):
+    bridge_block = write_bridges(out_dir, bridges)
     manifest_path = os.path.join(out_dir, "manifest.json")
     manifest = {}
     if os.path.exists(manifest_path):
@@ -237,6 +280,9 @@ def write_manifest(out_dir, chunk_list):
                        M=dict(radius=pc.MONUMENT_M[0], height=pc.MONUMENT_M[1]),
                        L=dict(radius=pc.MONUMENT_L[0], drum_height=pc.MONUMENT_L[1],
                               dome_radius=pc.MONUMENT_L[0])),
+        river=dict(drop=pc.RIVER_DROP, bank_run=pc.RIVER_BANK_RUN, coping=pc.RIVER_COPING,
+                   water_z=pc.Z_WATER, laps=pc.RIVER_LAPS),
+        bridges=bridge_block,
         roundabouts=[dict(name=n, road_radius=rr, platform_radius=pr, share=sh)
                      for n, rr, pr, sh in pc.ROUNDABOUT_TYPES],
         vertex_stride=28,
@@ -255,9 +301,10 @@ def write_manifest(out_dir, chunk_list):
 
 
 def export_and_index(region, out_dir, network=None):
+    network = network or pc.generate_network()
     chunk_list = export_region(region, out_dir, network)
     prototypes.build_all(out_dir)
-    write_manifest(out_dir, chunk_list)
+    write_manifest(out_dir, chunk_list, network["bridges"])
 
 
 # Worker state: the shared network arrives once per process through the pool
@@ -344,7 +391,7 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
         return False
     if not ends_only:                    # the prototypes don't depend on the ends
         prototypes.build_all(out_dir)
-    write_manifest(out_dir, chunk_list)
+    write_manifest(out_dir, chunk_list, network["bridges"])
     resolve_overlaps.resolve(out_dir)    # buildings two tiles both placed at their seam
     # The hills read the whole map's green (an expanse's size decides its relief) and
     # the trees stand on them, so this goes after the overlaps and before the planting.

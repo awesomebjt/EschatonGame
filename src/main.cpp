@@ -28,8 +28,10 @@
 #include "render/light_modes.h"
 #include "render/monument_lights.h"
 #include "render/shader.h"
+#include "render/bridge_renderer.h"
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
+#include "world/bridge_models.h"
 #include "world/building_models.h"
 #include "world/facades.h"
 #include "world/hull.h"
@@ -55,6 +57,7 @@ static render::CloudRenderer g_clouds;
 static render::LightControl  g_light;    // the column's mode and fades; drives g_world.light
 static render::MonumentLights g_beacons; // the monuments' lights at night
 static render::TreeRenderer  g_trees;
+static render::BridgeRenderer g_bridges;   // their stonework; the roadways are terrain
 // Views render in id order. The clouds have a view of their own after the world's
 // because bgfx sorts a view's blended draws by program, not by submission, and they
 // must cover the monuments' lights (blended too, in the world's view).
@@ -214,6 +217,17 @@ static bool load_scene()
         if (auto tm = world::load_tree_models(g_assets_dir + "/models/trees", world->trees.species)) {
             if (g_trees.create(m, std::move(world->trees), *tm))
                 printf("trees: %zu in %zu species\n", count, tm->species.size());
+        }
+    }
+
+    // Bridges: roadways and collision either way; the stone needs its models.
+    if (m.bridges) {
+        if (auto bm = world::load_bridge_models(g_assets_dir + "/models/bridges", m.bridges->types)) {
+            size_t count = 0;
+            for (const auto& list : world->bridges) count += list.size();
+            g_trees.covers = render::BridgeRenderer::shade_covers(m, *world, *bm);
+            if (g_bridges.create(m, std::move(world->bridges), *bm))
+                printf("bridges: %zu modules of %zu types\n", count, bm->types.size());
         }
     }
 
@@ -390,6 +404,8 @@ static void render_scene()
     float view_proj[16];
     bx::mtxMul(view_proj, view, proj);
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
+    g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                     g_world.tree_shadow);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
@@ -458,6 +474,7 @@ static void free_scene()
     g_avatars.destroy();
     g_beacons.destroy();
     g_clouds.destroy();
+    g_bridges.destroy();
     g_trees.destroy();
     g_world.destroy();
     g_scene_loaded = false;

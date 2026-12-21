@@ -1,6 +1,7 @@
 // Tree crowns' shade, cast straight down: the column is overhead everywhere on
-// the floor, so a crown shades what is directly below it. Shared by every lit
-// fragment shader that stands on the floor (terrain, buildings, trees).
+// the floor, so a crown shades what is directly below it. Bridge decks do the same,
+// in the near window only. Shared by every lit fragment shader that stands on the
+// floor (terrain, buildings, bridges, trees).
 //
 // Two maps, both in map space (see render/tree_renderer.h):
 //   near  a window around the camera, re-rendered as it moves: r is the fraction
@@ -55,9 +56,11 @@ float tree_shadow(vec4 uv, float alt)
     vec4  s = texture2D(s_treeShadow, uv.zw);
     float under = s.a * u_treeShadowMap.z;
     float s_near = s.r * smoothstep(under + 0.3, under - 1.0, alt);
-    // Sun flecks: light through the gaps between leaves, fixed to the ground.
+    // Sun flecks: light through the gaps between leaves, fixed to the ground. A bridge
+    // has none; it stops more of the light than any crown (k_deck_shade).
     vec2  m = far_uv * u_treeShadowMap.xy;
-    s_near *= 0.72 + 0.28 * tree_noise(m * 0.9) + 0.12 * tree_noise(m * 2.3) - 0.06;
+    float flecks = 0.72 + 0.28 * tree_noise(m * 0.9) + 0.12 * tree_noise(m * 2.3) - 0.06;
+    s_near *= mix(flecks, 1.0, smoothstep(0.92, 0.95, s.r));
 
     // r: shade; g: the ground under the trees there / k_far_ground (the hills), so the
     // far shade falls on what is near the ground rather than near the floor's level.

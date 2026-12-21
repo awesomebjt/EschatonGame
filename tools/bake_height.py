@@ -164,19 +164,14 @@ def bake_height_geometry(x0, y0, x1, y1, ppm, out="//height.png", max_h=MAX_HEIG
                     phi = (math.pi / 2) * k / 8
                     _raster_height(grid, pc.circle_poly(p, r * math.cos(phi), 48),
                                    z + hh + r * math.sin(phi), cx, cy, x0, y0)
-    river = result["river"]
-    for a, b, _ in result["majors"]:                       # bridge decks
-        L = math.dist(a, b)
-        if L < 1e-6:
-            continue
-        t = pc.unit(pc.sub(b, a))
-        steps = max(1, int(L / 20.0))
-        for k in range(steps):
-            pa = pc.add(a, pc.mul(t, L * k / steps))
-            pb = pc.add(a, pc.mul(t, L * (k + 1) / steps))
-            z = max(river.bridge_z(pa), river.bridge_z(pb))
-            if z > 0.05:
-                _raster_height(grid, pc.rect_poly(pa, pb, pc.MAJOR_WIDTH / 2),
+    for br in result["bridges"].values():                  # bridge decks
+        for (s0, z0), (s1, z1) in zip(br.nodes, br.nodes[1:]):
+            z = max(z0, z1)
+            if z <= 0.05:
+                continue
+            for sh in (-pc.MAP_W, 0.0, pc.MAP_W):
+                pa, pb = br.at(s0), br.at(s1)
+                _raster_height(grid, pc.rect_poly((pa[0] + sh, pa[1]), (pb[0] + sh, pb[1]), pc.MAJOR_WIDTH / 2),
                                z, cx, cy, x0, y0)
     _save_gray(np.clip(grid / max_h, 0.0, 1.0), out)
     return grid

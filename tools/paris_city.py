@@ -105,11 +105,30 @@ ISLAND_WIDTH = 50.0         # middle 50 m where the river is widest
 ISLAND_MIN_WIDTH = 0.9 * RIVER_W_MAX   # river width at which an island starts to appear
 ISLAND_MIN_LENGTH = 120.0
 RIVER_SETBACK = 12.0        # quay: nothing is built within this of the bank
+# The water lies RIVER_DROP below the ground, in a channel with sloped concrete banks.
+# The river's width is the water's: the banks rise outside it, inside the setback, 1 in
+# RIVER_BANK_RUN / RIVER_DROP (27 degrees, which the player can climb), to a flat coping.
+RIVER_DROP = 3.0
+RIVER_BANK_RUN = 6.0        # horizontal run of the slope, water's edge to the top
+RIVER_COPING = 0.8          # flat concrete edge at the top of the slope
+RIVER_TUCK = 0.2            # the slope runs on this far (horizontally) under the water
+CHANNEL_MARGIN = RIVER_BANK_RUN + RIVER_COPING   # water's edge to where the ground starts
+CHANNEL_SKIRT = 0.06        # the concrete's outer edge turns down this far into the ground
 QUAI_ROADS = True           # minor street following each bank (never crosses, only follows)
 QUAI_STEP = 40.0
-BRIDGE_HEIGHT = 6.0
-BRIDGE_RAMP = 80.0
-EMBANKMENT_MAX = 2.5         # ramp decks below this stand on solid walls; above, quays pass under
+BRIDGE_HEIGHT = 6.0         # deck above the ground; the water is RIVER_DROP further down
+BRIDGE_RAMP = 80.0          # the ramp starts this far from the bank (less by a close roundabout)
+BRIDGE_GRADE_MAX = 0.12     # where a roundabout leaves less room the deck climbs at this
+                            # grade and is still rising over the water
+BRIDGE_EASE = 8.0           # half-length of the curves at the foot and the crest of a ramp
+# Stonework. A bridge is a row of modules (tools/forma_bridges.py), each fitted to its place
+# by a small stretch along the road and a shear to the ramp's grade.
+BRIDGE_SPAN = 24.0          # nominal arch, pier to pier
+BRIDGE_WALL = 12.0          # nominal length of a solid approach wall
+BRIDGE_STONE_FROM = 0.35    # parapets start where the deck is a step above the ground
+BRIDGE_ABUTMENT_FROM = 3.3  # the arches start where the deck is at least this high...
+BRIDGE_QUAY_CLEAR = 22.0    # ...and far enough from the bank for the quay street to pass
+BRIDGE_MODULES = ["span", "pier", "abutment", "wall", "pylon"]
 MAX_BRIDGE_SPAN = 900.0     # 3 × the widest river; boulevards that would graze the river for longer are dropped
 
 # Roads
@@ -163,9 +182,10 @@ PARK_OPENING = 5.0
 # Z layering
 # Ground and parks are one surface at Z_GROUND (pavement level: buildings stand on it).
 # Every road - streets, boulevards, roundabout roadways - is cut out of it and laid
-# ROAD_DEPTH lower, with a vertical curb along the cut. Water and islands are still
-# stacked a few cm over the ground so they never z-fight; the river has no channel yet.
-Z_GROUND, Z_WATER, Z_ISLAND = 0.0, 0.05, 0.15
+# ROAD_DEPTH lower, with a vertical curb along the cut. The river's channel is cut out too:
+# water at Z_WATER between concrete slopes. Island tops stand a little above the ground;
+# place_trees.py and hills.py tell them from the other green by that height.
+Z_GROUND, Z_WATER, Z_ISLAND = 0.0, -RIVER_DROP, 0.15
 Z_PARK = Z_GROUND
 ROAD_DEPTH = 0.12
 Z_ROAD = Z_GROUND - ROAD_DEPTH
@@ -194,6 +214,13 @@ MAT_CURB = 8
 COL_CURB = (0.58, 0.57, 0.54)
 MAT_MOUNTAIN = 9
 COL_MOUNTAIN = (0.40, 0.43, 0.47)   # slate grey; vertices vary it by +/- 10%
+MAT_BANK = 10
+COL_BANK = (0.62, 0.62, 0.60)       # the river's banks; the engine draws cast concrete
+# Their vertices carry the slab pattern instead of that colour (export_chunks marks them by
+# alpha): how far along its RIVER_STEP section of bank a vertex is, and the section's own
+# number. This is what a face without sections has: the middle of one of its slabs.
+BANK_PLAIN = (0.125, 0.0, 0.0)
+COL_BRIDGE = (0.98, 0.91, 0.76)     # the bridges' limestone (past the walls' beige: see FACADES)
 
 COL_GOLD = (0.83, 0.66, 0.20)
 COL_MONUMENT = (0.93, 0.91, 0.86)
@@ -406,6 +433,7 @@ class River:
         tx, ty = np.gradient(self.x), np.gradient(self.y)
         tl = np.hypot(tx, ty)
         self.nx, self.ny = -ty / tl, tx / tl
+        self._banks = None                                # bank_crossings' edge segments
 
         # nearest() searches one cell around the query, so a cell must cover the widest
         # half-width plus the farthest bank distance anyone asks about (~250 m).
@@ -456,11 +484,28 @@ class River:
         n = (float(self.nx[i]), float(self.ny[i]))
         return sub(c, mul(n, half)), add(c, mul(n, half))
 
-    def bridge_z(self, p):
-        sd = self.signed(p)
-        if sd >= BRIDGE_RAMP:
-            return 0.0
-        return BRIDGE_HEIGHT * min(1.0, max(0.0, 1.0 - max(0.0, sd) / BRIDGE_RAMP))
+    def bank_crossings(self, a, b):
+        """Where the straight line a -> b crosses the water's edges: sorted (metres from a,
+        sine of the angle between the line and the bank). Islands don't count."""
+        if self._banks is None:
+            parts = []
+            for sg in (-1.0, 1.0):
+                x, y = self.x + sg * self.nx * self.w / 2, self.y + sg * self.ny * self.w / 2
+                lap = np.floor(x[:-1] / MAP_W) * MAP_W
+                parts.append((x[:-1] - lap, y[:-1], np.diff(x), np.diff(y)))
+            self._banks = [np.concatenate(c) for c in zip(*parts)]
+        bx, by, dx, dy = self._banks
+        L, t = math.dist(a, b), unit(sub(b, a))
+        out = []
+        den = t[0] * dy - t[1] * dx
+        den = np.where(np.abs(den) < 1e-12, 1e-12, den)
+        for sh in (-MAP_W, 0.0, MAP_W):
+            px, py = bx + sh - a[0], by - a[1]
+            s = (px * dy - py * dx) / den
+            u = (px * t[1] - py * t[0]) / den
+            for k in np.nonzero((u >= 0) & (u < 1) & (s >= 0) & (s <= L))[0]:
+                out.append((float(s[k]), abs(float(den[k])) / math.hypot(dx[k], dy[k])))
+        return sorted(out)
 
 
 # --------------------------------------------------------------------------- #
@@ -711,6 +756,145 @@ def hub_radius(sizes, i):
 def edge_segment(hubs, e):
     a, b = hubs[e[0]], hubs[e[1]]
     return a, (a[0] + wrapdx(b[0] - a[0]), b[1])
+
+
+# --------------------------------------------------------------------------- #
+# BRIDGES
+# --------------------------------------------------------------------------- #
+class Bridge:
+    """One boulevard's crossing of the river, planned along the boulevard: s is metres from
+    its first hub, whatever chunk or tile asks, so every tile builds the same bridge.
+
+    The deck climbs from the road's level to BRIDGE_HEIGHT over a ramp on each side and
+    runs level between. It is at the ground by the edge of either roundabout; where that
+    is too close to the bank, it climbs at BRIDGE_GRADE_MAX and tops out over the water.
+
+    nodes: where the deck bends. Between two of them it is straight, and so are the
+           modules, which end at nodes: parapet and roadway stay together.
+    modules: (type, s of its middle, z of the deck there, stretch, slope, turned round)."""
+
+    def __init__(self, edge, a, b, road_a, road_b, crossings, river):
+        self.edge, self.a = edge, a
+        self.length = math.dist(a, b)
+        self.t = unit(sub(b, a))
+        (s0, sin0), (s1, sin1) = crossings[0], crossings[-1]
+        self.bank0, self.bank1 = s0, s1
+        lo, self.grade0 = self._ramp(river, s0, sin0, road_a, -1.0)
+        hi, self.grade1 = self._ramp(river, s1, sin1, self.length - road_b, 1.0)
+        self.foot0, self.foot1 = lo, hi
+        s_mid = (s0 + s1) / 2
+        self.start, self.end = lo - BRIDGE_EASE, hi + BRIDGE_EASE     # deck at road level here
+
+        # Solve for the stations the stonework hangs on, on each side's rising ramp.
+        ground = [self._station(Z_GROUND, self.start, s_mid), self._station(Z_GROUND, self.end, s_mid)]
+        stone = [self._station(BRIDGE_STONE_FROM, self.start, s_mid),
+                 self._station(BRIDGE_STONE_FROM, self.end, s_mid)]
+        self.stone0, self.stone1 = stone
+        u0 = self._abutment(s0, sin0, stone[0], s_mid, 1.0)
+        u1 = self._abutment(s1, sin1, stone[1], s_mid, -1.0)
+        self.abut0, self.abut1 = u0, u1
+
+        nodes = []
+        for s_from, s_to in ((self.start, ground[0]), (ground[0], stone[0])):
+            nodes += self._split(s_from, s_to, 6.0)[:-1]
+        self.modules = []
+        n_wall = 0 if u0 == stone[0] else max(1, round((u0 - stone[0]) / BRIDGE_WALL))
+        walls0 = self._row(stone[0], u0, n_wall)
+        n_span = max(1, round((u1 - u0) / BRIDGE_SPAN))
+        spans = self._row(u0, u1, n_span)
+        n_wall = 0 if u1 == stone[1] else max(1, round((stone[1] - u1) / BRIDGE_WALL))
+        walls1 = self._row(u1, stone[1], n_wall)
+        for row, kind, nominal in ((walls0, "wall", BRIDGE_WALL), (spans, "span", BRIDGE_SPAN),
+                                   (walls1, "wall", BRIDGE_WALL)):
+            for sa, sb in zip(row, row[1:]):
+                za, zb = self.z(sa), self.z(sb)
+                self._add(kind, (sa + sb) / 2, (za + zb) / 2, (sb - sa) / nominal, (zb - za) / (sb - sa))
+        for s in spans[1:-1]:
+            self._add("pier", s)
+        self._add("abutment", u0)
+        self._add("abutment", u1, turned=True)
+        if len(walls0) > 1:
+            self._add("pylon", stone[0])
+        if len(walls1) > 1:
+            self._add("pylon", stone[1], turned=True)
+        nodes += walls0[:-1] + spans[:-1] + walls1
+        for s_from, s_to in ((stone[1], ground[1]), (ground[1], self.end)):
+            nodes += self._split(s_from, s_to, 6.0)[1:]
+        self.nodes = [(s, self.z(s)) for s in nodes]
+
+    @staticmethod
+    def _split(sa, sb, step):
+        n = max(1, math.ceil((sb - sa) / step))
+        return [sa + (sb - sa) * k / n for k in range(n + 1)]
+
+    @staticmethod
+    def _row(sa, sb, n):
+        return [sa + (sb - sa) * k / n for k in range(n + 1)] if n else [sa]
+
+    def _add(self, kind, s, z=None, stretch=1.0, slope=0.0, turned=False):
+        self.modules.append((kind, s, self.z(s) if z is None else z, stretch, slope, turned))
+
+    def _ramp(self, river, bank, sin_a, road_edge, out):
+        """(foot, grade) of one side's ramp; `out` is the way from the bank to the hub."""
+        room = (road_edge - bank) * out - BRIDGE_EASE / 2
+        run = BRIDGE_RAMP / max(sin_a, 0.35)          # BRIDGE_RAMP measured square to the bank
+        # On a very oblique approach the river stays close beside the road: hold the deck
+        # up until the whole width of the road is clear of the channel.
+        clear = MAJOR_WIDTH / 2 * math.sqrt(1.0 - min(1.0, sin_a) ** 2) + CHANNEL_MARGIN + 1.0
+        while run < room and river.signed(self.at(bank + out * run)) < clear:
+            run += 10.0
+        run = max(min(run, room), 1.0)
+        return bank + out * run, min(BRIDGE_GRADE_MAX, (BRIDGE_HEIGHT - Z_ROAD) / run)
+
+    def _raw(self, s):
+        return min(BRIDGE_HEIGHT - Z_ROAD, max(0.0, self.grade0 * (s - self.foot0)),
+                   max(0.0, self.grade1 * (self.foot1 - s)))
+
+    def z(self, s):
+        """Deck height: the ramps and the level, averaged over BRIDGE_EASE either way, which
+        rounds the bends into parabolas."""
+        n = 32
+        return Z_ROAD + sum(self._raw(s + BRIDGE_EASE * (2.0 * k / n - 1.0)) * (0.5 if k in (0, n) else 1.0)
+                            for k in range(n + 1)) / n
+
+    def _station(self, z, s_low, s_high):
+        """Where the deck passes height z between s_low (below it) and s_high (above)."""
+        for _ in range(40):
+            m = (s_low + s_high) / 2
+            if self.z(m) < z:
+                s_low = m
+            else:
+                s_high = m
+        return s_high
+
+    def _abutment(self, bank, sin_a, stone, s_mid, inward):
+        """Where the solid approach ends and the arches begin. Square to the river it stands
+        just behind the quay street; crossing at an angle, further back, so that its near
+        corner clears the street too. Never where the deck is too low to pass under."""
+        sin_a = max(sin_a, 0.35)
+        back = BRIDGE_QUAY_CLEAR + MAJOR_WIDTH / 2 * math.sqrt(1.0 - min(1.0, sin_a) ** 2)
+        s = bank - inward * back / sin_a
+        if self.z(s) < BRIDGE_ABUTMENT_FROM and self.z(s_mid) > BRIDGE_ABUTMENT_FROM:
+            s = self._station(BRIDGE_ABUTMENT_FROM, s, s_mid)
+        top = bank - inward * CHANNEL_MARGIN / sin_a       # the slope's top: go no further
+        s = min(s, top) if inward > 0 else max(s, top)
+        # An approach wall shorter than this isn't worth having: arches from the start.
+        return stone if (s - stone) * inward < BRIDGE_WALL / 3 else s
+
+    def at(self, s):
+        return add(self.a, mul(self.t, s))
+
+
+def plan_bridges(river, hubs, edges, sizes):
+    """Every boulevard that crosses the river, as {edge index: Bridge}."""
+    out = {}
+    for ei, e in enumerate(edges):
+        a, b = edge_segment(hubs, e)
+        crossings = river.bank_crossings(a, b)
+        if len(crossings) >= 2:
+            out[ei] = Bridge(ei, a, b, ROUNDABOUT_TYPES[sizes[e[0]]][1],
+                             ROUNDABOUT_TYPES[sizes[e[1]]][1], crossings, river)
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -1415,7 +1599,9 @@ def generate_network(seed=SEED):
     smlh = {ROUNDABOUT_TYPES[t][0]: sizes.count(t) for t in (0, 1, 2)}
     print(f"  {len(hubs)} hubs, {len(edges)} boulevards, links per hub {hist}")
     print(f"  {dropped_bridges} river-grazing boulevards dropped; roundabouts {smlh}")
-    return dict(river=river, hubs=hubs, edges=edges, sizes=sizes)
+    bridges = plan_bridges(river, hubs, edges, sizes)
+    print(f"  {len(bridges)} bridges, {sum(len(b.modules) for b in bridges.values())} modules")
+    return dict(river=river, hubs=hubs, edges=edges, sizes=sizes, bridges=bridges)
 
 
 def generate(seed=SEED, region=REGION, network=None):
@@ -1547,6 +1733,7 @@ def generate(seed=SEED, region=REGION, network=None):
     print(f"  park area {parks.sum() * PARK_CELL ** 2 / 1e4:.1f} ha")
 
     result = dict(river=river, hubs=hubs, sizes=sizes, edges=edges, majors=majors, faces=faces,
+                  bridges=net["bridges"],
                   streets=streets, buildings=buildings, parks=parks,
                   park_origin=(px0, py0), region=reg)
     if bpy is not None:
@@ -1758,11 +1945,56 @@ def mountain_field(side, river):
     return _MOUNTAIN_FIELDS[key]
 
 
-def add_mountains(terrain, river):
+def _cut_mountain_face(acc, corners, wet):
+    """A mountain triangle ((position, normal, shade) per corner) less the river's channel,
+    with a concrete wall from the channel's edge up to the rock where that is higher."""
+    import shapely
+    from shapely.geometry import Polygon
+    P = np.array([c[0] for c in corners])
+    attr = np.array([[*c[0], *c[1], c[2]] for c in corners])
+    M = np.linalg.inv(np.column_stack([P[:, :2], np.ones(3)]))
+
+    def at(x, y):
+        v = np.array([x, y, 1.0]) @ M @ attr
+        n = v[3:6] / np.linalg.norm(v[3:6])
+        return (x, y, float(v[2])), tuple(float(q) for q in n), float(v[6])
+
+    rest = Polygon(P[:, :2]).difference(wet)
+    for tri in (t for poly in _polygons(rest) for t in _polygons(shapely.constrained_delaunay_triangles(poly))):
+        pts = list(tri.exterior.coords)[:3]
+        if abs(poly_area(pts)) < 1e-6:
+            continue
+        if poly_area(pts) < 0:
+            pts.reverse()
+        vs = []
+        for x, y in pts:
+            q, n, s = at(x, y)
+            vs.append(acc.vert(*q, n=n, c=tuple(v * s for v in COL_MOUNTAIN)))
+        acc.face(vs, MAT_MOUNTAIN)
+    edge = wet.boundary.intersection(Polygon(P[:, :2]))
+    for line in getattr(edge, "geoms", [edge]):
+        if line.geom_type != "LineString":
+            continue
+        for a, b in zip(line.coords, line.coords[1:]):
+            za, zb = at(*a)[0][2], at(*b)[0][2]
+            if max(za, zb) < 0.01 or math.dist(a, b) < 1e-4:
+                continue
+            mid = (np.add(a, b)) / 2
+            n = left(unit(sub(b, a)))
+            if not wet.contains(shapely.Point(*(mid + 1e-3 * np.array(n)))):
+                a, b, za, zb = b, a, zb, za               # the wall faces the channel
+            acc.face([acc.vert(*b, Z_GROUND), acc.vert(*a, Z_GROUND), acc.vert(*a, max(za, 0.0)),
+                      acc.vert(*b, max(zb, 0.0))], MAT_BANK)
+
+
+def add_mountains(terrain, river, channel):
     """Emit the range into every chunk that overlaps it: a triangle pair per lattice
     cell, split on the flatter diagonal, with smooth normals and a per-vertex rock
     shade. Triangles wholly outside the hull (behind the range, where its back passes
-    under the cap) are dropped; the cap hides them anyway."""
+    under the cap) are dropped; the cap hides them anyway. The river's channel is cut out
+    of the gorge floor."""
+    import shapely
+    from shapely.geometry import Polygon, box
     per_chunk = int(round(CHUNK_X / CURVE_STRIP))
     for (i, j), acc in terrain.items():
         y0, y1 = j * CHUNK_Y, (j + 1) * CHUNK_Y
@@ -1772,6 +2004,19 @@ def add_mountains(terrain, river):
             if b <= a:
                 continue
             F = mountain_field(side, river)
+            wet = channel.within(i * CHUNK_X, a, (i + 1) * CHUNK_X, b)
+            if not wet.is_empty:
+                shapely.prepare(wet)
+                # Where the channel meets the end of the map a wall closes it.
+                end_y, inward = (0.0, 1.0) if side == 0 else (MAP_H, -1.0)
+                cut = wet.boundary.intersection(box(i * CHUNK_X, end_y - 1e-6, (i + 1) * CHUNK_X, end_y + 1e-6))
+                for line in getattr(cut, "geoms", [cut]):
+                    xs = [p[0] for p in line.coords] if line.geom_type == "LineString" else []
+                    if xs and max(xs) - min(xs) > 0.01:
+                        x0, x1 = (max(xs), min(xs)) if inward > 0 else (min(xs), max(xs))
+                        acc.face([acc.vert(x, end_y, z) for x, z in
+                                  ((x0, Z_WATER - 0.5), (x1, Z_WATER - 0.5), (x1, Z_GROUND), (x0, Z_GROUND))],
+                                 MAT_BANK)
             la, lb = int(round(a / MOUNTAIN_GRID_Y)), int(round(b / MOUNTAIN_GRID_Y))
             for l in range(la, lb):
                 r0, r1 = l - F.l0, l + 1 - F.l0
@@ -1791,6 +2036,11 @@ def add_mountains(terrain, river):
                     for tri in tris:
                         if all(hh[q] < F.cap[c[q][2], c[q][3]] - 1.0 for q in tri):
                             continue
+                        if not wet.is_empty and wet.intersects(Polygon([c[q][:2] for q in tri])):
+                            _cut_mountain_face(acc, [((c[q][0], c[q][1], float(hh[q])),
+                                                      tuple(F.n[c[q][2], c[q][3]]),
+                                                      float(F.shade[c[q][2], c[q][3]])) for q in tri], wet)
+                            continue
                         vs = []
                         for q in tri:
                             x, y, r, kc = c[q]
@@ -1798,6 +2048,188 @@ def add_mountains(terrain, river):
                             vs.append(acc.vert(x, y, float(hh[q]), n=tuple(F.n[r, kc]),
                                                c=tuple(v * s for v in COL_MOUNTAIN)))
                         acc.face(vs, MAT_MOUNTAIN)
+
+
+def _clip_face(pts, axis, value, above):
+    """The part of a convex 3-D polygon where its coordinate `axis` is over (or under) value."""
+    out = []
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        dp, dq = p[axis] - value, q[axis] - value
+        if not above:
+            dp, dq = -dp, -dq
+        if dp >= 0:
+            out.append(p)
+        if (dp > 0 > dq) or (dp < 0 < dq):
+            t = dp / (dp - dq)
+            out.append(tuple(a + (b - a) * t for a, b in zip(p, q)))
+    return out
+
+
+class Channel:
+    """The river's channel in one region: a concrete slope down to the water on each side,
+    the water, and the islands with slopes of their own.
+
+    The outline (the coping's outer edge) is cut out of the ground, the green and the
+    foot of the mountains; faces belong to the chunk that holds their river sample. At
+    either end of the map the channel stops at the end plane, under the mountains."""
+
+    def __init__(self, river, reg):
+        self.river, self.reg = river, reg
+        self.steps = []                 # (sample, x shift) near the region
+        self.outlines = []              # shapely, one per step
+        from shapely.geometry import Polygon, box
+        inside = box(-1e6, 0.0, 1e6, MAP_H)
+        for i in range(len(river.x) - 1):
+            if not (reg[1] - 200 < river.y[i] < reg[3] + 200):
+                continue
+            base = wrap_near(river.x[i], (reg[0] + reg[2]) / 2) - river.x[i]
+            for sh in (base - MAP_W, base, base + MAP_W):
+                if not (reg[0] - 200 < river.x[i] + sh < reg[2] + 200):
+                    continue
+                self.steps.append((i, sh))
+                q = [self._p(i, -1, CHANNEL_MARGIN, sh), self._p(i + 1, -1, CHANNEL_MARGIN, sh),
+                     self._p(i + 1, 1, CHANNEL_MARGIN, sh), self._p(i, 1, CHANNEL_MARGIN, sh)]
+                self.outlines.append(Polygon([p[:2] for p in q]).intersection(inside))
+
+    def _p(self, i, side, out, sh, z=0.0):
+        """A point `out` metres outside the water's edge at river sample i."""
+        r = self.river
+        d = side * (r.w[i] / 2 + out)
+        return (float(r.x[i] + r.nx[i] * d) + sh, float(r.y[i] + r.ny[i] * d), z)
+
+    def within(self, x0, y0, x1, y1):
+        import shapely
+        from shapely.geometry import box
+        if not self.outlines:
+            return shapely.Polygon()
+        if not hasattr(self, "_tree"):
+            self._tree = shapely.STRtree(self.outlines)
+        cell = box(x0, y0, x1, y1)
+        near = [self.outlines[k] for k in self._tree.query(cell)]
+        return shapely.union_all(near).intersection(cell) if near else shapely.Polygon()
+
+    def emit(self, acc_at, decks):
+        """`decks`: the bridges' road footprints near the region, which keep the islands'
+        lawn (and so the trees) from under them."""
+        import shapely
+        from shapely.geometry import Polygon
+        last = len(self.river.x) - 2
+        bottom = Z_WATER - RIVER_TUCK * RIVER_DROP / RIVER_BANK_RUN
+        for i, sh in self.steps:
+            acc = acc_at(float(self.river.x[i]) + sh, min(float(self.river.y[i]), MAP_H - 1e-3))
+            if acc is None:
+                continue
+
+            def face(pts, mat, normal=None, seed=None):
+                # Upward, whichever way round, and nothing past the ends of the map. With a
+                # `seed`, points have a fourth coordinate, 0..1 along the section.
+                for axis_value, above in ((0.0, True), (MAP_H, False)):
+                    if pts:
+                        pts = _clip_face(pts, 1, axis_value, above)
+                if len(pts) < 3 or abs(poly_area(pts)) < 1e-4:
+                    return
+                if poly_area(pts) < 0:
+                    pts = pts[::-1]
+                acc.face([acc.vert(*p[:3], n=normal, c=None if seed is None else (p[3], seed, 0.0))
+                          for p in pts], mat)
+
+            def slope(p0, p1, q1, q0, seed):
+                """Foot p0 -> p1, top q0 -> q1: two triangles with the quad's mean normal, so
+                a bank that changes width doesn't crease along the diagonal."""
+                n = np.cross(np.subtract(q1, p0), np.subtract(q0, p1))
+                n = n / max(1e-9, float(np.linalg.norm(n)))
+                n = tuple(float(v) for v in (n if n[2] > 0 else -n))
+                p0, q0, p1, q1 = (*p0, 0.0), (*q0, 0.0), (*p1, 1.0), (*q1, 1.0)
+                face([p0, p1, q1], MAT_BANK, n, seed)
+                face([p0, q1, q0], MAT_BANK, n, seed)
+
+            def skirt(q0, q1, river_point):
+                """Turns the concrete's edge q0 -> q1 down into the ground, on the side away
+                from river_point. The ground has more vertices along that edge than the
+                concrete does, and between them the curvature lifts the concrete's straight
+                edge up to 2 cm off it."""
+                if math.dist(q0, q1) < 0.01:
+                    return
+                quad = [(q0[0], q0[1], q0[2] - CHANNEL_SKIRT), (q1[0], q1[1], q1[2] - CHANNEL_SKIRT), q1, q0]
+                if dot(sub(river_point, q0), left(sub(q1, q0))) < 0:     # faces right of q0 -> q1
+                    quad.reverse()
+                for axis_value, above in ((0.0, True), (MAP_H, False)):
+                    quad = _clip_face(quad, 1, axis_value, above) if quad else quad
+                if len(quad) >= 3:
+                    acc.face([acc.vert(*v) for v in quad], MAT_BANK)
+
+            # A little wider than the water shows, so its edge is under the slope.
+            face([self._p(i, -1, RIVER_TUCK, sh, Z_WATER), self._p(i + 1, -1, RIVER_TUCK, sh, Z_WATER),
+                  self._p(i + 1, 1, RIVER_TUCK, sh, Z_WATER), self._p(i, 1, RIVER_TUCK, sh, Z_WATER)], MAT_WATER)
+            for side in (-1, 1):
+                seed = self._seed(i, side)
+                slope(self._p(i, side, -RIVER_TUCK, sh, bottom), self._p(i + 1, side, -RIVER_TUCK, sh, bottom),
+                      self._p(i + 1, side, RIVER_BANK_RUN, sh, Z_GROUND),
+                      self._p(i, side, RIVER_BANK_RUN, sh, Z_GROUND), seed)
+                face([(*self._p(i, side, RIVER_BANK_RUN, sh, Z_GROUND), 0.0),
+                      (*self._p(i + 1, side, RIVER_BANK_RUN, sh, Z_GROUND), 1.0),
+                      (*self._p(i + 1, side, CHANNEL_MARGIN, sh, Z_GROUND), 1.0),
+                      (*self._p(i, side, CHANNEL_MARGIN, sh, Z_GROUND), 0.0)], MAT_BANK, None, seed)
+                skirt(self._p(i, side, CHANNEL_MARGIN, sh, Z_GROUND),
+                      self._p(i + 1, side, CHANNEL_MARGIN, sh, Z_GROUND), self._p(i, side, 0.0, sh))
+            if i == 0:                         # headwalls across the mouths' last sections
+                self._headwall(acc, 0, sh, bottom, 1)
+            if i == last:
+                self._headwall(acc, last + 1, sh, bottom, -1)
+            self._island(acc, i, sh, face, slope, skirt, decks, bottom)
+
+    @staticmethod
+    def _seed(i, side):
+        """A section of bank's own number, 0..1 in 1/255 steps."""
+        return ((i * 151 + (77 if side > 0 else 0)) % 256) / 255.0
+
+    def _headwall(self, acc, i, sh, bottom, facing):
+        """A wall across the channel at sample i, facing downstream (1) or upstream (-1)."""
+        a = self._p(i, -facing, CHANNEL_MARGIN, sh, bottom)       # nx, ny is the river's left
+        b = self._p(i, facing, CHANNEL_MARGIN, sh, bottom)
+        pts = [a, b, (b[0], b[1], Z_GROUND), (a[0], a[1], Z_GROUND)]
+        pts = _clip_face(_clip_face(pts, 1, 0.0, True), 1, MAP_H, False)
+        if len(pts) >= 3:
+            acc.face([acc.vert(*p) for p in pts], MAT_BANK)
+
+    def _island(self, acc, i, sh, face, slope, skirt, decks, bottom):
+        """Slopes from the waterline (ih from the centreline) up to the lawn. Toward its ends
+        the island is too narrow to reach full height and becomes a concrete prow."""
+        import shapely
+        from shapely.geometry import Polygon
+        r = self.river
+        if max(r.ih[i], r.ih[i + 1]) < 0.5:
+            return
+        rise = RIVER_DROP / RIVER_BANK_RUN
+        full = (Z_ISLAND - bottom) / rise          # run of a slope that reaches the top
+
+        def section(k):
+            foot = (float(r.ih[k]) if r.ih[k] >= 0.5 else 0.0) + RIVER_TUCK
+            top = max(0.0, foot - full)
+            return foot, top, bottom + min(foot, full) * rise
+
+        def p(k, d, z):
+            return (float(r.x[k] + r.nx[k] * d) + sh, float(r.y[k] + r.ny[k] * d), z)
+
+        (f0, t0, z0), (f1, t1, z1) = section(i), section(i + 1)
+        for side in (-1, 1):
+            slope(p(i, side * f0, bottom), p(i + 1, side * f1, bottom),
+                  p(i + 1, side * t1, z1), p(i, side * t0, z0), self._seed(i + 7919, side))
+        top = [p(i, -t0, z0), p(i + 1, -t1, z1), p(i + 1, t1, z1), p(i, t0, z0)]
+        if t0 <= 0.0 or t1 <= 0.0:
+            if t0 > 0.0 or t1 > 0.0:
+                face([v for k, v in enumerate(top) if v != top[k - 1]], MAT_BANK)
+            return
+        lawn = Polygon([v[:2] for v in top])
+        under = [d for d in decks if d.intersects(lawn)]
+        if not under:
+            face(top, MAT_PARK)
+            return
+        for side in (-1, 1):
+            skirt(p(i, side * t0, z0), p(i + 1, side * t1, z1), p(i, side * f0, bottom))
+        shade = shapely.union_all(under)
+        _emit_area(acc, lawn.difference(shade), Z_ISLAND, MAT_PARK)
+        _emit_area(acc, lawn.intersection(shade), Z_ISLAND, MAT_BANK)
 
 
 def _emit_area(acc, geom, z, mat):
@@ -1827,8 +2259,9 @@ def _emit_area(acc, geom, z, mat):
             acc.face([acc.vert(x, y, z) for x, y in pts], mat)
 
 
-def cut_terrain(terrain, park_rects, flat_polys, sloped):
-    """Partition every chunk into ground, park and road, with curbs on the road edges.
+def cut_terrain(terrain, park_rects, flat_polys, sloped, channel):
+    """Partition every chunk into ground, park and road, with curbs on the road edges, all
+    outside the river's channel.
 
     The road area is the union of every footprint touching the chunk, so a road
     overhanging a chunk edge is cut from both chunks. It is laid at Z_ROAD, except under
@@ -1863,8 +2296,10 @@ def cut_terrain(terrain, park_rects, flat_polys, sloped):
                 elif sh == 0.0:                 # ramps are drawn in their own image only
                     ramps_here.append(ramps[k - nflat])
         roads = shapely.union_all(here + [rp[0] for rp in ramps_here]).intersection(cell)
-        parks = shapely.union_all([box(*b) for b in park_rects[(i, j)]]).difference(roads)
-        ground = cell.difference(roads).difference(parks)
+        wet = channel.within(x0, y0, x1, y1)
+        roads = roads.difference(wet)
+        parks = shapely.union_all([box(*b) for b in park_rects[(i, j)]]).difference(roads).difference(wet)
+        ground = cell.difference(roads).difference(parks).difference(wet)
 
         _emit_area(acc, ground, Z_GROUND, MAT_GROUND)
         _emit_area(acc, parks, Z_GROUND, MAT_PARK)
@@ -1900,13 +2335,20 @@ def cut_terrain(terrain, park_rects, flat_polys, sloped):
                     acc.face([acc.vert(*v) for v in quad], MAT_CURB)
 
 
+def _deck_shadows(bridges, margin=2.0):
+    """What lies under each bridge, and `margin` either side, as shapely polygons."""
+    from shapely.geometry import Polygon
+    return [Polygon([(x + sh, y) for x, y in
+                     rect_poly(br.at(br.stone0), br.at(br.stone1), MAJOR_WIDTH / 2 + margin)])
+            for br, sh in bridges]
+
+
 def build_chunk_meshes(r, include_buildings=True):
     """Bin everything into per-chunk MeshAccs. Pure Python - no Blender needed, so the
     exporter can call it too. Returns (terrain, lod0, lod1, monuments, bridge_count)."""
     reg = r["region"]
     river = r["river"]
-    R, PL, WA, GOLD, MON, CU = (MAT_ROAD, MAT_PLATFORM, MAT_WATER, MAT_GOLD, MAT_MONUMENT,
-                                MAT_CURB)
+    R, PL, GOLD, MON = MAT_ROAD, MAT_PLATFORM, MAT_GOLD, MAT_MONUMENT
 
     ci0, cj0 = int(reg[0] // CHUNK_X), int(reg[1] // CHUNK_Y)
     ci1, cj1 = int(math.ceil(reg[2] / CHUNK_X)), int(math.ceil(reg[3] / CHUNK_Y))
@@ -1966,114 +2408,62 @@ def build_chunk_meshes(r, include_buildings=True):
             if rx1 - rx0 > 1e-6 and ry1 - ry0 > 1e-6:
                 park_rects[(i, j)].append((rx0, ry0, rx1, ry1))
 
-    for i in range(len(river.x) - 1):                        # water + islands
-        if not (reg[1] - 200 < river.y[i] < reg[3] + 200):
-            continue
-        base = wrap_near(river.x[i], (reg[0] + reg[2]) / 2) - river.x[i]
-        for sh in (base - MAP_W, base, base + MAP_W):
-            xi = river.x[i] + sh
-            if not (reg[0] - 200 < xi < reg[2] + 200):
-                continue
-            acc = acc_at(terrain, min(max(xi, reg[0]), reg[2] - 1.0), river.y[i])
-            if acc is None:
-                continue
-            for half_a, half_b, z, mat in (
-                    (river.w[i] / 2, river.w[i + 1] / 2, Z_WATER, WA),
-                    (river.ih[i], river.ih[i + 1], Z_ISLAND, MAT_PARK)):
-                if half_a < 0.5 or half_b < 0.5:
-                    continue
-                l0, r0 = river.bank_points(i, half_a)
-                l1, r1 = river.bank_points(i + 1, half_b)
-                quad = [(l0[0] + sh, l0[1]), (l1[0] + sh, l1[1]),
-                        (r1[0] + sh, r1[1]), (r0[0] + sh, r0[1])]
-                if poly_area(quad) < 0:
-                    quad.reverse()
-                acc.quad_xy(quad, z, mat)
+    bridges = []                                             # (bridge, x shift) near the region
+    for br in r["bridges"].values():
+        a, b = br.at(0.0), br.at(br.length)
+        for sh in (-MAP_W, 0.0, MAP_W):
+            if (max(a[0], b[0]) + sh > reg[0] - 200 and min(a[0], b[0]) + sh < reg[2] + 200
+                    and max(a[1], b[1]) > reg[1] - 200 and min(a[1], b[1]) < reg[3] + 200):
+                bridges.append((br, sh))
+    shift = lambda p, sh: (p[0] + sh, p[1])
+
+    channel = Channel(river, reg)
+    channel.emit(lambda x, y: acc_at(terrain, x, y), _deck_shadows(bridges))
 
     # Roads. Everything at grade is collected as 2-D footprints; their union is cut out
-    # of the ground and laid at Z_ROAD. Bridge decks are emitted directly: a ramp rises
-    # out of the cut to BRIDGE_HEIGHT and, once it clears the ground, stands on solid
-    # side walls over land up to EMBANKMENT_MAX, then continues as an open deck.
+    # of the ground and laid at Z_ROAD. A bridge's roadway is emitted directly: its ramp
+    # rises out of the cut, and the stone under and beside it is instanced modules
+    # (bridges.bin), not terrain.
     flat_polys = []      # at-grade footprints: road surface at Z_ROAD
     sloped = []          # ramp pieces still below ground: (quad, pa, pb, za, zb)
 
-    def deck_z(p):                       # Z_ROAD at the foot of the ramp, BRIDGE_HEIGHT on top
-        return Z_ROAD + river.bridge_z(p) * (BRIDGE_HEIGHT - Z_ROAD) / BRIDGE_HEIGHT
-
-    def ramp_pieces(a, b):
-        Ltot = math.dist(a, b)
-        n = max(1, int(Ltot / 25.0))
-        t = unit(sub(b, a))
-        out = []
-        for k in range(n):
-            pa, pb = add(a, mul(t, Ltot * k / n)), add(a, mul(t, Ltot * (k + 1) / n))
-            za, zb = deck_z(pa), deck_z(pb)
-            cuts = sorted((za, zb))
-            levels = [lv for lv in (Z_GROUND, EMBANKMENT_MAX) if cuts[0] < lv < cuts[1]]
-            ts = sorted((lv - za) / (zb - za) for lv in levels)   # where it leaves the cut,
-            for t0, t1 in zip([0.0] + ts, ts + [1.0]):             # and where the bank ends
-                out.append((add(pa, mul(sub(pb, pa), t0)), add(pa, mul(sub(pb, pa), t1)),
-                            za + (zb - za) * t0, za + (zb - za) * t1))
-        return out
-
-    def emit_deck(pa, pb, za, zb, half, walls, end=None):
+    def emit_deck(pa, pb, za, zb, half):
         seg_len = max(1e-6, math.dist(pa, pb))
         for (i, j), acc in terrain.items():
             c = clip_segment(pa, pb, i * CHUNK_X, j * CHUNK_Y,
                              (i + 1) * CHUNK_X, (j + 1) * CHUNK_Y)
             if not c or math.dist(*c) < 0.01:
                 continue
+            # In two halves: where the roadway leaves the flat road, that has a vertex on
+            # the centreline, and without one here the curvature would open a crack.
             q = rect_poly(c[0], c[1], half)       # q0, q1 right side; q2, q3 left side
             z0 = za + (zb - za) * math.dist(pa, c[0]) / seg_len
             z1 = za + (zb - za) * math.dist(pa, c[1]) / seg_len
-            acc.face([acc.vert(q[0][0], q[0][1], z0), acc.vert(q[1][0], q[1][1], z1),
-                      acc.vert(q[2][0], q[2][1], z1), acc.vert(q[3][0], q[3][1], z0)], R)
-            if walls:                             # embankment sides, facing outward
-                acc.face([acc.vert(q[0][0], q[0][1], Z_GROUND),
-                          acc.vert(q[1][0], q[1][1], Z_GROUND),
-                          acc.vert(q[1][0], q[1][1], z1), acc.vert(q[0][0], q[0][1], z0)], CU)
-                acc.face([acc.vert(q[2][0], q[2][1], Z_GROUND),
-                          acc.vert(q[3][0], q[3][1], Z_GROUND),
-                          acc.vert(q[3][0], q[3][1], z0), acc.vert(q[2][0], q[2][1], z1)], CU)
-            # abutment: the embankment's open end, facing the underpass beneath the deck
-            if end == "b" and math.dist(c[1], pb) < 1e-6:
-                acc.face([acc.vert(q[1][0], q[1][1], Z_GROUND), acc.vert(q[2][0], q[2][1], Z_GROUND),
-                          acc.vert(q[2][0], q[2][1], z1), acc.vert(q[1][0], q[1][1], z1)], CU)
-            elif end == "a" and math.dist(c[0], pa) < 1e-6:
-                acc.face([acc.vert(q[3][0], q[3][1], Z_GROUND), acc.vert(q[0][0], q[0][1], Z_GROUND),
-                          acc.vert(q[0][0], q[0][1], z0), acc.vert(q[3][0], q[3][1], z0)], CU)
+            for a, b, cc, d in ((q[0], q[1], c[1], c[0]), (c[0], c[1], q[2], q[3])):
+                acc.face([acc.vert(a[0], a[1], z0), acc.vert(b[0], b[1], z1),
+                          acc.vert(cc[0], cc[1], z1), acc.vert(d[0], d[1], z0)], R)
 
-    def emit_road(a, b, width, bridging):
-        if not bridging:
-            flat_polys.append(rect_poly(a, b, width / 2))
-            return
-        for pa, pb, za, zb in ramp_pieces(a, b):
-            if max(za, zb) <= Z_ROAD + 1e-6:
-                flat_polys.append(rect_poly(pa, pb, width / 2))
-            elif max(za, zb) <= Z_GROUND + 1e-6:
-                sloped.append((rect_poly(pa, pb, width / 2), pa, pb, za, zb))
-                emit_deck(pa, pb, za, zb, width / 2, False)
-            elif max(za, zb) <= EMBANKMENT_MAX + 1e-6 and river.signed(mul(add(pa, pb), 0.5)) > 0:
-                end = ("b" if abs(zb - EMBANKMENT_MAX) < 1e-6 and zb > za else
-                       "a" if abs(za - EMBANKMENT_MAX) < 1e-6 and za > zb else None)
-                emit_deck(pa, pb, za, zb, width / 2, True, end)
-            else:                                 # open deck: over water, or high enough
-                emit_deck(pa, pb, za, zb, width / 2, False)   # for a quay to pass under
-
-    bridges = 0
-    for a, b, _ in r["majors"]:
+    for br, sh in bridges:
+        half = MAJOR_WIDTH / 2
+        for s0, s1 in ((0.0, br.start), (br.end, br.length)):
+            if s1 - s0 > 0.01:
+                flat_polys.append(rect_poly(shift(br.at(s0), sh), shift(br.at(s1), sh), half))
+        for (s0, z0), (s1, z1) in zip(br.nodes, br.nodes[1:]):
+            pa, pb = shift(br.at(s0), sh), shift(br.at(s1), sh)
+            if max(z0, z1) <= Z_GROUND + 1e-4:
+                sloped.append((rect_poly(pa, pb, half), pa, pb, z0, z1))
+            emit_deck(pa, pb, z0, z1, half)
+    for a, b, ei in r["majors"]:
+        if ei in r["bridges"]:
+            continue
         if max(a[0], b[0]) < reg[0] - 200 or min(a[0], b[0]) > reg[2] + 200:
             continue
         if max(a[1], b[1]) < reg[1] - 200 or min(a[1], b[1]) > reg[3] + 200:
             continue
-        t = unit(sub(b, a))
-        bridging = any(river.signed(add(a, mul(t, float(d)))) < BRIDGE_RAMP
-                       for d in np.linspace(0, math.dist(a, b), 30))
-        bridges += bool(bridging)
-        emit_road(a, b, MAJOR_WIDTH, bridging)
+        flat_polys.append(rect_poly(a, b, MAJOR_WIDTH / 2))
     for s in r["streets"]:
         for a, b in zip(s, s[1:]):
-            emit_road(a, b, MINOR_WIDTH, False)
+            flat_polys.append(rect_poly(a, b, MINOR_WIDTH / 2))
         for p in s[1:-1]:
             flat_polys.append(circle_poly(p, MINOR_WIDTH / 2, 12))
 
@@ -2094,8 +2484,8 @@ def build_chunk_meshes(r, include_buildings=True):
             add_monument(acc, p, size, GOLD, MON)
             monuments.append((p, size))
 
-    cut_terrain(terrain, park_rects, flat_polys, sloped)
-    add_mountains(terrain, river)
+    cut_terrain(terrain, park_rects, flat_polys, sloped, channel)
+    add_mountains(terrain, river, channel)
 
     if include_buildings:
         for T, poly in r["buildings"]:
@@ -2107,7 +2497,7 @@ def build_chunk_meshes(r, include_buildings=True):
             else:
                 add_prism(lod0[k], poly, T.H)
             add_prism(lod1[k], poly, T.H)
-    return terrain, lod0, lod1, monuments, bridges
+    return terrain, lod0, lod1, monuments, len(bridges)
 
 
 def build_blender(r):
@@ -2126,8 +2516,8 @@ def build_blender(r):
             get_material("City_Water", COL_WATER), get_material("City_Gold", COL_GOLD),
             get_material("City_Monument", COL_MONUMENT)]
     m_bld = get_material("City_Building", COL_BUILDING)
-    mats += [m_bld, get_material("City_Curb", COL_CURB),       # indices 7, 8, 9
-             get_material("City_Mountain", COL_MOUNTAIN)]
+    mats += [m_bld, get_material("City_Curb", COL_CURB),       # indices 7 to 10
+             get_material("City_Mountain", COL_MOUNTAIN), get_material("City_Bank", COL_BANK)]
     terrain, lod0, lod1, monuments, bridges = build_chunk_meshes(r)
 
     def chunk_of(x, y):
@@ -2155,7 +2545,7 @@ def build_blender(r):
                    (p[0] - centre[0], p[1] - centre[1], PLATFORM_HEIGHT), parent=root, size=8)
     smlh = {ROUNDABOUT_TYPES[t][0]: sum(1 for _, s_ in monuments if s_ == t) for t in (0, 1, 2)}
     print(f"  {len(terrain)} chunks, {len(monuments)} roundabouts {smlh}, "
-          f"{bridges} bridged boulevards")
+          f"{bridges} bridges (roadways only: the stonework is the engine's)")
 
 
 if __name__ == "__main__":

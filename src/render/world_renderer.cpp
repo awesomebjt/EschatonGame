@@ -163,6 +163,7 @@ bool WorldRenderer::create(const world::WorldData& w)
     m_columns = m.columns;
     m_rows    = m.rows;
     m_stats   = {};
+    m_bank    = {m.bank_rgb[0], m.bank_rgb[1], m.bank_rgb[2], m.water_z};
 
     m_terrain_prog  = load_program("vs_terrain.sc", "fs_world.sc");
     m_building_prog = load_program("vs_building.sc", "fs_building.sc");
@@ -195,6 +196,7 @@ bool WorldRenderer::create(const world::WorldData& w)
     u_cap          = bgfx::createUniform("u_cap",         bgfx::UniformType::Vec4);
     u_plate        = bgfx::createUniform("u_plate",       bgfx::UniformType::Vec4);
     u_ground       = bgfx::createUniform("u_ground",      bgfx::UniformType::Vec4, 2);
+    u_bank         = bgfx::createUniform("u_bank",        bgfx::UniformType::Vec4);
     u_water        = bgfx::createUniform("u_water",       bgfx::UniformType::Vec4, 4);
     s_grass        = bgfx::createUniform("s_grass",       bgfx::UniformType::Sampler);
     s_ripples      = bgfx::createUniform("s_ripples",     bgfx::UniformType::Sampler);
@@ -403,6 +405,7 @@ void WorldRenderer::destroy()
     destroy_handle(m_plate_building_prog);
     destroy_handle(u_plate);
     destroy_handle(u_ground);
+    destroy_handle(u_bank);
     destroy_handle(u_water);
     destroy_handle(s_grass);
     destroy_handle(s_ripples);
@@ -462,6 +465,7 @@ void WorldRenderer::update_plate(bgfx::ViewId view)
         const float offset[4] = {static_cast<float>(g.centre_x), static_cast<float>(g.centre_y), 0, 0};
         bgfx::setUniform(u_plate, plate);
         bgfx::setUniform(u_offset, offset);
+        bgfx::setUniform(u_bank, m_bank.data());
         bgfx::setVertexBuffer(0, g.vb);
         bgfx::setIndexBuffer(g.ib);
         bgfx::setState(state);
@@ -553,6 +557,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
     }
     auto bind_surfaces = [&] {
         bgfx::setUniform(u_ground, ground, 2);
+        bgfx::setUniform(u_bank, m_bank.data());
         bgfx::setUniform(u_water, water, 4);
         bgfx::setTexture(3, s_grass, m_grass);
         bgfx::setTexture(4, s_ripples, m_ripples);

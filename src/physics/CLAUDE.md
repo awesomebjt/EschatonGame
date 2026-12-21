@@ -5,7 +5,7 @@ Scope: centrifugal/Coriolis integration, physics LOD tiering, collision. See roo
 r = 3994.8 m, Coriolis = -2ω×v), the LOD distance table, and → "Collision" — the
 world exporter emits no collision meshes, so buildings/ground/bridges/water colliders
 are derived at load time from the exported terrain and prototype meshes (see the
-notes below; the river is a flat solid surface for now). This file is for
+notes below; the river is a flat solid surface for now, 3 m down). This file is for
 implementation-level decisions: integrator choice details, numerical stability
 tricks, tuning constants that deviate from the reference formulas and why.
 
@@ -44,8 +44,15 @@ tricks, tuning constants that deviate from the reference formulas and why.
   cap's centre and drops the outward velocity. This replaced the old axial clamp at
   y = 0 / map_h. `physics_check` sprints from the foot of the range into the near range
   and drops the player into the cap's bowl to check both.
-- **Not covered by `physics_check` yet:** bridge ramps and roundabout platforms (the
-  monument table isn't kept in `WorldData`). Platforms are 1.5 m: above the 0.35 m
+- **Bridge stonework** reuses the buildings' item kind: `m_proto` holds the building shells,
+  then one shell per bridge module, made of the manifest's boxes. `Building::stretch` and
+  `slope` place them like the renderer does; types from `m_building_types` on are bridges, so
+  `RayHit::building` stays false for them. The roadway is terrain. Parapets are 1 m over the
+  footway, under the jump's 1.25 m, so one can jump into the river.
+- **River banks** are 27°, under the 45° limit: `physics_check` walks down to the water and
+  back at several places, runs up every bridge ramp, and walks into a parapet and a pillar.
+  `find_spawn` takes only ground within 0.5 m of street level, or it could pick the river.
+- **Not covered by `physics_check` yet:** roundabout platforms. They are 1.5 m: above the 0.35 m
   step and the ~1.25 m jump, so they're unreachable by design for now.
 - **Tree trunks** are a third item kind in the grid (ids numbered terrain, buildings,
   trees, so the old building bit is gone). Each tree is {chunk, x, y, z, r, h} with

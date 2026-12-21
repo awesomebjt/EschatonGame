@@ -241,6 +241,7 @@ private:
     std::array<std::array<float, 4>, world::k_max_facades> m_facades{}, m_facade_trim{};
     // Colour per BuildingMaterial (xyz), for those that don't vary by facade.
     std::array<std::array<float, 4>, world::k_mat_count> m_palette{};
+    std::array<float, 4> m_bank{};   // u_bank: the river channel's concrete, and the water's level
     // Per-frame scratch, kept to avoid reallocating: [type][lod], and [type]. Door
     // panes are bucketed apart: only instances whose interior isn't drawn get them.
     std::vector<std::vector<std::vector<world::BuildingInstance>>> m_near;
@@ -265,6 +266,7 @@ private:
     bgfx::ProgramHandle m_plate_building_prog = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_plate         = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_ground        = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_bank          = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_water         = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_grass         = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_ripples       = BGFX_INVALID_HANDLE;

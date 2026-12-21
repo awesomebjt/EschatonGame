@@ -120,6 +120,10 @@ std::optional<Manifest> load_manifest(const std::string& path)
         m.park_rgb[k]  = static_cast<uint8_t>(park[k].as_double() * 255.0 + 0.5);
         m.water_rgb[k] = static_cast<uint8_t>(water[k].as_double() * 255.0 + 0.5);
     }
+    const json::Value& bank = (*doc)["materials"]["10"];   // MAT_BANK
+    for (size_t k = 0; k < 3 && bank.size() == 3; ++k)
+        m.bank_rgb[k] = static_cast<float>(bank[k].as_double());
+    m.water_z = static_cast<float>((*doc)["river"]["water_z"].as_double(0));
 
     const json::Value& facades = (*doc)["facades"];
     for (size_t i = 0; i < facades.size() && i < k_max_facades; ++i) {
@@ -164,6 +168,31 @@ std::optional<Manifest> load_manifest(const std::string& path)
         m.monument_top[1] = static_cast<float>(platform + mon["M"]["height"].as_double());
         m.monument_top[2] = static_cast<float>(platform + mon["L"]["drum_height"].as_double()
                                                + mon["L"]["dome_radius"].as_double());
+    }
+
+    const json::Value& bridges = (*doc)["bridges"];
+    if (bridges.is_object()) {
+        BridgeManifest b;
+        b.file  = bridges["file"].as_string();
+        b.width = static_cast<float>(bridges["width"].as_double());
+        const json::Value& bt = bridges["types"];
+        for (size_t k = 0; k < bt.size(); ++k) {
+            BridgeType t;
+            t.name = bt[k]["name"].as_string();
+            const json::Value& boxes = bt[k]["collision"];
+            for (size_t n = 0; n < boxes.size(); ++n) {
+                std::array<float, 6> box{};
+                for (size_t c = 0; c < 6 && boxes[n].size() == 6; ++c)
+                    box[c] = static_cast<float>(boxes[n][c].as_double());
+                t.boxes.push_back(box);
+            }
+            b.types.push_back(std::move(t));
+        }
+        if (b.file.empty() || b.types.empty()) {
+            std::fprintf(stderr, "world: manifest bridges block is incomplete\n");
+            return std::nullopt;
+        }
+        m.bridges = std::move(b);
     }
 
     const json::Value& trees = (*doc)["trees"];
@@ -346,6 +375,23 @@ std::optional<TreeFile> load_tree_file(const std::string& path)
         }
     }
     return t;
+}
+
+std::optional<std::vector<BridgeRecord>> load_bridge_file(const std::string& path)
+{
+    const auto bytes = read_file(path);
+    if (!bytes) return std::nullopt;
+
+    Reader                    r{*bytes};
+    char                      magic[4];
+    uint32_t                  version = 0, count = 0;
+    std::vector<BridgeRecord> out;
+    if (!r.read(magic) || std::memcmp(magic, "BRDG", 4) != 0 || !r.read(version) || version != 1
+        || !r.read(count) || !r.read_array(out, count)) {
+        std::fprintf(stderr, "world: %s is not a version-1 bridge file, or is truncated\n", path.c_str());
+        return std::nullopt;
+    }
+    return out;
 }
 
 } // namespace world

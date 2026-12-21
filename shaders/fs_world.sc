@@ -6,6 +6,7 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0
 #include "tree_shadow.sh"
 #include "grass.sh"
 #include "water.sh"
+#include "bank.sh"
 
 uniform vec4 u_material;      // x: 1 = emissive (the light column), 0 = lit; yzw: the column's glow
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off), y: camera map y, z: map length
@@ -21,7 +22,8 @@ void main()
     float y_map  = u_cloudShadow.y + v_relPos.z;
     float floor_ = step(0.0, y_map) * step(y_map, u_cloudShadow.z);
     float shadow = min(texture2D(s_cloudShadow, v_shadowUv.xy).r * u_cloudShadow.x * floor_, 1.0);
-    float trees  = tree_shadow(v_shadowUv, tree_altitude(v_relPos, u_cylinder)) * (1.0 - u_material.x);
+    float alt    = tree_altitude(v_relPos, u_cylinder);
+    float trees  = tree_shadow(v_shadowUv, alt) * (1.0 - u_material.x);
     float light  = column_light_shaded(n, up, shadow, trees);
     // The column shows its glow (LightParams::glow), not the light it gives.
     vec3 lit = mix(light * u_lightColor.rgb, u_material.yzw, u_material.x);
@@ -38,6 +40,8 @@ void main()
         // The far shade map's uv is the map's own: (x / width, y / length).
         col = water(v_color0.rgb, rel, dx, dy, v_relPos, up, v_shadowUv.xy + u_treeShadowFar.xy, light,
                     (1.0 - shadow) * (1.0 - trees));
+    } else if (surface == 3.0) {
+        col = bank(v_color0.rgb, rel, dx, dy, alt, dot(n, up)) * lit;
     } else {
         col = v_color0.rgb * lit;
     }

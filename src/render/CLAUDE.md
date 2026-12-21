@@ -191,12 +191,25 @@ lifetime/threading rules.
   - **Water** (`water.sh`, samplers 4 and 5): `k_ripples` in `world_renderer.cpp` holds
     each layer's repeats around the circumference (whole numbers, so it wraps) and its
     drift. `WorldRenderer::time` moves them; it is per client.
+  - **River banks** (`bank.sh`, surface 3): cast slabs, ~5 m along the bank by 1 m of height,
+    with joints, curing blotches, rain streaks, and weed and wet above `u_bank.w`, the water's
+    level. The slabs' place along the bank comes in the vertex colour (`r`, 0 to 1 over a 20 m
+    section), so joints follow every bend and meet at the sections' ends; the colour itself is
+    `u_bank.rgb` (the plate's vertex shader needs it too).
   - **The plate** (`update_plate`, `vs_plate*`/`fs_plate`): terrain and LOD3 buildings from
     above, 2048 × 2612 (~12 m a texel) with mips, under white light, so it survives light
     changes; `water` applies `u_lightColor` and the haze along the reflected path. It has
     no trees, and buildings on the near bank aren't in reflections.
   - A depth attachment can't use `BGFX_ATTACHMENT_AUTO_GEN_MIPS`, `init`'s default: pass
     `BGFX_ATTACHMENT_NONE` or bgfx asserts.
+- **Bridges** (`bridge_renderer.*`, `vs_bridge` with `fs_building`): ~7,150 stone modules, the
+  roadways being terrain. Every module has its own LOD wherever it is (the buildings' bands
+  and hysteresis), so there is no far draw or ring: the CPU culls and buckets all of them each
+  frame into transient buffers, at most 5 types × 4 LODs.
+  - `vs_bridge` stretches a module along the road, shears it to the ramp and lays it on the
+    cylinder vertex by vertex. Buildings are rigid; a parapet must stay on its road.
+  - It is drawn as the buildings' trim (ashlar). The colour is `u_stone`, from
+    `assets/models/bridges/index.json`: past 0.9 because walls only get ~0.4–0.6 of the light.
 - **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.45M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes
@@ -223,6 +236,13 @@ lifetime/threading rules.
     `vs_tree_shadow`/`fs_tree_shadow` (LOD2 within 400 m of the centre, LOD3 beyond; bark
     discarded). It blends R = species shade with MAX and A = altitude / 64 m with MIN,
     cleared to (0, 1), so A keeps each texel's lowest crown surface.
+  - **Bridge decks** (`TreeRenderer::covers`, `vs_shade_cover`/`fs_shade_cover`) go into the
+    same window as rectangles at their underside's altitude, so the water, banks and pillars
+    under a bridge are in its shade and the road on it isn't. They stop 97% of the light, more
+    than any crown, which is how `tree_shadow.sh` knows not to give them sun flecks. Around
+    each is a rim of no shade at the deck's altitude: an empty texel's altitude is 64 m, and
+    filtered into a shaded one it would darken the road above. Not in the far map: past
+    ~700 m the water under a bridge isn't shaded.
   - **Redraw.** After 256 m of travel the window is regathered and drawn
     `shadow_slice` (60k) trees a frame. It is swapped in a frame after the last slice,
     because view 2 renders after view 0 within a frame. `--shot` waits for

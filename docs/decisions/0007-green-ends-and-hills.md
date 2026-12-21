@@ -47,7 +47,7 @@ mountains is all forest. The large green expanses roll in hills up to 20 m high.
     (23.905 m, the engine's curvature strips), rows every 12.5 m, with smooth normals.
     The park faces around the hill cells are re-triangulated flat, keeping every vertex
     of their outline. The pass is idempotent.
-  - *Measured on the default seed.* 82.9 km² raised in 894 chunks. Median height 4.8 m,
+  - *Measured on the default seed.* 82.8 km² raised in 894 chunks. Median height 4.8 m,
     90th percentile 14.6 m. Slopes: median 1.8°, 99th percentile 9.3°, steepest 13.6°.
     All are far below the 45° climb limit.
   - *Shading.* The column lights the floor from straight overhead, so a 10° slope is

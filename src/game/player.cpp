@@ -65,8 +65,8 @@ std::optional<double> ground_at(const physics::CollisionWorld& world, double x, 
 
 bool find_spawn(const physics::CollisionWorld& world, double& x, double& y, double& feet_alt, double search)
 {
-    // Street level only: roofs, roundabout platforms (1.5 m) and bridge decks are
-    // all real surfaces, but not where you want to appear.
+    // Street level only: roofs, roundabout platforms (1.5 m), bridge decks and the river
+    // (3 m down) are all real surfaces, but not where you want to appear.
     constexpr double k_ring = 4.0;
     for (double r = 0; r <= search; r += k_ring) {
         const int n = std::max(1, static_cast<int>(std::ceil(2.0 * std::numbers::pi * r / k_ring)));
@@ -75,7 +75,7 @@ bool find_spawn(const physics::CollisionWorld& world, double& x, double& y, doub
             const double px = world::wrap_x(x + r * std::cos(a));
             const double py = y + r * std::sin(a);
             const auto   hit = world.raycast_down(px, py, 1e4);
-            if (hit && !hit->building && hit->alt < 0.5) {
+            if (hit && !hit->building && std::fabs(hit->alt) < 0.5) {
                 x        = px;
                 y        = py;
                 feet_alt = hit->alt + 0.05;

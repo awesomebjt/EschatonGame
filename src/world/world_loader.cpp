@@ -20,10 +20,13 @@ constexpr double k_max_chord = 25.0;
 Vertex lerp_at_x(const Vertex& p, const Vertex& q, float x)
 {
     const float t = (x - p.pos[0]) / (q.pos[0] - p.pos[0]);
-    Vertex v = p;   // faces are flat-shaded: normal and colour are per face
+    Vertex v = p;   // these faces are flat-shaded (the smooth ones are never cut)
     v.pos[0] = x;
     v.pos[1] = p.pos[1] + (q.pos[1] - p.pos[1]) * t;
     v.pos[2] = p.pos[2] + (q.pos[2] - p.pos[2]) * t;
+    // One colour a face, but on the river's banks it is a pattern running along them.
+    for (int k = 0; k < 3; ++k)
+        v.rgba[k] = static_cast<uint8_t>(std::lround(p.rgba[k] + (q.rgba[k] - p.rgba[k]) * t));
     return v;
 }
 
@@ -60,13 +63,16 @@ void emit_fan(const std::vector<Vertex>& poly, float ox, float oy, std::vector<V
 }
 
 // Replaces each vertex's alpha with its TerrainSurface, by the palette colours the
-// exporter wrote. The hills' grass is tinted per vertex, so hills.py marks it instead.
+// exporter wrote. The hills' grass is tinted per vertex, so hills.py marks it instead; so
+// does the exporter the river's banks, which carry their slab pattern.
 void tag_surfaces(const Manifest& m, std::vector<Vertex>& vertices)
 {
     constexpr uint8_t k_hill_alpha = 254;   // HILL_ALPHA in tools/hills.py
+    constexpr uint8_t k_bank_alpha = 253;   // BANK_ALPHA in tools/export_chunks.py
     for (Vertex& v : vertices) {
         const bool hill = v.rgba[3] == k_hill_alpha;
-        v.rgba[3] = hill || std::equal(m.park_rgb, m.park_rgb + 3, v.rgba) ? k_surface_grass
+        v.rgba[3] = v.rgba[3] == k_bank_alpha                              ? k_surface_bank
+                  : hill || std::equal(m.park_rgb, m.park_rgb + 3, v.rgba) ? k_surface_grass
                   : std::equal(m.water_rgb, m.water_rgb + 3, v.rgba)       ? k_surface_water
                                                                             : k_surface_plain;
     }
@@ -270,6 +276,21 @@ std::optional<WorldData> load_world(const std::string& dir)
     for (unsigned k = 0; k < thread_count; ++k) threads.emplace_back(worker);
     for (std::thread& th : threads) th.join();
     if (failed) return std::nullopt;
+
+    // Bridges: optional too (worlds from before them had plain decks).
+    if (m.bridges) {
+        auto file = load_bridge_file(dir + "/" + m.bridges->file);
+        if (!file) return std::nullopt;
+        w.bridges.resize(m.bridges->types.size());
+        for (const BridgeRecord& b : *file) {
+            if (b.type >= w.bridges.size() || b.i < 0 || b.i >= m.columns || b.j < 0 || b.j >= m.rows) {
+                std::fprintf(stderr, "world: %s has a malformed module\n", m.bridges->file.c_str());
+                return std::nullopt;
+            }
+            w.bridges[b.type].push_back({b.x, b.y, b.z, b.rot, static_cast<float>(b.i),
+                                         static_cast<float>(b.j), b.stretch, b.slope});
+        }
+    }
 
     // Trees: optional (worlds planted before them have no trees block).
     if (m.trees) {

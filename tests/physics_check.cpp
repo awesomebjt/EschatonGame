@@ -482,6 +482,136 @@ int main(int argc, char** argv)
         }
     }
 
+    // -- The river: down its concrete bank and up again ---------------------------------
+    if (m.water_z < 0) {
+        // Look around the circumference for places where level ground gives way to water;
+        // the run between them, square to the bank, comes from the slope itself.
+        int    tried = 0, stuck = 0;
+        double low = 1e9, back = 1e9, worst = 0;
+        for (double y = 5250; y < m.map_h && tried < 24; y += 1130) {
+            for (double x = 0; x < m.map_w; x += 3.0) {
+                auto on = [&](double px, double py) {
+                    auto g = cw.raycast_down(px, py, 2.0);
+                    return g && !g->building ? g->alt : 1e9;
+                };
+                const double z = on(x, y);
+                if (z > -1.2 || z < -1.8) continue;      // the middle of the slope
+                const double dx = on(x + 0.3, y) - on(x - 0.3, y), dy = on(x, y + 0.3) - on(x, y - 0.3);
+                const double grade = std::hypot(dx, dy);
+                if (std::fabs(grade / 0.6 - 0.5) > 0.03) continue;
+                const double ux = dx / grade, uy = dy / grade;
+                if (std::fabs(on(x + 4.5 * ux, y + 4.5 * uy)) > 0.01
+                    || std::fabs(on(x - 5 * ux, y - 5 * uy) - m.water_z) > 0.01) continue;
+                Sim sim(cw, m);
+                sim.place(x + 4.5 * ux, y + 4.5 * uy, 0);
+                sim.run(0.5);
+                sim.worst_penetration = 0;
+                const float up = static_cast<float>(std::atan2(ux, uy));
+                sim.run(2.5, 1.0f, 0, up + static_cast<float>(std::numbers::pi));
+                low = std::min(low, sim.view().alt);
+                const bool wet = std::fabs(sim.view().alt - m.water_z) < 0.05 && sim.view().grounded;
+                sim.run(3.0, 1.0f, 0, up);
+                back = std::min(back, sim.view().alt);
+                worst = std::max(worst, static_cast<double>(sim.worst_penetration));
+                ++tried;
+                if (!wet || sim.view().alt < -0.2) ++stuck;
+                break;
+            }
+        }
+        std::snprintf(buf, sizeof buf, "%d banks, %d stuck: down to %.2f, back up to %.2f or more, penetration %.3f",
+                      tried, stuck, low, back, worst);
+        check(tried > 0 && stuck == 0 && worst < 0.03, "walks down to the river and back", buf);
+    }
+
+    // -- Bridges: along every one's roadway, and into the stone ---------------------------
+    if (m.bridges) {
+        auto module = [&](const char* name) -> const std::vector<world::BridgeInstance>* {
+            for (size_t t = 0; t < m.bridges->types.size(); ++t)
+                if (m.bridges->types[t].name == name) return &w->bridges[t];
+            return nullptr;
+        };
+        const auto* abutments = module("abutment");
+        const auto* spans     = module("span");
+        const auto* piers     = module("pier");
+        auto place = [&](const world::BridgeInstance& b, double lx, double ly) {
+            const double c = std::cos(b.rot), s = std::sin(b.rot);
+            return std::array<double, 2>{(b.col + 0.5) * m.chunk_x + b.x + c * lx - s * ly,
+                                         (b.row + 0.5) * m.chunk_y + b.y + s * lx + c * ly};
+        };
+        // Whether the chunk under a bridge was exported with it (partial worlds aren't).
+        auto roadway = [&](const world::BridgeInstance& b) {
+            const auto p = place(b, 0, 0);
+            auto g = cw.raycast_down(p[0], p[1], b.z + 1.0);
+            return g && std::fabs(g->alt - b.z) < 0.15;
+        };
+        if (abutments && spans && piers) {
+            // From before one abutment, over the arches: +x of an abutment points there.
+            int    walked = 0, blocked = 0;
+            double worst = 0, bx = 0, by = 0;
+            for (const auto& b : *abutments) {
+                if (!roadway(b)) continue;
+                const auto p = place(b, -5, 0);
+                auto g = cw.raycast_down(p[0], p[1], b.z + 2.0);
+                if (!g) continue;
+                Sim sim(cw, m);
+                sim.place(p[0], p[1], g->alt);
+                const float yaw = static_cast<float>(0.5 * std::numbers::pi - b.rot);
+                sim.run(6.0, 1.0f, 0, yaw, false, true);
+                const auto v = sim.view();
+                const double went = std::hypot(world::wrap_dx(v.x - p[0]), v.y - p[1]);
+                worst = std::max(worst, static_cast<double>(sim.worst_penetration));
+                ++walked;
+                if (went < 25 || v.alt < b.z - 0.5) {
+                    ++blocked;
+                    bx = p[0];
+                    by = p[1];
+                }
+            }
+            if (blocked)
+                std::snprintf(buf, sizeof buf, "%d of %d ramps blocked, the last at (%.0f, %.0f), penetration %.3f",
+                              blocked, walked, bx, by, worst);
+            else
+                std::snprintf(buf, sizeof buf, "%d ramps, none blocked, penetration %.3f", walked, worst);
+            check(walked > 0 && blocked == 0 && worst < 0.03, "walks up onto the bridges", buf);
+
+            // Into the parapet of a level span, from its middle.
+            for (const auto& b : *spans) {
+                if (std::fabs(b.slope) > 1e-4 || !roadway(b)) continue;
+                Sim sim(cw, m);
+                const auto p = place(b, 1.5, 6);
+                sim.place(p[0], p[1], b.z);
+                sim.run(5.0, 1.0f, 0, static_cast<float>(-b.rot), false, true);   // toward local +y
+                const auto   v  = sim.view();
+                const double dx = world::wrap_dx(v.x - p[0]), dy = v.y - p[1];
+                const double ly = 6 - std::sin(b.rot) * dx + std::cos(b.rot) * dy;
+                std::snprintf(buf, sizeof buf, "stopped %.2f m from the middle of the road, %.2f m above it, "
+                              "penetration %.3f", ly, v.alt - b.z, sim.worst_penetration);
+                check(ly > 13.5 && ly < 0.5 * m.bridges->width && v.alt - b.z > 0.1 && v.alt - b.z < 0.2
+                      && sim.worst_penetration < 0.03f, "a bridge's parapet stops the capsule", buf);
+                break;
+            }
+            // Over the water toward an outer pillar.
+            bool met = false;
+            for (const auto& b : *piers) {
+                const auto p = place(b, 7, 13.5);
+                auto g = cw.raycast_down(p[0], p[1], 0.0);
+                if (!roadway(b) || !g || std::fabs(g->alt - m.water_z) > 0.01) continue;
+                Sim sim(cw, m);
+                sim.place(p[0], p[1], g->alt);
+                sim.run(4.0, 1.0f, 0, static_cast<float>(1.5 * std::numbers::pi - b.rot));   // toward local -x
+                const auto   v  = sim.view();
+                const double lx = 7 + std::cos(b.rot) * world::wrap_dx(v.x - p[0]) + std::sin(b.rot) * (v.y - p[1]);
+                std::snprintf(buf, sizeof buf, "stopped %.2f m from its axis at alt %.2f, penetration %.3f", lx, v.alt,
+                              sim.worst_penetration);
+                check(lx > 1.4 && lx < 2.4 && v.alt < m.water_z + 0.1 && sim.worst_penetration < 0.03f,
+                      "a bridge's pillar stops the capsule", buf);
+                met = true;
+                break;
+            }
+            if (!met) check(false, "a bridge's pillar stops the capsule", "no pillar standing in the water");
+        }
+    }
+
     // -- The ends: into the mountains, and the cap as a wall --------------------------
     if (m.end_rows > 0) {
         const double R = m.radius;

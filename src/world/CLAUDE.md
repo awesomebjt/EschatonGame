@@ -28,10 +28,16 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   pre-cuts ground, park and road areas on the same lines before triangulating them
   (roads are holes cut 12 cm into the ground, so their areas are general polygons), so
   those faces arrive already inside one strip; curbs and bridge decks are still cut here.
-- **Surface tags** (`tag_surfaces`): the exported vertex alpha (255, or 254 on hill grass) is
-  replaced at load by a `TerrainSurface`: grass where the colour is the palette's park or
-  the alpha 254, water where it is the palette's water, else plain. A pass that tints park
-  or water vertices must mark them, or they lose their texture.
+- **Surface tags** (`tag_surfaces`): the exported vertex alpha (255; 254 on hill grass, 253 on
+  the river's banks) is replaced at load by a `TerrainSurface`: grass where the colour is the
+  palette's park or the alpha 254, water where it is the palette's water, bank where the
+  alpha is 253, else plain. A pass that tints park or water vertices must mark them, or they
+  lose their texture. Bank vertices carry a slab pattern in rgb, so `lerp_at_x` interpolates
+  it across the cuts.
+- **Bridges** (`load_bridge_file`, `bridge_models.cpp`): optional, like the trees.
+  `WorldData::bridges` has one instance list per module type, in the manifest's order;
+  `main.cpp` moves it into `BridgeRenderer` after collision has copied it. The glbs go through
+  the buildings' reader (`load_stone_glb`).
 - **Facades** (`facades.cpp`, after `load_building_models`): union-find over plots within
   `k_block_gap` (8 m) makes the blocks, and each takes one finish by position hash and the
   manifest's shares: about 17,000 blocks on the default seed. Uses `BuildingType::plot`, the

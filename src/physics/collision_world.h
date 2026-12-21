@@ -52,12 +52,14 @@ public:
     std::optional<RayHit> raycast_down(double x, double y, double from_alt) const;
 
 private:
+    // A building, or a bridge's stone module: an instance of one of m_proto's shells.
     struct Building
     {
-        uint16_t type;
+        uint16_t type;           // buildings' types, then the bridge modules'
         int16_t  chunk_col, chunk_row;
         float    x, y, z, rot;   // relative to the chunk centre
         float    cos_r, sin_r;
+        float    stretch, slope; // bridge modules: along local x (world::BridgeRecord)
     };
 
     struct Tree
@@ -80,7 +82,8 @@ private:
     std::vector<float>   m_terrain;
     std::vector<int32_t> m_terrain_chunk;   // packed col | row << 16
 
-    std::vector<Building>           m_buildings;
+    std::vector<Building>           m_buildings;   // and bridge modules
+    size_t                          m_building_types = 0;   // types from here on are bridges'
     std::vector<std::vector<float>> m_proto;       // per type: 9 floats per triangle, local
     std::vector<std::vector<float>> m_proto_box;   // per type: local xy bounds per triangle,
                                                    // (x0, y0, x1, y1), to reject before rotating

@@ -66,8 +66,8 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 - **Urban zones** — Haussmann-style city: boulevards between monumental roundabouts, minor street grids, continuous block frontage
 - **Green zones** — 7.5% of city superblocks are parkland mid-map, rising to all of them toward each end (from 3 km out to the forest strip), plus a 500 m forest strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~2.48M trees), the four largest expanses and the end strips as dense forest, and the broad expanses rolling in hills up to 20 m (see "Trees" and "Hills" under World Generation)
 - **Mountains** — a ring range at each end, under the end cap (see "Mountains and End Caps" below)
-- **Water features** — a single river making five helical laps of the circumference (lakes and canals not yet generated)
-- **Infrastructure** — bridges carrying boulevards over the river, quay streets along both banks, monument platforms at every roundabout
+- **Water features** — a single river making five helical laps of the circumference, 3 m below the ground between sloped concrete banks (lakes and canals not yet generated)
+- **Infrastructure** — Art Deco limestone bridges carrying boulevards over the river, quay streets along both banks, monument platforms at every roundabout
 
 ### Coordinate Systems
 
@@ -158,9 +158,10 @@ Rim speed = ωr ≈ 198 m/s
 
 The exporter emits no collision meshes; `src/physics/collision_world.*` derives them at load, in **flat map space** (the rendered curvature moves a wall the player can touch by about a millimetre):
 
-- **Terrain** — the exporter's own triangles, before the render-side curvature cuts. They already include roads (sunk 12 cm below the pavement behind vertical curbs, an easy step at 0.35 m step height), roundabout platforms (1.5 m), bridge decks (ramping to 6 m over 80 m, on solid embankments below 2.5 m), the baked monuments and the hills (slopes under 14°).
+- **Terrain** — the exporter's own triangles, before the render-side curvature cuts. They already include roads (sunk 12 cm below the pavement behind vertical curbs, an easy step at 0.35 m step height), roundabout platforms (1.5 m), the river's banks (27°, climbable), bridge roadways (ramping to 6 m over 80 m), the baked monuments and the hills (slopes under 14°).
 - **Buildings** — each instance tested against its type's collision shell (`prototypes_collision.bin`, 74–556 triangles) rather than a footprint box or the detail render mesh: 12 cm wall slabs open at every street door (1.6 × 3 m), the 2 m × 3 m carriage passage and between the courtyard pillars, so the player can walk into ground floors and courtyards. Windows are solid (glazed); upper floors are unreachable (no stairs).
-- **Water** — the river is a flat **solid** surface for now; there is no carved channel. Swimming comes with the water work.
+- **Bridges** — the stonework (parapets, spandrels, pillars, abutments) collides as boxes per module type, from the manifest's `bridges` block. Parapets stop a walk but not a jump.
+- **Water** — the river lies 3 m down between its banks as a flat **solid** surface for now, so one can walk on it. Swimming comes with the water work.
 - **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide. Planting keeps 0.8 m of air between trunk colliders, more than the capsule's 0.6 m, so the player can't wedge between two.
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
@@ -176,6 +177,7 @@ The visual strategy prioritizes **shaders over high-resolution textures** to kee
 
 - **Procedural texturing** — noise-based materials for terrain, concrete, vegetation
 - **Grass and water** — a hex-tiled blade texture that never visibly repeats; a rippling river that reflects the far side of the cylinder (`shaders/grass.sh`, `shaders/water.sh`)
+- **River banks** — cast concrete slabs with joints, rain streaks and a weedy waterline (`shaders/bank.sh`)
 - **Facades** — four finishes (regolith beige, plaster white, brick red, concrete grey), one per city block (`src/world/facades.*`)
 - **Atmospheric scattering** — clear-air haze, per colour, thinning toward the axis; the far side stays in view with a faint blue cast
 - **Clouds** — scattered cumulus at ~1.5 km as sorted soft puffs, with a whole-floor shadow map shaped by the line light; winds aloft run spinward (see `src/render/CLAUDE.md`)
@@ -224,7 +226,9 @@ Building prototypes come from `tools/prototypes.py` (format v2: exterior, glazin
 
 LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hysteresis), and LOD3 for everything else, drawn as one whole-cylinder instanced draw per type. Per-chunk LOD was right when LOD0 was 12 triangles; at 15–23k it isn't. Building shadows (box proxies, not the thin-walled shell) are not implemented yet.
 
-**Trees** have four LODs too (Forma models, `assets/models/trees/`): LOD0 ~6k triangles to 40 m, LOD1 ~1.5k to 120 m, LOD2 ~200–450 to 400 m, LOD3 ~50–110 beyond. They are picked on the CPU every frame (frustum culled; per-tree LOD near; distant forests thinned past 900 m with crowns spread to cover) and drawn from transient instance buffers, ~20 draws. Crowns **shade straight down**: a 2 km window of crown shade and underside height around the camera, plus a coarse whole-floor map, sampled by terrain, buildings and trees. Details: `src/render/CLAUDE.md`, `docs/decisions/0004-trees.md`.
+**Bridges** use the same four bands. Their stonework is five Forma-modelled modules (`tools/forma_bridges.py`, `assets/models/bridges/`; span 4,092 / 1,148 / 244 / 124 triangles), ~7,150 instances from `bridges.bin`, each with its own LOD (±10% hysteresis) anywhere on the cylinder, culled and drawn in at most 20 draws (`src/render/bridge_renderer.*`).
+
+**Trees** have four LODs too (Forma models, `assets/models/trees/`): LOD0 ~6k triangles to 40 m, LOD1 ~1.5k to 120 m, LOD2 ~200–450 to 400 m, LOD3 ~50–110 beyond. They are picked on the CPU every frame (frustum culled; per-tree LOD near; distant forests thinned past 900 m with crowns spread to cover) and drawn from transient instance buffers, ~20 draws. Crowns **shade straight down** (and so do bridge decks, near the camera): a 2 km window of crown shade and underside height around the camera, plus a coarse whole-floor map, sampled by terrain, buildings and trees. Details: `src/render/CLAUDE.md`, `docs/decisions/0004-trees.md`.
 
 ### Draw Call Budget
 
@@ -250,7 +254,7 @@ Earlier drafts described a library of hand-authored 500 m tiles referenced from 
 
 Each chunk file contains:
 
-- a **terrain mesh** — ground, parks, water, islands, roads, bridge decks, roundabout roadways and platforms, flat-shaded with material colour packed per vertex; the end mountains, smooth-shaded with a per-vertex rock shade; the hills (raised afterwards by `tools/hills.py`), smooth-shaded with tinted grass
+- a **terrain mesh** — ground, parks, water, islands, the river's concrete banks, roads, bridge roadways, roundabout roadways and platforms, flat-shaded with material colour packed per vertex; the end mountains, smooth-shaded with a per-vertex rock shade; the hills (raised afterwards by `tools/hills.py`), smooth-shaded with tinted grass
 - a **building instance table** — `(type, x, y, z, rot)`, 20 bytes each
 - a **monument instance table** — `(size, x, y, z)`, 16 bytes each
 
@@ -288,11 +292,11 @@ Do **not** create an EnTT entity per building. At ~375k buildings per cylinder t
 
 Generation order, each pass constraining the next:
 
-**1. River.** A helical centreline entering at one 25.1 km edge and leaving at the other, making exactly **5 laps** of the circumference (~183 km of channel). Width varies 50–300 m; where widest (over 270 m), a tapered island occupies the middle 50 m. Meanders are applied perpendicular to the helix direction, which matters — applied in X they would run parallel to the flow and be invisible at this drift angle. The short-wavelength meanders are damped where the river is wide, so no bend is tighter than the bank offset; otherwise the inner bank folds over itself.
+**1. River.** A helical centreline entering at one 25.1 km edge and leaving at the other, making exactly **5 laps** of the circumference (~183 km of channel). Width varies 50–300 m; where widest (over 270 m), a tapered island occupies the middle 50 m. Meanders are applied perpendicular to the helix direction, which matters — applied in X they would run parallel to the flow and be invisible at this drift angle. The short-wavelength meanders are damped where the river is wide, so no bend is tighter than the bank offset; otherwise the inner bank folds over itself. The water lies 3 m down (`RIVER_DROP`) in a channel cut out of the ground, parks and roads: a concrete slope rises 1 in 2 over 6 m *outside* the water's width, to a flat 0.8 m coping, all inside the 12 m building setback, so the city doesn't move. Islands get slopes of their own and concrete prows; the gorge at each end gets walls.
 
 **2. Hubs.** Roundabout centres, minimum 707 m apart, each linked to up to 5 neighbours within 1,414 m (500 m / 1 km scaled by √2, half the density of earlier drafts). The hard constraint is that **no boulevard runs within 20° of a cardinal direction**, which rules out hexagonal packing — every hexagonal neighbourhood puts at least one neighbour in a forbidden wedge. The generator therefore starts from a **sheared lattice** whose basis vectors are chosen so that an integer combination equals exactly (25100, 0), making the layout tile in X, then random-walks the hubs, accepting only moves that preserve every constraint. Result on the default seed: 800 hubs, 89% with 5 links, the rest with 3 or 4.
 
-**3. Boulevards.** The k-nearest-neighbour graph over the hubs, bearing-filtered. Edges that would graze the river for more than 900 m (3 × the widest river) are dropped (otherwise a road nearly parallel to the river becomes a kilometre-long viaduct). Hub count is trimmed to a multiple of 50 so roundabout ratios come out exact.
+**3. Boulevards.** The k-nearest-neighbour graph over the hubs, bearing-filtered. Edges that would graze the river for more than 900 m (3 × the widest river) are dropped (otherwise a road nearly parallel to the river becomes a kilometre-long viaduct). Hub count is trimmed to a multiple of 50 so roundabout ratios come out exact. Where one crosses the river, `plan_bridges` lays out a bridge from its exact bank crossings: the deck climbs to 6 m over a ramp each side (shorter and steeper, up to 12%, where a roundabout is close), and the stonework is a row of modules (spans on pillars, abutments, approach walls, pylons) stretched to fit between the deck's bends.
 
 **4. Superblocks.** The planar arrangement of boulevards plus the map border. **7.5%** of superblocks mid-map, rising toward the ends, are set aside as parkland — no streets, no buildings, including on the boulevard frontage facing them. Each is chosen by a deterministic hash of its centroid against `green_share(y)`: 7.5% beyond `GREEN_END_RAMP` (3 km) from an end, then a smoothstep up to every superblock at the forest strip (1 km from the end; 54% at 2 km). Mid-map the draw and the share are unchanged, and a block green at one share stays green at any higher one.
 
@@ -321,8 +325,9 @@ Generation order, each pass constraining the next:
 | Building walls | 1.25 m inside the plot at the sides and back (`BUILDING_INSET`), on the building line at the front; ~2.5 m between neighbours |
 | Facades | 4 finishes, one per block (plots within 8 m): regolith 30%, plaster 27%, brick 25%, concrete 18% (`FACADES`) |
 | Courtyards | any side over 60 m; 10 m wings; 2 m × 3 m street passage |
-| River | 5 laps, 50–300 m wide (mean ~180 m), islands in the middle 50 m where over 270 m wide |
-| Bridges | boulevards only; deck at 6 m with 80 m ramps |
+| River | 5 laps, 50–300 m wide (mean ~180 m), islands in the middle 50 m where over 270 m wide; water at z = −3 |
+| River banks | concrete (material 10): slope 6 m out for 3 m up, then a 0.8 m coping, outside the water's width |
+| Bridges | boulevards only (202 on the default seed); deck at 6 m with 80 m ramps, never steeper than 12%; ~24 m spans; limestone |
 
 ### Roundabouts and Monuments
 
@@ -346,7 +351,7 @@ Planted after the export and the hills from the exported chunks, not by the gene
 
 ### Hills
 
-Raised after the export by `tools/hills.py` (rerun by `export_chunks.py` after `--all`/`--ends`, before the trees; idempotent, ~1 min). The green (minus water and islands) is blurred over ~100 m, and only broad expanses rise: parks under ~200 m across stay flat, and the height is exactly 0 within 50 m of anything that isn't green (roads, plots, water, the mountain foot), so it meets the city at ground level and nothing is carved. Height is 0–20 m of smooth three-octave noise on the cylinder (1,000 / 470 / 220 m), a heightfield on the mountains' lattice (curvature strips × 12.5 m, so the loader never cuts it again), smooth-shaded, with the grass tinted lighter on crests and darker in hollows because the overhead column barely shades a slope. The surrounding park faces are re-triangulated flat. On the default seed: 82.9 km² in 894 chunks, slopes median 1.8°, 99th percentile 9.3°, steepest 13.6°. `world/hills.npz` keeps the field for `place_trees.py`. Format: `docs/WORLD_PIPELINE.md` → "Hills". Rationale (with the green ramp toward the ends): `docs/decisions/0007-green-ends-and-hills.md`.
+Raised after the export by `tools/hills.py` (rerun by `export_chunks.py` after `--all`/`--ends`, before the trees; idempotent, ~1 min). The green (minus water and islands) is blurred over ~100 m, and only broad expanses rise: parks under ~200 m across stay flat, and the height is exactly 0 within 50 m of anything that isn't green (roads, plots, water, the mountain foot), so it meets the city at ground level and nothing is carved. Height is 0–20 m of smooth three-octave noise on the cylinder (1,000 / 470 / 220 m), a heightfield on the mountains' lattice (curvature strips × 12.5 m, so the loader never cuts it again), smooth-shaded, with the grass tinted lighter on crests and darker in hollows because the overhead column barely shades a slope. The surrounding park faces are re-triangulated flat. On the default seed: 82.8 km² in 894 chunks, slopes median 1.8°, 99th percentile 9.3°, steepest 13.6°. `world/hills.npz` keeps the field for `place_trees.py`. Format: `docs/WORLD_PIPELINE.md` → "Hills". Rationale (with the green ramp toward the ends): `docs/decisions/0007-green-ends-and-hills.md`.
 
 ### Not Yet Generated
 
@@ -407,6 +412,9 @@ python3 prototypes.py --out assets/world/ --report
 # detailed LOD0 building models (needs the `forma` CLI; ~25 s, writes assets/models/buildings/)
 python3 forma_buildings.py
 
+# the bridges' stonework (needs the `forma` CLI; under a second, writes assets/models/bridges/)
+python3 forma_bridges.py
+
 # everything, tile by tile (~20-25 min on the default 4 workers, ~110 MB); raises the hills, replants the trees
 python3 export_chunks.py --all --tile 5020 4000 --out assets/world/
 
@@ -440,7 +448,7 @@ Run from `tools/CityGenerator/`. Tiles are generated separately and can place di
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 8 bytes each, grouped by chunk).
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) and `bridges.bin` (every bridge module, 32 bytes each).
 
 ---
 
@@ -651,7 +659,7 @@ eschaton/
 - [x] Terrain polygon subdivision — done at load time: faces are cut along global map-X lines every ~24 m (see `src/world/CLAUDE.md`)
 - [ ] Texture compression format for the backdrop plate (BC7 colour, BC4 height?)
 - [ ] Ground cover as geometry (the grass is a texture; trees are instanced geometry, `docs/decisions/0004-trees.md`)
-- [ ] A carved river channel (the surface ripples and reflects, but it is flat and solid)
+- [ ] Water as a volume: the river runs in a channel, but its surface is flat and solid (no swimming, no flow)
 - [ ] Lake, industrial and agricultural generation passes
 - [ ] Move generator config from Python constants into a TOML seed file
 - [ ] Interactive-building override list format (which instances become entities)
@@ -676,6 +684,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How night darkens the far side and makes the monuments into stars**: `docs/decisions/0006-night-sky.md`
 - **Why the green grows toward the ends, and how the hills are raised**: `docs/decisions/0007-green-ends-and-hills.md`
 - **How the grass, water and facade colours work, and why walls stand inside their plots**: `docs/decisions/0008-surfaces-and-facades.md`
+- **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius
 - **bgfx documentation**: https://bkaradzic.github.io/bgfx/
 - **bgfx shaderc**: https://bkaradzic.github.io/bgfx/tools.html#shader-compiler-shaderc

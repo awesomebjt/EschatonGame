@@ -41,6 +41,14 @@ struct TreeInstance
 };
 static_assert(sizeof(TreeInstance) == 32);
 
+// GPU instance record for a bridge module (two vec4s): see BridgeRecord.
+struct BridgeInstance
+{
+    float x, y, z, rot;                // relative to the owning chunk's centre
+    float col, row, stretch, slope;    // chunk indices
+};
+static_assert(sizeof(BridgeInstance) == 32);
+
 // Every tree of the cylinder (trees.bin), grouped for the renderer's per-frame
 // selection: by chunk, then species, then a shuffled rank, so the first k of any
 // (chunk, species) range are an even random sample of it. start[(j * columns + i)
@@ -104,6 +112,7 @@ struct WorldData
     size_t                                     monument_count = 0;
     std::vector<Monument>                      monuments;
     TreeSet                                    trees;        // empty if the world has none
+    std::vector<std::vector<BridgeInstance>>   bridges;      // by Manifest::bridges->types; may be empty
     // Building colour by BuildingMaterial. load_world sets every entry to the
     // manifest's building material; load_building_models sets the detail materials.
     std::array<std::array<float, 3>, k_mat_count> material_rgb{};

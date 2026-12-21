@@ -46,29 +46,26 @@ const cgltf_accessor* attribute(const cgltf_primitive& p, cgltf_attribute_type t
     return nullptr;
 }
 
-// Reads a model into one PrototypeMesh, every material's primitive appended, with
-// the material in tan[3]. glTF is Y-up; building-local is Z-up with Y into the
-// block, so local = (x, -z, y). Node transforms are ignored: the exporter writes
-// one untransformed node.
-std::optional<PrototypeMesh> load_glb(const std::string& path, uint16_t type)
+} // namespace
+
+// glTF is Y-up; building-local is Z-up with Y into the block, so local = (x, -z, y).
+// Node transforms are ignored: the exporter writes one untransformed node.
+std::optional<PrototypeMesh> load_stone_glb(const std::string& path, const char* what)
 {
     cgltf_options opt{};
     cgltf_data*   data = nullptr;
     if (cgltf_parse_file(&opt, path.c_str(), &data) != cgltf_result_success) {
-        std::fprintf(stderr, "buildings: cannot parse %s\n", path.c_str());
+        std::fprintf(stderr, "%s: cannot parse %s\n", what, path.c_str());
         return std::nullopt;
     }
     struct Free { cgltf_data* d; ~Free() { cgltf_free(d); } } guard{data};
     if (cgltf_load_buffers(&opt, data, path.c_str()) != cgltf_result_success
         || cgltf_validate(data) != cgltf_result_success) {
-        std::fprintf(stderr, "buildings: %s is not a valid glb\n", path.c_str());
+        std::fprintf(stderr, "%s: %s is not a valid glb\n", what, path.c_str());
         return std::nullopt;
     }
 
     PrototypeMesh m;
-    m.type = type;
-    m.lod  = 0;
-    m.part = k_part_exterior;
     for (cgltf_size mi = 0; mi < data->meshes_count; ++mi) {
         const cgltf_mesh& mesh = data->meshes[mi];
         for (cgltf_size pi = 0; pi < mesh.primitives_count; ++pi) {
@@ -79,8 +76,8 @@ std::optional<PrototypeMesh> load_glb(const std::string& path, uint16_t type)
             const int mat = prim.material ? material_index(prim.material->name) : -1;
             if (prim.type != cgltf_primitive_type_triangles || !pos || !nrm || !uv || !prim.indices
                 || mat < 0) {
-                std::fprintf(stderr, "buildings: %s has a primitive without positions, normals, "
-                                     "uvs, indices or a known material\n", path.c_str());
+                std::fprintf(stderr, "%s: %s has a primitive without positions, normals, uvs, "
+                                     "indices or a known material\n", what, path.c_str());
                 return std::nullopt;
             }
 
@@ -90,7 +87,7 @@ std::optional<PrototypeMesh> load_glb(const std::string& path, uint16_t type)
                 float p[3], n[3], t[2];
                 if (!cgltf_accessor_read_float(pos, v, p, 3) || !cgltf_accessor_read_float(nrm, v, n, 3)
                     || !cgltf_accessor_read_float(uv, v, t, 2)) {
-                    std::fprintf(stderr, "buildings: %s has unreadable vertex data\n", path.c_str());
+                    std::fprintf(stderr, "%s: %s has unreadable vertex data\n", what, path.c_str());
                     return std::nullopt;
                 }
                 BuildVertex& out = m.vertices[base + v];
@@ -114,7 +111,7 @@ std::optional<PrototypeMesh> load_glb(const std::string& path, uint16_t type)
             for (cgltf_size k = 0; k < prim.indices->count; ++k) {
                 const cgltf_size idx = cgltf_accessor_read_index(prim.indices, k);
                 if (idx >= pos->count) {
-                    std::fprintf(stderr, "buildings: %s has an out-of-range index\n", path.c_str());
+                    std::fprintf(stderr, "%s: %s has an out-of-range index\n", what, path.c_str());
                     return std::nullopt;
                 }
                 m.indices[first + k] = static_cast<uint32_t>(base + idx);
@@ -122,13 +119,11 @@ std::optional<PrototypeMesh> load_glb(const std::string& path, uint16_t type)
         }
     }
     if (m.indices.empty() || m.indices.size() % 3) {
-        std::fprintf(stderr, "buildings: %s has no triangles\n", path.c_str());
+        std::fprintf(stderr, "%s: %s has no triangles\n", what, path.c_str());
         return std::nullopt;
     }
     return m;
 }
-
-} // namespace
 
 BuildingModelResult load_building_models(const std::string& dir, WorldData& w)
 {
@@ -171,8 +166,9 @@ BuildingModelResult load_building_models(const std::string& dir, WorldData& w)
                          bt.height);
             continue;
         }
-        auto mesh = load_glb(dir + "/" + e["lod0"].as_string(), static_cast<uint16_t>(t));
+        auto mesh = load_stone_glb(dir + "/" + e["lod0"].as_string(), "buildings");
         if (!mesh) continue;
+        mesh->type = static_cast<uint16_t>(t);   // LOD0, exterior: the defaults
         r.triangles += mesh->indices.size() / 3;
         w.prototypes[t].lods[0][k_part_exterior] = std::move(*mesh);
         ++r.loaded;

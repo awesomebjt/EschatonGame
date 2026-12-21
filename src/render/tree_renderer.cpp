@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "render/culling.h"
 #include "render/shader.h"
 #include "world/wrap.h"
 
@@ -45,55 +46,6 @@ float bark_style(const std::string& name)
     return 0;
 }
 
-// Render-space position (shaders/cylinder.sh) of a map-space offset from the camera.
-void cyl_position(double R, double cam_alt, double dx, double dy, double z, float out[3])
-{
-    const double theta = dx / R;
-    const double r     = R - z;
-    const double sh    = std::sin(0.5 * theta);
-    out[0] = static_cast<float>(r * std::sin(theta));
-    out[1] = static_cast<float>(z - cam_alt + 2.0 * r * sh * sh);
-    out[2] = static_cast<float>(dy);
-}
-
-// The four side planes of a view-projection matrix (bx: row vectors, clip = v · M),
-// as (a, b, c, d) with a unit normal pointing into the frustum. Near and far are
-// left out: the projection is infinite, and nothing in the habitat is more than
-// ~40 km away (the far thinning keeps distant chunks to a few trees each).
-void frustum_planes(const float m[16], float planes[4][4])
-{
-    for (int p = 0; p < 4; ++p) {
-        const int   axis = p / 2;              // 0: x, 1: y
-        const float sign = (p % 2) ? -1.0f : 1.0f;
-        float n = 0;
-        for (int k = 0; k < 4; ++k) {
-            planes[p][k] = m[k * 4 + 3] + sign * m[k * 4 + axis];
-            if (k < 3) n += planes[p][k] * planes[p][k];
-        }
-        n = 1.0f / std::sqrt(std::max(n, 1e-20f));
-        for (int k = 0; k < 4; ++k) planes[p][k] *= n;
-    }
-}
-
-bool sphere_visible(const float planes[4][4], const float c[3], float radius)
-{
-    for (int p = 0; p < 4; ++p)
-        if (planes[p][0] * c[0] + planes[p][1] * c[1] + planes[p][2] * c[2] + planes[p][3] < -radius)
-            return false;
-    return true;
-}
-
-// Chunk position uniform (u_camChunk) for a point in map space.
-void chunk_uniform(double x, double y, double chunk_x, double chunk_y, float out[4])
-{
-    const double col = std::floor(x / chunk_x);
-    const double row = std::floor(y / chunk_y);
-    out[0] = static_cast<float>(col);
-    out[1] = static_cast<float>(row);
-    out[2] = static_cast<float>(x - (col + 0.5) * chunk_x);
-    out[3] = static_cast<float>(y - (row + 0.5) * chunk_y);
-}
-
 // Whole-floor shade, a few metres a texel, for beyond the window: each crown's area
 // times its shade deposited bilinearly at the trunk, spread over a crown's width,
 // and taken as optical depth so overlapping crowns saturate rather than add past 1.
@@ -106,6 +58,16 @@ constexpr float k_far_ground = 64.0f;   // m at G = 1: the ground under the tree
 // and the trees' height, centred a few metres up.
 constexpr float k_chunk_radius = 385.0f;
 constexpr float k_chunk_mid    = 8.0f;
+
+// What a bridge's deck stops of the column's light. More than any crown, which is how
+// tree_shadow.sh tells them apart; the rest reaches in from the sides, over the water.
+constexpr float k_deck_shade = 0.97f;
+// Its shade fades over a texel or so, inside the deck so that the pillars' outer faces are
+// lit and don't look rounded. Then comes a rim of no shade still at the deck's altitude:
+// where the window has nothing, its altitude is the highest there is, and filtered into
+// a shaded texel that would put the road itself in the shade.
+constexpr float k_deck_edge = 1.2f;    // m
+constexpr float k_deck_rim  = 1.6f;    // m
 
 } // namespace
 
@@ -127,7 +89,8 @@ bool TreeRenderer::create(const world::Manifest& m, world::TreeSet trees, const 
 
     m_prog        = load_program("vs_tree.sc", "fs_tree.sc");
     m_shadow_prog = load_program("vs_tree_shadow.sc", "fs_tree_shadow.sc");
-    if (!bgfx::isValid(m_prog) || !bgfx::isValid(m_shadow_prog)) {
+    m_cover_prog  = load_program("vs_shade_cover.sc", "fs_shade_cover.sc");
+    if (!bgfx::isValid(m_prog) || !bgfx::isValid(m_shadow_prog) || !bgfx::isValid(m_cover_prog)) {
         std::fprintf(stderr, "trees: shaders missing; no trees drawn\n");
         destroy();
         return false;
@@ -275,6 +238,7 @@ void TreeRenderer::destroy()
     destroy_handle(m_far_shadow);
     destroy_handle(m_prog);
     destroy_handle(m_shadow_prog);
+    destroy_handle(m_cover_prog);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_cam_chunk, &u_grid, &u_fog, &u_fog_color, &u_shadow_uv,
                                    &u_cloud_shadow, &s_cloud_shadow, &u_light_color, &u_tree, &u_tree_window,
                                    &u_tree_opacity})
@@ -306,6 +270,50 @@ uint32_t TreeRenderer::draw(bgfx::ViewId view, bgfx::ProgramHandle prog, const M
     bgfx::setState(state);
     bgfx::submit(view, prog);
     return avail;
+}
+
+void TreeRenderer::draw_covers(bgfx::ViewId view, uint64_t state)
+{
+    struct CoverVertex { float x, y, z, shade; };
+    bgfx::VertexLayout layout;
+    layout.begin()
+        .add(bgfx::Attrib::Position,  3, bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord0, 1, bgfx::AttribType::Float)
+        .end();
+
+    std::vector<CoverVertex> v;
+    const double half = 0.5 * k_window_extent;
+    for (const ShadeCover& c : covers) {
+        const double dx = world::wrap_dx(c.x - m_pending_x), dy = c.y - m_pending_y;
+        const float  len = std::hypot(c.ax, c.ay);
+        if (len <= 0 || std::fabs(dx) > half + len + c.half_width || std::fabs(dy) > half + len + c.half_width)
+            continue;
+        // A full shade inside a rim fading to none; where two lengths of a deck meet, the
+        // darker of each one's shade and the other's rim is kept.
+        const float tx = c.ax / len, ty = c.ay / len;
+        const float w = c.half_width, ends = len + k_deck_edge;
+        const float across[6] = {-w - k_deck_rim, -w, -w + k_deck_edge, w - k_deck_edge, w, w + k_deck_rim};
+        const float along[6]  = {-ends - k_deck_rim, -ends, -len, len, ends, ends + k_deck_rim};
+        auto at = [&](int i, int k) {
+            const bool inside = (i == 2 || i == 3) && (k == 2 || k == 3);
+            return CoverVertex{static_cast<float>(dx) + along[i] * tx - across[k] * ty,
+                               static_cast<float>(dy) + along[i] * ty + across[k] * tx, i < 3 ? c.z0 : c.z1,
+                               inside ? k_deck_shade : 0.0f};
+        };
+        for (int i = 0; i < 5; ++i)
+            for (int k = 0; k < 5; ++k)
+                for (const CoverVertex& p : {at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k), at(i + 1, k + 1),
+                                             at(i, k + 1)})
+                    v.push_back(p);
+    }
+    const uint32_t n = static_cast<uint32_t>(v.size());
+    if (n == 0 || bgfx::getAvailTransientVertexBuffer(n, layout) < n) return;
+    bgfx::TransientVertexBuffer tvb;
+    bgfx::allocTransientVertexBuffer(&tvb, n, layout);
+    std::memcpy(tvb.data, v.data(), v.size() * sizeof(CoverVertex));
+    bgfx::setVertexBuffer(0, &tvb);
+    bgfx::setState(state);
+    bgfx::submit(view, m_cover_prog);
 }
 
 void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
@@ -359,6 +367,7 @@ void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
     // r: no shade, a: no crown below k_altitude_unit.
     bgfx::setViewClear(view, m_first_slice ? BGFX_CLEAR_COLOR : BGFX_CLEAR_NONE, 0x000000ff, 1.0f, 0);
     bgfx::touch(view);
+    const bool first_slice = m_first_slice;
     m_first_slice = false;
 
     float cam_chunk[4];
@@ -371,6 +380,10 @@ void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
                          | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_ONE)
                          | BGFX_STATE_BLEND_EQUATION_SEPARATE(BGFX_STATE_BLEND_EQUATION_MAX,
                                                               BGFX_STATE_BLEND_EQUATION_MIN);
+    if (first_slice) {
+        bgfx::setUniform(u_tree_window, window);
+        draw_covers(view, state);
+    }
     size_t budget = std::max<uint32_t>(shadow_slice, 1000);
     bool   done   = true;
     for (size_t s = 0; s < m_species.size(); ++s) {

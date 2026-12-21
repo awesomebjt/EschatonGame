@@ -5,7 +5,7 @@ when you find a problem you aren't fixing on the spot; delete it when it's fixed
 knowledge wins: if an item here disagrees with the code, check the code and fix this
 file.
 
-Last reviewed: 2026-12-20.
+Last reviewed: 2026-12-21.
 
 ## Broken
 
@@ -43,10 +43,10 @@ Nothing known. Add it here when you find it.
   dome or plaza under them. A building within a light's halo reach in front of it (30 m
   for a near dome, growing with distance) doesn't hide it.
 - [ ] No building shadows (box proxies are planned).
-- [ ] The river doesn't reflect the buildings and trees on its banks: it reads a plan view
+- [ ] The river doesn't reflect the buildings, trees and bridges over it: it reads a plan view
   of the floor (`docs/decisions/0008-surfaces-and-facades.md`).
-- [ ] Pavements, roads and river banks are still flat colours beside the textured grass,
-  water and walls.
+- [ ] Pavements and roads are still flat colours beside the textured grass, water, river
+  banks and walls.
 - [ ] The far side is in plain view now that the air is clear, but only checked in still
   frames: its 1-pixel streets and 6–10-pixel buildings may shimmer in motion. The cost
   of the whole-cylinder view on GTX 1060-class hardware is also unmeasured (draw counts
@@ -56,8 +56,14 @@ Nothing known. Add it here when you find it.
 
 ### World and physics
 
-- [ ] The river ripples and reflects the far side, but it is a flat, solid surface: no
-  channel, no swimming, no flow.
+- [ ] The river ripples and reflects the far side, but it is a flat, solid surface: one
+  walks on it. No swimming, no flow.
+- [ ] Two bridges cross on their ramps at (17238, 14535), boulevards 1040 and 1042 of the
+  default seed: each one's parapets run across the other's road, 0.7 m apart in height. The
+  boulevard graph shouldn't let two edges cross.
+- [ ] A few hairline cracks (under 2 cm) where a terrain face's long edge meets another's
+  extra vertex, which the curvature pulls apart: at chunk edges and around roundabout
+  platforms. The river's banks hide theirs with a skirt (`CHANNEL_SKIRT`).
 - [ ] The hills (`tools/hills.py`) flatten 50 m before the mountain foot rather than
   running up into the range, so each end's forest has a level band along the foot.
 - [ ] `export_chunks.py --region` leaves the region's hills flat and its trees stale until
@@ -67,7 +73,7 @@ Nothing known. Add it here when you find it.
   time (~800 chunks change), and the first rerun moved 0.02% of the height field, by up to
   0.28 m. Rerun `place_trees.py` after it, and don't commit the churn for nothing.
 - [ ] Roundabout platforms (1.5 m) are unreachable: above the 0.35 m step and the
-  ~1.25 m jump. `physics_check` doesn't cover bridge ramps or platforms
+  ~1.25 m jump. `physics_check` doesn't cover them
   (`WorldData::monuments` now gives their positions).
 - [ ] Monument positions are loaded (`WorldData::monuments`) but only the night lights
   use them (the monuments are baked into the terrain): no scripted landmarks yet.

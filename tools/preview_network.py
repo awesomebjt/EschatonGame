@@ -32,7 +32,7 @@ import paris_city as pc
 
 # This overview draws overlapping flat layers, so it keeps its own stacking offsets
 # (a few cm apart, roads on top); the exported chunks cut roads into the ground instead.
-Z_PARK, Z_MAJOR, Z_ROUNDABOUT = 0.10, 0.25, 0.30
+Z_WATER, Z_PARK, Z_ISLAND, Z_MAJOR, Z_ROUNDABOUT = 0.05, 0.10, 0.15, 0.25, 0.30
 
 
 # --------------------------------------------------------------------------- #
@@ -71,8 +71,9 @@ def preview_network(seed=pc.SEED, cull_bridges=True):
         if abs(wx[i + 1] - wx[i]) > pc.MAP_W / 2:
             continue
         sh = wx[i] - river.x[i]
-        for ha, hb, z, mat in ((river.w[i] / 2, river.w[i + 1] / 2, pc.Z_WATER, WA),
-                               (river.ih[i], river.ih[i + 1], pc.Z_ISLAND, P)):
+        # This plan is flat: the water goes over the ground, not down in its channel.
+        for ha, hb, z, mat in ((river.w[i] / 2, river.w[i + 1] / 2, Z_WATER, WA),
+                               (river.ih[i], river.ih[i + 1], Z_ISLAND, P)):
             if ha < 0.5 or hb < 0.5:
                 continue
             l0, r0 = river.bank_points(i, ha)

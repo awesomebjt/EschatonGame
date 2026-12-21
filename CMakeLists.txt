@@ -126,8 +126,8 @@ endif()
 
 # --- cgltf (glTF / glb reader) ---------------------------------------------
 # Single header; the implementation is compiled in src/world/building_models.cpp.
-# Reads the Forma-modelled LOD0 buildings in assets/models/buildings/ and the trees
-# in assets/models/trees/ (src/world/tree_models.cpp).
+# Reads the Forma-modelled LOD0 buildings in assets/models/buildings/, the bridges in
+# assets/models/bridges/ and the trees in assets/models/trees/ (src/world/tree_models.cpp).
 FetchContent_Declare(
     cgltf
     GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
@@ -227,6 +227,8 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_beacon.sc
                 ${SHADER_SRC_DIR}/vs_plate.sc
                 ${SHADER_SRC_DIR}/vs_plate_building.sc
+                ${SHADER_SRC_DIR}/vs_bridge.sc
+                ${SHADER_SRC_DIR}/vs_shade_cover.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -244,6 +246,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_endcap.sc
                 ${SHADER_SRC_DIR}/fs_tree.sc
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
+                ${SHADER_SRC_DIR}/fs_shade_cover.sc
                 ${SHADER_SRC_DIR}/fs_beacon.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
@@ -262,7 +265,8 @@ endforeach()
 foreach(out ${FS_OUTPUT_FILES})
     add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh
                                                     ${SHADER_SRC_DIR}/lighting.sh ${SHADER_SRC_DIR}/tree_shadow.sh
-                                                    ${SHADER_SRC_DIR}/grass.sh ${SHADER_SRC_DIR}/water.sh)
+                                                    ${SHADER_SRC_DIR}/grass.sh ${SHADER_SRC_DIR}/water.sh
+                                                    ${SHADER_SRC_DIR}/bank.sh)
 endforeach()
 
 add_custom_target(compile_shaders ALL DEPENDS ${VS_OUTPUT_FILES} ${FS_OUTPUT_FILES})
@@ -283,6 +287,7 @@ add_executable(eschaton
     src/physics/character.cpp
     src/physics/collision_world.cpp
     src/render/avatar_renderer.cpp
+    src/render/bridge_renderer.cpp
     src/render/cloud_renderer.cpp
     src/render/light_modes.cpp
     src/render/monument_lights.cpp
@@ -291,6 +296,7 @@ add_executable(eschaton
     src/render/tree_renderer.cpp
     src/render/tree_shadow.cpp
     src/render/world_renderer.cpp
+    src/world/bridge_models.cpp
     src/world/building_models.cpp
     src/world/clouds.cpp
     src/world/facades.cpp

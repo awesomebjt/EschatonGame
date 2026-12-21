@@ -69,12 +69,50 @@ bool CollisionWorld::build(const world::WorldData& w)
         }
     }
 
+    // The bridges' stonework collides as the boxes the manifest gives for each module.
+    m_building_types = m_proto.size();
+    if (w.manifest.bridges) {
+        for (const world::BridgeType& t : w.manifest.bridges->types) {
+            std::vector<float> tris, boxes;
+            float reach = 0;
+            for (const std::array<float, 6>& b : t.boxes) {
+                // Two triangles a side, counter-clockwise from outside; corner k takes the
+                // high x, y, z where its bits 0, 1, 2 are set.
+                static constexpr int k_faces[6][4] = {{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4},
+                                                      {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}};
+                auto corner = [&](int k) {
+                    return std::array<float, 3>{b[k & 1 ? 3 : 0], b[k & 2 ? 4 : 1], b[k & 4 ? 5 : 2]};
+                };
+                for (const auto& f : k_faces) {
+                    for (const int k : {f[0], f[1], f[2], f[0], f[2], f[3]}) {
+                        const auto p = corner(k);
+                        tris.insert(tris.end(), p.begin(), p.end());
+                        reach = std::max(reach, std::hypot(p[0], p[1]));
+                    }
+                    const auto p = corner(f[0]), q = corner(f[2]);
+                    for (int tri = 0; tri < 2; ++tri)
+                        boxes.insert(boxes.end(), {std::min(p[0], q[0]), std::min(p[1], q[1]),
+                                                   std::max(p[0], q[0]), std::max(p[1], q[1])});
+                }
+            }
+            m_proto.push_back(std::move(tris));
+            m_proto_box.push_back(std::move(boxes));
+            proto_reach.push_back(reach);
+        }
+    }
+
     m_buildings.clear();
+    for (size_t t = 0; t < w.bridges.size(); ++t) {
+        for (const world::BridgeInstance& b : w.bridges[t])
+            m_buildings.push_back({static_cast<uint16_t>(m_building_types + t), static_cast<int16_t>(b.col),
+                                   static_cast<int16_t>(b.row), b.x, b.y, b.z, b.rot, std::cos(b.rot),
+                                   std::sin(b.rot), b.stretch, b.slope});
+    }
     for (size_t t = 0; t < w.buildings.size(); ++t) {
         for (const world::BuildingInstance& b : w.buildings[t]) {
             m_buildings.push_back({static_cast<uint16_t>(t), static_cast<int16_t>(b.col),
                                    static_cast<int16_t>(b.row), b.x, b.y, b.z, b.rot,
-                                   std::cos(b.rot), std::sin(b.rot)});
+                                   std::cos(b.rot), std::sin(b.rot), 1.0f, 0.0f});
         }
     }
     m_trees.clear();
@@ -117,7 +155,7 @@ bool CollisionWorld::build(const world::WorldData& w)
         const Building& bd = m_buildings[k];
         const double cx = (bd.chunk_col + 0.5) * m_chunk_x + bd.x;
         const double cy = (bd.chunk_row + 0.5) * m_chunk_y + bd.y;
-        const double r  = proto_reach[bd.type];
+        const double r  = proto_reach[bd.type] * std::max(bd.stretch, 1.0f);
         b[0] = cx - r; b[1] = cx + r; b[2] = cy - r; b[3] = cy + r;
     };
     auto tree_bounds = [&](size_t k, double b[4]) {
@@ -247,9 +285,9 @@ void CollisionWorld::gather(double ox, double oy, double oz, float half, std::ve
         // The query box in the building's own axes: its centre rotated back, and the
         // half-width grown to cover the rotated square. Most of a courtyard building's
         // hundreds of triangles are rejected here without being transformed.
-        const float qx = bd.cos_r * -dx + bd.sin_r * -dy;
+        const float qx = (bd.cos_r * -dx + bd.sin_r * -dy) / bd.stretch;
         const float qy = -bd.sin_r * -dx + bd.cos_r * -dy;
-        const float qh = half * (std::fabs(bd.cos_r) + std::fabs(bd.sin_r));
+        const float qh = half * (std::fabs(bd.cos_r) + std::fabs(bd.sin_r)) / std::min(bd.stretch, 1.0f);
         for (size_t k = 0, b = 0; k + 9 <= p.size(); k += 9, b += 4) {
             if (box[b] > qx + qh || box[b + 2] < qx - qh || box[b + 1] > qy + qh || box[b + 3] < qy - qh)
                 continue;
@@ -257,9 +295,10 @@ void CollisionWorld::gather(double ox, double oy, double oz, float half, std::ve
             float* dst[3] = {t.a, t.b, t.c};
             for (int v = 0; v < 3; ++v) {
                 const float* s = &p[k + v * 3];
-                dst[v][0] = bd.cos_r * s[0] - bd.sin_r * s[1] + dx;
-                dst[v][1] = bd.sin_r * s[0] + bd.cos_r * s[1] + dy;
-                dst[v][2] = s[2] + dz;
+                const float  x = s[0] * bd.stretch;
+                dst[v][0] = bd.cos_r * x - bd.sin_r * s[1] + dx;
+                dst[v][1] = bd.sin_r * x + bd.cos_r * s[1] + dy;
+                dst[v][2] = s[2] + bd.slope * x + dz;
             }
             if (std::max({t.a[0], t.b[0], t.c[0]}) < -half || std::min({t.a[0], t.b[0], t.c[0]}) > half
                 || std::max({t.a[1], t.b[1], t.c[1]}) < -half || std::min({t.a[1], t.b[1], t.c[1]}) > half)
@@ -309,11 +348,12 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
             float* dst[3] = {t.a, t.b, t.c};
             for (int v = 0; v < 3; ++v) {
                 const float* s = &p[k + v * 3];
-                dst[v][0] = bd.cos_r * s[0] - bd.sin_r * s[1] + dx;
-                dst[v][1] = bd.sin_r * s[0] + bd.cos_r * s[1] + dy;
-                dst[v][2] = s[2] + bd.z;
+                const float  x = s[0] * bd.stretch;
+                dst[v][0] = bd.cos_r * x - bd.sin_r * s[1] + dx;
+                dst[v][1] = bd.sin_r * x + bd.cos_r * s[1] + dy;
+                dst[v][2] = s[2] + bd.slope * x + bd.z;
             }
-            test(t, true);
+            test(t, bd.type < m_building_types);
         }
     });
     return best;

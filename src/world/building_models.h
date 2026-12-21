@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
+
+#include "world/formats.h"
 
 namespace world {
 
@@ -25,5 +28,9 @@ struct BuildingModelResult
 };
 
 BuildingModelResult load_building_models(const std::string& dir, WorldData& world);
+
+// One glb in the building models' conventions, every material's primitive appended, with
+// the material (BuildingMaterial) in tan[3]. `what` names the kind of model in messages.
+std::optional<PrototypeMesh> load_stone_glb(const std::string& path, const char* what);
 
 } // namespace world
