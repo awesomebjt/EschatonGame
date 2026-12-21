@@ -4,9 +4,10 @@
 
 #include <entt/entity/fwd.hpp>
 
+namespace game { class TrainSystem; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
-namespace render { struct CameraPos; class CloudRenderer; class LightControl; class MonumentLights; class TreeRenderer; class WorldRenderer; }
+namespace render { struct CameraPos; class CloudRenderer; class LightControl; class MonumentLights; class TrainRenderer; class TreeRenderer; class WorldRenderer; }
 
 namespace debug {
 
@@ -41,9 +42,13 @@ struct DebugHost
     render::TreeRenderer*           trees     = nullptr;
     render::LightControl*           light     = nullptr;   // the column's mode (Light)
     render::MonumentLights*         beacons   = nullptr;   // the monuments' night lights (Beacons)
+    game::TrainSystem*              trains    = nullptr;
+    const render::TrainRenderer*    train_models = nullptr;
+    // Where the walk loop last put the camera; it takes any other place for a console teleport.
+    render::CameraPos*              cam_written = nullptr;
 };
 
-// Defines Camera, Player, Fog, Light, Clouds, Trees, Players and the top-level helpers (me, teleport, look,
+// Defines Camera, Player, Fog, Light, Clouds, Trees, Trains, Players and the top-level helpers (me, teleport, look,
 // screenshot, quit, help, clear) in the console's VM.
 void install_bindings(Console& console, DebugHost& host);
 

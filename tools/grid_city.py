@@ -11,13 +11,16 @@ stops at an edge avenue, which its boulevards run into and its streets give onto
     stations  every 4.4 km along the axis, a plot 224 x 178 m kept clear, with a street all
               round it. Nothing stands on it but the lines' pillars
     cross     through every station a mall like the axis runs right across the strip; the
-              lateral line follows it, and then a corridor kept clear through the old city,
-              to the same station of the next strip
+              lateral line follows it, and then goes on through factories, forest and
+              factories (factory_city.py) to the same station of the next strip
     skyline   heights follow a wave along the strip, crest at the stations and trough
               midway, lower toward the strip's edges, with noise on top (skyline())
 
 Coordinates here are map metres. Within a strip, `u` is metres from its axis (+x) and `v`
 metres from its first station (+y).
+
+The factories and forests along the lateral lines are factory_city.py's: each Zone carries its
+own in `works` and `forests`, and here they count as part of what the old city has to end at.
 
 paris_city.generate_network() calls join_network() to fit the strips into the old city's
 network, and paris_city.generate() and build_chunk_meshes() ask for what falls in a region.
@@ -78,9 +81,7 @@ STUB_APART = 70.0           # boulevards meet an edge avenue at least this far a
 # Maglev lines. Heights are of the running surface.
 LATERAL_Z = 17.0            # over the bridges' pylons (9.8 m) and the M monuments (11.5 m)
 AXIS_Z = 27.0               # clear over a train on the lateral line
-CORRIDOR = 12.0             # half the strip kept clear under a lateral line in the old city
-ALONG_MAX = 70.0            # a minor street crossing it runs less than this far under the line
-WORK = 1500.0               # streets of superblocks near a region reach this far out of it
+CORRIDOR = 12.0             # half the strip under a line where nothing grows and no hill rises
 SPAN = STATION_PITCH / 132.0        # 33.33 m, pillar to pillar: three to a block, none on a street
 LONG_SPAN = 2.0 * SPAN
 SPAN_MIN, SPAN_MAX = 18.0, 47.0     # what a span module stretches to
@@ -88,7 +89,7 @@ LONG_MAX = 120.0            # and a long one, for roads and roundabouts crossed 
 PILLAR_R = 2.4              # clearance of a pillar's middle from a road's edge
 LINE_MODULES = ["span", "long", "pillar", "tall"]
 
-Road = namedtuple("Road", "a b kind side")      # kind: boulevard, edge or avenue
+Road = namedtuple("Road", "a b kind side")      # kind: boulevard, edge, avenue, or works (round the factories and forests)
 
 
 # --------------------------------------------------------------------------- #
@@ -101,6 +102,7 @@ class Zone:
         self.index, self.xc = index, xc
         self.first, self.last = first, last             # the end avenues' street numbers
         self.y0, self.y1 = street_y(first), street_y(last)
+        self.works, self.forests = [], []               # factory_city's, set by plan_zones
 
     @property
     def rect(self):
@@ -160,6 +162,9 @@ def plan_zones(river):
             gap = rect_river_gap(river, x - PLOT_U, y - PLOT_V, x + PLOT_U, y + PLOT_V)
             if gap < pc.RIVER_SETBACK + 20.0:
                 raise RuntimeError(f"the station at {x:.0f}, {y:.0f} is {gap:.0f} m from the river; move ZONE_X0")
+    import factory_city
+    for z in zones:
+        z.works, z.forests = factory_city.plan(z)
     return zones
 
 
@@ -181,7 +186,10 @@ def inside(zones, p, margin=0.0):
 
 
 def is_strip(zones, pts):
-    """Whether a face of the boulevard network is the inside of a strip."""
+    """Whether a face of the boulevard network is the inside of a strip, or of the factories or
+    a forest between strips."""
+    if any(all(f.holds(p) for p in pts) for z in zones for f in z.works + z.forests):
+        return True
     return any(all(abs(pc.wrapdx(p[0] - z.xc)) < EDGE_U + 1.0 and z.y0 - 1.0 < p[1] < z.y1 + 1.0 for p in pts)
                for z in zones)
 
@@ -224,8 +232,10 @@ def avenue_roads(river, zones):
 
 
 def _near_zone(zones, p, gap):
-    """Whether p is inside a strip or within gap of it."""
+    """Whether p is inside a strip, factories or a forest between strips, or within gap of one."""
     for z in zones:
+        if any(f.distance(p) < gap for f in z.works + z.forests):
+            return True
         x0, y0, x1, y1 = z.rect
         dx = abs(pc.wrapdx(p[0] - z.xc)) - (x1 - x0) / 2.0
         dy = abs(p[1] - (y0 + y1) / 2.0) - (y1 - y0) / 2.0
@@ -234,15 +244,34 @@ def _near_zone(zones, p, gap):
     return False
 
 
+def _outer_sides(z):
+    """The avenues the old city sees round a strip, its factories and forests: [(p, q, side)], in
+    the strip's own x. Its long sides are what the factories leave of them."""
+    xc = z.xc
+    out = [((xc - EDGE_U, z.y0), (xc + EDGE_U, z.y0), 1), ((xc + EDGE_U, z.y1), (xc - EDGE_U, z.y1), 3)]
+    for sg, side in ((-1.0, 0), (1.0, 2)):
+        y = z.y0
+        for f in sorted((f for f in z.works if f.sg == sg), key=lambda f: f.y):
+            a, b = f.base()
+            if a - y > 1.0:
+                out.append(((xc + sg * EDGE_U, y), (xc + sg * EDGE_U, a), side))
+            y = max(y, b)
+        if z.y1 - y > 1.0:
+            out.append(((xc + sg * EDGE_U, y), (xc + sg * EDGE_U, z.y1), side))
+    for f in z.works + z.forests:
+        out += f.outline()
+    return out
+
+
 def _edge_hits(zones, a, b):
-    """Where a -> b meets the strips' edge avenues: sorted (metres from a, zone, side, metres to
-    the nearest corner)."""
+    """Where a -> b meets the avenues round the strips and what lies between them: sorted (metres from a,
+    zone, side, metres to the nearest corner)."""
     out = []
     L = math.dist(a, b)
     for z in zones:
-        xc = z.xc + pc.MAP_W * round((a[0] - z.xc) / pc.MAP_W)
-        c = [(xc - EDGE_U, z.y0), (xc + EDGE_U, z.y0), (xc + EDGE_U, z.y1), (xc - EDGE_U, z.y1)]
-        for side, (p, q) in ((1, (c[0], c[1])), (2, (c[1], c[2])), (3, (c[2], c[3])), (0, (c[3], c[0]))):
+        for p, q, side in _outer_sides(z):
+            sh = pc.MAP_W * round((a[0] - (p[0] + q[0]) / 2.0) / pc.MAP_W)
+            p, q = (p[0] + sh, p[1]), (q[0] + sh, q[1])
             r = pc.seg_intersect(a, b, p, q)
             if r is not None and 0.0 <= r[0] <= 1.0 and 0.0 <= r[1] <= 1.0:
                 run = math.dist(p, q)
@@ -320,18 +349,15 @@ def bridge_conflicts(bridges, roads):
     return out
 
 
-def _fit_sizes(hubs, sizes, forced_small):
+def _fit_sizes(hubs, sizes):
     """The roundabout sizes brought back to 31 : 17 : 2, to the nearest roundabout, with as few
     changes as will do. The old city's own count is a multiple of ROUNDABOUT_MULTIPLE, so
-    that its ratio is exact; getting back to one here would cost dozens more. `forced_small`: hubs that can't be large (a maglev line would cross the dome)."""
+    that its ratio is exact; getting back to one here would cost dozens more."""
     n = len(hubs)
     want = [round(n * share / pc.ROUNDABOUT_MULTIPLE) for _, _, _, share in pc.ROUNDABOUT_TYPES]
     want[0] = n - want[1] - want[2]
     sizes = list(sizes)
     order = sorted(range(n), key=lambda i: pc.sub_rng("resize", round(hubs[i][0], 1), round(hubs[i][1], 1)).random())
-    for i in forced_small:
-        if sizes[i] == 2:
-            sizes[i] = 0
     for t in (2, 1):                    # too many: the first in the draw go to the small size
         for i in order:
             if sizes.count(t) <= want[t]:
@@ -345,7 +371,7 @@ def _fit_sizes(hubs, sizes, forced_small):
             for i in order:
                 if sizes.count(t) >= want[t]:
                     break
-                if sizes[i] != 0 or (t == 2 and i in forced_small) or not hubs[i][2] >= road_r:
+                if sizes[i] != 0 or not hubs[i][2] >= road_r:
                     continue
                 if sep and any(sizes[j] == 2 and math.hypot(pc.wrapdx(hubs[i][0] - hubs[j][0]),
                                                             hubs[i][1] - hubs[j][1]) < sep for j in range(n)):
@@ -365,7 +391,8 @@ def _room(river, zones, p):
         x0, y0, x1, y1 = z.rect
         dx = abs(pc.wrapdx(p[0] - z.xc)) - (x1 - x0) / 2.0
         dy = abs(p[1] - (y0 + y1) / 2.0) - (y1 - y0) / 2.0
-        room = min(room, math.hypot(max(dx, 0.0), max(dy, 0.0)) - HUB_CLEAR)
+        room = min([room, math.hypot(max(dx, 0.0), max(dy, 0.0)) - HUB_CLEAR]
+                   + [f.distance(p) - HUB_CLEAR for f in z.works + z.forests])
     return room
 
 
@@ -380,6 +407,8 @@ def join_network(river, hubs, edges, sizes):
     small = pc.ROUNDABOUT_TYPES[0][1]
     known = {}
     av_bridges = plan_bridges(river, avenues, known=known)
+    import factory_city
+    avenues = avenues + factory_city.outline_roads(river, zones, list(av_bridges.values()))
     blocked = [pc.rect_poly(b.at(b.start), b.at(b.end), pc.MAJOR_WIDTH / 2.0 + 25.0)
                for k, b in av_bridges.items() if avenues[k].kind == "edge"]
 
@@ -417,10 +446,7 @@ def join_network(river, hubs, edges, sizes):
     order = sorted(kept)
     out_hubs = [hubs[i] for i in order]
     room = [(*hubs[i], _room(river, zones, hubs[i])) for i in order]
-    lines_y = [STATION_Y0 + STATION_PITCH * k for k in range(STATIONS)]
-    dome = pc.MONUMENT_L[0] + CORRIDOR
-    under = [n for n, h in enumerate(out_hubs) if any(abs(h[1] - y) < dome for y in lines_y)]
-    out_sizes = _fit_sizes(room, [sizes[i] for i in order], under)
+    out_sizes = _fit_sizes(room, [sizes[i] for i in order])
     # The new sizes move the feet of a few ramps, so the bridges are planned once more.
     final = {i: out_sizes[n] for n, i in enumerate(order)}
     bridges = plan_bridges(river, roads, final, served, known)
@@ -547,8 +573,8 @@ def lawns(zone):
 
 
 def corridors(zones):
-    """The ground kept clear under the lateral lines through the old city: rectangles from one
-    strip to the next. x1 may pass MAP_W."""
+    """The ground under the lateral lines: rectangles from one strip to the next. x1 may pass
+    MAP_W."""
     out = []
     order = sorted(zones, key=lambda z: z.xc)
     for a, b in zip(order, order[1:] + order[:1]):
@@ -557,37 +583,6 @@ def corridors(zones):
         for k in range(STATIONS):
             y = STATION_Y0 + STATION_PITCH * k
             out.append((x0, y - CORRIDOR, x1, y + CORRIDOR))
-    return out
-
-
-def corridor_images(zones, reg):
-    out = []
-    for x0, y0, x1, y1 in corridors(zones):
-        for sh in (-pc.MAP_W, 0.0, pc.MAP_W):
-            if x1 + sh > reg[0] and x0 + sh < reg[2] and y1 > reg[1] and y0 < reg[3]:
-                out.append((x0 + sh, y0, x1 + sh, y1))
-    return out
-
-
-def clear_corridors(zones, streets, reg):
-    """Minor streets (polylines) without the segments that run along under a lateral line."""
-    rects = corridor_images(zones, (reg[0] - WORK, reg[1] - WORK, reg[2] + WORK, reg[3] + WORK))
-    out = []
-    for line in streets:
-        run = [line[0]]
-        for a, b in zip(line, line[1:]):
-            along = False
-            for x0, y0, x1, y1 in rects:
-                c = pc.clip_segment(a, b, x0, y0, x1, y1)
-                along = along or (c is not None and math.dist(*c) > ALONG_MAX)
-            if along:
-                if len(run) > 1:
-                    out.append(run)
-                run = [b]
-            else:
-                run.append(b)
-        if len(run) > 1:
-            out.append(run)
     return out
 
 
@@ -820,6 +815,10 @@ def _road_polys(net, box):
     out = [Polygon(pc.rect_poly(a, b, pc.MAJOR_WIDTH / 2.0)) for a, b, _ in plan["majors"]]
     for s in plan["streets"]:
         out += [Polygon(pc.rect_poly(a, b, pc.MINOR_WIDTH / 2.0)) for a, b in zip(s, s[1:])]
+    import factory_city
+    for f, sh in factory_city.works_images(zones, box):
+        out += [Polygon(pc.rect_poly((a[0] + sh, a[1]), (b[0] + sh, b[1]), half))
+                for a, b, half in factory_city.streets(river, f)]
     for z, sh in zone_images(zones, box):
         for rd in net["roads"]:
             if rd.kind != "avenue":

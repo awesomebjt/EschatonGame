@@ -833,13 +833,18 @@ def build_all(out_dir, bake=False, report=False):
     entries, blobs, total_tris = [], [], 0
     all_problems = []
     plans = []
-    import towers           # it builds on this module
+    import factories        # these build on this module
+    import towers
 
     for ti, btype in enumerate(pc.ALL_TYPES):
         if btype in pc.TOWER_TYPES:
             plan = towers.TowerPlan(ti, btype)
             meshes = towers.emit(plan)
             all_problems += towers.validate(plan, meshes)
+        elif btype in pc.FACTORY_TYPES:
+            plan = factories.FactoryPlan(ti, btype)
+            meshes = factories.emit(plan)
+            all_problems += factories.validate(plan, meshes)
         else:
             plan = BuildingPlan(ti, btype)
             meshes = []

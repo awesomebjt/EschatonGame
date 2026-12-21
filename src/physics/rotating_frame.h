@@ -14,6 +14,11 @@ namespace physics {
 // Moving spinward (+x) presses you into the floor; rising drifts you spinward;
 // motion along the axis is untouched. The second cylinder counter-rotates: pass
 // spin = −1 there.
+//
+// These axes turn with a body that moves around the circumference, which adds
+//   a = (v_x v_z / r, 0, −v_x² / r)
+// so a body at rest on something moving at v_x weighs (ωr + v_x)² / r. It is nothing to a
+// walker (4 mm/s² at 4 m/s) and a fifth of a g on a train at 90 m/s.
 struct RotatingFrame
 {
     double omega = 0;    // rad/s
@@ -29,9 +34,10 @@ struct RotatingFrame
     void acceleration(double alt, const float v[3], double out[3]) const
     {
         const double w = omega * spin;
-        out[0] = 2.0 * w * v[2];
+        const double r = radius - alt;
+        out[0] = (2.0 * w + v[0] / r) * v[2];
         out[1] = 0.0;
-        out[2] = -2.0 * w * v[0] - omega * omega * (radius - alt);
+        out[2] = -(2.0 * w + v[0] / r) * v[0] - omega * omega * r;
     }
 };
 

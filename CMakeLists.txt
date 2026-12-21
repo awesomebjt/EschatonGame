@@ -228,6 +228,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_plate.sc
                 ${SHADER_SRC_DIR}/vs_plate_building.sc
                 ${SHADER_SRC_DIR}/vs_bridge.sc
+                ${SHADER_SRC_DIR}/vs_train.sc
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
@@ -242,6 +243,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_overlay.sc
                 ${SHADER_SRC_DIR}/fs_cloud.sc
                 ${SHADER_SRC_DIR}/fs_building.sc
+                ${SHADER_SRC_DIR}/fs_train.sc
                 ${SHADER_SRC_DIR}/fs_avatar.sc
                 ${SHADER_SRC_DIR}/fs_endcap.sc
                 ${SHADER_SRC_DIR}/fs_tree.sc
@@ -280,6 +282,7 @@ add_executable(eschaton
     src/debug/bindings.cpp
     src/debug/console.cpp
     src/game/player.cpp
+    src/game/trains.cpp
     src/net/client.cpp
     src/net/dedicated.cpp
     src/net/protocol.cpp
@@ -293,6 +296,7 @@ add_executable(eschaton
     src/render/monument_lights.cpp
     src/render/shader.cpp
     src/render/surface_textures.cpp
+    src/render/train_renderer.cpp
     src/render/tree_renderer.cpp
     src/render/tree_shadow.cpp
     src/render/world_renderer.cpp
@@ -301,6 +305,8 @@ add_executable(eschaton
     src/world/clouds.cpp
     src/world/facades.cpp
     src/world/formats.cpp
+    src/world/train_models.cpp
+    src/world/train_shape.cpp
     src/world/tree_models.cpp
     src/world/world_loader.cpp
 )
@@ -375,13 +381,16 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/physics_check.cpp
     src/core/json.cpp
     src/game/player.cpp
+    src/game/trains.cpp
     src/physics/character.cpp
     src/physics/collision_world.cpp
     src/world/clouds.cpp
     src/world/formats.cpp
+    src/world/train_shape.cpp
     src/world/world_loader.cpp
 )
-target_compile_definitions(physics_check PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/world")
+target_compile_definitions(physics_check PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/world"
+                                                 ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
 target_include_directories(physics_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
 # bgfx only for headers (CameraPos lives beside the renderer).
 target_link_libraries(physics_check PRIVATE Threads::Threads EnTT::EnTT bgfx)

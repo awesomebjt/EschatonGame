@@ -20,7 +20,8 @@ struct Plot
     double            x, y;       // centre, map metres
     float             p[4][2];    // corners from the centre
     float             radius;
-    bool              tower;
+    bool              alone;      // a block of its own: a skyscraper or a factory
+    bool              factory;
     BuildingInstance* building;
 };
 
@@ -95,7 +96,8 @@ size_t assign_facades(WorldData& w)
             }
             p.x = wrap_x((b.col + 0.5) * m.chunk_x + b.x + mx);
             p.y = (b.row + 0.5) * m.chunk_y + b.y + my;
-            p.tower = m.building_types[t].tower;
+            p.factory = m.building_types[t].factory;
+            p.alone   = p.factory || m.building_types[t].tower;
             p.building = &b;
             max_radius = std::max(max_radius, p.radius);
             plots.push_back(p);
@@ -131,7 +133,7 @@ size_t assign_facades(WorldData& w)
                     const uint32_t b = order[k];
                     if (b <= a) continue;
                     const Plot& pb = plots[b];
-                    if (pa.tower || pb.tower) continue;
+                    if (pa.alone || pb.alone) continue;
                     const float dx = static_cast<float>(wrap_dx(pb.x - pa.x));
                     const float dy = static_cast<float>(pb.y - pa.y);
                     const float far = pa.radius + pb.radius + k_block_gap;
@@ -144,8 +146,9 @@ size_t assign_facades(WorldData& w)
         }
     }
 
-    float total = 0;
-    for (const Facade& f : m.facades) total += f.share;
+    // Shares are of the finishes with the same use: [0] the city's, [1] the factories'.
+    float total[2] = {0, 0};
+    for (const Facade& f : m.facades) total[f.factory] += f.share;
     size_t blocks = 0;
     for (uint32_t k = 0; k < plots.size(); ++k) {
         const uint32_t root = find_root(parent, k);
@@ -154,10 +157,16 @@ size_t assign_facades(WorldData& w)
             continue;
         }
         ++blocks;
-        float  pick = total * hash01(static_cast<int32_t>(plots[k].x), static_cast<int32_t>(plots[k].y));
-        size_t f = 0;
-        while (f + 1 < m.facades.size() && pick >= m.facades[f].share) pick -= m.facades[f++].share;
-        plots[k].building->facade = static_cast<float>(f);
+        const bool factory = plots[k].factory && total[1] > 0;
+        float  pick = total[factory] * hash01(static_cast<int32_t>(plots[k].x), static_cast<int32_t>(plots[k].y));
+        size_t chosen = 0;
+        for (size_t f = 0; f < m.facades.size(); ++f) {
+            if (m.facades[f].factory != factory) continue;
+            chosen = f;
+            if (pick < m.facades[f].share) break;
+            pick -= m.facades[f].share;
+        }
+        plots[k].building->facade = static_cast<float>(chosen);
     }
     return blocks;
 }

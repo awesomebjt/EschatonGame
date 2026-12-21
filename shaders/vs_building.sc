@@ -53,16 +53,19 @@ void main()
     // The greybox LODs' roofs are facade too; show them as the models' zinc so the
     // roofline doesn't change colour at the LOD0 handover. Up-facing faces above
     // the ground are only ever roofs and the courtyard ring (interior slabs are
-    // drawn in interior mode, which ignores colour).
-    if (mat < 0.5 && a_normal.z > 0.9 && a_position.z > 0.5)
+    // drawn in interior mode, which ignores colour). A factory's roof is its own steel.
+    int  facade = int(i_data1.w + 0.5);
+    if (mat < 0.5 && a_normal.z > 0.9 && a_position.z > 0.5 && u_facades[facade].w < 3.5)
         mat = 2.0;
     // Small per-building brightness variation so identical rows don't read as one
     // slab; alpha carries the same seed for per-window variation. Dressed stone
     // varies less than the masonry; paint, zinc and iron not at all.
-    int  facade = int(i_data1.w + 0.5);
     vec3 rgb = u_facades[facade].rgb * (0.86 + 0.24 * i_data1.z);
-    bool strip = mat > 4.5;   // a skyscraper's windows and piers (world::k_mat_strip)
-    if (mat > 1.5 && !strip)
+    bool glass = mat > 5.5;             // a factory's windows (world::k_mat_glass)
+    bool strip = mat > 4.5 && !glass;   // a skyscraper's windows and piers (world::k_mat_strip)
+    if (glass)
+        rgb = vec3(0.17, 0.20, 0.22);
+    else if (mat > 1.5 && !strip)
         rgb = u_palette[int(mat)].rgb;
     else if (mat > 0.5 && !strip)
         rgb = u_facadeTrim[facade].rgb * (0.93 + 0.1 * i_data1.z);

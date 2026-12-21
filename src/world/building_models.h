@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "world/formats.h"
 
@@ -32,5 +33,10 @@ BuildingModelResult load_building_models(const std::string& dir, WorldData& worl
 // One glb in the building models' conventions, every material's primitive appended, with
 // the material (BuildingMaterial) in tan[3]. `what` names the kind of model in messages.
 std::optional<PrototypeMesh> load_stone_glb(const std::string& path, const char* what);
+
+// The same with other materials, tan[3] then counting in `materials`. A second uv set, if there
+// is one, is put in tan[0] and tan[1] (the trains' sliding doors).
+std::optional<PrototypeMesh> load_model_glb(const std::string& path, const char* what,
+                                            const std::vector<std::string>& materials);
 
 } // namespace world

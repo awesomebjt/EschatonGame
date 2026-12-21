@@ -18,7 +18,7 @@ lifetime/threading rules.
 - **Whole-cylinder draw, ~181 calls.** Terrain is merged into 160 groups of 5 × 4 chunks
   (vertices relative to the group centre, offset per draw via `u_offset`), plus one
   emissive light-column tube. Buildings are **one instanced draw per type for all
-  258k instances**: the instance carries chunk-relative position + chunk (col, row), and
+  200k instances**: the instance carries chunk-relative position + chunk (col, row), and
   the shader rebuilds a camera-relative origin from whole-chunk steps, so no absolute
   25 km coordinate is ever held in float. This replaces the per-chunk band budget in the
   root file for now; no frustum culling.
@@ -149,7 +149,7 @@ lifetime/threading rules.
   `Light.reset`. No clock drives it yet, and it is per client (not synced in
   multiplayer).
 - **Monument lights** (`monument_lights.*`, `vs_beacon`/`fs_beacon`; `g_beacons` in
-  `main.cpp`): a painted light above each of the 646 monuments and each skyscraper of the two
+  `main.cpp`): a painted light above each of the 461 monuments and each skyscraper of the two
   tallest types (`BuildingType::light`), which at night read as stars across the darkened far
   side (`docs/decisions/0006-night-sky.md`). Positions come
   from the chunks' monument tables (`WorldData::monuments`, absolute map metres), heights
@@ -190,6 +190,10 @@ lifetime/threading rules.
   - Near LODs show rooms behind the glass (`room()`, as the old city's glazing does).
   - A building's LOD goes by the distance to the nearest height of it, not to its foot, or a
     camera at a tower's top would see the coarse one.
+- **Factories** (`tools/factories.py`; types with `BuildingType::factory`) are buildings with the
+  `steel` finish, drawn by `steel()` in `fs_building` from metric uvs: ribs, laps, rust and
+  rooflights, each fading to its average. `k_mat_glass` is glass at every LOD. A shed can be
+  300 m long, so its LOD goes by the distance to its footprint, not to its origin.
 - **Facade finishes.** `BuildingInstance::facade` picks one of the manifest's `facades`
   (up to 8). `vs_building` passes wall fragments' finish as `v_tangent.w = -finish`, and
   `fs_building`'s `wall_finish` draws it: ashlar-like regolith, red brick, plaster or
@@ -215,15 +219,26 @@ lifetime/threading rules.
     no trees, and buildings on the near bank aren't in reflections.
   - A depth attachment can't use `BGFX_ATTACHMENT_AUTO_GEN_MIPS`, `init`'s default: pass
     `BGFX_ATTACHMENT_NONE` or bgfx asserts.
-- **Bridges** (`bridge_renderer.*`, `vs_bridge` with `fs_building`): ~8,800 stone modules, the
-  roadways being terrain. A second `BridgeRenderer` (`g_maglev`) draws the maglev lines' ~12,700. Every module has its own LOD wherever it is (the buildings' bands
+- **Bridges** (`bridge_renderer.*`, `vs_bridge` with `fs_building`): ~7,150 stone modules, the
+  roadways being terrain. A second `BridgeRenderer` (`g_maglev`) draws the maglev lines' ~13,000. Every module has its own LOD wherever it is (the buildings' bands
   and hysteresis), so there is no far draw or ring: the CPU culls and buckets all of them each
   frame into transient buffers, at most 5 types × 4 LODs.
   - `vs_bridge` stretches a module along the road, shears it to the ramp and lays it on the
     cylinder vertex by vertex. Buildings are rigid; a parapet must stay on its road.
   - It is drawn as the buildings' trim (ashlar), and the lines' rails as iron. The colours are
     `u_stone[2]`, from the models' `index.json`: past 0.9 because walls only get ~0.4–0.6 of the light.
-- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.45M instances, so nothing is
+- **Trains** (`train_renderer.*`, `vs_train`/`fs_train`): 312 cars, wherever `TrainSystem` says they
+  are at its clock, with the bridges' scheme of a LOD each and a bucket per (car, LOD). Bands
+  are 70 / 300 / 1,300 m, from `index.json`.
+  - Near LODs have two draws: everything solid, the inside included, then the glass (last in the
+    index buffer), blended, both faces, without depth. The far ones have opaque dark windows.
+  - Car positions are subtracted from the camera's in double, so the car a player stands in
+    doesn't shiver. `vs_train` lays every vertex on the cylinder, as `vs_bridge` does the
+    guideway: a rigid 26 m car would dip 2 cm into it.
+  - Doors and their steps are vertices that move by `a_tangent.x` × how far that side is open.
+  - The inside (materials 5–9) is lit by the car's own lamps, mostly regardless of
+    `u_lightColor`, so windows glow at night with nothing drawn for it.
+- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~4.52M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes
     `bx::mtxMul(view, proj)`); there is no distance cull, the thinning keeps far chunks

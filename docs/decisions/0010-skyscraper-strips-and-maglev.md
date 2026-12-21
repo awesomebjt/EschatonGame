@@ -13,7 +13,8 @@ Status: decided
   of the strip, with streets round it. The manifest lists them (`maglev.stations`).
 - **Two sets of straight lines.** One runs down the middle of each strip, 27 m up, over a mall.
   One runs round the cylinder through each row of stations, 17 m up, in a corridor kept clear
-  through the old city. They cross over the stations' plots.
+  through the old city (since 0011, through factories and forest instead). They cross over the
+  stations' plots.
 - **Twenty towers, 60 to 400 m**, all square or rectangular, stepped back in tiers with a box,
   pyramid or spire on top. The shortest is twice the old city's typical 30 m. About 26,000
   stand on the default seed.

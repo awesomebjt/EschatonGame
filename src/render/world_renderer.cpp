@@ -286,6 +286,12 @@ bool WorldRenderer::create(const world::WorldData& w)
                 }
             }
             bt.height = m.building_types[t].height;
+            if (m.building_types[t].factory) {
+                for (const auto& corner : m.building_types[t].plot) {
+                    bt.half_front = std::max(bt.half_front, corner[0]);
+                    bt.depth      = std::max(bt.depth, corner[1]);
+                }
+            }
             bt.count = static_cast<uint32_t>(w.buildings[t].size());
             if (bt.count) {
                 bt.instances = bgfx::createVertexBuffer(copy_vector(w.buildings[t]), inst_layout);
@@ -689,8 +695,15 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
             for (uint32_t k = m_chunk_start[chunk]; k < m_chunk_start[chunk + 1]; ++k) {
                 const NearRef                 ref = m_chunk_refs[k];
                 const world::BuildingInstance& b  = m_instances[ref.type][ref.index];
-                const float dx = static_cast<float>(ox + b.x);
-                const float dy = static_cast<float>(oy + b.y);
+                float dx = static_cast<float>(ox + b.x);
+                float dy = static_cast<float>(oy + b.y);
+                if (const BuildingType& bt = m_types[ref.type]; bt.depth > 0) {
+                    // A long shed: to the nearest point of its footprint, in its own axes.
+                    const float cr = std::cos(b.rot), sr = std::sin(b.rot);
+                    const float px = -cr * dx - sr * dy, py = sr * dx - cr * dy;   // the camera
+                    dx = px - std::clamp(px, -bt.half_front, bt.half_front);
+                    dy = py - std::clamp(py, 0.0f, bt.depth);
+                }
                 // To the nearest height of the building: a skyscraper's top is as close to a
                 // camera flying past it as its street door is to one walking by.
                 const float dz = static_cast<float>(

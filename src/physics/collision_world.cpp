@@ -51,13 +51,17 @@ bool CollisionWorld::build(const world::WorldData& w)
 
     m_proto.assign(w.prototypes.size(), {});
     m_proto_box.assign(w.prototypes.size(), {});
-    std::vector<float> proto_reach(w.prototypes.size(), 0.0f);
+    constexpr std::array<float, 4> k_no_extent{1e9f, 1e9f, -1e9f, -1e9f};
+    std::vector<std::array<float, 4>> proto_extent(w.prototypes.size(), k_no_extent);   // x0, y0, x1, y1
+    auto extend = [](std::array<float, 4>& e, float x, float y) {
+        e = {std::min(e[0], x), std::min(e[1], y), std::max(e[2], x), std::max(e[3], y)};
+    };
     for (size_t t = 0; t < w.prototypes.size(); ++t) {
         const world::PrototypeMesh& p = w.prototypes[t].collision;
         for (uint32_t index : p.indices) {
             const float* pos = p.vertices[index].pos;
             m_proto[t].insert(m_proto[t].end(), pos, pos + 3);
-            proto_reach[t] = std::max(proto_reach[t], std::hypot(pos[0], pos[1]));
+            extend(proto_extent[t], pos[0], pos[1]);
         }
         const std::vector<float>& tris = m_proto[t];
         for (size_t k = 0; k + 9 <= tris.size(); k += 9) {
@@ -78,7 +82,7 @@ bool CollisionWorld::build(const world::WorldData& w)
         const size_t first = m_proto.size();
         for (const world::BridgeType& t : (*block)->types) {
             std::vector<float> tris, boxes;
-            float reach = 0;
+            std::array<float, 4> extent = k_no_extent;
             for (const std::array<float, 6>& b : t.boxes) {
                 // Two triangles a side, counter-clockwise from outside; corner k takes the
                 // high x, y, z where its bits 0, 1, 2 are set.
@@ -91,7 +95,7 @@ bool CollisionWorld::build(const world::WorldData& w)
                     for (const int k : {f[0], f[1], f[2], f[0], f[2], f[3]}) {
                         const auto p = corner(k);
                         tris.insert(tris.end(), p.begin(), p.end());
-                        reach = std::max(reach, std::hypot(p[0], p[1]));
+                        extend(extent, p[0], p[1]);
                     }
                     const auto p = corner(f[0]), q = corner(f[2]);
                     for (int tri = 0; tri < 2; ++tri)
@@ -101,7 +105,7 @@ bool CollisionWorld::build(const world::WorldData& w)
             }
             m_proto.push_back(std::move(tris));
             m_proto_box.push_back(std::move(boxes));
-            proto_reach.push_back(reach);
+            proto_extent.push_back(extent);
         }
         for (size_t t = 0; t < modules->size(); ++t) {
             for (const world::BridgeInstance& b : (*modules)[t])
@@ -158,8 +162,16 @@ bool CollisionWorld::build(const world::WorldData& w)
         const Building& bd = m_buildings[k];
         const double cx = (bd.chunk_col + 0.5) * m_chunk_x + bd.x;
         const double cy = (bd.chunk_row + 0.5) * m_chunk_y + bd.y;
-        const double r  = proto_reach[bd.type] * std::max(bd.stretch, 1.0f);
-        b[0] = cx - r; b[1] = cx + r; b[2] = cy - r; b[3] = cy + r;
+        // Its shell's own box, turned: a factory is 300 m long from its origin and only 20 m
+        // wide, so a circle round the origin would list it in hundreds of cells it isn't in.
+        const std::array<float, 4>& e = proto_extent[bd.type];
+        const double x0 = e[0] * bd.stretch, x1 = e[2] * bd.stretch;
+        const double mx = 0.5 * (x0 + x1), my = 0.5 * (e[1] + e[3]);
+        const double hx = 0.5 * (x1 - x0), hy = 0.5 * (e[3] - e[1]);
+        const double rx = std::fabs(bd.cos_r) * hx + std::fabs(bd.sin_r) * hy + 0.01;
+        const double ry = std::fabs(bd.sin_r) * hx + std::fabs(bd.cos_r) * hy + 0.01;
+        const double ox = cx + bd.cos_r * mx - bd.sin_r * my, oy = cy + bd.sin_r * mx + bd.cos_r * my;
+        b[0] = ox - rx; b[1] = ox + rx; b[2] = oy - ry; b[3] = oy + ry;
     };
     auto tree_bounds = [&](size_t k, double b[4]) {
         const Tree&  t  = m_trees[k];

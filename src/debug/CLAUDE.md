@@ -28,6 +28,9 @@ Scope: the Shift+` drop-down console (`console.*`) and the Ruby commands it expo
 - **`--console "ruby"`** (repeatable) opens the console after the world loads and runs
   the line as if typed; `--exec "ruby"` does the same without opening it (for clean
   `--shot` frames). With `--shot` they are the headless way to test commands.
+- **After moving the player** call `follow_player()`: it sets the camera and tells the walk loop so.
+  Setting only the camera reads as a teleport on the next frame, which leaves a player who
+  was put in a moving train behind it.
 - **Adding a command:** C functions in `bindings.cpp` reach game state through
   `DebugHost` (pointers into `main.cpp` globals); thin Ruby sugar goes in
   `k_ruby_helpers`, and `help` should list it.

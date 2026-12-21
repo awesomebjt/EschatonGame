@@ -58,10 +58,12 @@ Nothing known. Add it here when you find it.
 
 - [ ] The river ripples and reflects the far side, but it is a flat, solid surface: one
   walks on it. No swimming, no flow.
-- [ ] The maglev lines have no stations and no trains yet. The plots are kept
-  (`maglev.stations` in the manifest).
-- [ ] Five maglev pillars stand in the roadway of roundabouts that a lateral line crosses off
-  centre (`place_pillars` in `grid_city.py` can't span those).
+- [ ] The maglev lines have no stations. The trains stop over the bare plots, 17 and 27 m up, and
+  only noclip and the console's `Trains.board` get one up there. The plots are kept
+  (`maglev.stations` in the manifest); a platform should be level with a train's floor, 0.45 m
+  over the running surface, or clear of the steps that slide out under its doors.
+- [ ] The trains make no sound, cast no shade, and hitting the player only throws them.
+- [ ] Factories are empty: no lorries, stacks or pipes in the yards, and nobody at the machines.
 - [ ] The skyscrapers' lobbies are bare rooms with a lift core, and nothing above them can be
   reached. The towers have no Forma models.
 - [ ] A few hairline cracks (under 2 cm) where a terrain face's long edge meets another's
@@ -108,7 +110,7 @@ Designed in `CLAUDE.md` but missing:
   games.
 - [ ] **Interactive buildings** (an override list turning chosen instances into
   entities), NPCs and AI, and a nav mesh from the street graph.
-- [ ] **Generator passes**: lakes, industrial and science districts, agriculture and
+- [ ] **Generator passes**: lakes, science districts, agriculture and
   forest zones, density variation. Also move the generator config into a TOML seed file.
 - [ ] **Vegetation**: ground cover as geometry (the grass is a texture). Also choose a
   compression format for the backdrop textures.

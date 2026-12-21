@@ -27,10 +27,22 @@ tricks, tuning constants that deviate from the reference formulas and why.
   `step_height`, horizontal in half-radius sub-steps, then down with a ground snap.
   Depenetration is discrete (deepest contact first, 6 rounds); sub-stepping is what
   stops tunnelling, so keep moves per pass under half the radius.
+- **Ledges** within `step_height` of where the step began hold the feet up (`Mover::resolve`,
+  `ledge`). The capsule's round foot meets an edge at a slant, which on its own reads as a wall:
+  before this only kerbs up to ~9 cm could really be climbed. A step barred with the lift
+  is tried again without it, since a doorway may be lower than capsule + step.
 - **Walkable contacts push straight up** (n.z ≥ cos 45°) so standing on a ramp doesn't
   creep downhill; steep contacts push along the normal and clip velocity into them.
 - **No air braking without input.** Air control only acts while steering: braking toward
   a zero wish (4 m/s²) almost exactly cancelled the Coriolis drift of a fall.
+- **Curvature terms.** Map space is flat, but something moving along x follows a circle about the
+  axis, and `RotatingFrame::acceleration` adds what that does (v²/r outward, and its partner
+  along x). At walking speed it is nothing; at a train's 45 m/s it is half of what a passenger's
+  weight changes by.
+- **Moving floors.** `step_character` takes triangles that aren't the world's and a `Carrier`
+  (velocity and acceleration of the frame they stand still in). For a passenger the step is done
+  in the train's frame, with the pseudoforces of the carrier's motion; `game/player.cpp` does the
+  rest.
 - **Map x vs local metres:** velocity is local metres; horizontal x displacement is
   scaled by R / (R − alt) into map metres before colliding (1.0 at the floor).
 - **Spin direction** is +x (see root CLAUDE.md); `RotatingFrame::spin = −1` for the
@@ -53,6 +65,14 @@ tricks, tuning constants that deviate from the reference formulas and why.
 - **Skyscrapers** collide as their tiers, and one can walk into the lobby of each.
   `physics_check` enters one of every type, looks over the stations' plots for anything but bare
   ground, walks into both kinds of maglev pillar and sprints along a guide beam.
+- **Factories** collide as walls, machines and roof. `physics_check` runs through the hall of each
+  type from door to door. A building's grid cells come from its shell's own box
+  (`proto_extent`), not a circle round its origin: 300 m sheds filled the grid.
+- **Trains** aren't in `CollisionWorld`: `game::TrainSystem::gather` hands over the boxes of
+  those within reach. `physics_check` rides each kind of line: the timetable (speeds, jerk,
+  weight, stops), the gaps between trains, tracks clear of everything built, boarding from the
+  guideway, standing still at full speed, walking the length of the train, getting off, and
+  being hit by one.
 - **River banks** are 27°, under the 45° limit: `physics_check` walks down to the water and
   back at several places, runs up every bridge ramp, and walks into a parapet and a pillar.
   `find_spawn` takes only ground within 0.5 m of street level, or it could pick the river.
@@ -64,8 +84,8 @@ tricks, tuning constants that deviate from the reference formulas and why.
   lumpy bark, and the octagon's flats) and h = `collision_height` × scale. `gather` emits
   an open 8-sided prism (16 triangles) from 0.3 m below the base; `raycast_down` ignores
   trunks.
-  - Cost: 2.45M trees add ~80 MB (records, grid entries, stamps), and the step cost
-    went 164 → 175 µs.
+  - Cost: 4.52M trees add ~150 MB (records, grid entries, stamps). The first 2.45M took
+    the step cost from 164 to 175 µs; a denser map elsewhere doesn't change it.
   - Forests are dense (one tree per 25 m²), but `place_trees.py` keeps 0.8 m of air
     between trunk colliders (with the same 1.15), more than the 0.6 m capsule, so it
     never touches two trunks at once and can't wedge. A straight run still stops on a

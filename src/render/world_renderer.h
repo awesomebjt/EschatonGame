@@ -213,6 +213,9 @@ private:
         bgfx::VertexBufferHandle instances = BGFX_INVALID_HANDLE;   // all of them, for the far draw
         uint32_t                 count  = 0;
         float                    height = 0;   // metres
+        // How far LOD distances are measured to its footprint rather than its street door: half
+        // its front, and its depth. Only the factories', which are up to 300 m long.
+        float                    half_front = 0, depth = 0;
     };
     struct NearRef
     {

@@ -43,12 +43,27 @@ struct MoveIntent
     bool  jump   = false;
 };
 
+// A vehicle the character rides in or on: the step is then taken in its frame, with the
+// body's velocity relative to it and the body's position where it is as the step begins. The
+// caller moves the body along with the vehicle afterwards.
+struct Carrier
+{
+    float v[2] = {0, 0};   // its velocity and acceleration along (spinward, axial), local m/s
+    float a[2] = {0, 0};
+};
+
 // One fixed step of a kinematic capsule: input acceleration, rotating-frame
 // pseudoforces, then move-and-slide against the static world in three passes
-// (step up, horizontal, down with ground snap). `scratch` is reused storage.
+// (step up, horizontal, down with ground snap). `scratch` is reused storage. `moving` are
+// further triangles to collide with, relative to the body's position: vehicles, which the
+// world doesn't hold.
 void step_character(CharacterBody& body, const MoveIntent& intent, const CapsuleShape& shape,
                     const CharacterParams& params, const RotatingFrame& frame,
-                    const CollisionWorld& world, double map_h, double dt, std::vector<Tri>& scratch);
+                    const CollisionWorld& world, double map_h, double dt, std::vector<Tri>& scratch,
+                    const std::vector<Tri>* moving = nullptr, const Carrier* carrier = nullptr);
+
+// How far around the body a step can touch anything, for gathering `moving`.
+float step_reach(const CharacterBody& body, const CapsuleShape& shape, const CharacterParams& params, double dt);
 
 // Deepest overlap of a capsule standing at the origin with any of `tris`; 0 when
 // clear. For tests and debugging.

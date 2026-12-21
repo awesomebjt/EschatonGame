@@ -54,6 +54,10 @@ public:
     // Empty if that colour isn't playing, or is this client.
     std::optional<PlayerState> remote(PlayerColor c, double now) const;
 
+    // The server's clock at `now`, smoothed (late by the packets' travel time). Empty before the
+    // first snapshot and outside a session.
+    std::optional<double> server_time(double now) const;
+
     // One line for the HUD: "connected as RED, 3 players", "connecting to ...".
     std::string describe() const;
 

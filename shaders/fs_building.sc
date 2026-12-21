@@ -129,6 +129,52 @@ vec3 concrete(vec3 base, vec2 uv, float aa)
     return base * (1.0 + 0.08 * tone + 0.12 * blot + 0.10 * grain) * (1.0 - 0.38 * joint) * (1.0 - 0.45 * hole);
 }
 
+// How much of the `w` metres around x lies in [a, b), repeated every `period`: a stripe
+// pattern that never aliases, and is its own average once it is finer than a pixel.
+float stripes(float x, float period, float a, float b, float w)
+{
+    vec2 e    = x + vec2(-0.5, 0.5) * w;
+    vec2 k    = floor(e / period);
+    vec2 area = k * (b - a) + clamp(e - k * period - a, 0.0, b - a);
+    return (area.y - area.x) / w;
+}
+
+// Corrugated steel, the factories': uv.x across the ribs, uv.y along them (up a wall, down a
+// roof's slope). Painted sheets lapped every 6 m, rust running from the laps and the bolts,
+// and on a roof (`up_facing`) a translucent sheet every 12 m to light the hall.
+vec3 steel(vec3 base, vec2 uv, float up_facing)
+{
+    vec2  w = max(1.4 * fwidth(uv), vec2(0.002, 0.002));
+    float k_rib = 0.30;
+    // A trapezoid's crest, valley and two flanks, one toward the light and one away.
+    float crest  = stripes(uv.x, k_rib, 0.00, 0.12, w.x);
+    float shade  = stripes(uv.x, k_rib, 0.12, 0.15, w.x);
+    float valley = stripes(uv.x, k_rib, 0.15, 0.27, w.x);
+    float bright = stripes(uv.x, k_rib, 0.27, 0.30, w.x);
+    float ribs   = 1.10 * crest + 0.58 * shade + 0.88 * valley + 1.30 * bright;
+
+    float coarse = max(w.x, w.y);
+    vec2  sheet  = floor(uv / vec2(1.2, 6.0));
+    float tone   = (hash12(sheet) - 0.5) * (1.0 - smoothstep(0.4, 1.2, coarse));
+    float lap    = stripes(uv.y, 6.0, 0.0, 0.035, w.y);
+    float below  = 1.0 - fract(uv.y / 6.0);     // 0 just over a lap, 1 just under the next
+    float streak = tree_noise(vec2(uv.x * 2.3, uv.y * 0.16) + 17.0);
+    float blot   = tree_noise(uv * 0.35 + 5.0);
+    float rust   = smoothstep(0.55, 0.95, 0.65 * streak + 0.35 * blot + 0.12 * (1.0 - below))
+                 * (1.0 - smoothstep(0.15, 0.6, coarse));
+    // The far view keeps the rust's average, or every roof would change colour with distance.
+    rust = mix(0.06, rust, 1.0 - smoothstep(0.15, 0.6, coarse));
+
+    vec3 col = base * ribs * (1.0 + 0.12 * tone) * (1.0 - 0.45 * lap);
+    col = mix(col, vec3(0.40, 0.23, 0.14) * ribs, 0.55 * rust);
+    float bolt = (1.0 - smoothstep(0.012 - coarse, 0.012 + coarse,
+                                   length(vec2(mod(uv.x, k_rib) - 0.06, mod(uv.y, 1.5) - 0.75))))
+               * (1.0 - smoothstep(0.006, 0.02, coarse));
+    col *= 1.0 - 0.5 * bolt;
+    float light_sheet = up_facing * stripes(uv.x, 12.0, 5.4, 6.6, w.x);
+    return mix(col, vec3(0.78, 0.84, 0.82) * (0.7 + 0.3 * ribs), light_sheet);
+}
+
 // A wall in its block's finish: `mat` is minus a world::FacadeFinish.
 vec3 wall_finish(vec3 base, vec2 uv, float aa, float mat)
 {
@@ -169,16 +215,6 @@ vec3 room(vec2 uv, vec3 dir, float seed, vec2 size)
     // Some rooms have their blinds down.
     float blind = step(0.82, h);
     return mix(col * lit * 0.8, vec3(0.78, 0.72, 0.60) * 0.6, blind);
-}
-
-// How much of the `w` metres around x lies in [a, b), repeated every `period`: a stripe
-// pattern that never aliases, and is its own average once it is finer than a pixel.
-float stripes(float x, float period, float a, float b, float w)
-{
-    vec2 e    = x + vec2(-0.5, 0.5) * w;
-    vec2 k    = floor(e / period);
-    vec2 area = k * (b - a) + clamp(e - k * period - a, 0.0, b - a);
-    return (area.y - area.x) / w;
 }
 
 // A skyscraper's wall: piers in the wall's own finish running up all of it, and between
@@ -254,8 +290,20 @@ void main()
     vec3  col;
 
     if (mode > 3.5) {
-        // Interior: plain plaster, lit like everything else.
+        // Interior: plain plaster, lit like everything else. A factory's hall has a steel liner
+        // instead, a slab floor, painted steelwork, and daylight in its windows.
         col = vec3(0.80, 0.77, 0.71) * light;
+        if (mat > 5.5)
+            col = vec3(0.86, 0.93, 0.96);
+        else if (mat > 1.5)
+            col = base * light;
+        else if (mat > 0.5) {
+            vec2 w = max(1.4 * fwidth(uv), vec2(0.002, 0.002));
+            float joint = max(stripes(uv.x, 6.0, 0.0, 0.03, w.x), stripes(uv.y, 6.0, 0.0, 0.03, w.y));
+            col = vec3(0.50, 0.50, 0.48) * (0.94 + 0.12 * tree_noise(uv * 0.8)) * (1.0 - 0.4 * joint) * light;
+        } else if (mat < -3.5 && mat > -9.5) {
+            col = steel(vec3(0.92, 0.94, 0.94), uv, step(dot(n, up), -0.6)) * light;
+        }
     } else if (mode > 2.5) {
         // Glazing: the view ray in the wall's frame (x along, y up, z into the room).
         vec3 dir  = vec3(dot(view, t), dot(view, up), -dot(view, n));
@@ -273,6 +321,15 @@ void main()
         else if (mat < 2.5) col = zinc(base, uv, aa);
         else                col = base;   // iron, painted casements
         col *= light;
+        if (mat > 5.5)                    // a factory's windows
+            col = mix(col, u_fogColor.rgb * 0.85, 0.15 + 0.5 * pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 5.0));
+    } else if (mat < -3.5) {
+        // Steel, and what the column's reflection adds where the sheet throws it at the eye.
+        float up_facing = step(0.6, dot(n, up));
+        // Walls get about half the light a roof does; paint them up, or the sheds look like coal.
+        col = steel(base * mix(1.30, 1.0, up_facing), uv, up_facing) * light;
+        float gloss = pow(clamp(dot(reflect(view, n), up), 0.0, 1.0), 14.0);
+        col += vec3(0.16, 0.16, 0.16) * gloss * light;
     } else {
         col = wall_finish(base, uv, aa, mat);
         // Walls only: roofs and slabs carry plan uvs, not facade uvs.

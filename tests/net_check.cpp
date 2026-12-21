@@ -120,6 +120,20 @@ void check_codec()
     short_r.u32();
     short_r.state();
     check(!short_r.ok(), "truncated message is detected");
+    net::PlayerState rider = s;
+    rider.train = 77;
+    rider.x     = -48.25;
+    rider.y     = 0.5;
+    const std::vector<uint8_t> aboard = net::encode_state(43, rider);
+    net::Reader                rr(aboard.data(), aboard.size());
+    rr.u8();
+    rr.u32();
+    const net::PlayerState back_aboard = rr.state();
+    check(rr.done() && back_aboard.train == 77 && back_aboard.x == rider.x && d.train == -1
+              && net::state_plausible(back_aboard),
+          "a train's passenger round-trips");
+    rider.x = 5000;
+    check(!net::state_plausible(rider), "a passenger kilometres from their train is implausible");
     s.x = std::nan("");
     check(!net::state_plausible(s), "NaN state is implausible");
 }
@@ -248,6 +262,63 @@ int main(int argc, char** argv)
     check(max_err < 0.35, "remote positions track the senders (< 0.35 m off)");
     // Frames here are ~3 ms apart at 3 m/s: 1 cm per frame; allow plenty.
     check(max_step < 0.1, "remote motion has no jumps between frames");
+
+    // The clock the trains run on: every client's agrees with the others' and keeps even time.
+    {
+        double apart = 0, uneven = 0, t_last = 0;
+        std::vector<double> was(bots.size(), NAN);
+        bool known = true;
+        pump(server, bots, 0.8, t0, [&](double t) {
+            double lo = 1e300, hi = -1e300;
+            for (size_t k = 0; k < bots.size(); ++k) {
+                const auto st = bots[k].client->server_time(t);
+                known = known && st.has_value();
+                if (!st) continue;
+                lo = std::min(lo, *st);
+                hi = std::max(hi, *st);
+                if (!std::isnan(was[k])) uneven = std::max(uneven, std::fabs((*st - was[k]) - (t - t_last)));
+                was[k] = *st;
+            }
+            apart  = std::max(apart, hi - lo);
+            t_last = t;
+        });
+        std::printf("      clients' server clocks at most %.1f ms apart, %.1f ms uneven\n", 1e3 * apart, 1e3 * uneven);
+        check(known && apart < 0.03 && uneven < 0.01, "clients agree on the server's time");
+    }
+
+    // A passenger's place is relative to the train: passed on as it is, not wrapped or blended
+    // with where they stood before they got on.
+    {
+        Bot& mover = bots[0];
+        const net::PlayerColor who = *mover.client->color();
+        std::vector<Bot> others;
+        for (size_t k = 1; k < bots.size(); ++k) others.push_back(std::move(bots[k]));
+        const double from = now();
+        bool between = false, rode = false;
+        while (now() < from + 1.0) {
+            const double t = now();
+            net::PlayerState s;
+            s.flags = net::k_flag_grounded;
+            s.y     = 1.5;
+            if (t < from + 0.4) {
+                s.x = 9000;
+            } else {
+                s.x     = -20;
+                s.train = 3;
+            }
+            mover.client->update(t, &s);
+            pump(server, others, 0.004, t0);
+            if (const auto st = others[0].client->remote(who, now()); st && t > from + 0.15) {
+                const bool off = st->train < 0 && std::fabs(st->x - 9000) < 0.01;
+                const bool on  = st->train == 3 && std::fabs(st->x + 20) < 0.01;
+                between = between || (!on && !off);
+                rode    = rode || on;
+            }
+        }
+        for (size_t k = 1; k < bots.size(); ++k) bots[k] = std::move(others[k - 1]);
+        check(rode && !between, "a player getting on a train is on it or off it, never in between");
+        pump(server, bots, 0.3, t0);
+    }
 
     // One leaves; the others stop seeing them and the seat frees up.
     const net::PlayerColor gone = *bots[1].client->color();

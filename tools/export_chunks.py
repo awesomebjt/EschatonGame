@@ -26,7 +26,7 @@ quickest ones).
 What it writes
 --------------
 world/manifest.json         map constants, material palette, building catalogue, chunk list
-world/prototypes*.bin       the 40 building types, via prototypes.py (format v2, see
+world/prototypes*.bin       the 60 building types, via prototypes.py (format v2, see
                             PROTOTYPES_INTEGRATION.md); rerun that alone for model changes
 world/chunk_<i>_<j>.bin     one file per chunk: terrain mesh + building/monument instances
 world/bridges.bin           every bridge's stone modules (paris_city.Bridge), whole map, rewritten
@@ -84,6 +84,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paris_city as pc
 import bridge_shapes
+import factory_city
 import grid_city
 import maglev_shapes
 import hills
@@ -296,6 +297,7 @@ def write_manifest(out_dir, chunk_list, network):
         building_types=[dict(name=T.name, front=T.F, back=T.B, depth=T.D, height=T.H,
                              courtyard=T.courtyard, tower=T in pc.TOWER_TYPES,
                              light=T in pc.TOWER_TYPES[-pc.TOWERS_LIT:],     # on its top, at night
+                             factory=T in pc.FACTORY_TYPES,
                              footprint=[[x - T.F / 2.0, y] for x, y in T.local])
                         for T in pc.ALL_TYPES],
         # footprint above is the plot; the walls stand this far inside its sides and back
@@ -315,6 +317,10 @@ def write_manifest(out_dir, chunk_list, network):
         # the skyscraper strips: outer edge to outer edge of their edge avenues
         strips=[dict(x=z.xc, rect=list(z.rect), stations=grid_city.STATIONS, station_pitch=grid_city.STATION_PITCH,
                      street_pitch=grid_city.STREET_PITCH) for z in network["zones"]],
+        # the factory districts either side of the strips, along the lateral lines
+        works=factory_city.works_block(network["zones"]),
+        # ... and the ground between two strips' factories, all forest (place_trees.py)
+        forests=factory_city.forests_block(network["zones"]),
         roundabouts=[dict(name=n, road_radius=rr, platform_radius=pr, share=sh)
                      for n, rr, pr, sh in pc.ROUNDABOUT_TYPES],
         vertex_stride=28,

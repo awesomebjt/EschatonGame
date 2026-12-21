@@ -28,6 +28,13 @@ int material_index(const char* name)
     return -1;
 }
 
+int index_of(const std::vector<std::string>& names, const char* name)
+{
+    for (size_t k = 0; k < names.size(); ++k)
+        if (name && names[k] == name) return static_cast<int>(k);
+    return -1;
+}
+
 std::optional<std::string> read_text(const std::string& path)
 {
     FILE* f = std::fopen(path.c_str(), "rb");
@@ -39,10 +46,10 @@ std::optional<std::string> read_text(const std::string& path)
     return s;
 }
 
-const cgltf_accessor* attribute(const cgltf_primitive& p, cgltf_attribute_type type)
+const cgltf_accessor* attribute(const cgltf_primitive& p, cgltf_attribute_type type, int index = 0)
 {
     for (cgltf_size k = 0; k < p.attributes_count; ++k)
-        if (p.attributes[k].type == type && p.attributes[k].index == 0) return p.attributes[k].data;
+        if (p.attributes[k].type == type && p.attributes[k].index == index) return p.attributes[k].data;
     return nullptr;
 }
 
@@ -51,6 +58,12 @@ const cgltf_accessor* attribute(const cgltf_primitive& p, cgltf_attribute_type t
 // glTF is Y-up; building-local is Z-up with Y into the block, so local = (x, -z, y).
 // Node transforms are ignored: the exporter writes one untransformed node.
 std::optional<PrototypeMesh> load_stone_glb(const std::string& path, const char* what)
+{
+    return load_model_glb(path, what, {});
+}
+
+std::optional<PrototypeMesh> load_model_glb(const std::string& path, const char* what,
+                                            const std::vector<std::string>& materials)
 {
     cgltf_options opt{};
     cgltf_data*   data = nullptr;
@@ -73,7 +86,9 @@ std::optional<PrototypeMesh> load_stone_glb(const std::string& path, const char*
             const cgltf_accessor*  pos  = attribute(prim, cgltf_attribute_type_position);
             const cgltf_accessor*  nrm  = attribute(prim, cgltf_attribute_type_normal);
             const cgltf_accessor*  uv   = attribute(prim, cgltf_attribute_type_texcoord);
-            const int mat = prim.material ? material_index(prim.material->name) : -1;
+            const cgltf_accessor*  uv2  = attribute(prim, cgltf_attribute_type_texcoord, 1);
+            const char* const      name = prim.material ? prim.material->name : nullptr;
+            const int mat = materials.empty() ? material_index(name) : index_of(materials, name);
             if (prim.type != cgltf_primitive_type_triangles || !pos || !nrm || !uv || !prim.indices
                 || mat < 0) {
                 std::fprintf(stderr, "%s: %s has a primitive without positions, normals, uvs, "
@@ -95,11 +110,16 @@ std::optional<PrototypeMesh> load_stone_glb(const std::string& path, const char*
                 out.nrm[0] = n[0]; out.nrm[1] = -n[2]; out.nrm[2] = n[1];
                 // Every face's tangent is its horizontal direction (+X on roofs and
                 // ledges), as prototypes.py and the exporter define it; the glb omits it.
+                float extra[2] = {0, 0};
                 const float h = std::sqrt(out.nrm[0] * out.nrm[0] + out.nrm[1] * out.nrm[1]);
                 if (std::fabs(out.nrm[2]) > 0.7f || h < 1e-6f) {
                     out.tan[0] = 1; out.tan[1] = 0;
                 } else {
                     out.tan[0] = -out.nrm[1] / h; out.tan[1] = out.nrm[0] / h;
+                }
+                if (uv2 && cgltf_accessor_read_float(uv2, v, extra, 2)) {
+                    out.tan[0] = extra[0];
+                    out.tan[1] = extra[1];
                 }
                 out.tan[2] = 0;
                 out.tan[3] = 1.0f + static_cast<float>(mat);

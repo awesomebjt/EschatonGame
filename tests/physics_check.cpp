@@ -9,11 +9,13 @@
 #include <cmath>
 #include <numbers>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 #include <entt/entt.hpp>
 
 #include "game/player.h"
+#include "game/trains.h"
 #include "physics/character.h"
 #include "physics/collision_world.h"
 #include "physics/rotating_frame.h"
@@ -39,6 +41,7 @@ struct Sim
     double                         map_h;
     float                          worst_penetration = 0;
     double                         min_clearance     = 1e9;   // feet above the ground under them
+    game::TrainSystem*             trains = nullptr;          // run() advances their clock
 
     Sim(const physics::CollisionWorld& w, const world::Manifest& m)
         : world(w), frame(physics::RotatingFrame::for_radius(m.radius)), map_h(m.map_h)
@@ -62,7 +65,9 @@ struct Sim
         if (jump) game::queue_jump(reg, player);
         std::vector<physics::Tri> tris;
         for (double t = 0; t < secs - 1e-9; t += 1.0 / 60.0) {
-            game::update_player(reg, player, in, world, frame, map_h, std::min(1.0 / 60.0, secs - t));
+            const double dt = std::min(1.0 / 60.0, secs - t);
+            if (trains) trains->clock += dt;
+            game::update_player(reg, player, in, world, frame, map_h, dt, trains);
             const game::PlayerView v = view();
             tris.clear();
             world.gather(v.x, v.y, v.alt, 1.0f, tris);
@@ -640,7 +645,8 @@ int main(int argc, char** argv)
                 const double lx = 7 + std::cos(b.rot) * world::wrap_dx(v.x - p[0]) + std::sin(b.rot) * (v.y - p[1]);
                 std::snprintf(buf, sizeof buf, "stopped %.2f m from its axis at alt %.2f, penetration %.3f", lx, v.alt,
                               sim.worst_penetration);
-                check(lx > 1.4 && lx < 2.4 && v.alt < m.water_z + 0.1 && sim.worst_penetration < 0.03f,
+                // Where a pillar's base stands less than a step (0.35 m) out of the water, it climbs that.
+                check(lx > 1.4 && lx < 2.4 && v.alt < m.water_z + 0.36 && sim.worst_penetration < 0.03f,
                       "a bridge's pillar stops the capsule", buf);
                 met = true;
                 break;
@@ -714,6 +720,297 @@ int main(int argc, char** argv)
                 break;
             }
         }
+    }
+
+    // -- Factories: in at one end of the hall and out at the other ------------------------
+    {
+        int types = 0, halls = 0, through = 0;
+        float worst = 0;
+        double depth = 0;
+        for (size_t t = 0; t < w->buildings.size(); ++t) {
+            const world::BuildingType& bt = m.building_types[t];
+            if (!bt.factory || w->buildings[t].empty()) continue;
+            ++types;
+            const auto& b = w->buildings[t][w->buildings[t].size() / 2];
+            // The middle of an open door: a gap in the shell's front wall, at head height.
+            const auto& col = w->prototypes[t].collision;
+            const float d1  = bt.plot[2][1];
+            double      door = 1e9;
+            for (double x = bt.plot[0][0] + 3; x < bt.plot[1][0] - 3 && door > 1e8; x += 0.5) {
+                bool open = true;
+                for (size_t k = 0; k + 2 < col.indices.size() && open; k += 3) {
+                    float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+                    for (size_t i = 0; i < 3; ++i)
+                        for (int c = 0; c < 3; ++c) {
+                            lo[c] = std::min(lo[c], col.vertices[col.indices[k + i]].pos[c]);
+                            hi[c] = std::max(hi[c], col.vertices[col.indices[k + i]].pos[c]);
+                        }
+                    open = !(lo[1] < 0.5f && hi[1] < 0.5f && lo[2] < 1.5f && hi[2] > 1.5f && lo[0] < x + 2.2 && hi[0] > x - 2.2);
+                }
+                if (open) door = x;
+            }
+            if (door > 1e8) continue;
+            ++halls;
+            double x, y;
+            building_to_map(m, b, door, -6.0, x, y);
+            Sim sim(cw, m);
+            sim.place(x, y, 0.1);
+            sim.run(0.5);
+            sim.run((d1 + 12.0) / 8.0 + 0.5, 1.0f, 0, static_cast<float>(-b.rot), false, true);
+            const auto v = sim.view();
+            double lx, ly;
+            map_to_building(m, b, v.x, v.y, lx, ly);
+            if (ly > d1 + 1.0) ++through;
+            depth = std::max(depth, ly);
+            worst = std::max(worst, sim.worst_penetration);
+        }
+        if (types) {
+            std::snprintf(buf, sizeof buf, "%d of %d types, up to %.0f m, penetration %.3f", through, types, depth, worst);
+            check(halls == types && through == types && worst < 0.03f, "runs through the factories' halls", buf);
+        }
+    }
+
+    // -- Trains ------------------------------------------------------------------------------
+    if (auto shape = world::load_train_shape(std::string(ASSETS_DIR) + "/models/trains"); shape && !m.lines.empty()) {
+        game::TrainSystem ts;
+        const bool made = ts.create(m, *shape);
+        const game::TrainService& sv = ts.service();
+        const int n = static_cast<int>(ts.count());
+        const double omega = physics::RotatingFrame::for_radius(m.radius).omega, g = omega * omega * m.radius;
+
+        // The timetable, over two whole cycles of a train of each kind and direction: speed is the
+        // rate of change of place, acceleration of speed, neither ever jumps, every stop is
+        // 10 s at a station's crossing, and trains round the cylinder never turn back.
+        int fast[2] = {-1, -1}, slow_way = -1;      // the kinds: [axial], and against the spin
+        for (int k = 0; k < n; ++k) {
+            const auto s = ts.state(k, 0);
+            if (s.axial) fast[1] = k;
+            else (s.heading > 0 ? fast[0] : slow_way) = k;
+        }
+        for (int k : {fast[0], slow_way, fast[1]}) {
+            if (k < 0) {
+                check(false, "a train of every kind", "one is missing");
+                continue;
+            }
+            const double cycle = ts.cycle(k), dt = 0.01;
+            double top = 0, worst_a = 0, worst_jerk = 0, slip = 0, weigh[2] = {1e9, 0}, off = 0, shortest = 1e9;
+            double coast = 0, best_coast = 1e9, dwell = 0, worst_dwell = 0;
+            int    stops = 0, turns = 0;
+            auto   p = ts.state(k, 0);
+            for (double t = dt; t < 2 * cycle; t += dt) {
+                const auto s = ts.state(k, t);
+                const double r = m.radius - s.alt, scale = s.axial ? 1.0 : m.radius / r;
+                const double moved = s.axial ? s.y - p.y : world::wrap_dx(s.x - p.x);
+                slip       = std::max(slip, std::fabs(moved / scale - 0.5 * (s.v + p.v) * dt));
+                worst_a    = std::max(worst_a, std::max(std::fabs(s.a), std::fabs(s.v - p.v) / dt));
+                worst_jerk = std::max(worst_jerk, std::fabs(s.a - p.a) / dt);
+                top        = std::max(top, std::fabs(s.v));
+                const double spin = omega * r + (s.axial ? 0.0 : s.v);
+                weigh[0] = std::min(weigh[0], spin * spin / r / g);
+                weigh[1] = std::max(weigh[1], spin * spin / r / g);
+                if (s.stopped) {
+                    dwell += dt;
+                    double gap = 1e9;
+                    for (const auto& st : m.stations)
+                        gap = std::min(gap, std::hypot(world::wrap_dx(st.x - s.x), st.y - s.y));
+                    off = std::max(off, std::fabs(gap - shape->track));
+                } else if (p.stopped) {
+                    ++stops;
+                    if (stops > 1) worst_dwell = std::max(worst_dwell, std::fabs(dwell - sv.dwell));
+                    dwell = 0;
+                }
+                if (!s.stopped && s.a == 0) coast += dt;
+                else if (coast > 0) {
+                    best_coast = std::min(best_coast, coast);
+                    coast = 0;
+                }
+                if (s.heading != p.heading) ++turns;
+                shortest = std::min(shortest, s.left);
+                p = s;
+            }
+            const auto end = ts.state(k, 2 * cycle), start = ts.state(k, 0);
+            const double back = std::hypot(world::wrap_dx(end.x - start.x), end.y - start.y);
+            const char* kind = k == fast[1] ? "along the axis" : k == fast[0] ? "round, spinward" : "round, anti-spinward";
+            std::snprintf(buf, sizeof buf, "%s: %.1f m/s (%.0f km/h), %.2f m/s2, %.2f m/s3, coasts %.0f s, %.2f-%.2f g, %d stops, "
+                          "%d turns in %.0f s", kind, top, top * 3.6, worst_a, worst_jerk, best_coast, weigh[0], weigh[1], stops,
+                          turns, 2 * cycle);
+            const int legs = 2 * static_cast<int>(k == fast[1] ? 2 * (ts.stops(k) - 1) : ts.stops(k));
+            check(made && slip < 2e-4 && worst_a < sv.accel + 1e-3 && worst_jerk < sv.jerk + 0.01 && weigh[0] > sv.weight_min - 1e-3
+                      && weigh[1] < sv.weight_max + 1e-3 && off < 0.01 && worst_dwell < 0.03 && best_coast > sv.coast - 0.1
+                      && std::abs(stops - legs) <= 1 && turns == (k == fast[1] ? 4 : 0) && back < 0.01 && shortest > -1e-6,
+                  "a train keeps its timetable", buf);
+        }
+
+        // No two trains on a track ever come near each other; and nothing the world holds
+        // stands in a train's way: the guide beam's top is the first thing under its middle, and
+        // over the skirts' paths there is only the deck.
+        {
+            double closest = 1e9;
+            for (double t = 0; t < 1500; t += 1.0) {
+                std::vector<game::TrainState> all;
+                for (int k = 0; k < n; ++k) all.push_back(ts.state(k, t));
+                for (int a = 0; a < n; ++a)
+                    for (int b = 0; b < a; ++b) {
+                        const auto l = game::TrainSystem::to_local(all[a], all[b].x, all[b].y, all[b].alt);
+                        if (all[a].axial == all[b].axial && std::fabs(l.t) < 1 && std::fabs(l.z) < 1)
+                            closest = std::min(closest, std::fabs(l.s));
+                    }
+            }
+            std::snprintf(buf, sizeof buf, "%d trains of %.0f m, never closer than %.0f m on a track", n, shape->length, closest);
+            check(closest > 3 * shape->length, "the trains keep apart", buf);
+
+            int points = 0, blocked = 0;
+            double bx = 0, by = 0;
+            const double half = shape->half_width, top = shape->roof + 0.1;
+            for (const auto& l : m.lines) {
+                const double len = l.axial ? l.y1 - l.y0 : l.x1 - l.x0;
+                for (double u = 1; u < len; u += 3.0) {
+                    for (double side : {-1.0, 1.0}) {
+                        for (double off : {-half - 0.05, -1.3, 0.0, 1.3, half + 0.05}) {
+                            const double across = side * shape->track + off;
+                            const double x = l.axial ? l.x0 + across : l.x0 + u, y = l.axial ? l.y0 + u : l.y0 + across;
+                            const auto   hit = cw.raycast_down(x, y, l.z + top);
+                            // No deck at all: that stretch wasn't exported.
+                            if (!hit || hit->alt < l.z - 1.5) continue;
+                            ++points;
+                            if (hit->alt < l.z + (std::fabs(off) < 1 ? 0.02 : shape->underside - 0.05)) continue;
+                            ++blocked;
+                            bx = x;
+                            by = y;
+                        }
+                    }
+                }
+            }
+            std::snprintf(buf, sizeof buf, "%d points along the tracks, %d in a train's way (last at %.1f, %.1f)", points,
+                          blocked, bx, by);
+            check(points > 1000 && blocked == 0, "the tracks are clear", buf);
+        }
+
+        // Riding. For each kind of train: in by a door while it stands at a station, stand still to
+        // the next one, walk the length of the train, and out again.
+        for (int k : {fast[0], slow_way, fast[1]}) {
+            if (k < 0) continue;
+            const char* kind = k == fast[1] ? "along the axis" : k == fast[0] ? "spinward" : "anti-spinward";
+            Sim sim(cw, m);
+            sim.trains = &ts;
+            // 3 s after it stops somewhere that has a deck to stand on.
+            double t0 = -1;
+            for (double t = 0; t < ts.cycle(k) && t0 < 0; t += 0.5) {
+                const auto s = ts.state(k, t);
+                if (!s.stopped || s.left > 7.2 || s.left < 6.5) continue;
+                const auto deck = cw.raycast_down(s.x, s.y, s.alt + 1.0);
+                if (deck && deck->alt > s.alt - 1.5) t0 = t;
+            }
+            if (t0 < 0) continue;       // not exported here
+            ts.clock     = t0;
+            auto       s = ts.state(k, t0);
+            const auto door_of = [&](double from) {
+                // The door nearest to s = from on the side that opens.
+                const int side = s.open[0] > s.open[1] ? 1 : -1;
+                game::TrainSystem::Local best{1e9, 0, 0};
+                for (const auto& place : shape->train)
+                    for (const auto& d : shape->cars[static_cast<size_t>(place.car)].doors) {
+                        const double ds = place.x + (place.turned ? -d.x : d.x), dy = place.turned ? -d.y : d.y;
+                        if (dy * side > 0 && std::fabs(ds - from) < std::fabs(best.s - from)) best = {ds, dy, d.z0};
+                    }
+                return best;
+            };
+            // Facing along +t is yaw 0 on the lateral lines (+y), and −x, yaw −90°, on the others.
+            const auto toward = [&](double ds, double dt) {
+                return static_cast<float>(s.axial ? std::atan2(-dt, ds) : std::atan2(ds, dt));
+            };
+            auto       door = door_of(0);
+            const double side = door.t < 0 ? -1 : 1;
+            // From the guideway's kerb up the steps under the door: there are no platforms yet.
+            double x, y, alt;
+            game::TrainSystem::to_map(s, {door.s, side * (4.425 - shape->track), -0.33}, x, y, alt);
+            sim.place(x, y, alt);
+            sim.run(0.3);
+            sim.run(0.4, 1.0f, 0, toward(0, -side));
+            sim.run(0.5);
+            auto ride  = game::player_ride(sim.reg, sim.player);
+            auto local = [&] {
+                const auto v = sim.view();
+                return game::TrainSystem::to_local(ts.state(k, ts.clock), v.x, v.y, v.alt);
+            };
+            auto in = local();
+            std::snprintf(buf, sizeof buf, "%s: through a door 1.32 m wide, standing %.2f m from the middle, %.2f m up", kind,
+                          std::fabs(in.t), in.z);
+            const bool boarded = ride.train == k && std::fabs(in.t) < 1.2 && std::fabs(in.z - shape->floor) < 0.03;
+            check(boarded, "boards by a door", buf);
+            if (!boarded) continue;
+
+            // To the next stop: not a millimetre, whatever the train does.
+            const double until = s.left + ts.cycle(k) / (k == fast[1] ? 2.0 * (ts.stops(k) - 1) : ts.stops(k));
+            const int    here  = s.stop;
+            in = local();
+            double creep = 0, top = 0;
+            sim.worst_penetration = 0;
+            while (ts.clock < t0 + until - 6.0) {
+                sim.run(0.25);
+                const auto q = local();
+                creep = std::max({creep, std::fabs(q.s - in.s), std::fabs(q.t - in.t), std::fabs(q.z - in.z)});
+                top   = std::max(top, std::fabs(ts.state(k, ts.clock).v));
+            }
+            s = ts.state(k, ts.clock);
+            std::snprintf(buf, sizeof buf, "%s: from stop %d to %d at up to %.0f km/h, moved %.1f mm in the car", kind, here, s.stop,
+                          top * 3.6, creep * 1000);
+            check(s.stopped && s.stop != here && creep < 0.002 && top > 40 && sim.view().grounded, "stands still in a moving train", buf);
+
+            // Out by the same door, onto the deck.
+            // (stopping there: the deck's edge is half a metre on).
+            for (int n_step = 0; n_step < 90 && std::fabs(local().t) < 1.8; ++n_step) sim.run(1.0 / 60.0, 1.0f, 0, toward(0, side));
+            sim.run(1.2);
+            ride           = game::player_ride(sim.reg, sim.player);
+            const auto out = local();
+            const auto v   = sim.view();
+            std::snprintf(buf, sizeof buf, "%s: %.2f m from the middle of the car, %.2f m under its floor", kind, std::fabs(out.t),
+                          shape->floor - out.z);
+            check(ride.train < 0 && std::fabs(out.t) > shape->half_width && out.z < -0.04 && out.z > -1.1 && v.grounded,
+                  "gets off again", buf);
+
+            // The length of the train, through the gangways, at full speed.
+            ts.clock = t0 + s.left + 40;
+            while (std::fabs(ts.state(k, ts.clock).a) > 0 || ts.state(k, ts.clock).stopped) ts.clock += 1;
+            s = ts.state(k, ts.clock);
+            game::board_train(sim.reg, sim.player, m.radius, ts, k);
+            sim.run(9.0, 1.0f, 0, toward(-1, 0), false, true);
+            const double from = local().s;
+            sim.run(14.0, 1.0f, 0, toward(1, 0), false, true);
+            const double to = local().s;
+            ride = game::player_ride(sim.reg, sim.player);
+            std::snprintf(buf, sizeof buf, "%s: %.0f m of %.0f, from lounge to lounge at %.0f km/h", kind, to - from, shape->length,
+                          std::fabs(s.v) * 3.6);
+            check(ride.train == k && to - from > shape->length - 10 && std::fabs(local().z - shape->floor) < 0.03,
+                  "runs the length of the train", buf);
+        }
+
+        // In the way: standing on the track in front of one.
+        {
+            const int k = fast[0];
+            Sim sim(cw, m);
+            sim.trains = &ts;
+            for (double t = 0; t < ts.cycle(k); t += 1.0) {
+                const auto s = ts.state(k, t);
+                if (s.stopped || s.a != 0) continue;
+                game::TrainSystem::Local ahead{0.5 * shape->length + 60.0, 0.3, 0.05};
+                double x, y, alt;
+                game::TrainSystem::to_map(s, ahead, x, y, alt);
+                const auto deck = cw.raycast_down(x, y, alt + 1.0);
+                if (!deck || deck->alt < s.alt - 0.1) continue;
+                ts.clock = t;
+                sim.place(x, y, alt);
+                sim.run(6.0);
+                const auto v = sim.view();
+                const auto q = game::TrainSystem::to_local(s, v.x, v.y, v.alt);
+                std::snprintf(buf, sizeof buf, "thrown %.1f m along and %.1f m aside, not dragged", q.s - ahead.s, q.t - ahead.t);
+                check(game::player_ride(sim.reg, sim.player).train < 0 && std::fabs(q.t) > shape->half_width && q.s - ahead.s < 60
+                          && std::isfinite(v.x), "a train throws the player off its track", buf);
+                break;
+            }
+        }
+    } else {
+        check(m.lines.empty(), "the trains' shape loads", "assets/models/trains/index.json");
     }
 
     // -- The ends: into the mountains, and the cap as a wall --------------------------

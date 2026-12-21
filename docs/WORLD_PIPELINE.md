@@ -11,7 +11,7 @@ session's context.
 assets/world/
 ├── manifest.json            map constants, palette, building catalogue, chunk table
 ├── prototypes.json          prototype index: LOD bands, facade tile, per-type plans
-├── prototypes.bin           exterior + glazing, 40 types × LOD0–3        (format v2)
+├── prototypes.bin           exterior + glazing, 60 types × LOD0–3        (format v2)
 ├── prototypes_interior.bin  interior rooms, LOD0 only                    (format v2)
 ├── prototypes_collision.bin solid massing the player collides with       (format v2)
 ├── chunk_III_JJJ.bin        terrain mesh + building/monument instances, chunk-local
@@ -27,6 +27,10 @@ assets/models/bridges/
 
 assets/models/maglev/        the maglev lines' modules, laid out likewise (tools/forma_maglev.py)
 
+assets/models/trains/
+├── index.json               cars, their collision boxes and doors, how a train is made up
+└── nose_lod0…3.glb, mid_lod0…3.glb   the two kinds of car (tools/trains.py)
+
 assets/models/trees/
 ├── index.json               species → glb per LOD, LOD bands, triangle counts
 └── NN_<species>/lod0…3.glb  tree models (tools/forma_trees.py), plus tree.forma sources
@@ -36,10 +40,13 @@ assets/models/trees/
 width), the material colour palette, the building catalogue with exact plots
 (`footprint`: what the generator packs edge to edge) and heights, how far inside them the
 walls stand (`building_inset`, sides and back), the facade finishes (`facades`: name,
-finish, share, colour, trim), roundabout specs (S/M/L radii and counts), the skyscraper
-strips (`strips`: axis, rectangle, station and street pitch), and the chunk table. In the
-catalogue, types 0–19 are the old city's and 20–39 the skyscrapers' (`tower`); `light` marks
-the ones with a light on top at night. C++ should
+finish, share, colour, trim, and `use`: `factory` for the steel ones), roundabout specs (S/M/L radii and counts), the skyscraper
+strips (`strips`: axis, rectangle, station and street pitch), the factory districts (`works`:
+the strip, lateral line and side each is on, and its rectangle `[x0, y0, x1, y1]`, whose x may
+pass 0 or the map's width), the forests between them (`forests`: rectangles likewise, which
+`place_trees.py` plants as forest), and the chunk table. In the catalogue, types 0–19 are the old city's, 20–39 the
+skyscrapers' (`tower`) and 40–59 the factories' (`factory`); `light` marks the ones with a
+light on top at night. C++ should
 read map constants from here rather than hardcoding them — see the "World data" rule
 under Coding Conventions in the root `CLAUDE.md`.
 
@@ -71,9 +78,9 @@ layout.begin()
 
 Use `BGFX_BUFFER_INDEX32` — dense chunks exceed 65,535 vertices.
 
-All positions in a chunk file are relative to the chunk centre. Measured sizes: ~130 KB
-per chunk, ~530 MB for the full map, of which the building instances for all ~258k
-buildings are about 5 MB.
+All positions in a chunk file are relative to the chunk centre. Measured sizes: ~110 KB
+per chunk, ~450 MB for the full map, of which the building instances for all ~200k
+buildings are about 4 MB.
 
 **End rows.** `map.end_rows` (8) more chunk rows lie beyond each end: `j` from
 −`end_rows` to −1 and from `rows` to `rows + end_rows − 1`, terrain only (no buildings or
@@ -159,6 +166,17 @@ Types 20–39 come from `tools/towers.py`, by the same rules but for these:
 - **Parts.** No window glazing (the shader does it), door panes at LOD0–1, and a lobby as the
   interior. The collision part is the tiers, the lobby and its doors.
 - `plans` gives `tiers` (rectangle, foot, roof) and `top` instead of floors and bays.
+
+### Factories
+
+Types 40–59 come from `tools/factories.py`, by the skyscrapers' rules but for these:
+
+- **Materials.** The cladding is `facade`, and always gets a steel finish; windows are
+  `k_mat_glass` (6), at every LOD; shut doors are `roof`, whose seams read as slats.
+- **UVs** are metres: `u` across the ribs of the corrugations, `v` along them, up a wall and
+  down a roof's slope. `fs_building` draws ribs, laps, rust and the rooflights from them.
+- **Interior** is one hall: the frame, the liner and machines. The collision part has the
+  walls, the machines and the roof, and is open at the doors that are.
 
 ## Prototype Local Space
 
@@ -254,6 +272,24 @@ The manifest's `maglev` block has `file`, `modules`, `width`, `types` as the bri
 - `clear`: rectangles `[x0, y0, x1, y1]` (`x1` may pass the map's width) under the lines and
   on the plots, where `hills.py` raises nothing and `place_trees.py` plants nothing.
 
+## Trains
+
+`tools/trains.py` writes `assets/models/trains/`, which depends on nothing in the world but the
+guideway's section (`tools/maglev_shapes.py`). The lines and stations they run between are the
+manifest's.
+
+Car-local metres: x along the car, y to the left of it, z up from the running surface.
+`index.json` has `length`, `half_width`, `floor`, `roof`, `underside` and `track` (a guide beam's
+distance from its line's middle); `cars`, each with a `length`, collision `boxes`
+`[x0, y0, z0, x1, y1, z1]`, `doors` and `lods` (the glbs); `train`, the cars of a train from back to
+front, with `turned` for one that faces the other way; `steps`, the treads that slide out under
+an open door (from, to, bottom, top); `materials` in the order of `world::TrainMaterial`; and
+`accents`, the stripe's colour on the lateral lines and on the others.
+
+The glbs are Y-up like the rest. TEXCOORD_0 is metric; TEXCOORD_1 is how far the vertex moves
+when its door is open and on which side of the car that is: ±1 for the leaves, which move along
+the car, ±2 for the steps, which move out of it.
+
 ## Trees
 
 Planted after the export and the hills, from the exported chunks themselves, by
@@ -261,7 +297,7 @@ Planted after the export and the hills, from the exported chunks themselves, by
 every park-coloured terrain face (parks, the green strips, the hills, river islands)
 minus water, rasterised at 2.5 m; its connected expanses (wrapping in x) are found, and
 the four largest are forest at one tree per 25 m², as is any expanse reaching into an
-end strip (the river cuts a piece off one), the rest park at one per 2,500 m². Both are
+end strip (the river cuts a piece off one) and all green inside the manifest's `forests`, the rest park at one per 2,500 m². Both are
 jittered grids with too-close trunks thinned, species weighted per setting and grouped
 into stands by slow noise, crowns held inside the green but for a 2 m overhang. Each
 tree stands on the terrain: on the hills' surface, an island's 15 cm, or 0.
@@ -289,7 +325,7 @@ Version 1 had 8-byte records without `z` (island trees at `trees.island_z`, the 
 
 `manifest.json` gains a `trees` block: `file`, `version`, `count`, `island_z`,
 `park_spacing`, `forest_spacing`, the `forests` (area, y range; the four largest, then
-the end strips' cut-off pieces), per-`settings`
+the end strips' cut-off pieces, then those between the factories), per-`settings`
 totals, and `species` — `name`, `label`, `height`, `crown_radius`, `crown_base`,
 `trunk_radius`, `collision_height` (the trunk collider's height at scale 1, up to the
 crown or the first fork), `shadow` (fraction of the column's light the crown stops) and

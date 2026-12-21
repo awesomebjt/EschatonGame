@@ -52,6 +52,8 @@ def collision():
         out[name] = [(-half, -DECK, DECK_BOTTOM, half, DECK, DECK_TOP),
                      (-half, -GIRDER, (GIRDER_MID + GIRDER_END) / 2, half, GIRDER, DECK_BOTTOM)]
         out[name] += [(-half, sg * TRACK_Y - TRACK, DECK_TOP, half, sg * TRACK_Y + TRACK, 0.0) for sg in (-1, 1)]
+        # The kerbs: what the steps under a train's door come down to (trains.py STEPS).
+        out[name] += [(-half, min(sg * KERB[0], sg * DECK), DECK_TOP, half, max(sg * KERB[0], sg * DECK), KERB[2]) for sg in (-1, 1)]
     for name in ("pillar", "tall"):
         g = -height(name)
         out[name] = [(-SHAFT_X, -SHAFT_Y, g - FOOT, SHAFT_X, SHAFT_Y, SHAFT_TOP),

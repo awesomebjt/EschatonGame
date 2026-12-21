@@ -16,7 +16,8 @@ export and needs no regeneration: export_chunks.py calls it after --all and
 3. The four largest expanses become forest, at a mean spacing of FOREST_SPACING
    (one tree per 25 m^2), and so does any expanse that reaches into the green strip in
    front of either end's mountains (the river can cut a piece of a strip off from the
-   rest, and the strips are all forest); everywhere else gets one per PARK_SPACING^2
+   rest, and the strips are all forest), and so do the forests the generator lays out
+   between the factories (the manifest's "forests"); everywhere else gets one per PARK_SPACING^2
    (one per 2,500 m^2). Both are a jittered grid (each cell one uniformly random
    candidate), so the density is exact on average and nothing lines up. Trunks are
    thinned so the player can always pass between two: their colliders (TRUNK_MARGIN
@@ -184,9 +185,14 @@ def rasterise(world, manifest, cell=CELL):
 
 def clear_mask(manifest, shape, cell=CELL):
     """Cells the manifest keeps clear: under the maglev lines, and the stations' plots."""
+    return rect_mask(manifest.get("maglev", {}).get("clear", ()), shape, cell)
+
+
+def rect_mask(rects, shape, cell=CELL):
+    """Cells touched by any of the rectangles x0, y0, x1, y1; x wraps."""
     out = np.zeros(shape, bool)
     ny, nx = shape
-    for x0, y0, x1, y1 in manifest.get("maglev", {}).get("clear", ()):
+    for x0, y0, x1, y1 in rects:
         cols = np.arange(math.floor(x0 / cell), math.ceil(x1 / cell)) % nx
         out[max(0, math.floor(y0 / cell)):min(ny, math.ceil(y1 / cell)), cols] = True
     return out
@@ -458,7 +464,9 @@ def place(world, report=False, seed=None):
     green, island, wet = rasterise(world, manifest)
     t1 = time.time()
     joined = bridge_gaps(green) & ~clear_mask(manifest, green.shape)
-    row, start, end, labels = label_runs(joined)
+    # The forests between the factories are the generator's, and don't count among the expanses.
+    planned = rect_mask(manifest.get("forests", ()), green.shape) & joined
+    row, start, end, labels = label_runs(joined & ~planned)
     sizes = np.bincount(labels, weights=(end - start).astype(np.float64)) * CELL * CELL
     roots = np.nonzero(sizes)[0]
     biggest = roots[np.argsort(-sizes[roots])][:FORESTS]
@@ -470,7 +478,7 @@ def place(world, report=False, seed=None):
     strip = np.setdiff1d(np.unique(labels[in_strip]), biggest)
     strip = strip[np.argsort(-sizes[strip])]
     forests_at = np.concatenate([biggest, strip])
-    forest_mask = np.zeros_like(green)
+    forest_mask = planned.copy()
     sel = np.isin(labels, forests_at)
     for r, s, e in zip(row[sel], start[sel], end[sel]):
         forest_mask[r, s:e] = True
@@ -499,6 +507,10 @@ def place(world, report=False, seed=None):
         forests.append(dict(area_km2=round(float(sizes[root]) / 1e6, 3),
                             y_range=[round(float(r.min() * CELL), 1), round(float((r.max() + 1) * CELL), 1)],
                             centre_y=round(float(mid_y), 1)))
+    for x0, y0, x1, y1 in manifest.get("forests", ()):
+        area = (planned & rect_mask([(x0, y0, x1, y1)], green.shape)).sum() * CELL * CELL
+        forests.append(dict(area_km2=round(float(area) / 1e6, 3), y_range=[y0, y1],
+                            centre_y=round((y0 + y1) / 2.0, 1)))
     stats = {p["setting"]: dict(trees=int(len(p["x"])), area_km2=round(float(p["area"]) / 1e6, 3))
              for p in plantings}
     for setting, st in stats.items():
@@ -522,9 +534,12 @@ def place(world, report=False, seed=None):
               f"one per {st['m2_per_tree']:.0f} m^2")
     for f_ in forests[:FORESTS]:
         print(f"  forest {f_['area_km2']:.2f} km^2 at y {f_['y_range'][0]:.0f}-{f_['y_range'][1]:.0f}")
-    if len(forests) > FORESTS:
-        print(f"  forest {sum(f_['area_km2'] for f_ in forests[FORESTS:]):.2f} km^2 more in "
-              f"{len(forests) - FORESTS} pieces of the end strips cut off from the rest")
+    if len(strip):
+        print(f"  forest {sum(f_['area_km2'] for f_ in forests[FORESTS:len(forests_at)]):.2f} km^2 more in "
+              f"{len(strip)} pieces of the end strips cut off from the rest")
+    if len(forests) > len(forests_at):
+        print(f"  forest {sum(f_['area_km2'] for f_ in forests[len(forests_at):]):.2f} km^2 between the factories, "
+              f"in {len(forests) - len(forests_at)}")
     if report:
         top = roots[np.argsort(-sizes[roots])][:10]
         print("  largest expanses (km^2):", ", ".join(f"{sizes[r] / 1e6:.2f}" for r in top))

@@ -82,6 +82,8 @@ struct Contact
 {
     V3    normal;   // out of the surface, toward the capsule
     float depth;
+    V3    point{0, 0, 0};    // on the triangle
+    float face_z = 0;        // |z| of the triangle's own normal: 1 is level
 };
 
 // Penetration of the capsule (segment s0s1, radius r) into triangle abc, if any.
@@ -106,7 +108,7 @@ bool capsule_triangle(V3 s0, V3 s1, float r, const Tri& t, Contact& out)
                 e0 = -d0;
                 e1 = -d1;
             }
-            out = {n, r - std::min(e0, e1)};
+            out = {n, r - std::min(e0, e1), hit, std::fabs(n.z)};
             return true;
         }
     }
@@ -129,10 +131,10 @@ bool capsule_triangle(V3 s0, V3 s1, float r, const Tri& t, Contact& out)
     if (best >= r * r) return false;
     const float dist = std::sqrt(best);
     if (dist > 1e-5f) {
-        out = {(best_s - best_t) * (1.0f / dist), r - dist};
+        out = {(best_s - best_t) * (1.0f / dist), r - dist, best_t, std::fabs(n.z)};
     } else {
         const float dm = 0.5f * (d0 + d1);
-        out = {dm < 0 ? n * -1.0f : n, r};
+        out = {dm < 0 ? n * -1.0f : n, r, best_t, std::fabs(n.z)};
     }
     return true;
 }
@@ -149,7 +151,11 @@ struct Mover
     // Pushes p out of everything it overlaps, deepest first, a few rounds.
     // Walkable surfaces push straight up so standing on a ramp doesn't slide.
     // Steep contacts clip `v` so it slides along walls instead of into them.
-    void resolve(V3& p, float v[3])
+    //
+    // Ledges up to the height `ledge` (in p's frame, whose origin is where the feet began the
+    // step) hold them up too. The capsule's round foot meets an edge at a slant, which alone
+    // would count as a wall and push the foot back off, leaving only the lowest kerbs climbable.
+    void resolve(V3& p, float v[3], float ledge = -1e9f)
     {
         for (int iter = 0; iter < 6; ++iter) {
             const V3 s0 = p + V3{0, 0, radius};
@@ -162,6 +168,27 @@ struct Mover
             if (deepest.depth <= 1e-5f) return;
 
             const V3 n = deepest.normal;
+            if (ledge > p.z && n.z > -0.1f && n.z < max_slope) {
+                // Look for a walkable top over the whole height of a step, not just where the foot
+                // is now: a drop is taken in strides that can carry it past the edge.
+                float rise = 0;
+                for (const Tri& t : tris) {
+                    Contact c;
+                    if (!capsule_triangle(s0, s0 + V3{0, 0, ledge - p.z}, radius, t, c) || c.face_z < max_slope
+                        || c.point.z < p.z + 1e-4f || c.point.z > ledge)
+                        continue;
+                    // Straight up until the foot's sphere just rests on the edge.
+                    const float dx = s0.x - c.point.x, dy = s0.y - c.point.y;
+                    const float dz = std::sqrt(std::max(0.0f, radius * radius - dx * dx - dy * dy));
+                    rise = std::max(rise, c.point.z + dz - s0.z);
+                }
+                if (rise > 1e-5f) {
+                    p.z += rise;
+                    touched_ground = true;
+                    ground_normal  = {0, 0, 1};
+                    continue;
+                }
+            }
             if (n.z >= max_slope) {
                 p.z += deepest.depth / n.z;
                 touched_ground = true;
@@ -185,11 +212,20 @@ struct Mover
 
 void step_character(CharacterBody& body, const MoveIntent& intent, const CapsuleShape& shape,
                     const CharacterParams& params, const RotatingFrame& frame,
-                    const CollisionWorld& world, double map_h, double dt, std::vector<Tri>& scratch)
+                    const CollisionWorld& world, double map_h, double dt, std::vector<Tri>& scratch,
+                    const std::vector<Tri>* moving, const Carrier* carrier)
 {
     const float fdt = static_cast<float>(dt);
+    const Carrier ride = carrier ? *carrier : Carrier{};
 
     // -- Velocity: input, jump, pseudoforces ------------------------------------
+    // Feet hold against a vehicle speeding up or braking: its pull comes before the input's
+    // grip, which then takes all of it out. After it, a passenger standing still would creep.
+    const bool held = body.grounded;
+    if (held) {
+        body.v[0] -= ride.a[0] * fdt;
+        body.v[1] -= ride.a[1] * fdt;
+    }
     const float speed  = intent.sprint ? params.sprint_speed : params.walk_speed;
     const float want_x = intent.wish_x * speed, want_y = intent.wish_y * speed;
     const float accel  = (body.grounded ? params.ground_accel : params.air_accel) * fdt;
@@ -209,7 +245,12 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         jumped    = true;
     }
     double a[3];
-    frame.acceleration(body.alt, body.v, a);
+    const float total[3] = {body.v[0] + ride.v[0], body.v[1] + ride.v[1], body.v[2]};
+    frame.acceleration(body.alt, total, a);
+    if (!held) {
+        a[0] -= ride.a[0];
+        a[1] -= ride.a[1];
+    }
     for (int k = 0; k < 3; ++k) body.v[k] += static_cast<float>(a[k] * dt);
 
     // Local metres to map metres: circumferential distance scales with radius.
@@ -221,55 +262,83 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     const float reach = length(d) + shape.radius + params.step_height + params.snap + 1.0f;
     scratch.clear();
     world.gather(body.x, body.y, body.alt, reach, scratch);
+    if (moving) scratch.insert(scratch.end(), moving->begin(), moving->end());
 
-    Mover mover{scratch, shape.radius, shape.height, params.max_slope};
-    V3    p{0, 0, 0};
-    const bool was_grounded = body.grounded && !jumped;
+    const bool  was_grounded = body.grounded && !jumped;
+    const float horiz        = std::hypot(d.x, d.y);
+    struct Attempt
+    {
+        Mover mover;
+        V3    p{0, 0, 0};
+        float v[3];
+    };
+    auto attempt = [&](float step_height) {
+        Attempt t{{scratch, shape.radius, shape.height, params.max_slope}, {0, 0, 0}, {body.v[0], body.v[1], body.v[2]}};
+        Mover&  mover = t.mover;
+        V3&     p     = t.p;
 
-    // Step up first, so the horizontal pass clears anything up to step_height.
-    float lift = 0;
-    if (was_grounded && (d.x != 0 || d.y != 0)) {
-        p.z += params.step_height;
-        mover.resolve(p, body.v);
-        lift = p.z;
-    }
+        // Step up first, so the horizontal pass clears anything up to step_height.
+        float lift = 0;
+        if (step_height > 0) {
+            p.z += step_height;
+            mover.resolve(p, t.v);
+            lift = p.z;
+        }
 
-    // Horizontal, in sub-steps of half a radius so fast moves can't tunnel.
-    const float horiz = std::hypot(d.x, d.y);
-    const int   hsteps = std::clamp(static_cast<int>(std::ceil(horiz / (0.5f * shape.radius))), 1, 32);
-    for (int k = 0; k < hsteps; ++k) {
-        p.x += d.x / hsteps;
-        p.y += d.y / hsteps;
-        mover.resolve(p, body.v);
-    }
+        // Horizontal, in sub-steps of half a radius so fast moves can't tunnel.
+        const int hsteps = std::clamp(static_cast<int>(std::ceil(horiz / (0.5f * shape.radius))), 1, 32);
+        for (int k = 0; k < hsteps; ++k) {
+            p.x += d.x / hsteps;
+            p.y += d.y / hsteps;
+            mover.resolve(p, t.v);
+        }
 
-    // Vertical: undo the lift, apply the frame's own vertical motion, and when
-    // walking reach a little further to stay glued to ramps and kerbs.
-    const float z_after_horizontal = p.z;
-    const float vertical = -lift + d.z;
-    const float snap     = was_grounded ? params.snap : 0.0f;
-    if (vertical > 0) {
-        const int up_steps = std::clamp(static_cast<int>(std::ceil(vertical / (0.5f * shape.radius))), 1, 64);
-        for (int k = 0; k < up_steps; ++k) {
-            p.z += vertical / up_steps;
-            mover.resolve(p, body.v);
+        // Vertical: undo the lift, apply the frame's own vertical motion, and when
+        // walking reach a little further to stay glued to ramps and kerbs.
+        const float z_after_horizontal = p.z;
+        const float vertical = -lift + d.z;
+        const float snap     = was_grounded ? params.snap : 0.0f;
+        if (vertical > 0) {
+            const int up_steps = std::clamp(static_cast<int>(std::ceil(vertical / (0.5f * shape.radius))), 1, 64);
+            for (int k = 0; k < up_steps; ++k) {
+                p.z += vertical / up_steps;
+                mover.resolve(p, t.v);
+            }
+        }
+        mover.touched_ground = false;
+        const float drop = std::max(0.0f, -vertical) + snap;
+        if (drop > 0) {
+            const int down_steps = std::clamp(static_cast<int>(std::ceil(drop / (0.5f * shape.radius))), 1, 64);
+            for (int k = 0; k < down_steps && !mover.touched_ground; ++k) {
+                p.z -= drop / down_steps;
+                mover.resolve(p, t.v, was_grounded ? params.step_height : -1e9f);
+            }
+            // Snapping found nothing: walked off an edge. Fall from where free motion
+            // would have put us rather than from the bottom of the snap probe.
+            if (!mover.touched_ground && snap > 0) {
+                p.z = z_after_horizontal + vertical;
+                mover.resolve(p, t.v);
+            }
+        }
+        return t;
+    };
+    Attempt best = attempt(was_grounded && horiz > 0 ? params.step_height : 0.0f);
+    // Lifted by a step, the head may be what is stopped: a doorway need only be as high as the
+    // capsule. If the way was barred, keep whichever of the two got farther.
+    const auto along = [&](const V3& p) { return p.x * d.x + p.y * d.y; };
+    if (was_grounded && along(best.p) < 0.9f * horiz * horiz) {
+        const Attempt level = attempt(0.0f);
+        if (along(level.p) > along(best.p) + 1e-6f) {
+            best.p                    = level.p;
+            best.mover.touched_ground = level.mover.touched_ground;
+            best.mover.ground_normal  = level.mover.ground_normal;
+            best.mover.touched_ceiling = level.mover.touched_ceiling;
+            std::copy(std::begin(level.v), std::end(level.v), best.v);
         }
     }
-    mover.touched_ground = false;
-    const float drop = std::max(0.0f, -vertical) + snap;
-    if (drop > 0) {
-        const int down_steps = std::clamp(static_cast<int>(std::ceil(drop / (0.5f * shape.radius))), 1, 64);
-        for (int k = 0; k < down_steps && !mover.touched_ground; ++k) {
-            p.z -= drop / down_steps;
-            mover.resolve(p, body.v);
-        }
-        // Snapping found nothing: walked off an edge. Fall from where free motion
-        // would have put us rather than from the bottom of the snap probe.
-        if (!mover.touched_ground && snap > 0) {
-            p.z = z_after_horizontal + vertical;
-            mover.resolve(p, body.v);
-        }
-    }
+    const Mover& mover = best.mover;
+    const V3&    p     = best.p;
+    std::copy(std::begin(best.v), std::end(best.v), body.v);
 
     body.grounded = mover.touched_ground && body.v[2] <= 0.0f;
     if (body.grounded) {
@@ -302,6 +371,13 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         body.alt  = R - 100.0;
         body.v[2] = std::min(body.v[2], 0.0f);
     }
+}
+
+float step_reach(const CharacterBody& body, const CapsuleShape& shape, const CharacterParams& params, double dt)
+{
+    // The input and a jump can add a few m/s within the step.
+    const float v = std::hypot(body.v[0], body.v[1], body.v[2]) + params.jump_speed + 1.0f;
+    return v * static_cast<float>(dt) + shape.radius + shape.height + params.step_height + params.snap;
 }
 
 float capsule_penetration(const std::vector<Tri>& tris, const CapsuleShape& shape)

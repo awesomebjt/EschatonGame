@@ -15,7 +15,7 @@ namespace net {
 
 inline constexpr uint16_t k_default_port     = 47210;
 inline constexpr uint32_t k_magic            = 0x48435345;   // "ESCH" as little-endian bytes
-inline constexpr uint16_t k_protocol_version = 1;
+inline constexpr uint16_t k_protocol_version = 2;
 inline constexpr int      k_max_players      = 4;
 inline constexpr size_t   k_invite_bytes     = 16;           // 128 bits: not guessable
 
@@ -61,6 +61,10 @@ enum StateFlags : uint8_t
 // One player's state as clients report it and the server relays it. Map space:
 // x around the circumference (wraps), y along the axis, alt off the wall; the
 // position is the feet (the bottom of the collision capsule).
+//
+// In or on a train, x and y are from the train's middle instead, and the velocity is relative to
+// it. Trains run by the server's clock (game::TrainSystem), so whoever draws the player adds
+// where that train is for them: at 65 m/s, a position 100 ms old would be a carriage away.
 struct PlayerState
 {
     double  x = 0, y = 0, alt = 0;
@@ -69,6 +73,7 @@ struct PlayerState
     uint8_t flags = 0;                 // StateFlags
     Action  action = Action::None;
     uint8_t action_seq = 0;            // bumped every time a new action starts
+    int16_t train = -1;                // the train they ride, or -1
 };
 
 enum class MsgType : uint8_t

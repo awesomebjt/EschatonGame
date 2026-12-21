@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -18,6 +19,7 @@
 #include "debug/console.h"
 #include "ecs/components/physics.h"
 #include "game/player.h"
+#include "game/trains.h"
 #include "net/client.h"
 #include "physics/character.h"
 #include "physics/collision_world.h"
@@ -25,6 +27,7 @@
 #include "render/cloud_renderer.h"
 #include "render/light_modes.h"
 #include "render/monument_lights.h"
+#include "render/train_renderer.h"
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
 #include "world/hull.h"
@@ -122,6 +125,13 @@ void require_player(mrb_state* mrb)
     if (!player_ready()) mrb_raise(mrb, E_RUNTIME_ERROR, "no player yet (world not loaded)");
 }
 
+// After moving the player: the camera goes along. Told that it did, the walk loop doesn't put the
+// player back there next frame, by when a train they are in has moved on.
+void follow_player()
+{
+    *g_host->cam = *g_host->cam_written = game::player_eye(*g_host->registry, *g_host->player, g_host->radius);
+}
+
 mrb_value vec3_value(mrb_state* mrb, double a, double b, double c)
 {
     const mrb_value v[3] = {mrb_float_value(mrb, a), mrb_float_value(mrb, b), mrb_float_value(mrb, c)};
@@ -159,7 +169,7 @@ mrb_value player_set_noclip(mrb_state* mrb, mrb_value)
     if (*g_host->noclip && !on) {
         const render::CameraPos& c = *g_host->cam;
         game::place_player(*g_host->registry, *g_host->player, g_host->radius, c.x, c.y,
-                           c.alt - game::k_eye_height);
+                           c.alt - game::k_eye_height, g_host->trains);
     }
     *g_host->noclip = on;
     return mrb_bool_value(on);
@@ -176,8 +186,7 @@ mrb_value player_drop(mrb_state* mrb, mrb_value)
         mrb_raise(mrb, E_RUNTIME_ERROR, "no street-level ground within 400 m");
     game::place_player(*g_host->registry, *g_host->player, g_host->radius, px, py, alt);
     *g_host->noclip = false;
-    // The camera must agree, or the walk loop reads it as a console teleport.
-    *g_host->cam = game::player_eye(*g_host->registry, *g_host->player, g_host->radius);
+    follow_player();
     return vec3_value(mrb, px, py, alt);
 }
 
@@ -197,9 +206,12 @@ mrb_value player_simulate(mrb_state* mrb, mrb_value)
     in.sprint  = sprint;
     if (jump) game::queue_jump(*g_host->registry, *g_host->player);
     // update_player caps a single call's catch-up, so feed it slices.
-    for (double left = secs; left > 0; left -= 0.1)
+    for (double left = secs; left > 0; left -= 0.1) {
+        g_host->trains->clock += std::min(left, 0.1);
         game::update_player(*g_host->registry, *g_host->player, in, *g_host->collision, *g_host->frame,
-                            g_host->map_h, std::min(left, 0.1));
+                            g_host->map_h, std::min(left, 0.1), g_host->trains);
+    }
+    if (!*g_host->noclip) follow_player();
     return mrb_nil_value();
 }
 
@@ -563,6 +575,95 @@ mrb_value trees_counts(mrb_state* mrb, mrb_value)
     return mrb_ary_new_from_values(mrb, 6, v);
 }
 
+// -- Trains --------------------------------------------------------------------
+
+mrb_value trains_enabled(mrb_state*, mrb_value) { return mrb_bool_value(g_host->trains->enabled); }
+
+mrb_value trains_set_enabled(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    g_host->trains->enabled = on;
+    return mrb_bool_value(on);
+}
+
+mrb_value trains_count(mrb_state* mrb, mrb_value)
+{
+    return mrb_int_value(mrb, static_cast<mrb_int>(g_host->trains->count()));
+}
+
+mrb_value trains_clock(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->trains->clock); }
+
+mrb_value trains_set_clock(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (!(std::fabs(v) < 1e9)) mrb_raise(mrb, E_ARGUMENT_ERROR, "clock must be a number of seconds");
+    if (g_host->net->in_session()) mrb_raise(mrb, E_RUNTIME_ERROR, "the server sets the trains' clock in a session");
+    g_host->trains->clock = v;
+    return mrb_float_value(mrb, v);
+}
+
+int arg_train(mrb_state* mrb)
+{
+    mrb_int k;
+    mrb_get_args(mrb, "i", &k);
+    if (k < 0 || k >= static_cast<mrb_int>(g_host->trains->count())) mrb_raise(mrb, E_ARGUMENT_ERROR, "no such train");
+    return static_cast<int>(k);
+}
+
+// Trains.__state(i) → [x, y, alt, along the axis?, m/s, heading, stopped?, seconds left, stop]
+mrb_value trains_state(mrb_state* mrb, mrb_value)
+{
+    const game::TrainState s = g_host->trains->state(arg_train(mrb), g_host->trains->clock);
+    const mrb_value v[9] = {mrb_float_value(mrb, s.x), mrb_float_value(mrb, s.y), mrb_float_value(mrb, s.alt),
+                            mrb_bool_value(s.axial), mrb_float_value(mrb, s.v), mrb_int_value(mrb, s.heading),
+                            mrb_bool_value(s.stopped), mrb_float_value(mrb, s.left), mrb_int_value(mrb, s.stop)};
+    return mrb_ary_new_from_values(mrb, 9, v);
+}
+
+// Trains.nearest: to the camera, or nil if there are none.
+mrb_value trains_nearest(mrb_state* mrb, mrb_value)
+{
+    int    best   = -1;
+    double best_d = 1e300;
+    for (int k = 0; k < static_cast<int>(g_host->trains->count()); ++k) {
+        const game::TrainState s = g_host->trains->state(k, g_host->trains->clock);
+        const double d = std::hypot(world::wrap_dx(s.x - g_host->cam->x), s.y - g_host->cam->y, s.alt - g_host->cam->alt);
+        if (d < best_d) best = k, best_d = d;
+    }
+    return best < 0 ? mrb_nil_value() : mrb_int_value(mrb, best);
+}
+
+// Trains.__board(i): into its aisle, walking.
+mrb_value trains_board(mrb_state* mrb, mrb_value)
+{
+    const int k = arg_train(mrb);
+    require_player(mrb);
+    if (!g_host->trains->enabled) mrb_raise(mrb, E_RUNTIME_ERROR, "the trains are off (Trains.enabled = true)");
+    game::board_train(*g_host->registry, *g_host->player, g_host->radius, *g_host->trains, k);
+    *g_host->noclip = false;
+    follow_player();
+    return mrb_int_value(mrb, k);
+}
+
+// Trains.ride: the train the player is on, or nil.
+mrb_value trains_ride(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    const game::Ride r = game::player_ride(*g_host->registry, *g_host->player);
+    return r.train < 0 ? mrb_nil_value() : mrb_int_value(mrb, r.train);
+}
+
+// Trains.drawn → cars last frame at LOD0, LOD1, LOD2, LOD3, and triangles.
+mrb_value trains_drawn(mrb_state* mrb, mrb_value)
+{
+    const render::TrainStats& st = g_host->train_models->stats();
+    const mrb_value v[5] = {mrb_int_value(mrb, st.drawn[0]), mrb_int_value(mrb, st.drawn[1]),
+                            mrb_int_value(mrb, st.drawn[2]), mrb_int_value(mrb, st.drawn[3]),
+                            mrb_int_value(mrb, static_cast<mrb_int>(st.triangles))};
+    return mrb_ary_new_from_values(mrb, 5, v);
+}
+
 // -- Multiplayer ---------------------------------------------------------------
 // Players are referred to by colour index (net::PlayerColor order); the Ruby side
 // wraps them in PlayerRef objects.
@@ -583,12 +684,21 @@ net::PlayerColor arg_color(mrb_state* mrb)
     return static_cast<net::PlayerColor>(c);
 }
 
+// That player's state in map metres, also when they ride a train.
+std::optional<net::PlayerState> remote_on_map(net::PlayerColor c)
+{
+    auto st = g_host->net->remote(c, *g_host->net_time);
+    if (st && st->train >= static_cast<int>(g_host->trains->count())) return std::nullopt;
+    if (st && st->train >= 0) g_host->trains->rider_to_map(st->train, st->x, st->y);
+    return st;
+}
+
 // __net_state(color) → [x, y, alt, yaw, pitch, vx, vy, vz, grounded, noclip] or nil
 // (degrees for the angles), as this client currently draws that player.
 mrb_value net_state(mrb_state* mrb, mrb_value)
 {
     const net::PlayerColor c = arg_color(mrb);
-    const auto st = g_host->net->remote(c, *g_host->net_time);
+    const auto st = remote_on_map(c);
     if (!st) return mrb_nil_value();
     const mrb_value v[10] = {mrb_float_value(mrb, st->x), mrb_float_value(mrb, st->y),
                              mrb_float_value(mrb, st->alt), mrb_float_value(mrb, bx::toDeg(st->yaw)),
@@ -608,7 +718,7 @@ mrb_value net_teleport_near(mrb_state* mrb, mrb_value)
 {
     const net::PlayerColor c = arg_color(mrb);
     require_player(mrb);
-    const auto found = g_host->net->remote(c, *g_host->net_time);
+    const auto found = remote_on_map(c);
     if (!found) mrb_raise(mrb, E_RUNTIME_ERROR, "that player is not in the game");
     const net::PlayerState t = *found;
     const double R = g_host->radius;
@@ -633,17 +743,26 @@ mrb_value net_teleport_near(mrb_state* mrb, mrb_value)
     for (const auto& o : offsets) {
         const double cx = world::wrap_x(t.x + k_gap * o[0]);
         const double cy = t.y + k_gap * o[1];
-        const auto   hit = g_host->collision->raycast_down(cx, cy, t.alt + 1.0);
-        if (!hit || std::fabs(hit->alt - t.alt) > 0.6) continue;   // a wall, a drop or a ledge
+        double alt = t.alt;
         tris.clear();
-        g_host->collision->gather(cx, cy, hit->alt + 0.02, 1.5f, tris);
+        if (t.train >= 0) {        // aboard: the same floor, if that is still in the train
+            const game::TrainState s = g_host->trains->state(t.train, g_host->trains->clock);
+            if (!g_host->trains->holds(game::TrainSystem::to_local(s, cx, cy, t.alt), -double{cap.radius})) continue;
+            g_host->trains->gather(s, cx, cy, alt, 1.5f, tris);
+        } else {
+            const auto hit = g_host->collision->raycast_down(cx, cy, t.alt + 1.0);
+            if (!hit || std::fabs(hit->alt - t.alt) > 0.6) continue;   // a wall, a drop or a ledge
+            alt = hit->alt;
+        }
+        alt += 0.02;
+        g_host->collision->gather(cx, cy, alt, 1.5f, tris);
         if (physics::capsule_penetration(tris, shape) > 1e-3f) continue;
-        px = cx, py = cy, palt = hit->alt + 0.02;
+        px = cx, py = cy, palt = alt;
         break;
     }
-    game::place_player(*g_host->registry, *g_host->player, R, px, py, palt);
+    game::place_player(*g_host->registry, *g_host->player, R, px, py, palt, g_host->trains);
     *g_host->noclip = false;
-    *g_host->cam    = game::player_eye(*g_host->registry, *g_host->player, R);
+    follow_player();
     // Face them; when standing on their spot, look where they look.
     const double dx = world::wrap_dx(t.x - px), dy = t.y - py;
     *g_host->yaw = dx * dx + dy * dy > 0.01 ? static_cast<float>(std::atan2(dx, dy)) : t.yaw;
@@ -723,6 +842,27 @@ module Trees
     n, l0, l1, l2, l3, tris = counts
     format("#<Trees %d, drawn %d / %d / %d / %d (%.2fM tris) thin=%.0f spread=%.1f shadow=%.2f%s>",
            n, l0, l1, l2, l3, tris / 1.0e6, thin, spread, shadow, enabled ? "" : " off")
+  end
+end
+
+module Trains
+  def self.board(i = nearest)
+    __board(i)
+    state(i)
+  end
+
+  def self.state(i = ride || nearest)
+    x, y, alt, axial, v, heading, stopped, left, stop = __state(i)
+    way = axial ? (heading > 0 ? "up the axis" : "down the axis") : (heading > 0 ? "spinward" : "anti-spinward")
+    doing = stopped ? format("at stop %d, leaves in %.0f s", stop, left)
+                    : format("%.0f km/h, at stop %d in %.0f s", v.abs * 3.6, stop, left)
+    format("train %d: x=%.1f y=%.1f alt=%.1f %s, %s", i, x, y, alt, way, doing)
+  end
+
+  def self.inspect
+    l0, l1, l2, l3, tris = drawn
+    format("#<Trains %d, clock=%.1f, cars drawn %d / %d / %d / %d (%.0fk tris)%s%s>", count, clock, l0, l1, l2, l3,
+           tris / 1000.0, ride ? format(", riding %d", ride) : "", enabled ? "" : " off")
   end
 end
 
@@ -867,6 +1007,8 @@ def help
     Beacons                     the monuments' and tallest towers' lights: .enabled, .scale (on top of Light.beacons), .drawn
     Clouds                      .coverage .alt .lean .seed (regenerate), .shadow .enabled, .set_wind(x, y)
     Trees                       .enabled, .thin (m; distant forests thinned past it), .spread, .shadow
+    Trains                      .count .enabled .nearest .ride .state(i) .drawn .clock (s; settable offline)
+    Trains.board(i = nearest)   stand in a train's aisle
     screenshot("file.png")      save the next frame (console included)
     clear                       clear this console      quit    exit the game
     Keys: Enter run, Up/Down history, PgUp/PgDn or wheel scroll, Ctrl+C cancel block,
@@ -944,6 +1086,16 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, trees, "spread", trees_spread, trees_set_spread);
     define_accessor(mrb, trees, "shadow", trees_shadow, trees_set_shadow);
     mrb_define_module_function(mrb, trees, "counts", trees_counts, MRB_ARGS_NONE());
+
+    RClass* trains = mrb_define_module(mrb, "Trains");
+    define_accessor(mrb, trains, "enabled", trains_enabled, trains_set_enabled);
+    define_accessor(mrb, trains, "clock", trains_clock, trains_set_clock);
+    mrb_define_module_function(mrb, trains, "count", trains_count, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, trains, "nearest", trains_nearest, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, trains, "ride", trains_ride, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, trains, "drawn", trains_drawn, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, trains, "__state", trains_state, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, trains, "__board", trains_board, MRB_ARGS_REQ(1));
 
     mrb_define_method(mrb, mrb->kernel_module, "__net_status", net_status, MRB_ARGS_NONE());
     mrb_define_method(mrb, mrb->kernel_module, "__net_me_color", net_me_color, MRB_ARGS_NONE());

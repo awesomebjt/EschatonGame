@@ -25,6 +25,7 @@ float lerp_angle(float a, float b, float t)
 PlayerState lerp_state(const PlayerState& a, const PlayerState& b, float t)
 {
     PlayerState s = t < 0.5f ? a : b;   // flags and action from the nearer sample
+    if (a.train != b.train) return s;   // getting on or off: the positions don't compare
     s.x     = a.x + world::wrap_dx(b.x - a.x) * t;
     s.y     = a.y + (b.y - a.y) * t;
     s.alt   = a.alt + (b.alt - a.alt) * t;
@@ -182,7 +183,7 @@ void Client::on_receive(const uint8_t* data, size_t size, double now)
     const uint32_t tick        = r.u32();
     const double   server_time = r.f64();
     const uint8_t  n           = r.u8();
-    if (!r.ok() || n > k_max_players) return;
+    if (!r.ok() || n > k_max_players || !std::isfinite(server_time)) return;
     SnapshotEntry entries[k_max_players];
     for (uint8_t i = 0; i < n; ++i) {
         const uint8_t c   = r.u8();
@@ -242,6 +243,13 @@ uint32_t Client::snapshots() const
     return m_snapshots;
 }
 
+std::optional<double> Client::server_time(double caller_now) const
+{
+    std::lock_guard lock(m_mutex);
+    if (m_status != Status::InSession || m_snapshots == 0) return std::nullopt;
+    return caller_now - m_caller_offset + m_clock_offset;
+}
+
 std::optional<PlayerState> Client::remote(PlayerColor c, double caller_now) const
 {
     std::lock_guard lock(m_mutex);
@@ -259,7 +267,8 @@ std::optional<PlayerState> Client::remote(PlayerColor c, double caller_now) cons
         // Late: carry on along the last reported velocity, briefly.
         const double dt = std::min(t - newest.time, k_max_extrapolate);
         PlayerState  s  = newest.state;
-        s.x   = world::wrap_x(s.x + s.vel[0] * dt);
+        s.x += s.vel[0] * dt;
+        if (s.train < 0) s.x = world::wrap_x(s.x);
         s.y  += s.vel[1] * dt;
         s.alt = std::max(s.alt + s.vel[2] * dt, s.alt - 0.5);
         return s;
@@ -271,7 +280,7 @@ std::optional<PlayerState> Client::remote(PlayerColor c, double caller_now) cons
             const double span = b.time - a.time;
             const float  u    = span > 1e-6 ? static_cast<float>((t - a.time) / span) : 1.0f;
             PlayerState  s    = lerp_state(a.state, b.state, u);
-            s.x = world::wrap_x(s.x);
+            if (s.train < 0) s.x = world::wrap_x(s.x);
             return s;
         }
     }

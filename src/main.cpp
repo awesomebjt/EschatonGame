@@ -19,6 +19,7 @@
 #include "debug/console.h"
 #include "ecs/components/physics.h"
 #include "game/player.h"
+#include "game/trains.h"
 #include "net/client.h"
 #include "net/dedicated.h"
 #include "physics/collision_world.h"
@@ -29,12 +30,15 @@
 #include "render/monument_lights.h"
 #include "render/shader.h"
 #include "render/bridge_renderer.h"
+#include "render/train_renderer.h"
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
 #include "world/bridge_models.h"
 #include "world/building_models.h"
 #include "world/facades.h"
 #include "world/hull.h"
+#include "world/train_models.h"
+#include "world/train_shape.h"
 #include "world/tree_models.h"
 #include "world/world_loader.h"
 #include "world/wrap.h"
@@ -59,6 +63,7 @@ static render::MonumentLights g_beacons; // the monuments' lights at night
 static render::TreeRenderer  g_trees;
 static render::BridgeRenderer g_bridges;   // their stonework; the roadways are terrain
 static render::BridgeRenderer g_maglev;    // the lines' guideway and pillars
+static render::TrainRenderer g_train_models;
 // Views render in id order. The clouds have a view of their own after the world's
 // because bgfx sorts a view's blended draws by program, not by submission, and they
 // must cover the monuments' lights (blended too, in the world's view).
@@ -81,6 +86,7 @@ static entt::registry          g_registry;
 static entt::entity            g_player = entt::null;
 static physics::CollisionWorld g_collision;
 static physics::RotatingFrame  g_frame;
+static game::TrainSystem       g_trains;
 static bool                    g_noclip = false;     // F toggles free-fly
 static render::CameraPos       g_cam_written;        // camera as the player last set it
 
@@ -241,6 +247,13 @@ static bool load_scene()
             if (g_maglev.create(m, std::move(world->maglev), *mm))
                 printf("maglev: %zu modules of %zu types\n", count, mm->types.size());
         }
+        const std::string dir = g_assets_dir + "/models/trains";
+        if (auto shape = world::load_train_shape(dir); shape && g_trains.create(m, *shape)) {
+            printf("trains: %zu of %.0f m\n", g_trains.count(), shape->length);
+            auto tm = world::load_train_models(dir, *shape);
+            if (!tm || !g_train_models.create(m, *shape, *tm))
+                fprintf(stderr, "load_scene: no train models or shaders; trains run unseen\n");
+        }
     }
 
     // Clouds are decoration: without them the world still runs.
@@ -334,7 +347,7 @@ static void update_player(double dt, bool take_input)
     // The console moves the camera (teleport, Camera.x = ...); carry the player along.
     if (g_cam.x != g_cam_written.x || g_cam.y != g_cam_written.y || g_cam.alt != g_cam_written.alt)
         game::place_player(g_registry, g_player, g_cylinder_radius, g_cam.x, g_cam.y,
-                           g_cam.alt - game::k_eye_height);
+                           g_cam.alt - game::k_eye_height, &g_trains);
 
     game::PlayerInput in;
     in.yaw = g_cam_yaw;
@@ -344,7 +357,7 @@ static void update_player(double dt, bool take_input)
         in.right   = float(keys[SDL_SCANCODE_D]) - float(keys[SDL_SCANCODE_A]);
         in.sprint  = keys[SDL_SCANCODE_LSHIFT];
     }
-    game::update_player(g_registry, g_player, in, g_collision, g_frame, g_map_h, dt);
+    game::update_player(g_registry, g_player, in, g_collision, g_frame, g_map_h, dt, &g_trains);
     g_cam = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius);
 }
 
@@ -354,7 +367,7 @@ static void set_noclip(bool on)
     // Leaving noclip drops the player in where the camera is.
     if (!on)
         game::place_player(g_registry, g_player, g_cylinder_radius, g_cam.x, g_cam.y,
-                           g_cam.alt - game::k_eye_height);
+                           g_cam.alt - game::k_eye_height, &g_trains);
     g_noclip = on;
 }
 
@@ -420,6 +433,8 @@ static void render_scene()
                      g_world.tree_shadow);
     g_maglev.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                     g_world.tree_shadow);
+    g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
+                          g_world.cloud_shadow, g_world.tree_shadow, g_trains);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
@@ -449,6 +464,11 @@ static net::PlayerState local_net_state()
         s.alt = pv.alt;
         for (int k = 0; k < 3; ++k) s.vel[k] = pv.v[k];
         s.flags = pv.grounded ? net::k_flag_grounded : 0;
+        if (const game::Ride ride = game::player_ride(g_registry, g_player); ride.train >= 0) {
+            s.train = static_cast<int16_t>(ride.train);
+            s.x     = ride.x;
+            s.y     = ride.y;
+        }
     }
     return s;
 }
@@ -467,6 +487,8 @@ static void update_net(bool world_ready)
     for (int c = 0; c < net::k_max_players; ++c) {
         const auto color = static_cast<net::PlayerColor>(c);
         if (auto st = g_net.remote(color, g_net_time)) {
+            if (st->train >= static_cast<int>(g_trains.count())) continue;   // no such train here
+            if (st->train >= 0) g_trains.rider_to_map(st->train, st->x, st->y);
             render::Avatar a;
             a.x   = st->x;
             a.y   = st->y;
@@ -477,6 +499,24 @@ static void update_net(bool world_ready)
             g_avatar_list.push_back(a);
         }
     }
+}
+
+// What a passenger might read off the car's display, and what they weigh.
+static void draw_ride(uint16_t row)
+{
+    const game::Ride ride = game::player_ride(g_registry, g_player);
+    if (ride.train < 0) return;
+    const game::TrainState s = g_trains.state(ride.train, g_trains.clock);
+    const char* to = s.axial ? (s.heading > 0 ? "up the axis" : "down the axis")
+                             : (s.heading > 0 ? "spinward" : "anti-spinward");
+    const double r      = g_cylinder_radius - s.alt;
+    const double rim    = g_frame.omega * r + (s.axial ? 0.0 : s.v);
+    const double weight = rim * rim / r / (g_frame.omega * g_frame.omega * g_cylinder_radius);
+    if (s.stopped)
+        bgfx::dbgTextPrintf(1, row, 0x0E, "TRAIN %d  %s, leaves in %.0f s", ride.train, to, std::ceil(s.left));
+    else
+        bgfx::dbgTextPrintf(1, row, 0x0E, "TRAIN %d  %s at %3.0f km/h, %.2f g, next stop in %.0f s", ride.train, to,
+                            3.6 * std::fabs(s.v), weight, std::ceil(s.left));
 }
 
 // -----------------------------------------------------------------------
@@ -490,6 +530,7 @@ static void free_scene()
     g_clouds.destroy();
     g_bridges.destroy();
     g_maglev.destroy();
+    g_train_models.destroy();
     g_trees.destroy();
     g_world.destroy();
     g_scene_loaded = false;
@@ -679,7 +720,7 @@ int main(int argc, char* argv[])
         g_debug_host = {&g_cam, &g_cam_yaw, &g_cam_pitch, k_pitch_max, &g_fly_speed,
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
-                        &g_net, &g_net_time, &g_trees, &g_light, &g_beacons};
+                        &g_net, &g_net_time, &g_trees, &g_light, &g_beacons, &g_trains, &g_train_models, &g_cam_written};
         debug::install_bindings(g_console, g_debug_host);
     }
 
@@ -838,6 +879,8 @@ int main(int argc, char* argv[])
                     g_clouds.update(dt);
                     g_light.update(dt, g_world.light);
                     g_beacons.update(dt);
+                    // Before the player, who may be aboard one.
+                    g_trains.advance(dt, g_net.server_time(SDL_GetTicksNS() * 1e-9));
                     // The player keeps simulating (and falling) while the console is
                     // open; it just doesn't hear the keyboard.
                     const bool take_input = !g_shot_path && !g_console.is_open();
@@ -876,6 +919,7 @@ int main(int argc, char* argv[])
                                             "F noclip, Esc menu",
                                             pv.grounded ? "grounded" : "airborne ",
                                             std::hypot(pv.v[0], pv.v[1]));
+                        draw_ride(5);
                     }
 
                     // --shot: let a few frames settle, capture, wait for the

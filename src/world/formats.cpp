@@ -129,6 +129,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
         t.courtyard = types[i]["courtyard"].as_bool();
         t.tower     = types[i]["tower"].as_bool();
         t.light     = types[i]["light"].as_bool();
+        t.factory   = types[i]["factory"].as_bool();
         const json::Value& plot = types[i]["footprint"];
         for (size_t k = 0; k < 4 && plot.size() == 4; ++k)
             for (size_t c = 0; c < 2; ++c) t.plot[k][c] = static_cast<float>(plot[k][c].as_double());
@@ -164,7 +165,9 @@ std::optional<Manifest> load_manifest(const std::string& path)
         const std::string finish = e["finish"].as_string();
         f.finish = finish == "plaster" ? k_finish_plaster
                  : finish == "concrete" ? k_finish_concrete
-                 : finish == "brick" ? k_finish_brick : k_finish_regolith;
+                 : finish == "brick" ? k_finish_brick
+                 : finish == "steel" ? k_finish_steel : k_finish_regolith;
+        f.factory = e["use"].as_string() == "factory";
         if (e["color"].size() != 3 || e["trim"].size() != 3 || !(f.share >= 0)) {
             std::fprintf(stderr, "world: manifest facade %zu is malformed\n", i);
             return std::nullopt;
@@ -203,6 +206,17 @@ std::optional<Manifest> load_manifest(const std::string& path)
     if (!parse_modules((*doc)["bridges"], "bridges", m.bridges)
         || !parse_modules((*doc)["maglev"], "maglev", m.maglev))
         return std::nullopt;
+    const json::Value& lines = (*doc)["maglev"]["lines"];
+    for (size_t k = 0; k < lines.size(); ++k) {
+        const json::Value& a = lines[k]["start"];
+        const json::Value& b = lines[k]["end"];
+        if (a.size() != 2 || b.size() != 2) {
+            std::fprintf(stderr, "world: manifest maglev line %zu is malformed\n", k);
+            return std::nullopt;
+        }
+        m.lines.push_back({lines[k]["kind"].as_string() == "axis", a[0].as_double(), a[1].as_double(),
+                           b[0].as_double(), b[1].as_double(), lines[k]["z"].as_double()});
+    }
     const json::Value& stations = (*doc)["maglev"]["stations"];
     for (size_t k = 0; k < stations.size(); ++k)
         m.stations.push_back({stations[k]["x"].as_double(), stations[k]["y"].as_double(),

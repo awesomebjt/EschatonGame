@@ -6189,6 +6189,2726 @@
     400.0
    ],
    "triangles": 248
+  },
+  {
+   "type": 40,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 894,
+   "indices": 1356,
+   "aabb": [
+    -8.95,
+    -0.74,
+    0.0,
+    8.95,
+    99.49,
+    8.0
+   ],
+   "triangles": 452
+  },
+  {
+   "type": 40,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    98.55,
+    3.625
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 40,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 282,
+   "indices": 432,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    98.75,
+    8.0
+   ],
+   "triangles": 144
+  },
+  {
+   "type": 40,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    98.55,
+    3.625
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 40,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 206,
+   "indices": 312,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    98.75,
+    8.0
+   ],
+   "triangles": 104
+  },
+  {
+   "type": 40,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 58,
+   "indices": 90,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    98.75,
+    7.3
+   ],
+   "triangles": 30
+  },
+  {
+   "type": 40,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1146,
+   "indices": 1734,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    98.75,
+    7.3
+   ],
+   "triangles": 578
+  },
+  {
+   "type": 40,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 308,
+   "indices": 462,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    98.75,
+    7.3
+   ],
+   "triangles": 154
+  },
+  {
+   "type": 41,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1798,
+   "indices": 2694,
+   "aabb": [
+    -10.35,
+    -0.74,
+    0.0,
+    10.35,
+    159.49,
+    9.0
+   ],
+   "triangles": 898
+  },
+  {
+   "type": 41,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    158.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 41,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 598,
+   "indices": 894,
+   "aabb": [
+    -8.83,
+    0.0,
+    0.0,
+    8.83,
+    158.75,
+    9.0
+   ],
+   "triangles": 298
+  },
+  {
+   "type": 41,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    158.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 41,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 254,
+   "indices": 378,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    158.75,
+    9.0
+   ],
+   "triangles": 126
+  },
+  {
+   "type": 41,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 46,
+   "indices": 66,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    158.75,
+    8.3
+   ],
+   "triangles": 22
+  },
+  {
+   "type": 41,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1074,
+   "indices": 1608,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    158.75,
+    8.3
+   ],
+   "triangles": 536
+  },
+  {
+   "type": 41,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 360,
+   "indices": 540,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    158.75,
+    8.3
+   ],
+   "triangles": 180
+  },
+  {
+   "type": 42,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 2486,
+   "indices": 3726,
+   "aabb": [
+    -10.35,
+    -0.74,
+    0.0,
+    10.35,
+    239.49,
+    9.0
+   ],
+   "triangles": 1242
+  },
+  {
+   "type": 42,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    238.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 42,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 798,
+   "indices": 1194,
+   "aabb": [
+    -8.83,
+    0.0,
+    0.0,
+    8.83,
+    238.75,
+    9.0
+   ],
+   "triangles": 398
+  },
+  {
+   "type": 42,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    238.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 42,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 334,
+   "indices": 498,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    238.75,
+    9.0
+   ],
+   "triangles": 166
+  },
+  {
+   "type": 42,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 46,
+   "indices": 66,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    238.75,
+    8.3
+   ],
+   "triangles": 22
+  },
+  {
+   "type": 42,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1702,
+   "indices": 2550,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    238.75,
+    8.3
+   ],
+   "triangles": 850
+  },
+  {
+   "type": 42,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 540,
+   "indices": 810,
+   "aabb": [
+    -8.75,
+    0.0,
+    0.0,
+    8.75,
+    238.75,
+    8.3
+   ],
+   "triangles": 270
+  },
+  {
+   "type": 43,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 950,
+   "indices": 1440,
+   "aabb": [
+    -14.95,
+    -0.74,
+    0.0,
+    14.95,
+    109.49,
+    10.0
+   ],
+   "triangles": 480
+  },
+  {
+   "type": 43,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    108.55,
+    3.585
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 43,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 282,
+   "indices": 432,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    108.75,
+    10.0
+   ],
+   "triangles": 144
+  },
+  {
+   "type": 43,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    108.55,
+    3.585
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 43,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 206,
+   "indices": 312,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    108.75,
+    10.0
+   ],
+   "triangles": 104
+  },
+  {
+   "type": 43,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 58,
+   "indices": 90,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    108.75,
+    9.3
+   ],
+   "triangles": 30
+  },
+  {
+   "type": 43,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1278,
+   "indices": 1932,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    108.75,
+    9.3
+   ],
+   "triangles": 644
+  },
+  {
+   "type": 43,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 328,
+   "indices": 492,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    108.75,
+    9.3
+   ],
+   "triangles": 164
+  },
+  {
+   "type": 44,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 2174,
+   "indices": 3258,
+   "aabb": [
+    -16.35,
+    -0.74,
+    0.0,
+    16.35,
+    179.49,
+    11.0
+   ],
+   "triangles": 1086
+  },
+  {
+   "type": 44,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    178.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 44,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 462,
+   "indices": 690,
+   "aabb": [
+    -14.83,
+    0.0,
+    0.0,
+    14.83,
+    178.75,
+    11.0
+   ],
+   "triangles": 230
+  },
+  {
+   "type": 44,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    178.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 44,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 118,
+   "indices": 174,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    178.75,
+    11.0
+   ],
+   "triangles": 58
+  },
+  {
+   "type": 44,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 70,
+   "indices": 102,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    178.75,
+    11.0
+   ],
+   "triangles": 34
+  },
+  {
+   "type": 44,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1214,
+   "indices": 1818,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    178.75,
+    9.7
+   ],
+   "triangles": 606
+  },
+  {
+   "type": 44,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 380,
+   "indices": 570,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    178.75,
+    9.7
+   ],
+   "triangles": 190
+  },
+  {
+   "type": 45,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 2674,
+   "indices": 4008,
+   "aabb": [
+    -16.35,
+    -0.74,
+    0.0,
+    16.35,
+    259.49,
+    11.0
+   ],
+   "triangles": 1336
+  },
+  {
+   "type": 45,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    258.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 45,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 858,
+   "indices": 1284,
+   "aabb": [
+    -14.83,
+    0.0,
+    0.0,
+    14.83,
+    258.75,
+    11.0
+   ],
+   "triangles": 428
+  },
+  {
+   "type": 45,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    258.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 45,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 354,
+   "indices": 528,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    258.75,
+    11.0
+   ],
+   "triangles": 176
+  },
+  {
+   "type": 45,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 46,
+   "indices": 66,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    258.75,
+    10.3
+   ],
+   "triangles": 22
+  },
+  {
+   "type": 45,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1862,
+   "indices": 2790,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    258.75,
+    10.3
+   ],
+   "triangles": 930
+  },
+  {
+   "type": 45,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 580,
+   "indices": 870,
+   "aabb": [
+    -14.75,
+    0.0,
+    0.0,
+    14.75,
+    258.75,
+    10.3
+   ],
+   "triangles": 290
+  },
+  {
+   "type": 46,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1788,
+   "indices": 2676,
+   "aabb": [
+    -22.85,
+    -0.74,
+    0.0,
+    22.85,
+    129.49,
+    11.0
+   ],
+   "triangles": 892
+  },
+  {
+   "type": 46,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -13.125,
+    0.2,
+    0.0,
+    13.125,
+    128.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 46,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 660,
+   "indices": 984,
+   "aabb": [
+    -21.33,
+    0.0,
+    0.0,
+    21.33,
+    128.75,
+    11.0
+   ],
+   "triangles": 328
+  },
+  {
+   "type": 46,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -13.125,
+    0.2,
+    0.0,
+    13.125,
+    128.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 46,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 380,
+   "indices": 564,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    128.75,
+    11.0
+   ],
+   "triangles": 188
+  },
+  {
+   "type": 46,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 60,
+   "indices": 84,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    128.75,
+    10.3
+   ],
+   "triangles": 28
+  },
+  {
+   "type": 46,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1616,
+   "indices": 2418,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    128.75,
+    10.3
+   ],
+   "triangles": 806
+  },
+  {
+   "type": 46,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 836,
+   "indices": 1254,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    128.75,
+    10.3
+   ],
+   "triangles": 418
+  },
+  {
+   "type": 47,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 3220,
+   "indices": 4824,
+   "aabb": [
+    -22.85,
+    -0.74,
+    0.0,
+    22.85,
+    199.49,
+    12.0
+   ],
+   "triangles": 1608
+  },
+  {
+   "type": 47,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -13.125,
+    0.2,
+    0.0,
+    13.125,
+    198.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 47,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 588,
+   "indices": 876,
+   "aabb": [
+    -21.33,
+    0.0,
+    0.0,
+    21.33,
+    198.75,
+    12.0
+   ],
+   "triangles": 292
+  },
+  {
+   "type": 47,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -13.125,
+    0.2,
+    0.0,
+    13.125,
+    198.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 47,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 188,
+   "indices": 276,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    198.75,
+    12.0
+   ],
+   "triangles": 92
+  },
+  {
+   "type": 47,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 108,
+   "indices": 156,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    198.75,
+    12.0
+   ],
+   "triangles": 52
+  },
+  {
+   "type": 47,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 2488,
+   "indices": 3726,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    198.75,
+    10.7
+   ],
+   "triangles": 1242
+  },
+  {
+   "type": 47,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1148,
+   "indices": 1722,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    198.75,
+    10.7
+   ],
+   "triangles": 574
+  },
+  {
+   "type": 48,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 3508,
+   "indices": 5256,
+   "aabb": [
+    -22.85,
+    -0.74,
+    0.0,
+    22.85,
+    299.49,
+    12.0
+   ],
+   "triangles": 1752
+  },
+  {
+   "type": 48,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -13.125,
+    0.2,
+    0.0,
+    13.125,
+    298.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 48,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1300,
+   "indices": 1944,
+   "aabb": [
+    -21.33,
+    0.0,
+    0.0,
+    21.33,
+    298.75,
+    12.0
+   ],
+   "triangles": 648
+  },
+  {
+   "type": 48,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -13.125,
+    0.2,
+    0.0,
+    13.125,
+    298.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 48,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 740,
+   "indices": 1104,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    298.75,
+    12.0
+   ],
+   "triangles": 368
+  },
+  {
+   "type": 48,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 60,
+   "indices": 84,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    298.75,
+    11.3
+   ],
+   "triangles": 28
+  },
+  {
+   "type": 48,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 3748,
+   "indices": 5616,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    298.75,
+    11.3
+   ],
+   "triangles": 1872
+  },
+  {
+   "type": 48,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1608,
+   "indices": 2412,
+   "aabb": [
+    -21.25,
+    0.0,
+    0.0,
+    21.25,
+    298.75,
+    11.3
+   ],
+   "triangles": 804
+  },
+  {
+   "type": 49,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1322,
+   "indices": 1962,
+   "aabb": [
+    -30.35,
+    -0.74,
+    0.0,
+    30.35,
+    99.49,
+    12.0
+   ],
+   "triangles": 654
+  },
+  {
+   "type": 49,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -16.875,
+    0.2,
+    0.0,
+    16.875,
+    98.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 49,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 450,
+   "indices": 654,
+   "aabb": [
+    -28.83,
+    0.0,
+    0.0,
+    28.83,
+    98.75,
+    12.0
+   ],
+   "triangles": 218
+  },
+  {
+   "type": 49,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -16.875,
+    0.2,
+    0.0,
+    16.875,
+    98.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 49,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 210,
+   "indices": 294,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    98.75,
+    12.0
+   ],
+   "triangles": 98
+  },
+  {
+   "type": 49,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 130,
+   "indices": 174,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    98.75,
+    12.0
+   ],
+   "triangles": 58
+  },
+  {
+   "type": 49,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 962,
+   "indices": 1422,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    98.75,
+    12.0
+   ],
+   "triangles": 474
+  },
+  {
+   "type": 49,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 680,
+   "indices": 1020,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    98.75,
+    12.0
+   ],
+   "triangles": 340
+  },
+  {
+   "type": 50,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1944,
+   "indices": 2880,
+   "aabb": [
+    -30.35,
+    -0.74,
+    0.0,
+    30.35,
+    169.49,
+    13.0
+   ],
+   "triangles": 960
+  },
+  {
+   "type": 50,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -16.875,
+    0.2,
+    0.0,
+    16.875,
+    168.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 50,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 640,
+   "indices": 924,
+   "aabb": [
+    -28.83,
+    0.0,
+    0.0,
+    28.83,
+    168.75,
+    13.0
+   ],
+   "triangles": 308
+  },
+  {
+   "type": 50,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -16.875,
+    0.2,
+    0.0,
+    16.875,
+    168.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 50,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 280,
+   "indices": 384,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    168.75,
+    13.0
+   ],
+   "triangles": 128
+  },
+  {
+   "type": 50,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 200,
+   "indices": 264,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    168.75,
+    13.0
+   ],
+   "triangles": 88
+  },
+  {
+   "type": 50,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1752,
+   "indices": 2592,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    168.75,
+    13.0
+   ],
+   "triangles": 864
+  },
+  {
+   "type": 50,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1112,
+   "indices": 1668,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    168.75,
+    13.0
+   ],
+   "triangles": 556
+  },
+  {
+   "type": 51,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 2972,
+   "indices": 4452,
+   "aabb": [
+    -30.35,
+    -0.74,
+    0.0,
+    30.35,
+    239.49,
+    13.0
+   ],
+   "triangles": 1484
+  },
+  {
+   "type": 51,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -16.875,
+    0.2,
+    0.0,
+    16.875,
+    238.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 51,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1100,
+   "indices": 1644,
+   "aabb": [
+    -28.83,
+    0.0,
+    0.0,
+    28.83,
+    238.75,
+    13.0
+   ],
+   "triangles": 548
+  },
+  {
+   "type": 51,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -16.875,
+    0.2,
+    0.0,
+    16.875,
+    238.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 51,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 620,
+   "indices": 924,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    238.75,
+    13.0
+   ],
+   "triangles": 308
+  },
+  {
+   "type": 51,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 60,
+   "indices": 84,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    238.75,
+    12.3
+   ],
+   "triangles": 28
+  },
+  {
+   "type": 51,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 3000,
+   "indices": 4494,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    238.75,
+    12.3
+   ],
+   "triangles": 1498
+  },
+  {
+   "type": 51,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1332,
+   "indices": 1998,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    238.75,
+    12.3
+   ],
+   "triangles": 666
+  },
+  {
+   "type": 52,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 4524,
+   "indices": 6780,
+   "aabb": [
+    -30.35,
+    -0.74,
+    0.0,
+    30.35,
+    299.49,
+    14.0
+   ],
+   "triangles": 2260
+  },
+  {
+   "type": 52,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -16.875,
+    0.2,
+    0.0,
+    16.875,
+    298.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 52,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 748,
+   "indices": 1116,
+   "aabb": [
+    -28.83,
+    0.0,
+    0.0,
+    28.83,
+    298.75,
+    14.0
+   ],
+   "triangles": 372
+  },
+  {
+   "type": 52,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 16,
+   "indices": 24,
+   "aabb": [
+    -16.875,
+    0.2,
+    0.0,
+    16.875,
+    298.55,
+    5.2
+   ],
+   "triangles": 8
+  },
+  {
+   "type": 52,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 188,
+   "indices": 276,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    298.75,
+    14.0
+   ],
+   "triangles": 92
+  },
+  {
+   "type": 52,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 108,
+   "indices": 156,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    298.75,
+    14.0
+   ],
+   "triangles": 52
+  },
+  {
+   "type": 52,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 3856,
+   "indices": 5778,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    298.75,
+    12.7
+   ],
+   "triangles": 1926
+  },
+  {
+   "type": 52,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1708,
+   "indices": 2562,
+   "aabb": [
+    -28.75,
+    0.0,
+    0.0,
+    28.75,
+    298.75,
+    12.7
+   ],
+   "triangles": 854
+  },
+  {
+   "type": 53,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1940,
+   "indices": 2880,
+   "aabb": [
+    -40.35,
+    -0.74,
+    0.0,
+    40.35,
+    139.49,
+    13.0
+   ],
+   "triangles": 960
+  },
+  {
+   "type": 53,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    138.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 53,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 636,
+   "indices": 924,
+   "aabb": [
+    -38.83,
+    0.0,
+    0.0,
+    38.83,
+    138.75,
+    13.0
+   ],
+   "triangles": 308
+  },
+  {
+   "type": 53,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    138.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 53,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 284,
+   "indices": 396,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    138.75,
+    13.0
+   ],
+   "triangles": 132
+  },
+  {
+   "type": 53,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 172,
+   "indices": 228,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    138.75,
+    13.0
+   ],
+   "triangles": 76
+  },
+  {
+   "type": 53,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 1728,
+   "indices": 2562,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    138.75,
+    13.0
+   ],
+   "triangles": 854
+  },
+  {
+   "type": 53,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1148,
+   "indices": 1722,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    138.75,
+    13.0
+   ],
+   "triangles": 574
+  },
+  {
+   "type": 54,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 3222,
+   "indices": 4824,
+   "aabb": [
+    -40.35,
+    -0.74,
+    0.0,
+    40.35,
+    219.49,
+    14.0
+   ],
+   "triangles": 1608
+  },
+  {
+   "type": 54,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    218.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 54,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1318,
+   "indices": 1968,
+   "aabb": [
+    -38.83,
+    0.0,
+    0.0,
+    38.83,
+    218.75,
+    14.0
+   ],
+   "triangles": 656
+  },
+  {
+   "type": 54,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    218.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 54,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 846,
+   "indices": 1260,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    218.75,
+    14.0
+   ],
+   "triangles": 420
+  },
+  {
+   "type": 54,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 74,
+   "indices": 102,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    218.75,
+    13.3
+   ],
+   "triangles": 34
+  },
+  {
+   "type": 54,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 3958,
+   "indices": 5928,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    218.75,
+    13.3
+   ],
+   "triangles": 1976
+  },
+  {
+   "type": 54,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1848,
+   "indices": 2772,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    218.75,
+    13.3
+   ],
+   "triangles": 924
+  },
+  {
+   "type": 55,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 5594,
+   "indices": 8382,
+   "aabb": [
+    -40.35,
+    -0.74,
+    0.0,
+    40.35,
+    299.49,
+    15.0
+   ],
+   "triangles": 2794
+  },
+  {
+   "type": 55,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    298.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 55,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 850,
+   "indices": 1266,
+   "aabb": [
+    -38.83,
+    0.0,
+    0.0,
+    38.83,
+    298.75,
+    15.0
+   ],
+   "triangles": 422
+  },
+  {
+   "type": 55,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    298.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 55,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 258,
+   "indices": 378,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    298.75,
+    15.0
+   ],
+   "triangles": 126
+  },
+  {
+   "type": 55,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 146,
+   "indices": 210,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    298.75,
+    15.0
+   ],
+   "triangles": 70
+  },
+  {
+   "type": 55,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 5506,
+   "indices": 8250,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    298.75,
+    13.7
+   ],
+   "triangles": 2750
+  },
+  {
+   "type": 55,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 2564,
+   "indices": 3846,
+   "aabb": [
+    -38.75,
+    0.0,
+    0.0,
+    38.75,
+    298.75,
+    13.7
+   ],
+   "triangles": 1282
+  },
+  {
+   "type": 56,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 2138,
+   "indices": 3198,
+   "aabb": [
+    -50.35,
+    -0.74,
+    0.0,
+    50.35,
+    119.49,
+    14.0
+   ],
+   "triangles": 1066
+  },
+  {
+   "type": 56,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    118.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 56,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 858,
+   "indices": 1278,
+   "aabb": [
+    -48.83,
+    0.0,
+    0.0,
+    48.83,
+    118.75,
+    14.0
+   ],
+   "triangles": 426
+  },
+  {
+   "type": 56,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    118.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 56,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 546,
+   "indices": 810,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    118.75,
+    14.0
+   ],
+   "triangles": 270
+  },
+  {
+   "type": 56,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 74,
+   "indices": 102,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    118.75,
+    13.3
+   ],
+   "triangles": 34
+  },
+  {
+   "type": 56,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 2034,
+   "indices": 3042,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    118.75,
+    13.3
+   ],
+   "triangles": 1014
+  },
+  {
+   "type": 56,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 948,
+   "indices": 1422,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    118.75,
+    13.3
+   ],
+   "triangles": 474
+  },
+  {
+   "type": 57,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 3658,
+   "indices": 5478,
+   "aabb": [
+    -50.35,
+    -0.74,
+    0.0,
+    50.35,
+    179.49,
+    14.0
+   ],
+   "triangles": 1826
+  },
+  {
+   "type": 57,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    178.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 57,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 650,
+   "indices": 966,
+   "aabb": [
+    -48.83,
+    0.0,
+    0.0,
+    48.83,
+    178.75,
+    14.0
+   ],
+   "triangles": 322
+  },
+  {
+   "type": 57,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    178.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 57,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 258,
+   "indices": 378,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    178.75,
+    14.0
+   ],
+   "triangles": 126
+  },
+  {
+   "type": 57,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 146,
+   "indices": 210,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    178.75,
+    14.0
+   ],
+   "triangles": 70
+  },
+  {
+   "type": 57,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 3130,
+   "indices": 4686,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    178.75,
+    12.7
+   ],
+   "triangles": 1562
+  },
+  {
+   "type": 57,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1420,
+   "indices": 2130,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    178.75,
+    12.7
+   ],
+   "triangles": 710
+  },
+  {
+   "type": 58,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 3474,
+   "indices": 5202,
+   "aabb": [
+    -50.35,
+    -0.74,
+    0.0,
+    50.35,
+    239.49,
+    15.0
+   ],
+   "triangles": 1734
+  },
+  {
+   "type": 58,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    238.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 58,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1418,
+   "indices": 2118,
+   "aabb": [
+    -48.83,
+    0.0,
+    0.0,
+    48.83,
+    238.75,
+    15.0
+   ],
+   "triangles": 706
+  },
+  {
+   "type": 58,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    238.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 58,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 906,
+   "indices": 1350,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    238.75,
+    15.0
+   ],
+   "triangles": 450
+  },
+  {
+   "type": 58,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 74,
+   "indices": 102,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    238.75,
+    14.3
+   ],
+   "triangles": 34
+  },
+  {
+   "type": 58,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 4286,
+   "indices": 6420,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    238.75,
+    14.3
+   ],
+   "triangles": 2140
+  },
+  {
+   "type": 58,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 1952,
+   "indices": 2928,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    238.75,
+    14.3
+   ],
+   "triangles": 976
+  },
+  {
+   "type": 59,
+   "lod": 0,
+   "part": 0,
+   "file": "shell",
+   "vertices": 4070,
+   "indices": 6096,
+   "aabb": [
+    -50.35,
+    -0.74,
+    0.0,
+    50.35,
+    299.49,
+    15.0
+   ],
+   "triangles": 2032
+  },
+  {
+   "type": 59,
+   "lod": 0,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    298.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 59,
+   "lod": 1,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1678,
+   "indices": 2508,
+   "aabb": [
+    -48.83,
+    0.0,
+    0.0,
+    48.83,
+    298.75,
+    15.0
+   ],
+   "triangles": 836
+  },
+  {
+   "type": 59,
+   "lod": 1,
+   "part": 4,
+   "file": "shell",
+   "vertices": 8,
+   "indices": 12,
+   "aabb": [
+    -2.5,
+    0.2,
+    0.0,
+    2.5,
+    298.55,
+    5.2
+   ],
+   "triangles": 4
+  },
+  {
+   "type": 59,
+   "lod": 2,
+   "part": 0,
+   "file": "shell",
+   "vertices": 1086,
+   "indices": 1620,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    298.75,
+    15.0
+   ],
+   "triangles": 540
+  },
+  {
+   "type": 59,
+   "lod": 3,
+   "part": 0,
+   "file": "shell",
+   "vertices": 74,
+   "indices": 102,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    298.75,
+    14.3
+   ],
+   "triangles": 34
+  },
+  {
+   "type": 59,
+   "lod": 0,
+   "part": 2,
+   "file": "interior",
+   "vertices": 5402,
+   "indices": 8094,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    298.75,
+    14.3
+   ],
+   "triangles": 2698
+  },
+  {
+   "type": 59,
+   "lod": 0,
+   "part": 3,
+   "file": "collision",
+   "vertices": 2444,
+   "indices": 3666,
+   "aabb": [
+    -48.75,
+    0.0,
+    0.0,
+    48.75,
+    298.75,
+    14.3
+   ],
+   "triangles": 1222
   }
  ],
  "plans": [
@@ -10725,6 +13445,653 @@
    "doors": [
     32.75,
     36.75
+   ]
+  },
+  {
+   "type": 40,
+   "name": "Shed20x100",
+   "height": 8.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -8.75,
+     0.0
+    ],
+    [
+     8.75,
+     0.0
+    ],
+    [
+     8.75,
+     98.75
+    ],
+    [
+     -8.75,
+     98.75
+    ]
+   ],
+   "style": "barrel",
+   "bays": 1,
+   "eave": 4.325,
+   "door_height": 3.625,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 41,
+   "name": "Shed20x160",
+   "height": 9.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -8.75,
+     0.0
+    ],
+    [
+     8.75,
+     0.0
+    ],
+    [
+     8.75,
+     158.75
+    ],
+    [
+     -8.75,
+     158.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 1,
+   "eave": 6.988,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 42,
+   "name": "Shed20x240",
+   "height": 9.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -8.75,
+     0.0
+    ],
+    [
+     8.75,
+     0.0
+    ],
+    [
+     8.75,
+     238.75
+    ],
+    [
+     -8.75,
+     238.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 1,
+   "eave": 6.988,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 43,
+   "name": "Works32x110",
+   "height": 10.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -14.75,
+     0.0
+    ],
+    [
+     14.75,
+     0.0
+    ],
+    [
+     14.75,
+     108.75
+    ],
+    [
+     -14.75,
+     108.75
+    ]
+   ],
+   "style": "barrel",
+   "bays": 1,
+   "eave": 4.285,
+   "door_height": 3.585,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 44,
+   "name": "Works32x180",
+   "height": 11.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -14.75,
+     0.0
+    ],
+    [
+     14.75,
+     0.0
+    ],
+    [
+     14.75,
+     178.75
+    ],
+    [
+     -14.75,
+     178.75
+    ]
+   ],
+   "style": "monitor",
+   "bays": 1,
+   "eave": 7.487,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 45,
+   "name": "Works32x260",
+   "height": 11.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -14.75,
+     0.0
+    ],
+    [
+     14.75,
+     0.0
+    ],
+    [
+     14.75,
+     258.75
+    ],
+    [
+     -14.75,
+     258.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 1,
+   "eave": 8.088,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 46,
+   "name": "Mill45x130",
+   "height": 11.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -21.25,
+     0.0
+    ],
+    [
+     21.25,
+     0.0
+    ],
+    [
+     21.25,
+     128.75
+    ],
+    [
+     -21.25,
+     128.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 2,
+   "eave": 8.706,
+   "door_height": 5.2,
+   "doors": [
+    -10.625,
+    10.625
+   ]
+  },
+  {
+   "type": 47,
+   "name": "Mill45x200",
+   "height": 12.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -21.25,
+     0.0
+    ],
+    [
+     21.25,
+     0.0
+    ],
+    [
+     21.25,
+     198.75
+    ],
+    [
+     -21.25,
+     198.75
+    ]
+   ],
+   "style": "monitor",
+   "bays": 2,
+   "eave": 9.106,
+   "door_height": 5.2,
+   "doors": [
+    -10.625,
+    10.625
+   ]
+  },
+  {
+   "type": 48,
+   "name": "Mill45x300",
+   "height": 12.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -21.25,
+     0.0
+    ],
+    [
+     21.25,
+     0.0
+    ],
+    [
+     21.25,
+     298.75
+    ],
+    [
+     -21.25,
+     298.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 2,
+   "eave": 9.706,
+   "door_height": 5.2,
+   "doors": [
+    -10.625,
+    10.625
+   ]
+  },
+  {
+   "type": 49,
+   "name": "Plant60x100",
+   "height": 12.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -28.75,
+     0.0
+    ],
+    [
+     28.75,
+     0.0
+    ],
+    [
+     28.75,
+     98.75
+    ],
+    [
+     -28.75,
+     98.75
+    ]
+   ],
+   "style": "saw",
+   "bays": 2,
+   "eave": 9.3,
+   "door_height": 5.2,
+   "doors": [
+    -14.375,
+    14.375
+   ]
+  },
+  {
+   "type": 50,
+   "name": "Plant60x170",
+   "height": 13.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -28.75,
+     0.0
+    ],
+    [
+     28.75,
+     0.0
+    ],
+    [
+     28.75,
+     168.75
+    ],
+    [
+     -28.75,
+     168.75
+    ]
+   ],
+   "style": "saw",
+   "bays": 2,
+   "eave": 10.3,
+   "door_height": 5.2,
+   "doors": [
+    -14.375,
+    14.375
+   ]
+  },
+  {
+   "type": 51,
+   "name": "Plant60x240",
+   "height": 13.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -28.75,
+     0.0
+    ],
+    [
+     28.75,
+     0.0
+    ],
+    [
+     28.75,
+     238.75
+    ],
+    [
+     -28.75,
+     238.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 2,
+   "eave": 10.144,
+   "door_height": 5.2,
+   "doors": [
+    -14.375,
+    14.375
+   ]
+  },
+  {
+   "type": 52,
+   "name": "Plant60x300",
+   "height": 14.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -28.75,
+     0.0
+    ],
+    [
+     28.75,
+     0.0
+    ],
+    [
+     28.75,
+     298.75
+    ],
+    [
+     -28.75,
+     298.75
+    ]
+   ],
+   "style": "monitor",
+   "bays": 2,
+   "eave": 10.544,
+   "door_height": 5.2,
+   "doors": [
+    -14.375,
+    14.375
+   ]
+  },
+  {
+   "type": 53,
+   "name": "Hall80x140",
+   "height": 13.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -38.75,
+     0.0
+    ],
+    [
+     38.75,
+     0.0
+    ],
+    [
+     38.75,
+     138.75
+    ],
+    [
+     -38.75,
+     138.75
+    ]
+   ],
+   "style": "saw",
+   "bays": 3,
+   "eave": 10.3,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 54,
+   "name": "Hall80x220",
+   "height": 14.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -38.75,
+     0.0
+    ],
+    [
+     38.75,
+     0.0
+    ],
+    [
+     38.75,
+     218.75
+    ],
+    [
+     -38.75,
+     218.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 3,
+   "eave": 11.363,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 55,
+   "name": "Hall80x300",
+   "height": 15.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -38.75,
+     0.0
+    ],
+    [
+     38.75,
+     0.0
+    ],
+    [
+     38.75,
+     298.75
+    ],
+    [
+     -38.75,
+     298.75
+    ]
+   ],
+   "style": "monitor",
+   "bays": 3,
+   "eave": 11.762,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 56,
+   "name": "Depot100x120",
+   "height": 14.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -48.75,
+     0.0
+    ],
+    [
+     48.75,
+     0.0
+    ],
+    [
+     48.75,
+     118.75
+    ],
+    [
+     -48.75,
+     118.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 3,
+   "eave": 10.863,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 57,
+   "name": "Depot100x180",
+   "height": 14.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -48.75,
+     0.0
+    ],
+    [
+     48.75,
+     0.0
+    ],
+    [
+     48.75,
+     178.75
+    ],
+    [
+     -48.75,
+     178.75
+    ]
+   ],
+   "style": "monitor",
+   "bays": 3,
+   "eave": 10.262,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 58,
+   "name": "Depot100x240",
+   "height": 15.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -48.75,
+     0.0
+    ],
+    [
+     48.75,
+     0.0
+    ],
+    [
+     48.75,
+     238.75
+    ],
+    [
+     -48.75,
+     238.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 3,
+   "eave": 11.863,
+   "door_height": 5.2,
+   "doors": [
+    0.0
+   ]
+  },
+  {
+   "type": 59,
+   "name": "Depot100x300",
+   "height": 15.0,
+   "courtyard": false,
+   "factory": true,
+   "footprint": [
+    [
+     -48.75,
+     0.0
+    ],
+    [
+     48.75,
+     0.0
+    ],
+    [
+     48.75,
+     298.75
+    ],
+    [
+     -48.75,
+     298.75
+    ]
+   ],
+   "style": "gable",
+   "bays": 3,
+   "eave": 11.863,
+   "door_height": 5.2,
+   "doors": [
+    0.0
    ]
   }
  ]

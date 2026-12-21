@@ -203,12 +203,17 @@ MAT_BUILDING = 7
 # finish picks the surface pattern in fs_building.sc; trim is the dressed stone of the
 # LOD0 models. The first is COL_BUILDING, the colour of anything without a block.
 # Colours may pass 1: the column is overhead, so a wall gets only ~0.4-0.6 of its light,
-# and plaster at 0.93 would look grey.
+# and plaster at 0.93 would look grey. vs_building.sc has room for eight (world::k_max_facades).
 FACADES = [
     dict(name="regolith", finish="regolith", share=0.30, color=COL_BUILDING, trim=(0.88, 0.84, 0.75)),
     dict(name="plaster", finish="plaster", share=0.27, color=(1.34, 1.32, 1.26), trim=(1.08, 1.06, 1.00)),
     dict(name="brick", finish="brick", share=0.25, color=(0.90, 0.39, 0.29), trim=(1.02, 0.96, 0.84)),
     dict(name="concrete", finish="concrete", share=0.18, color=(0.83, 0.83, 0.82), trim=(0.94, 0.94, 0.93)),
+    # The factories' corrugated steel, each shed its own: these have a use, and shares apart.
+    dict(name="galvanized", finish="steel", use="factory", share=0.40, color=(0.70, 0.74, 0.78), trim=(0.80, 0.79, 0.76)),
+    dict(name="blue steel", finish="steel", use="factory", share=0.22, color=(0.38, 0.51, 0.64), trim=(0.80, 0.79, 0.76)),
+    dict(name="red oxide", finish="steel", use="factory", share=0.20, color=(0.62, 0.30, 0.22), trim=(0.80, 0.79, 0.76)),
+    dict(name="green steel", finish="steel", use="factory", share=0.18, color=(0.42, 0.55, 0.45), trim=(0.80, 0.79, 0.76)),
 ]
 MAT_CURB = 8
 COL_CURB = (0.58, 0.57, 0.54)
@@ -1277,7 +1282,36 @@ assert len(TOWER_TYPES) == 20 and all(a.H < b.H for a, b in zip(TOWER_TYPES, TOW
 for _T in TOWER_TYPES:
     _T.courtyard = False    # a tower is solid, however wide
 
-ALL_TYPES = BUILDING_TYPES + TOWER_TYPES    # the catalogue: instance records index this
+# The factories along the lateral maglev lines (factory_city.py): sheds of corrugated steel,
+# front to the line, their depth along the cylinder's axis. Heights are to the very top, vents
+# included. The shapes are in factories.py.
+FACTORY_TYPES = [
+    BType("Shed20x100",    20, 20, 100,  8),
+    BType("Shed20x160",    20, 20, 160,  9),
+    BType("Shed20x240",    20, 20, 240,  9),
+    BType("Works32x110",   32, 32, 110, 10),
+    BType("Works32x180",   32, 32, 180, 11),
+    BType("Works32x260",   32, 32, 260, 11),
+    BType("Mill45x130",    45, 45, 130, 11),
+    BType("Mill45x200",    45, 45, 200, 12),
+    BType("Mill45x300",    45, 45, 300, 12),
+    BType("Plant60x100",   60, 60, 100, 12),
+    BType("Plant60x170",   60, 60, 170, 13),
+    BType("Plant60x240",   60, 60, 240, 13),
+    BType("Plant60x300",   60, 60, 300, 14),
+    BType("Hall80x140",    80, 80, 140, 13),
+    BType("Hall80x220",    80, 80, 220, 14),
+    BType("Hall80x300",    80, 80, 300, 15),
+    BType("Depot100x120", 100, 100, 120, 14),
+    BType("Depot100x180", 100, 100, 180, 14),
+    BType("Depot100x240", 100, 100, 240, 15),
+    BType("Depot100x300", 100, 100, 300, 15),
+]
+for _T in FACTORY_TYPES:
+    assert 20 <= _T.F <= 100 <= _T.D <= 300 and _T.H <= 15
+    _T.courtyard = False
+
+ALL_TYPES = BUILDING_TYPES + TOWER_TYPES + FACTORY_TYPES    # the catalogue: instance records index this
 
 
 def weighted_order(rng, boost_courtyard=1.0):
@@ -1645,6 +1679,7 @@ def plan_streets(net, reg):
     avenues in a window around it, superblocks, parkland and minor streets. Does not depend
     on the box beyond what it leaves out, so two boxes agree where they meet.
     Returns dict(majors [(a, b, road index)], faces, green, streets)."""
+    import factory_city
     import grid_city
     river, zones = net["river"], net["zones"]
     wx0, wy0 = reg[0] - WORK_MARGIN, max(GREEN_BORDER, reg[1] - WORK_MARGIN)
@@ -1661,8 +1696,17 @@ def plan_streets(net, reg):
             c = clip_segment(aa, bb, -1e9, ylo, 1e9, yhi)
             if c and math.dist(*c) > 1.0:
                 majors.append((c[0], c[1], ri))
-                if rd.kind != "avenue":             # those run inside a strip: no superblocks there
+                # Avenues run inside a strip, where there are no superblocks. The factories'
+                # and forests' outlines have gaps at the river, so they are added whole below.
+                if rd.kind not in ("avenue", "works"):
                     sides.append((c[0], c[1], ri if rd.side is None else rd.side))
+
+    belt_reg = (wx0 - 1200, wy0 - 1200, wx1 + 1200, wy1 + 1200)
+    for f, sh in factory_city.works_images(zones, belt_reg) + factory_city.forest_images(zones, belt_reg):
+        for a, b, side in f.outline():
+            c = clip_segment(shift_x(a, sh), shift_x(b, sh), -1e9, ylo, 1e9, yhi)
+            if c and math.dist(*c) > 1.0:
+                sides.append((c[0], c[1], side))
 
     bnd = [((wx0, wy0), (wx1, wy0), -1), ((wx1, wy0), (wx1, wy1), -1),
            ((wx1, wy1), (wx0, wy1), -1), ((wx0, wy1), (wx0, wy0), -1)]
@@ -1692,10 +1736,8 @@ def plan_streets(net, reg):
     for face, g in zip(faces, is_green):
         if not g:
             streets.extend(streets_for_superblock(face, river, discs))
-    # A lateral line's pillars need the ground under it, and leave a street along there no frontage.
-    streets = grid_city.clear_corridors(zones, streets, reg)
     if QUAI_ROADS:
-        streets.extend(build_quais(river, reg))
+        streets.extend(factory_city.outside_forests(zones, build_quais(river, reg), reg))
     return dict(majors=majors, faces=faces, green=green, streets=streets)
 
 
@@ -1703,6 +1745,7 @@ def generate(seed=SEED, region=REGION, network=None):
     t0 = time.time()
     net = network if network is not None else generate_network(seed)
     river, hubs, sizes, zones = net["river"], net["hubs"], net["sizes"], net["zones"]
+    import factory_city
     import grid_city
 
     reg = resolve_region(region, river)
@@ -1715,8 +1758,13 @@ def generate(seed=SEED, region=REGION, network=None):
     strips = grid_city.zone_images(zones, (reg[0] - 400, reg[1] - 400, reg[2] + 400, reg[3] + 400))
     grid_streets = [(shift_x(a, sh), shift_x(b, sh), half) for z, sh in strips
                     for a, b, half in grid_city.streets(river, z, reg[1] - 300, reg[3] + 300)]
+    near_reg = (reg[0] - 400, reg[1] - 400, reg[2] + 400, reg[3] + 400)
+    works_near, forests = factory_city.works_images(zones, near_reg), factory_city.forest_images(zones, near_reg)
+    grid_streets += [(shift_x(a, sh), shift_x(b, sh), half) for f, sh in works_near
+                     for a, b, half in factory_city.streets(river, f)]
     print(f"  {len(majors)} boulevard segments, {len(faces)} superblocks ({len(green.polys)} parkland), "
-          f"{len(streets)} streets, {len(grid_streets)} more in {len(strips)} strips")
+          f"{len(streets)} streets, {len(grid_streets)} more in {len(strips)} strips and {len(works_near)} factory districts; "
+          f"{len(forests)} forests")
 
     print("[6/8] buildings")
     near = [m for m in majors
@@ -1736,18 +1784,15 @@ def generate(seed=SEED, region=REGION, network=None):
         for p in s[1:-1]:
             hsh.add(circle_poly(p, MINOR_WIDTH / 2 + CURB, 12))
 
-    # A strip is no place for the old city, and nor is the ground under a lateral line, though
-    # that may be green.
+    # A strip is no place for the old city, and nor are the factories and forests between them.
     for z, sh in strips:
         x0, y0, x1, y1 = z.rect
         x0, y0, x1, y1 = (max(x0 + sh, reg[0] - 400), max(y0, reg[1] - 400),
                           min(x1 + sh, reg[2] + 400), min(y1, reg[3] + 400))
         if x1 > x0 and y1 > y0:
             hsh.add([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-    paved = len(hsh.polys)
-    for x0, y0, x1, y1 in grid_city.corridor_images(zones, reg):
-        hsh.add([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-    built = len(hsh.polys)
+    for f, sh in works_near + forests:
+        hsh.add([shift_x(q, sh) for q in f.polygon()])
 
     buildings = []
     for a, b, ri in sorted(near, key=lambda m: (round(m[0][0] % MAP_W, 1), round(m[0][1], 1))):
@@ -1756,7 +1801,7 @@ def generate(seed=SEED, region=REGION, network=None):
         kind = net["roads"][ri].kind
         if kind == "boulevard":
             fill_frontage(a, b, MAJOR_WIDTH / 2 + CURB, hsh, river, r, buildings, 2.5, green)
-        if kind != "avenue":                    # an edge avenue has its strip on the left
+        if kind != "avenue":                    # an edge avenue has its strip on the left, works theirs
             fill_frontage(b, a, MAJOR_WIDTH / 2 + CURB, hsh, river, r, buildings, 2.5, green)
     for s in sorted(streets, key=lambda s: (round(s[0][0] % MAP_W, 1), round(s[0][1], 1))):
         r = sub_rng("street", round(s[0][0] % MAP_W, 1), round(s[0][1], 1))
@@ -1775,8 +1820,16 @@ def generate(seed=SEED, region=REGION, network=None):
     print(f"  {len(buildings)} buildings, "
           f"{sum(1 for T, _ in buildings if T.courtyard)} with courtyards; {len(towers)} towers")
     buildings += towers
+    works = [(T, p) for T, p in factory_city.fill_region(river, zones, reg)
+             if reg[0] <= sum(q[0] for q in p) / 4 < reg[2]
+             and reg[1] <= sum(q[1] for q in p) / 4 < reg[3]]
+    print(f"  {len(works)} factories")
+    buildings += works
     for z, sh in strips:
         grid_parks += [(x0 + sh, y0, x1 + sh, y1) for x0, y0, x1, y1 in grid_city.lawns(z)]
+    for f, sh in forests:
+        x0, y0, x1, y1 = f.ground()
+        grid_parks.append((x0 + sh, y0, x1 + sh, y1))
 
     print("[7/8] parks")
     pad = 200.0
@@ -1785,7 +1838,7 @@ def generate(seed=SEED, region=REGION, network=None):
     nx = int((reg[2] + pad - px0) / PARK_CELL)
     ny = int((reg[3] + pad - py0) / PARK_CELL)
     occ = np.zeros((ny, nx), dtype=bool)
-    for poly in hsh.polys[:paved] + hsh.polys[built:]:
+    for poly in hsh.polys:
         raster_convex(occ, poly, PARK_CELL, px0, py0)
     for i in range(len(river.x) - 1):
         if not (py0 - 300 < river.y[i] < py0 + ny * PARK_CELL + 300):
@@ -2483,7 +2536,7 @@ def build_chunk_meshes(r, include_buildings=True):
             if rx1 - rx0 > 1e-6 and ry1 - ry0 > 1e-6:
                 park_rects[(i, j)].append((rx0, ry0, rx1, ry1))
 
-    for gx0, gy0, gx1, gy1 in r["grid_parks"]:               # the strips' lawns and riverside green
+    for gx0, gy0, gx1, gy1 in r["grid_parks"]:               # the strips' lawns and riverside green, and the forests
         for i in range(max(ci0, int(gx0 // CHUNK_X)), min(ci1, int(gx1 // CHUNK_X) + 1)):
             for j in range(max(cj0, int(gy0 // CHUNK_Y)), min(cj1, int(gy1 // CHUNK_Y) + 1)):
                 rx0, ry0 = max(gx0, i * CHUNK_X), max(gy0, j * CHUNK_Y)

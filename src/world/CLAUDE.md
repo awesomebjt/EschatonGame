@@ -37,14 +37,19 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
 - **Bridges and maglev lines** (`load_modules`, `bridge_models.cpp`): optional, like the trees.
   The two share a record, a manifest block type and a loader; `WorldData::maglev` and
   `Manifest::maglev` are the lines'. `Manifest::stations` has the plots kept for stations, for
-  whatever is built there; so far only `physics_check` reads it.
+  whatever is built there, and `Manifest::lines` where the lines run; the trains go by both.
   `WorldData::bridges` has one instance list per module type, in the manifest's order;
   `main.cpp` moves it into `BridgeRenderer` after collision has copied it. The glbs go through
   the buildings' reader (`load_stone_glb`).
 - **Facades** (`facades.cpp`, after `load_building_models`): union-find over plots within
   `k_block_gap` (8 m) makes the blocks (a skyscraper is always its own), and each takes one finish by position hash and the
-  manifest's shares: about 17,000 blocks on the default seed. Uses `BuildingType::plot`, the
+  manifest's shares: about 10,000 blocks of the old city on the default seed. Uses `BuildingType::plot`, the
   generator's plot, not the walls, which stand 1.25 m inside it.
+  Factories take only the `use: factory` finishes, one to a shed, and the rest never do.
+- **Trains** (`train_shape.*`, `train_models.*`): the shape (cars, collision boxes, doors, steps)
+  is separate from the glbs because physics and the timetable need nothing else. The glbs go
+  through the buildings' reader (`load_model_glb`), whose second uv set carries the doors'
+  motion.
 - **Monument instance tables are not drawn**: the monuments are already baked into the
   terrain mesh by `build_chunk_meshes`. The tables are counted and kept for scripting.
 - **LOD0 building models** (`building_models.cpp`): after `load_world`, `main.cpp` calls

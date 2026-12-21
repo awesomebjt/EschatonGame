@@ -7,6 +7,7 @@
 #   <DIST_DIR>/assets/models/buildings/   LOD0 building models (index.json, */lod0.glb)
 #   <DIST_DIR>/assets/models/bridges/     bridge stonework (index.json, */lod*.glb)
 #   <DIST_DIR>/assets/models/maglev/      the maglev lines' guideway, likewise
+#   <DIST_DIR>/assets/models/trains/      the trains, likewise; without them none run
 #
 # plus <DIST_DIR>.tar.gz beside it (.zip for a Windows build). The executable
 # finds world/, assets/ and shaders/ next to itself (resolve_data_dirs in main.cpp). Run
@@ -48,8 +49,9 @@ if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/buildings/index.json")
          FILES_MATCHING PATTERN "index.json" PATTERN "lod0.glb")
 endif()
 # The bridges' stonework: without it they collide but only their roadways are drawn. The same
-# goes for the maglev lines, which have no roadway.
-foreach(modules bridges maglev)
+# goes for the maglev lines, which have no roadway. The trains' index is also their timetable's
+# and collision's: without it there are none.
+foreach(modules bridges maglev trains)
     if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/${modules}/index.json")
         file(COPY "${ASSETS_DIR}/models/${modules}/" DESTINATION "${DIST_DIR}/assets/models/${modules}"
              FILES_MATCHING PATTERN "index.json" PATTERN "lod*.glb")

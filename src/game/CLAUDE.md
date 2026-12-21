@@ -12,6 +12,15 @@ AI architecture, dialogue tree format, save-game format once chosen.
   `GravityAffected` (components in `src/ecs/components/`). `update_player` is the
   movement + physics system for it: fixed 120 Hz steps from an accumulator capped at
   0.25 s. The camera is derived from it each frame (`player_eye`).
+- **Trains** (`trains.*`; `docs/decisions/0011-factories-and-trains.md`): `TrainSystem::state(train,
+  time)` gives position, speed and doors as a pure function of time; `main.cpp` advances
+  `clock`, and in a session slews it toward the server's (`advance`). `TrainService` holds the
+  comfort limits and the dwell; speeds follow from them.
+  - The player's `Passenger` is the train and the offset from its middle. Aboard, `Velocity` is
+    relative to the train, and `CylindricalPosition` is where that is at `clock`.
+  - One gets aboard by standing in a stopped train or landing on a roof (`meet_trains`), and
+    off by leaving its hull (`holds`). A moving train that reaches the player throws them aside.
+  - Pass `&trains` to `place_player` whenever the place may be inside one.
 - **Noclip** (F, `--noclip`, `Player.noclip = true`) keeps the old free-fly camera;
   leaving it drops the player in at the camera. While walking, a console edit to the
   camera (`teleport`, `Camera.x = …`) is detected in `main.cpp` and moves the player.

@@ -140,6 +140,7 @@ enum BuildingMaterial : uint8_t
     // A skyscraper's wall between its piers (tools/towers.py): in the facade's colour, with
     // the windows of every storey drawn by fs_building from PrototypeIndex::tower.
     k_mat_strip = k_mat_count,
+    k_mat_glass,        // a factory's windows and lanterns (tools/factories.py): dark from outside, bright within
 };
 
 struct PrototypeMesh
@@ -185,6 +186,7 @@ struct BuildingType
     bool        courtyard = false;
     bool        tower     = false;   // a skyscraper of the grid strips
     bool        light     = false;   // one of the tallest: a light on its top at night
+    bool        factory   = false;   // a steel shed of the districts along the lateral maglev lines
     // The plot, counter-clockwise, origin at the middle of its street edge: what the
     // generator packs edge to edge. The walls stand a little inside it (the manifest's
     // building_inset, already in the prototypes).
@@ -198,6 +200,7 @@ enum FacadeFinish : uint8_t
     k_finish_plaster,
     k_finish_concrete,
     k_finish_brick,
+    k_finish_steel,          // corrugated sheet; the factories'
 };
 
 // One of the finishes city blocks come in (the manifest's facades; facades.h).
@@ -205,7 +208,8 @@ struct Facade
 {
     std::string  name;
     FacadeFinish finish  = k_finish_regolith;
-    float        share   = 1;             // of the blocks, relative to the others'
+    float        share   = 1;             // of the blocks, relative to the others with its use
+    bool         factory = false;         // its use: the factories', or everything else's
     float        rgb[3]  = {1, 1, 1};
     float        trim[3] = {1, 1, 1};     // dressed stone on the LOD0 models
 };
@@ -256,6 +260,14 @@ struct BridgeManifest
     std::vector<BridgeType> types;
 };
 
+// A stretch of maglev line: along the axis at one x, or round the cylinder at one y.
+struct MaglevLine
+{
+    bool   axial = false;
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // its middle, map metres; x1 may lie past the map's edge
+    double z = 0;                            // altitude of the running surface
+};
+
 // A plot of the grid strips kept clear for a maglev station, where the lines cross: a
 // rectangle in map metres. Nothing is built on them yet.
 struct StationPlot
@@ -291,6 +303,7 @@ struct Manifest
     std::optional<BridgeManifest> bridges;   // absent in worlds from before the stone bridges
     std::optional<BridgeManifest> maglev;    // and from before the maglev lines
     std::vector<StationPlot>      stations;  // strip by strip, from y = 0
+    std::vector<MaglevLine>       lines;     // where the trains run (game/trains.h)
     // Each monument size's top above the floor (S, M, L): platform plus monument, the
     // dome's apex for L. From the manifest's monuments block; 0 if it has none.
     float                     monument_top[3] = {0, 0, 0};
