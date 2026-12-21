@@ -11,6 +11,9 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 uniform vec4 u_material;      // y: mode, see world_renderer.cpp (masonry, parallax, flat, glazing, interior),
                               // z: opening recess depth
 uniform vec4 u_facade;        // x: bay, y: window width, z: window height incl. arch, w: sill
+uniform vec4 u_tower[3];      // the skyscrapers' walls, [0]: bay, pier width, storey, ground storey,
+                              // [1]: sill and head of a window, and of the ground storey's,
+                              // [2].x: how far the windows lie behind the piers
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off)
 SAMPLER2D(s_cloudShadow, 0);
 
@@ -135,15 +138,15 @@ vec3 wall_finish(vec3 base, vec2 uv, float aa, float mat)
     return red_brick(base, uv, aa);
 }
 
-// The room behind a window, ray-cast as a box one bay wide, a storey high
-// (less the slab) and `depth` deep. Lit from the window, so it darkens inward.
-vec3 room(vec2 uv, vec3 dir, float seed)
+// The room behind a window, ray-cast as a box `size` wide and high (less the slab) and
+// `depth` deep. Lit from the window, so it darkens inward.
+vec3 room(vec2 uv, vec3 dir, float seed, vec2 size)
 {
-    float bay   = u_facade.x;
+    float bay   = size.x;
     float depth = 6.0;
-    float ceil_ = bay - 0.5;
-    vec2  cell  = floor(uv / bay);
-    vec2  p     = uv - cell * bay;
+    float ceil_ = size.y - 0.5;
+    vec2  cell  = floor(uv / size);
+    vec2  p     = uv - cell * size;
     float h     = hash12(cell + seed * 97.0);
 
     // Keep every component off zero so the slab distances below stay finite.
@@ -166,6 +169,69 @@ vec3 room(vec2 uv, vec3 dir, float seed)
     // Some rooms have their blinds down.
     float blind = step(0.82, h);
     return mix(col * lit * 0.8, vec3(0.78, 0.72, 0.60) * 0.6, blind);
+}
+
+// How much of the `w` metres around x lies in [a, b), repeated every `period`: a stripe
+// pattern that never aliases, and is its own average once it is finer than a pixel.
+float stripes(float x, float period, float a, float b, float w)
+{
+    vec2 e    = x + vec2(-0.5, 0.5) * w;
+    vec2 k    = floor(e / period);
+    vec2 area = k * (b - a) + clamp(e - k * period - a, 0.0, b - a);
+    return (area.y - area.x) / w;
+}
+
+// A skyscraper's wall: piers in the wall's own finish running up all of it, and between
+// them bronze spandrels and a window to every storey. LOD0 and 1 have real piers standing in
+// front of theirs; the uvs put the painted ones exactly behind. On the flat LODs (`relief`
+// over 0) the piers' flanks are drawn too, as wide as a view from this angle would show:
+// without them every tower would turn darker where it changes LOD.
+vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, float seed, float relief)
+{
+    float bay = u_tower[0].x;
+    float hp  = 0.5 * u_tower[0].y;
+    vec2  w   = max(1.4 * fwidth(uv), vec2(0.002, 0.002));
+
+    float along = relief * dir.x / max(dir.z, 0.05);     // from the piers' plane to the windows'
+    float hides = min(abs(along), bay - 2.0 * hp);
+    float ahead = dir.x > 0.0 ? uv.x + hp : hp - uv.x;   // the next pier along the view is at `bay`
+    float flank = relief > 0.0 ? stripes(ahead, bay, bay - hides, bay, w.x) : 0.0;
+    uv.x += along;
+
+    // The ground storey is taller, with shopfronts.
+    bool  shop   = uv.y < u_tower[0].w;
+    float storey = shop ? u_tower[0].w : u_tower[0].z;
+    vec2  sh     = shop ? u_tower[1].zw : u_tower[1].xy;
+    float v      = shop ? uv.y : uv.y - u_tower[0].w;
+
+    float pier   = stripes(uv.x - along + hp, bay, 0.0, 2.0 * hp, w.x);
+    float window = stripes(v, storey, sh.x, sh.y, w.y);
+    // Frames: jambs and a mullion, sill and head rails, a transom over the shopfronts.
+    float bars = stripes(uv.x - hp, bay, 0.0, 0.07, w.x) + stripes(uv.x + hp, bay, bay - 0.07, bay, w.x)
+               + stripes(uv.x, bay, 0.5 * bay - 0.04, 0.5 * bay + 0.04, w.x);
+    float rails = stripes(v, storey, sh.x, sh.x + 0.07, w.y) + stripes(v, storey, sh.y - 0.07, sh.y, w.y);
+    if (shop)
+        rails += stripes(v, storey, sh.x + 0.62 * (sh.y - sh.x), sh.x + 0.62 * (sh.y - sh.x) + 0.10, w.y);
+    float frame = clamp(bars + rails, 0.0, 1.0);
+
+    vec2  cell  = floor(vec2(uv.x / bay, v / storey + (shop ? 0.0 : 8.0)));
+    float tone  = mix(hash12(cell + seed * 61.0), 0.5, smoothstep(0.2, 0.9, max(w.x / bay, w.y / storey)));
+    vec3  glass = vec3(0.17, 0.20, 0.23) * (0.55 + 0.9 * tone) * (0.45 + 0.55 * light);
+    if (relief <= 0.0) {
+        vec3 inside = room(vec2(uv.x, v + (shop ? 0.0 : 8.0 * storey)), dir, seed, vec2(bay, storey))
+                    * (0.55 + 0.4 * light);
+        glass = mix(inside, glass, smoothstep(0.04, 0.16, max(w.x, w.y)));
+    }
+    float fres = 0.05 + 0.95 * pow(1.0 - clamp(dir.z, 0.0, 1.0), 5.0);
+    glass = mix(glass, u_fogColor.rgb * 0.85, 0.55 * fres);
+
+    // Spandrels: ribbed terracotta a few shades under the wall, in bronze frames.
+    vec3  bronze   = vec3(0.20, 0.165, 0.125);
+    float rib      = stripes(uv.x, 0.5, 0.0, 0.25, w.x);
+    vec3  spandrel = mix(bronze, wall * 0.62, 0.55) * (0.88 + 0.24 * rib) * light;
+    vec3  metal    = bronze * 0.8 * light;
+    vec3  between  = mix(spandrel, mix(glass, metal, frame), window);
+    return mix(mix(between, wall * flank_light, flank), wall * light, pier);
 }
 
 void main()
@@ -193,9 +259,14 @@ void main()
     } else if (mode > 2.5) {
         // Glazing: the view ray in the wall's frame (x along, y up, z into the room).
         vec3 dir  = vec3(dot(view, t), dot(view, up), -dot(view, n));
-        col = room(uv, dir, v_color0.a) * (0.6 + 0.4 * light);
+        col = room(uv, dir, v_color0.a, u_facade.xx) * (0.6 + 0.4 * light);
         float fres = 0.04 + 0.96 * pow(1.0 - clamp(dir.z, 0.0, 1.0), 5.0);
         col = mix(col, u_fogColor.rgb * 0.8, 0.5 * fres);
+    } else if (mat < -9.5) {
+        vec3 dir = vec3(dot(view, t), dot(view, up), -dot(view, n));
+        float flank = column_light_shaded(dir.x > 0.0 ? -t : t, up, shadow, trees);
+        col = tower_strip(wall_finish(base, uv, aa, mat + 10.0), uv, dir, light, flank, v_color0.a,
+                          mode > 0.5 ? u_tower[2].x : 0.0);
     } else if (mat > 0.5) {
         // The LOD0 models' detail materials. Only ever drawn as masonry mode.
         if (mat < 1.5)      col = ashlar(base, uv, aa);

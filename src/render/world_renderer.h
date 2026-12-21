@@ -211,7 +211,8 @@ private:
     {
         std::vector<std::array<Mesh, world::k_part_count>> lods;   // [lod][part]; no collision
         bgfx::VertexBufferHandle instances = BGFX_INVALID_HANDLE;   // all of them, for the far draw
-        uint32_t                 count = 0;
+        uint32_t                 count  = 0;
+        float                    height = 0;   // metres
     };
     struct NearRef
     {
@@ -237,6 +238,7 @@ private:
     int                               m_ring = 0;       // near ring radius, in chunks
     std::array<float, 4>              m_facade{};
     float                             m_recess = 0;     // depth of the window openings
+    std::array<float, 12>             m_tower{};        // u_tower: the skyscrapers' wall pattern
     // Per facade (world::Facade): colour and finish, and its trim's colour.
     std::array<std::array<float, 4>, world::k_max_facades> m_facades{}, m_facade_trim{};
     // Colour per BuildingMaterial (xyz), for those that don't vary by facade.
@@ -282,6 +284,7 @@ private:
     bgfx::UniformHandle u_facades       = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_facade_trim   = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_palette       = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_tower         = BGFX_INVALID_HANDLE;
 
     bgfx::UniformHandle u_cylinder  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_offset    = BGFX_INVALID_HANDLE;

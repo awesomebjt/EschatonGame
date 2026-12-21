@@ -4,9 +4,10 @@ preview_network.py  --  whole-map overview, and a batch builder for the real thi
 Two entry points:
 
   preview_network()   Builds the entire 25.1 x 32 km map as flat ribbons: river, islands,
-                      boulevards, roundabouts, green borders. No superblocks, no minor
-                      streets, no buildings, no parks. Takes seconds, and is the fastest way
-                      to see all five river laps and the whole boulevard network at once.
+                      boulevards, roundabouts, green borders, the skyscraper strips' streets
+                      and the maglev lines. No superblocks, no minor streets, no buildings, no
+                      parks. Takes half a minute, and is the fastest way to see all five river
+                      laps and the whole road network at once.
 
                           blender --background --python preview_network.py -- --preview \
                               --out //preview.blend
@@ -29,22 +30,18 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paris_city as pc
+import grid_city as gc
+import maglev_shapes
 
 # This overview draws overlapping flat layers, so it keeps its own stacking offsets
 # (a few cm apart, roads on top); the exported chunks cut roads into the ground instead.
-Z_WATER, Z_PARK, Z_ISLAND, Z_MAJOR, Z_ROUNDABOUT = 0.05, 0.10, 0.15, 0.25, 0.30
+Z_WATER, Z_PARK, Z_ISLAND, Z_STREET, Z_MAJOR, Z_ROUNDABOUT = 0.05, 0.10, 0.15, 0.20, 0.25, 0.30
 
 
 # --------------------------------------------------------------------------- #
-def preview_network(seed=pc.SEED, cull_bridges=True):
-    import random
-    river = pc.River(np.random.default_rng(seed))
-    hubs, edges, _, sizes, dropped = pc.finalize_network(
-        pc.generate_hubs(random.Random(seed), river), river)
-    smlh = {pc.ROUNDABOUT_TYPES[t][0]: sizes.count(t) for t in (0, 1, 2)}
-    print(f"  roundabouts {smlh}, {dropped} river-grazing boulevards dropped")
-    print(f"  {len(hubs)} hubs, {len(edges)} boulevards, "
-          f"{len(river.x) * pc.RIVER_STEP / 1000:.0f} km of river")
+def preview_network(seed=pc.SEED):
+    net = pc.generate_network(seed)
+    river, hubs, sizes = net["river"], net["hubs"], net["sizes"]
 
     old = bpy.data.collections.get("CityPreview")
     if old:
@@ -85,15 +82,21 @@ def preview_network(seed=pc.SEED, cull_bridges=True):
             acc.quad_xy(quad, z, mat)
 
     ylo, yhi = pc.GREEN_BORDER, pc.MAP_H - pc.GREEN_BORDER
-    for e in edges:                               # boulevards, both seam copies
-        a, b = pc.edge_segment(hubs, e)
+    # Boulevards and avenues, the strips' streets, and the maglev lines, both seam copies.
+    ways = [(r.a, r.b, pc.MAJOR_WIDTH / 2, Z_MAJOR, R) for r in net["roads"]]
+    for z in net["zones"]:
+        ways += [(a, b, half, Z_STREET, R) for a, b, half in gc.streets(river, z, 0.0, pc.MAP_H)]
+        for x0, y0, x1, y1 in gc.lawns(z):
+            acc.quad_xy([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], Z_PARK, P)
+    ways += [(l.at(l.start), l.at(l.end), maglev_shapes.DECK, l.z, PL) for l in net["lines"]]
+    for a, b, half, height, mat in ways:
         for sh in (-pc.MAP_W, 0.0, pc.MAP_W):
             aa, bb = (a[0] + sh, a[1]), (b[0] + sh, b[1])
             if max(aa[0], bb[0]) < 0 or min(aa[0], bb[0]) > pc.MAP_W:
                 continue
             c = pc.clip_segment(aa, bb, 0.0, ylo, pc.MAP_W, yhi)
             if c and math.dist(*c) > 1.0:
-                acc.quad_xy(pc.rect_poly(c[0], c[1], pc.MAJOR_WIDTH / 2), Z_MAJOR, R)
+                acc.quad_xy(pc.rect_poly(c[0], c[1], half), height, mat)
     for i, h in enumerate(hubs):
         _, road_r, plat_r, _ = pc.ROUNDABOUT_TYPES[sizes[i]]
         acc.quad_xy(pc.circle_poly(h, road_r, 16), Z_ROUNDABOUT, R)

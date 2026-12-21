@@ -20,6 +20,7 @@ struct Plot
     double            x, y;       // centre, map metres
     float             p[4][2];    // corners from the centre
     float             radius;
+    bool              tower;
     BuildingInstance* building;
 };
 
@@ -94,6 +95,7 @@ size_t assign_facades(WorldData& w)
             }
             p.x = wrap_x((b.col + 0.5) * m.chunk_x + b.x + mx);
             p.y = (b.row + 0.5) * m.chunk_y + b.y + my;
+            p.tower = m.building_types[t].tower;
             p.building = &b;
             max_radius = std::max(max_radius, p.radius);
             plots.push_back(p);
@@ -129,6 +131,7 @@ size_t assign_facades(WorldData& w)
                     const uint32_t b = order[k];
                     if (b <= a) continue;
                     const Plot& pb = plots[b];
+                    if (pa.tower || pb.tower) continue;
                     const float dx = static_cast<float>(wrap_dx(pb.x - pa.x));
                     const float dy = static_cast<float>(pb.y - pa.y);
                     const float far = pa.radius + pb.radius + k_block_gap;

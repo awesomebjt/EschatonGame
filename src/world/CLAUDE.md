@@ -34,12 +34,15 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   alpha is 253, else plain. A pass that tints park or water vertices must mark them, or they
   lose their texture. Bank vertices carry a slab pattern in rgb, so `lerp_at_x` interpolates
   it across the cuts.
-- **Bridges** (`load_bridge_file`, `bridge_models.cpp`): optional, like the trees.
+- **Bridges and maglev lines** (`load_modules`, `bridge_models.cpp`): optional, like the trees.
+  The two share a record, a manifest block type and a loader; `WorldData::maglev` and
+  `Manifest::maglev` are the lines'. `Manifest::stations` has the plots kept for stations, for
+  whatever is built there; so far only `physics_check` reads it.
   `WorldData::bridges` has one instance list per module type, in the manifest's order;
   `main.cpp` moves it into `BridgeRenderer` after collision has copied it. The glbs go through
   the buildings' reader (`load_stone_glb`).
 - **Facades** (`facades.cpp`, after `load_building_models`): union-find over plots within
-  `k_block_gap` (8 m) makes the blocks, and each takes one finish by position hash and the
+  `k_block_gap` (8 m) makes the blocks (a skyscraper is always its own), and each takes one finish by position hash and the
   manifest's shares: about 17,000 blocks on the default seed. Uses `BuildingType::plot`, the
   generator's plot, not the walls, which stand 1.25 m inside it.
 - **Monument instance tables are not drawn**: the monuments are already baked into the
@@ -54,7 +57,8 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   building-local = (x, −z, y). The glb has no tangents: each face's is its horizontal
   direction (+X on near-horizontal faces), rebuilt at load. Material (by glTF material
   name) rides in `BuildVertex::tan[3]` = 1 + `BuildingMaterial`; `prototypes.bin`
-  writes 1, the facade, everywhere. `physics_check` doesn't load the models (collision
+  writes 1, the facade, everywhere but on the skyscrapers (`tools/towers.py`), which have no
+  models: theirs carry their own, with `k_mat_strip` for walls whose storeys the shader draws. `physics_check` doesn't load the models (collision
   never sees render meshes). cgltf's implementation lives in this file; don't define
   `CGLTF_IMPLEMENTATION` anywhere else.
 - **Trees** (`formats.cpp` `load_tree_file`, `world_loader.cpp`, `tree_models.cpp`):

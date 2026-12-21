@@ -451,7 +451,7 @@ def apply(world, report=False, jobs=None, seed=None):
     jobs = min(max(1, jobs or default_jobs()), max_jobs())
 
     green, island, _ = place_trees.rasterise(world, manifest, cell=CELL)
-    green &= ~island
+    green &= ~island & ~place_trees.clear_mask(manifest, green.shape, CELL)
     t1 = time.time()
     amp = amplitude_raster(green)
     field = HillField.build(amp, m["width"], m["height"], seed)

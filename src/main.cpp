@@ -58,6 +58,7 @@ static render::LightControl  g_light;    // the column's mode and fades; drives 
 static render::MonumentLights g_beacons; // the monuments' lights at night
 static render::TreeRenderer  g_trees;
 static render::BridgeRenderer g_bridges;   // their stonework; the roadways are terrain
+static render::BridgeRenderer g_maglev;    // the lines' guideway and pillars
 // Views render in id order. The clouds have a view of their own after the world's
 // because bgfx sorts a view's blended draws by program, not by submission, and they
 // must cover the monuments' lights (blended too, in the world's view).
@@ -222,19 +223,30 @@ static bool load_scene()
 
     // Bridges: roadways and collision either way; the stone needs its models.
     if (m.bridges) {
-        if (auto bm = world::load_bridge_models(g_assets_dir + "/models/bridges", m.bridges->types)) {
+        if (auto bm = world::load_bridge_models(g_assets_dir + "/models/bridges", m.bridges->types, "bridges")) {
             size_t count = 0;
             for (const auto& list : world->bridges) count += list.size();
-            g_trees.covers = render::BridgeRenderer::shade_covers(m, *world, *bm);
+            // The arches' crown is 1 m below the roadway (CROWN in tools/bridge_shapes.py).
+            render::BridgeRenderer::shade_covers(m, world->bridges, *bm, 1.0f, g_trees.covers);
             if (g_bridges.create(m, std::move(world->bridges), *bm))
                 printf("bridges: %zu modules of %zu types\n", count, bm->types.size());
+        }
+    }
+    if (m.maglev) {
+        if (auto mm = world::load_bridge_models(g_assets_dir + "/models/maglev", m.maglev->types, "maglev")) {
+            size_t count = 0;
+            for (const auto& list : world->maglev) count += list.size();
+            // DECK_BOTTOM in tools/maglev_shapes.py.
+            render::BridgeRenderer::shade_covers(m, world->maglev, *mm, 1.35f, g_trees.covers);
+            if (g_maglev.create(m, std::move(world->maglev), *mm))
+                printf("maglev: %zu modules of %zu types\n", count, mm->types.size());
         }
     }
 
     // Clouds are decoration: without them the world still runs.
     if (!g_clouds.create(m.radius, m.map_w, m.map_h))
         fprintf(stderr, "load_scene: cloud shaders missing; no clouds\n");
-    if (!g_beacons.create(m.radius, m.map_w, world->monuments, m.monument_top))
+    if (!g_beacons.create(*world))
         fprintf(stderr, "load_scene: beacon shaders missing; no monument lights\n");
     const uint64_t t4 = SDL_GetTicksNS();
     const ecs::CapsuleCollider capsule;   // other players are drawn as the same capsule
@@ -406,6 +418,8 @@ static void render_scene()
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
     g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                      g_world.tree_shadow);
+    g_maglev.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                    g_world.tree_shadow);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
@@ -475,6 +489,7 @@ static void free_scene()
     g_beacons.destroy();
     g_clouds.destroy();
     g_bridges.destroy();
+    g_maglev.destroy();
     g_trees.destroy();
     g_world.destroy();
     g_scene_loaded = false;

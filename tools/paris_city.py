@@ -235,6 +235,7 @@ def mul(a, s): return (a[0] * s, a[1] * s)
 def dot(a, b): return a[0] * b[0] + a[1] * b[1]
 def cross(a, b): return a[0] * b[1] - a[1] * b[0]
 def length(a): return math.hypot(a[0], a[1])
+def shift_x(p, dx): return (p[0] + dx, p[1])
 def left(a): return (-a[1], a[0])
 
 
@@ -440,6 +441,7 @@ class River:
         self.cell = RIVER_W_MAX / 2.0 + 250.0
         self.ncx = int(math.ceil(MAP_W / self.cell))
         self.grid = {}
+        self._near = {}                                   # nearest()'s samples around each cell
         for i, (px, py) in enumerate(zip(self.x % MAP_W, self.y)):
             self.grid.setdefault((int(px // self.cell) % self.ncx,
                                   int(py // self.cell)), []).append(i)
@@ -462,14 +464,19 @@ class River:
         """(distance to the centreline, sample index), periodic in X."""
         cx = int((p[0] % MAP_W) // self.cell)
         cy = int(p[1] // self.cell)
-        best = (1e18, -1)
-        for i in range(cx - 1, cx + 2):
-            for j in range(cy - 1, cy + 2):
-                for k in self.grid.get((i % self.ncx, j), ()):
-                    d = math.hypot(wrapdx(p[0] - self.x[k]), p[1] - self.y[k])
-                    if d < best[0]:
-                        best = (d, k)
-        return best
+        near = self._near.get((cx, cy))
+        if near is None:
+            k = [k for i in range(cx - 1, cx + 2) for j in range(cy - 1, cy + 2)
+                 for k in self.grid.get((i % self.ncx, j), ())]
+            near = self._near[(cx, cy)] = (k, self.x[k], self.y[k]) if k else ((), None, None)
+        idx, x, y = near
+        if not idx:
+            return 1e18, -1
+        dx = p[0] - x
+        dx = dx - MAP_W * np.round(dx / MAP_W)
+        dy = p[1] - y
+        k = idx[int(np.argmin(dx * dx + dy * dy))]
+        return math.hypot(wrapdx(p[0] - self.x[k]), p[1] - self.y[k]), k
 
     def signed(self, p):
         """Distance outside the bank; negative means in the water (or on an island)."""
@@ -773,8 +780,8 @@ class Bridge:
            modules, which end at nodes: parapet and roadway stay together.
     modules: (type, s of its middle, z of the deck there, stretch, slope, turned round)."""
 
-    def __init__(self, edge, a, b, road_a, road_b, crossings, river):
-        self.edge, self.a = edge, a
+    def __init__(self, a, b, road_a, road_b, crossings, river):
+        self.a = a
         self.length = math.dist(a, b)
         self.t = unit(sub(b, a))
         (s0, sin0), (s1, sin1) = crossings[0], crossings[-1]
@@ -883,18 +890,6 @@ class Bridge:
 
     def at(self, s):
         return add(self.a, mul(self.t, s))
-
-
-def plan_bridges(river, hubs, edges, sizes):
-    """Every boulevard that crosses the river, as {edge index: Bridge}."""
-    out = {}
-    for ei, e in enumerate(edges):
-        a, b = edge_segment(hubs, e)
-        crossings = river.bank_crossings(a, b)
-        if len(crossings) >= 2:
-            out[ei] = Bridge(ei, a, b, ROUNDABOUT_TYPES[sizes[e[0]]][1],
-                             ROUNDABOUT_TYPES[sizes[e[1]]][1], crossings, river)
-    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -1251,6 +1246,39 @@ BUILDING_TYPES = [
 ]
 assert len(BUILDING_TYPES) == 20
 
+# The strips' towers (grid_city.py), shortest first. The least is twice the old city's usual
+# 30 m. Depths: 36 m or less stands back to back with another in a 78 m block, 56 m or less
+# still fits the shallower blocks along a mall. Heights are whole 4 m floors; the shapes are in
+# towers.py. The last two carry a light, as monuments do.
+TOWER_TYPES = [
+    BType("Loft60",       36, 36, 36,  60),
+    BType("Slab72",       60, 60, 30,  72),
+    BType("Block80",      48, 48, 36,  80),
+    BType("Point92",      30, 30, 30,  92),
+    BType("Slab104",      72, 72, 36, 104),
+    BType("Shaft120",     36, 36, 36, 120),
+    BType("Block136",     54, 54, 36, 136),
+    BType("Office152",    60, 60, 48, 152),
+    BType("Point164",     42, 42, 36, 164),
+    BType("Slab180",      78, 78, 42, 180),
+    BType("Shaft196",     42, 42, 42, 196),
+    BType("Ziggurat212",  66, 66, 54, 212),
+    BType("Tower224",     48, 48, 48, 224),
+    BType("Slab240",      78, 78, 48, 240),
+    BType("Tower260",     54, 54, 54, 260),
+    BType("Block280",     72, 72, 54, 280),
+    BType("Tower300",     54, 54, 54, 300),
+    BType("Tower332",     66, 66, 54, 332),
+    BType("Spire364",     54, 54, 54, 364),
+    BType("Spire400",     72, 72, 72, 400),
+]
+TOWERS_LIT = 2              # the tallest types with a light on top
+assert len(TOWER_TYPES) == 20 and all(a.H < b.H for a, b in zip(TOWER_TYPES, TOWER_TYPES[1:]))
+for _T in TOWER_TYPES:
+    _T.courtyard = False    # a tower is solid, however wide
+
+ALL_TYPES = BUILDING_TYPES + TOWER_TYPES    # the catalogue: instance records index this
+
 
 def weighted_order(rng, boost_courtyard=1.0):
     keyed = []
@@ -1599,43 +1627,47 @@ def generate_network(seed=SEED):
     smlh = {ROUNDABOUT_TYPES[t][0]: sizes.count(t) for t in (0, 1, 2)}
     print(f"  {len(hubs)} hubs, {len(edges)} boulevards, links per hub {hist}")
     print(f"  {dropped_bridges} river-grazing boulevards dropped; roundabouts {smlh}")
-    bridges = plan_bridges(river, hubs, edges, sizes)
-    print(f"  {len(bridges)} bridges, {sum(len(b.modules) for b in bridges.values())} modules")
-    return dict(river=river, hubs=hubs, edges=edges, sizes=sizes, bridges=bridges)
+
+    import grid_city
+    net = dict(river=river, **grid_city.join_network(river, hubs, edges, sizes))
+    kinds = [r.kind for r in net["roads"]]
+    smlh = {ROUNDABOUT_TYPES[t][0]: net["sizes"].count(t) for t in (0, 1, 2)}
+    print(f"  with the skyscraper strips: {len(net['hubs'])} hubs {smlh}, "
+          f"{kinds.count('boulevard')} boulevards ({net['dropped']} dropped, their bridges in another road's way)")
+    print(f"  {len(net['bridges'])} bridges, {sum(len(b.modules) for b in net['bridges'].values())} modules")
+    net["lines"] = grid_city.plan_lines(net)
+    print(f"  {len(net['lines'])} maglev lines, {sum(len(l.modules) for l in net['lines'])} modules")
+    return net
 
 
-def generate(seed=SEED, region=REGION, network=None):
-    t0 = time.time()
-    net = network if network is not None else generate_network(seed)
-    river, hubs, edges, sizes = net["river"], net["hubs"], net["edges"], net["sizes"]
-
-    reg = resolve_region(region, river)
+def plan_streets(net, reg):
+    """Everything between the network and the buildings for a box of map: boulevards and
+    avenues in a window around it, superblocks, parkland and minor streets. Does not depend
+    on the box beyond what it leaves out, so two boxes agree where they meet.
+    Returns dict(majors [(a, b, road index)], faces, green, streets)."""
+    import grid_city
+    river, zones = net["river"], net["zones"]
     wx0, wy0 = reg[0] - WORK_MARGIN, max(GREEN_BORDER, reg[1] - WORK_MARGIN)
     wx1, wy1 = reg[2] + WORK_MARGIN, min(MAP_H - GREEN_BORDER, reg[3] + WORK_MARGIN)
-    print(f"  region {reg[0]:.0f},{reg[1]:.0f} .. {reg[2]:.0f},{reg[3]:.0f}  "
-          f"({(reg[2] - reg[0]) / 1000:.1f} x {(reg[3] - reg[1]) / 1000:.1f} km)")
-
-    print("[3/8] boulevards in window")
     ylo, yhi = GREEN_BORDER, MAP_H - GREEN_BORDER
-    majors = []
-    for ei, e in enumerate(edges):
-        a, b = edge_segment(hubs, e)
+    majors, sides = [], []
+    for ri, rd in enumerate(net["roads"]):
         for sh in (-MAP_W, 0.0, MAP_W):
-            aa, bb = (a[0] + sh, a[1]), (b[0] + sh, b[1])
+            aa, bb = (rd.a[0] + sh, rd.a[1]), (rd.b[0] + sh, rd.b[1])
             if max(aa[0], bb[0]) < wx0 - 1200 or min(aa[0], bb[0]) > wx1 + 1200:
                 continue
             if max(aa[1], bb[1]) < wy0 - 1200 or min(aa[1], bb[1]) > wy1 + 1200:
                 continue
             c = clip_segment(aa, bb, -1e9, ylo, 1e9, yhi)
             if c and math.dist(*c) > 1.0:
-                majors.append((c[0], c[1], ei))
-    print(f"  {len(majors)} boulevard segments")
+                majors.append((c[0], c[1], ri))
+                if rd.kind != "avenue":             # those run inside a strip: no superblocks there
+                    sides.append((c[0], c[1], ri if rd.side is None else rd.side))
 
-    print("[4/8] superblocks")
     bnd = [((wx0, wy0), (wx1, wy0), -1), ((wx1, wy0), (wx1, wy1), -1),
            ((wx1, wy1), (wx0, wy1), -1), ((wx0, wy1), (wx0, wy0), -1)]
     faces = []
-    for pts, rids in build_faces(majors + bnd):
+    for pts, rids in build_faces(sides + bnd):
         bx0, bx1 = min(p[0] for p in pts), max(p[0] for p in pts)
         by0, by1 = min(p[1] for p in pts), max(p[1] for p in pts)
         if bx0 <= wx0 + 1 or bx1 >= wx1 - 1:
@@ -1644,30 +1676,47 @@ def generate(seed=SEED, region=REGION, network=None):
             continue
         if bx1 < reg[0] - 200 or bx0 > reg[2] + 200 or by1 < reg[1] - 200 or by0 > reg[3] + 200:
             continue
+        if grid_city.is_strip(zones, pts):
+            continue
         faces.append((pts, rids))
-    print(f"  {len(faces)} superblocks near the region")
 
-    print("[5/8] minor streets")
-    green = GreenZones([pts for pts, _ in faces if is_green_face(pts)])
-    print(f"  {len(green.polys)} of {len(faces)} superblocks set aside as parkland")
+    is_green = [is_green_face(pts) for pts, _ in faces]
+    green = GreenZones([pts for (pts, _), g in zip(faces, is_green) if g])
     discs = []
-    for i, h in enumerate(hubs):
+    for i, h in enumerate(net["hubs"]):
         for sh in (-MAP_W, 0.0, MAP_W):
             p = (h[0] + sh, h[1])
             if reg[0] - 400 < p[0] < reg[2] + 400 and reg[1] - 400 < p[1] < reg[3] + 400:
-                discs.append((p, hub_radius(sizes, i) + 15.0))
+                discs.append((p, hub_radius(net["sizes"], i) + 15.0))
     streets = []
-    for pts, rids in faces:
-        if green.contains((sum(p[0] for p in pts) / len(pts),
-                           sum(p[1] for p in pts) / len(pts))):
-            continue
-        streets.extend(streets_for_superblock((pts, rids), river, discs))
+    for face, g in zip(faces, is_green):
+        if not g:
+            streets.extend(streets_for_superblock(face, river, discs))
+    # A lateral line's pillars need the ground under it, and leave a street along there no frontage.
+    streets = grid_city.clear_corridors(zones, streets, reg)
     if QUAI_ROADS:
-        quais = build_quais(river, reg)
-        streets.extend(quais)
-        print(f"  {len(streets)} streets ({len(quais)} quai runs)")
-    else:
-        print(f"  {len(streets)} streets")
+        streets.extend(build_quais(river, reg))
+    return dict(majors=majors, faces=faces, green=green, streets=streets)
+
+
+def generate(seed=SEED, region=REGION, network=None):
+    t0 = time.time()
+    net = network if network is not None else generate_network(seed)
+    river, hubs, sizes, zones = net["river"], net["hubs"], net["sizes"], net["zones"]
+    import grid_city
+
+    reg = resolve_region(region, river)
+    print(f"  region {reg[0]:.0f},{reg[1]:.0f} .. {reg[2]:.0f},{reg[3]:.0f}  "
+          f"({(reg[2] - reg[0]) / 1000:.1f} x {(reg[3] - reg[1]) / 1000:.1f} km)")
+
+    print("[3-5/8] boulevards, superblocks, minor streets")
+    plan = plan_streets(net, reg)
+    majors, faces, green, streets = plan["majors"], plan["faces"], plan["green"], plan["streets"]
+    strips = grid_city.zone_images(zones, (reg[0] - 400, reg[1] - 400, reg[2] + 400, reg[3] + 400))
+    grid_streets = [(shift_x(a, sh), shift_x(b, sh), half) for z, sh in strips
+                    for a, b, half in grid_city.streets(river, z, reg[1] - 300, reg[3] + 300)]
+    print(f"  {len(majors)} boulevard segments, {len(faces)} superblocks ({len(green.polys)} parkland), "
+          f"{len(streets)} streets, {len(grid_streets)} more in {len(strips)} strips")
 
     print("[6/8] buildings")
     near = [m for m in majors
@@ -1687,22 +1736,47 @@ def generate(seed=SEED, region=REGION, network=None):
         for p in s[1:-1]:
             hsh.add(circle_poly(p, MINOR_WIDTH / 2 + CURB, 12))
 
+    # A strip is no place for the old city, and nor is the ground under a lateral line, though
+    # that may be green.
+    for z, sh in strips:
+        x0, y0, x1, y1 = z.rect
+        x0, y0, x1, y1 = (max(x0 + sh, reg[0] - 400), max(y0, reg[1] - 400),
+                          min(x1 + sh, reg[2] + 400), min(y1, reg[3] + 400))
+        if x1 > x0 and y1 > y0:
+            hsh.add([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+    paved = len(hsh.polys)
+    for x0, y0, x1, y1 in grid_city.corridor_images(zones, reg):
+        hsh.add([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+    built = len(hsh.polys)
+
     buildings = []
-    for a, b, ei in sorted(near, key=lambda m: (round(m[0][0] % MAP_W, 1), round(m[0][1], 1))):
+    for a, b, ri in sorted(near, key=lambda m: (round(m[0][0] % MAP_W, 1), round(m[0][1], 1))):
         # keys are wrapped so a road's two seam copies generate the identical frontage
         r = sub_rng("major", round(a[0] % MAP_W, 1), round(a[1], 1), round((b[0] - a[0]), 1))
-        fill_frontage(a, b, MAJOR_WIDTH / 2 + CURB, hsh, river, r, buildings, 2.5, green)
-        fill_frontage(b, a, MAJOR_WIDTH / 2 + CURB, hsh, river, r, buildings, 2.5, green)
+        kind = net["roads"][ri].kind
+        if kind == "boulevard":
+            fill_frontage(a, b, MAJOR_WIDTH / 2 + CURB, hsh, river, r, buildings, 2.5, green)
+        if kind != "avenue":                    # an edge avenue has its strip on the left
+            fill_frontage(b, a, MAJOR_WIDTH / 2 + CURB, hsh, river, r, buildings, 2.5, green)
     for s in sorted(streets, key=lambda s: (round(s[0][0] % MAP_W, 1), round(s[0][1], 1))):
         r = sub_rng("street", round(s[0][0] % MAP_W, 1), round(s[0][1], 1))
         for a, b in zip(s, s[1:]):
+            if grid_city.inside(zones, a, 20.0) and grid_city.inside(zones, b, 20.0):
+                continue                        # a quay street within a strip
             fill_frontage(a, b, MINOR_WIDTH / 2 + CURB, hsh, river, r, buildings, 1.0, green)
             fill_frontage(b, a, MINOR_WIDTH / 2 + CURB, hsh, river, r, buildings, 1.0, green)
     buildings = [(T, p) for T, p in buildings
                  if reg[0] <= sum(q[0] for q in p) / 4 < reg[2]
                  and reg[1] <= sum(q[1] for q in p) / 4 < reg[3]]
+    towers, grid_parks = grid_city.fill_region(river, zones, reg)
+    towers = [(T, p) for T, p in towers
+              if reg[0] <= sum(q[0] for q in p) / 4 < reg[2]
+              and reg[1] <= sum(q[1] for q in p) / 4 < reg[3]]
     print(f"  {len(buildings)} buildings, "
-          f"{sum(1 for T, _ in buildings if T.courtyard)} with courtyards")
+          f"{sum(1 for T, _ in buildings if T.courtyard)} with courtyards; {len(towers)} towers")
+    buildings += towers
+    for z, sh in strips:
+        grid_parks += [(x0 + sh, y0, x1 + sh, y1) for x0, y0, x1, y1 in grid_city.lawns(z)]
 
     print("[7/8] parks")
     pad = 200.0
@@ -1711,7 +1785,7 @@ def generate(seed=SEED, region=REGION, network=None):
     nx = int((reg[2] + pad - px0) / PARK_CELL)
     ny = int((reg[3] + pad - py0) / PARK_CELL)
     occ = np.zeros((ny, nx), dtype=bool)
-    for poly in hsh.polys:
+    for poly in hsh.polys[:paved] + hsh.polys[built:]:
         raster_convex(occ, poly, PARK_CELL, px0, py0)
     for i in range(len(river.x) - 1):
         if not (py0 - 300 < river.y[i] < py0 + ny * PARK_CELL + 300):
@@ -1732,9 +1806,10 @@ def generate(seed=SEED, region=REGION, network=None):
     parks = find_parks(occ)
     print(f"  park area {parks.sum() * PARK_CELL ** 2 / 1e4:.1f} ha")
 
-    result = dict(river=river, hubs=hubs, sizes=sizes, edges=edges, majors=majors, faces=faces,
-                  bridges=net["bridges"],
-                  streets=streets, buildings=buildings, parks=parks,
+    result = dict(river=river, hubs=hubs, sizes=sizes, majors=majors, faces=faces,
+                  bridges=net["bridges"], zones=zones, lines=net["lines"],
+                  streets=streets, grid_streets=grid_streets, grid_parks=grid_parks,
+                  buildings=buildings, parks=parks,
                   park_origin=(px0, py0), region=reg)
     if bpy is not None:
         print("[8/8] meshes")
@@ -2408,6 +2483,14 @@ def build_chunk_meshes(r, include_buildings=True):
             if rx1 - rx0 > 1e-6 and ry1 - ry0 > 1e-6:
                 park_rects[(i, j)].append((rx0, ry0, rx1, ry1))
 
+    for gx0, gy0, gx1, gy1 in r["grid_parks"]:               # the strips' lawns and riverside green
+        for i in range(max(ci0, int(gx0 // CHUNK_X)), min(ci1, int(gx1 // CHUNK_X) + 1)):
+            for j in range(max(cj0, int(gy0 // CHUNK_Y)), min(cj1, int(gy1 // CHUNK_Y) + 1)):
+                rx0, ry0 = max(gx0, i * CHUNK_X), max(gy0, j * CHUNK_Y)
+                rx1, ry1 = min(gx1, (i + 1) * CHUNK_X), min(gy1, (j + 1) * CHUNK_Y)
+                if rx1 - rx0 > 1e-6 and ry1 - ry0 > 1e-6:
+                    park_rects[(i, j)].append((rx0, ry0, rx1, ry1))
+
     bridges = []                                             # (bridge, x shift) near the region
     for br in r["bridges"].values():
         a, b = br.at(0.0), br.at(br.length)
@@ -2415,7 +2498,7 @@ def build_chunk_meshes(r, include_buildings=True):
             if (max(a[0], b[0]) + sh > reg[0] - 200 and min(a[0], b[0]) + sh < reg[2] + 200
                     and max(a[1], b[1]) > reg[1] - 200 and min(a[1], b[1]) < reg[3] + 200):
                 bridges.append((br, sh))
-    shift = lambda p, sh: (p[0] + sh, p[1])
+    shift = shift_x
 
     channel = Channel(river, reg)
     channel.emit(lambda x, y: acc_at(terrain, x, y), _deck_shadows(bridges))
@@ -2466,6 +2549,9 @@ def build_chunk_meshes(r, include_buildings=True):
             flat_polys.append(rect_poly(a, b, MINOR_WIDTH / 2))
         for p in s[1:-1]:
             flat_polys.append(circle_poly(p, MINOR_WIDTH / 2, 12))
+
+    for a, b, half in r["grid_streets"]:
+        flat_polys.append(rect_poly(a, b, half))
 
     monuments = []
     for i, h in enumerate(r["hubs"]):

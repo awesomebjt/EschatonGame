@@ -26,11 +26,13 @@ quickest ones).
 What it writes
 --------------
 world/manifest.json         map constants, material palette, building catalogue, chunk list
-world/prototypes*.bin       the 20 building types, via prototypes.py (format v2, see
+world/prototypes*.bin       the 40 building types, via prototypes.py (format v2, see
                             PROTOTYPES_INTEGRATION.md); rerun that alone for model changes
 world/chunk_<i>_<j>.bin     one file per chunk: terrain mesh + building/monument instances
 world/bridges.bin           every bridge's stone modules (paris_city.Bridge), whole map, rewritten
                             by every export; the models are forma_bridges.py's
+world/maglev.bin            the maglev lines' modules (grid_city.plan_lines), likewise; the models
+                            are forma_maglev.py's
 world/hills.npz             the rolling hills on the large green expanses, via hills.py,
                             which raises them in the chunks just written (after --all and
                             --ends; --region doesn't: rerun hills.py, then place_trees.py)
@@ -58,7 +60,7 @@ chunk_<i>_<j>.bin
     buildings  { u16 type; u16 lod_hint; f32 x, y, z; f32 rot }   20 bytes each
     monuments  { u16 size; u16 pad;      f32 x, y, z }            16 bytes each
 
-bridges.bin
+bridges.bin, maglev.bin
     magic      char[4]  "BRDG"
     version    u32      1
     count      u32
@@ -82,6 +84,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paris_city as pc
 import bridge_shapes
+import grid_city
+import maglev_shapes
 import hills
 import place_trees
 import resolve_overlaps
@@ -175,7 +179,7 @@ def export_region(region, out_dir, network=None):
     def chunk_of(x, y):
         return int(math.floor(x / pc.CHUNK_X)), int(math.floor(y / pc.CHUNK_Y))
 
-    types = {id(T): i for i, T in enumerate(pc.BUILDING_TYPES)}
+    types = {id(T): i for i, T in enumerate(pc.ALL_TYPES)}
     for T, poly in r["buildings"]:
         cx = sum(p[0] for p in poly) / 4
         cy = sum(p[1] for p in poly) / 4
@@ -213,36 +217,59 @@ def export_region(region, out_dir, network=None):
     return chunk_list
 
 
-def write_bridges(out_dir, bridges):
-    """bridges.bin: every module of every bridge, relative to the chunk it stands in. A point
-    at module-local (x, y, z) goes to translate(x, y, z) * rotateZ(rot) of
-    (x * stretch, y, z + slope * x * stretch). Returns the manifest's bridges block."""
-    out, n = bytearray(), 0
+def write_modules(path, names, rows):
+    """bridges.bin or maglev.bin: rows of (module name, owner's number, x, y, z, heading, stretch,
+    slope) in map metres, written relative to the chunk each stands in. A point at module-local
+    (x, y, z) goes to translate(x, y, z) * rotateZ(rot) of (x * stretch, y, z + slope * x * stretch)."""
+    out = bytearray()
     columns = int(round(pc.MAP_W / pc.CHUNK_X))
+    for name, number, x, y, z, heading, stretch, slope in rows:
+        x %= pc.MAP_W
+        i, j = int(x // pc.CHUNK_X) % columns, int(y // pc.CHUNK_Y)
+        out += struct.pack("<2H2h6f", names.index(name), number, i, j,
+                           x - (i + 0.5) * pc.CHUNK_X, y - (j + 0.5) * pc.CHUNK_Y, z, heading, stretch, slope)
+    with open(path + ".tmp", "wb") as f:
+        f.write(b"BRDG" + struct.pack("<2I", BRIDGES_VERSION, len(rows)) + out)
+    os.replace(path + ".tmp", path)
+
+
+def module_types(names, boxes):
+    """The manifest's list of modules, with their collision: boxes [x0, y0, z0, x1, y1, z1] in
+    module-local metres."""
+    return [dict(name=k, collision=[[round(v, 3) for v in b] for b in boxes[k]]) for k in names]
+
+
+def write_bridges(out_dir, bridges):
+    """bridges.bin: every module of every bridge. Returns the manifest's bridges block."""
+    rows = []
     for number, (_, br) in enumerate(sorted(bridges.items())):
         heading = math.atan2(br.t[1], br.t[0])
-        for kind, s, z, stretch, slope, turned in br.modules:
-            x, y = br.at(s)
-            x %= pc.MAP_W
-            i, j = int(x // pc.CHUNK_X) % columns, int(y // pc.CHUNK_Y)
-            out += struct.pack("<2H2h6f", pc.BRIDGE_MODULES.index(kind), number, i, j,
-                               x - (i + 0.5) * pc.CHUNK_X, y - (j + 0.5) * pc.CHUNK_Y, z,
-                               heading + (math.pi if turned else 0.0), stretch, slope)
-            n += 1
-    path = os.path.join(out_dir, "bridges.bin")
-    with open(path + ".tmp", "wb") as f:
-        f.write(b"BRDG" + struct.pack("<2I", BRIDGES_VERSION, n) + out)
-    os.replace(path + ".tmp", path)
-    boxes = bridge_shapes.collision()
-    return dict(file="bridges.bin", bridges=len(bridges), modules=n,
+        rows += [(kind, number, *br.at(s), z, heading + (math.pi if turned else 0.0), stretch, slope)
+                 for kind, s, z, stretch, slope, turned in br.modules]
+    write_modules(os.path.join(out_dir, "bridges.bin"), pc.BRIDGE_MODULES, rows)
+    return dict(file="bridges.bin", bridges=len(bridges), modules=len(rows),
                 deck_height=pc.BRIDGE_HEIGHT, width=pc.MAJOR_WIDTH,
-                # collision: boxes [x0, y0, z0, x1, y1, z1] in module-local metres
-                types=[dict(name=k, collision=[[round(v, 3) for v in b] for b in boxes[k]])
-                       for k in pc.BRIDGE_MODULES])
+                types=module_types(pc.BRIDGE_MODULES, bridge_shapes.collision()))
 
 
-def write_manifest(out_dir, chunk_list, bridges):
-    bridge_block = write_bridges(out_dir, bridges)
+def write_maglev(out_dir, network):
+    """maglev.bin: every module of every maglev line. Returns the manifest's maglev block, with
+    the plots reserved for the stations, and the ground that stays clear of trees and hills."""
+    rows = [(kind, number, *line.at(s), line.z, math.atan2(line.t[1], line.t[0]), stretch, 0.0)
+            for number, line in enumerate(network["lines"]) for kind, s, stretch in line.modules]
+    write_modules(os.path.join(out_dir, "maglev.bin"), grid_city.LINE_MODULES, rows)
+    return dict(file="maglev.bin", modules=len(rows), width=2 * maglev_shapes.DECK,
+                lines=[dict(name=l.name, kind=l.kind, z=l.z,
+                            start=[round(v, 2) for v in l.at(l.start)], end=[round(v, 2) for v in l.at(l.end)])
+                       for l in network["lines"]],
+                stations=grid_city.station_block(network["zones"]),
+                clear=[[round(v, 2) for v in r] for r in grid_city.clear_ground(network["zones"])],
+                types=module_types(grid_city.LINE_MODULES, maglev_shapes.collision()))
+
+
+def write_manifest(out_dir, chunk_list, network):
+    bridge_block = write_bridges(out_dir, network["bridges"])
+    maglev_block = write_maglev(out_dir, network)
     manifest_path = os.path.join(out_dir, "manifest.json")
     manifest = {}
     if os.path.exists(manifest_path):
@@ -267,9 +294,10 @@ def write_manifest(out_dir, chunk_list, bridges):
         end_caps=dict(shape="hemisphere", radius=pc.CYL_RADIUS),
         materials={str(m): list(c) for m, c in PALETTE.items()},
         building_types=[dict(name=T.name, front=T.F, back=T.B, depth=T.D, height=T.H,
-                             courtyard=T.courtyard,
+                             courtyard=T.courtyard, tower=T in pc.TOWER_TYPES,
+                             light=T in pc.TOWER_TYPES[-pc.TOWERS_LIT:],     # on its top, at night
                              footprint=[[x - T.F / 2.0, y] for x, y in T.local])
-                        for T in pc.BUILDING_TYPES],
+                        for T in pc.ALL_TYPES],
         # footprint above is the plot; the walls stand this far inside its sides and back
         building_inset=pc.BUILDING_INSET,
         facades=[dict(f, color=list(f["color"]), trim=list(f["trim"])) for f in pc.FACADES],
@@ -283,6 +311,10 @@ def write_manifest(out_dir, chunk_list, bridges):
         river=dict(drop=pc.RIVER_DROP, bank_run=pc.RIVER_BANK_RUN, coping=pc.RIVER_COPING,
                    water_z=pc.Z_WATER, laps=pc.RIVER_LAPS),
         bridges=bridge_block,
+        maglev=maglev_block,
+        # the skyscraper strips: outer edge to outer edge of their edge avenues
+        strips=[dict(x=z.xc, rect=list(z.rect), stations=grid_city.STATIONS, station_pitch=grid_city.STATION_PITCH,
+                     street_pitch=grid_city.STREET_PITCH) for z in network["zones"]],
         roundabouts=[dict(name=n, road_radius=rr, platform_radius=pr, share=sh)
                      for n, rr, pr, sh in pc.ROUNDABOUT_TYPES],
         vertex_stride=28,
@@ -304,7 +336,7 @@ def export_and_index(region, out_dir, network=None):
     network = network or pc.generate_network()
     chunk_list = export_region(region, out_dir, network)
     prototypes.build_all(out_dir)
-    write_manifest(out_dir, chunk_list, network["bridges"])
+    write_manifest(out_dir, chunk_list, network)
 
 
 # Worker state: the shared network arrives once per process through the pool
@@ -391,7 +423,7 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
         return False
     if not ends_only:                    # the prototypes don't depend on the ends
         prototypes.build_all(out_dir)
-    write_manifest(out_dir, chunk_list, network["bridges"])
+    write_manifest(out_dir, chunk_list, network)
     resolve_overlaps.resolve(out_dir)    # buildings two tiles both placed at their seam
     # The hills read the whole map's green (an expanse's size decides its relief) and
     # the trees stand on them, so this goes after the overlaps and before the planting.

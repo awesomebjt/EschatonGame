@@ -141,6 +141,24 @@ void cut_circumferential(const ChunkData& chunk, double cut_origin, double step,
     }
 }
 
+// bridges.bin or maglev.bin, as instances by module type.
+static bool load_modules(const std::string& dir, const Manifest& m, const BridgeManifest& block,
+                         std::vector<std::vector<BridgeInstance>>& out)
+{
+    const auto file = load_bridge_file(dir + "/" + block.file);
+    if (!file) return false;
+    out.resize(block.types.size());
+    for (const BridgeRecord& b : *file) {
+        if (b.type >= out.size() || b.i < 0 || b.i >= m.columns || b.j < 0 || b.j >= m.rows) {
+            std::fprintf(stderr, "world: %s has a malformed module\n", block.file.c_str());
+            return false;
+        }
+        out[b.type].push_back({b.x, b.y, b.z, b.rot, static_cast<float>(b.i), static_cast<float>(b.j),
+                               b.stretch, b.slope});
+    }
+    return true;
+}
+
 std::optional<WorldData> load_world(const std::string& dir)
 {
     auto manifest = load_manifest(dir + "/manifest.json");
@@ -277,20 +295,10 @@ std::optional<WorldData> load_world(const std::string& dir)
     for (std::thread& th : threads) th.join();
     if (failed) return std::nullopt;
 
-    // Bridges: optional too (worlds from before them had plain decks).
-    if (m.bridges) {
-        auto file = load_bridge_file(dir + "/" + m.bridges->file);
-        if (!file) return std::nullopt;
-        w.bridges.resize(m.bridges->types.size());
-        for (const BridgeRecord& b : *file) {
-            if (b.type >= w.bridges.size() || b.i < 0 || b.i >= m.columns || b.j < 0 || b.j >= m.rows) {
-                std::fprintf(stderr, "world: %s has a malformed module\n", m.bridges->file.c_str());
-                return std::nullopt;
-            }
-            w.bridges[b.type].push_back({b.x, b.y, b.z, b.rot, static_cast<float>(b.i),
-                                         static_cast<float>(b.j), b.stretch, b.slope});
-        }
-    }
+    // Bridges and maglev lines: optional too (worlds from before them have neither block).
+    if ((m.bridges && !load_modules(dir, m, *m.bridges, w.bridges))
+        || (m.maglev && !load_modules(dir, m, *m.maglev, w.maglev)))
+        return std::nullopt;
 
     // Trees: optional (worlds planted before them have no trees block).
     if (m.trees) {

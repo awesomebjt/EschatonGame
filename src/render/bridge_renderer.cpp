@@ -1,5 +1,6 @@
 #include "render/bridge_renderer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -40,7 +41,7 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
     m_chunk_y = m.chunk_y;
     m_columns = m.columns;
     m_bands   = models.lod_bands;
-    m_rgb     = models.rgb;
+    m_stone   = {models.rgb[0], models.rgb[1], models.rgb[2], 0, models.iron[0], models.iron[1], models.iron[2], 0};
     m_stats   = {};
     if (modules.empty() || modules.size() != models.types.size()) return false;
 
@@ -57,7 +58,7 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
     u_cloud_shadow = bgfx::createUniform("u_cloudShadow", bgfx::UniformType::Vec4);
     s_cloud_shadow = bgfx::createUniform("s_cloudShadow", bgfx::UniformType::Sampler);
     u_light_color  = bgfx::createUniform("u_lightColor",  bgfx::UniformType::Vec4);
-    u_stone        = bgfx::createUniform("u_stone",       bgfx::UniformType::Vec4);
+    u_stone        = bgfx::createUniform("u_stone",       bgfx::UniformType::Vec4, 2);
     const uint8_t zero = 0;
     m_no_cloud = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::R8, 0, bgfx::copy(&zero, 1));
     m_shade.create();
@@ -71,20 +72,23 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
         .end();
     for (size_t t = 0; t < modules.size(); ++t) {
         Type out;
-        float z0 = 0, z1 = 0, r2 = 0;
+        float z0 = 0, z1 = 0, r2 = 0, stretch = 1;
+        for (const world::BridgeInstance& b : modules[t]) stretch = std::max(stretch, b.stretch);
         for (size_t l = 0; l < world::k_bridge_lods; ++l) {
             const world::PrototypeMesh& p = models.types[t].lods[l];
             for (const world::BuildVertex& v : p.vertices) {
                 z0 = std::min(z0, v.pos[2]);
                 z1 = std::max(z1, v.pos[2]);
-                r2 = std::max(r2, v.pos[0] * v.pos[0] + v.pos[1] * v.pos[1]);
+                const float x = v.pos[0] * stretch;
+                r2 = std::max(r2, x * x + v.pos[1] * v.pos[1]);
             }
             out.lods[l].vb        = bgfx::createVertexBuffer(copy_vector(p.vertices), layout);
             out.lods[l].ib        = bgfx::createIndexBuffer(copy_vector(p.indices), BGFX_BUFFER_INDEX32);
             out.lods[l].triangles = static_cast<uint32_t>(p.indices.size() / 3);
         }
         out.mid    = 0.5f * (z0 + z1);
-        out.radius = std::sqrt(1.3f * r2 + 0.25f * (z1 - z0) * (z1 - z0)) + 1.0f;   // room for the stretch
+        // The sloping ends of a ramp reach a little further: 12% of half a span.
+        out.radius = std::sqrt(1.02f * r2 + 0.25f * (z1 - z0) * (z1 - z0)) + 1.0f;
         out.instances = std::move(modules[t]);
         out.lod.assign(out.instances.size(), world::k_bridge_lods - 1);
         m_types.push_back(std::move(out));
@@ -92,27 +96,25 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
     return true;
 }
 
-std::vector<ShadeCover> BridgeRenderer::shade_covers(const world::Manifest& m, const world::WorldData& w,
-                                                     const world::BridgeModels& models)
+void BridgeRenderer::shade_covers(const world::Manifest& m,
+                                  const std::vector<std::vector<world::BridgeInstance>>& modules,
+                                  const world::BridgeModels& models, float underside, std::vector<ShadeCover>& out)
 {
-    // The arches' crown is this far below the roadway (CROWN in tools/bridge_shapes.py).
-    constexpr float k_underside = 1.0f;
-    std::vector<ShadeCover> out;
-    for (size_t t = 0; t < w.bridges.size() && t < models.types.size(); ++t) {
-        if (models.types[t].name != "span") continue;   // the approaches stand on the ground
+    for (size_t t = 0; t < modules.size() && t < models.types.size(); ++t) {
+        // A bridge's approaches stand on the ground.
+        if (models.types[t].name != "span" && models.types[t].name != "long") continue;
         float hx = 0, hy = 0;
         for (const world::BuildVertex& v : models.types[t].lods.back().vertices) {
             hx = std::max(hx, v.pos[0]);
             hy = std::max(hy, v.pos[1]);
         }
-        for (const world::BridgeInstance& b : w.bridges[t]) {
+        for (const world::BridgeInstance& b : modules[t]) {
             const float h = hx * b.stretch;
             out.push_back({(b.col + 0.5) * m.chunk_x + b.x, (b.row + 0.5) * m.chunk_y + b.y,
                            h * std::cos(b.rot), h * std::sin(b.rot), hy,
-                           b.z - k_underside - b.slope * h, b.z - k_underside + b.slope * h});
+                           b.z - underside - b.slope * h, b.z - underside + b.slope * h});
         }
     }
-    return out;
 }
 
 void BridgeRenderer::destroy()
@@ -182,7 +184,6 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
     const float grid[4]      = {static_cast<float>(m_chunk_x), static_cast<float>(m_chunk_y),
                                 static_cast<float>(m_columns), 0};
     const float material[4]  = {0, 0, 0, 0};   // fs_building's masonry mode
-    const float stone[4]     = {m_rgb[0], m_rgb[1], m_rgb[2], 0};
     const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_MSAA
                          | BGFX_STATE_CULL_CW
                          | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS);
@@ -203,7 +204,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             bgfx::setUniform(u_fog, fog_u, 2);
             bgfx::setUniform(u_fog_color, fog_color);
             bgfx::setUniform(u_light_color, light_color);
-            bgfx::setUniform(u_stone, stone);
+            bgfx::setUniform(u_stone, m_stone.data(), 2);
             bgfx::setUniform(u_shadow_uv, shadow_uv);
             bgfx::setUniform(u_cloud_shadow, cloud_k);
             bgfx::setTexture(0, s_cloud_shadow, has_cloud ? cloud.texture : m_no_cloud);

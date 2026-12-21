@@ -41,7 +41,7 @@ struct TreeInstance
 };
 static_assert(sizeof(TreeInstance) == 32);
 
-// GPU instance record for a bridge module (two vec4s): see BridgeRecord.
+// GPU instance record for a bridge or maglev module (two vec4s): see BridgeRecord.
 struct BridgeInstance
 {
     float x, y, z, rot;                // relative to the owning chunk's centre
@@ -113,6 +113,7 @@ struct WorldData
     std::vector<Monument>                      monuments;
     TreeSet                                    trees;        // empty if the world has none
     std::vector<std::vector<BridgeInstance>>   bridges;      // by Manifest::bridges->types; may be empty
+    std::vector<std::vector<BridgeInstance>>   maglev;       // by Manifest::maglev->types, likewise
     // Building colour by BuildingMaterial. load_world sets every entry to the
     // manifest's building material; load_building_models sets the detail materials.
     std::array<std::array<float, 3>, k_mat_count> material_rgb{};

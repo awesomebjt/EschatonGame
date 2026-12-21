@@ -5,7 +5,9 @@
 
 #include <bgfx/bgfx.h>
 
-#include "world/world_loader.h"   // Monument
+namespace world {
+struct WorldData;
+}
 
 namespace render {
 
@@ -13,8 +15,8 @@ struct CameraPos;
 struct FogParams;
 struct LightParams;
 
-// The monuments' lights at night: a bright point with a soft halo above every
-// monument, painted after the opaque world (additive, depth-tested so nearer
+// The monuments' lights at night, and those on the skyscrapers of the two tallest types: a
+// bright point with a soft halo above every one, painted after the opaque world (additive, depth-tested so nearer
 // buildings hide them, never written). Not lights in the lighting sense: they light
 // nothing. Seen overhead across the darkened far side they read as stars, the 32
 // large domes the brightest, and they twinkle a little through kilometres of air.
@@ -26,9 +28,8 @@ struct LightParams;
 class MonumentLights
 {
 public:
-    // tops: each size's top above the floor (Manifest::monument_top).
-    bool create(double radius, double map_w, const std::vector<world::Monument>& monuments,
-                const float tops[3]);
+    // One above every monument, and every building of a type the manifest marks `light`.
+    bool create(const world::WorldData& w);
     void destroy();
 
     void update(double dt) { m_time += dt; }
@@ -47,7 +48,7 @@ private:
     {
         double x, y;
         float  alt;     // where the light sits, above the floor
-        uint8_t size;
+        uint8_t kind;   // S, M or L monument, or 3: a skyscraper
         float  phase;   // twinkle seed
     };
 

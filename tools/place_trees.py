@@ -182,6 +182,16 @@ def rasterise(world, manifest, cell=CELL):
     return green, island, wet
 
 
+def clear_mask(manifest, shape, cell=CELL):
+    """Cells the manifest keeps clear: under the maglev lines, and the stations' plots."""
+    out = np.zeros(shape, bool)
+    ny, nx = shape
+    for x0, y0, x1, y1 in manifest.get("maglev", {}).get("clear", ()):
+        cols = np.arange(math.floor(x0 / cell), math.ceil(x1 / cell)) % nx
+        out[max(0, math.floor(y0 / cell)):min(ny, math.ceil(y1 / cell)), cols] = True
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # 2. Green expanses: connected components, wrapping in x
 # --------------------------------------------------------------------------- #
@@ -447,7 +457,7 @@ def place(world, report=False, seed=None):
 
     green, island, wet = rasterise(world, manifest)
     t1 = time.time()
-    joined = bridge_gaps(green)
+    joined = bridge_gaps(green) & ~clear_mask(manifest, green.shape)
     row, start, end, labels = label_runs(joined)
     sizes = np.bincount(labels, weights=(end - start).astype(np.float64)) * CELL * CELL
     roots = np.nonzero(sizes)[0]

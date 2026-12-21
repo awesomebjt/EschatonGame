@@ -4,14 +4,16 @@ $output v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 #include <bgfx_shader.sh>
 #include "cylinder.sh"
 
-// A bridge's stone module (world::BridgeInstance), drawn by fs_building as dressed stone.
-// i_data0: x, y, z, rot         relative to the owning chunk's centre; z is the roadway's
+// A module of a bridge or a maglev line (world::BridgeInstance), drawn by fs_building as
+// dressed stone and iron.
+// i_data0: x, y, z, rot         relative to the owning chunk's centre; z is the roadway's, or
+//                               the running surface's
 // i_data1: col, row, stretch, slope
 uniform vec4 u_camChunk;    // xy: camera's chunk column and row, zw: camera minus that chunk's centre
 uniform vec4 u_grid;        // xy: chunk size in metres, z: column count
 uniform vec4 u_shadowUv;    // xy: camera's cloud-shadow uv, zw: uv per map metre
 uniform vec4 u_treeShadow;  // xy: camera's uv in the tree shade window, z: uv per map metre
-uniform vec4 u_stone;       // rgb: its colour
+uniform vec4 u_stone[2];    // rgb: its colour, and its ironwork's
 
 void main()
 {
@@ -35,9 +37,10 @@ void main()
     vec3 n  = vec3(cr * ln.x - sr * ln.y, sr * ln.x + cr * ln.y, ln.z);
     vec3 t  = vec3(cr * a_tangent.x - sr * a_tangent.y, sr * a_tangent.x + cr * a_tangent.y, a_tangent.z);
 
-    v_color0    = vec4(u_stone.rgb, 0.5);
+    float mat   = floor(a_tangent.w + 0.5) - 1.0;
+    v_color0    = vec4(u_stone[mat > 1.5 ? 1 : 0].rgb, 0.5);
     v_normal    = cyl_direction(n, tangent, up);
-    v_tangent   = vec4(cyl_direction(t, tangent, up), floor(a_tangent.w + 0.5) - 1.0);
+    v_tangent   = vec4(cyl_direction(t, tangent, up), mat);
     v_up        = up;
     v_relPos    = p;
     v_texcoord0 = a_texcoord0;

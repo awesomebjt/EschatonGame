@@ -61,13 +61,16 @@ void main()
     // varies less than the masonry; paint, zinc and iron not at all.
     int  facade = int(i_data1.w + 0.5);
     vec3 rgb = u_facades[facade].rgb * (0.86 + 0.24 * i_data1.z);
-    if (mat > 1.5)
+    bool strip = mat > 4.5;   // a skyscraper's windows and piers (world::k_mat_strip)
+    if (mat > 1.5 && !strip)
         rgb = u_palette[int(mat)].rgb;
-    else if (mat > 0.5)
+    else if (mat > 0.5 && !strip)
         rgb = u_facadeTrim[facade].rgb * (0.93 + 0.1 * i_data1.z);
     // Walls carry their finish (world::FacadeFinish) below zero.
     if (mat < 0.5)
         mat = -u_facades[facade].w;
+    else if (strip)
+        mat = -10.0 - u_facades[facade].w;
     v_color0    = vec4(rgb, i_data1.z);
     v_normal    = cyl_direction(n, tangent, up);
     v_tangent   = vec4(cyl_direction(t, tangent, up), mat);

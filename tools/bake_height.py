@@ -29,9 +29,11 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if "__file__" in dir() else ".")
 import paris_city as pc
+import maglev_shapes
+import towers
 import render_map as rm
 
-MAX_HEIGHT = 112.0         # ceiling of the 0..1 range: large dome monuments reach ~106 m
+MAX_HEIGHT = 402.0         # ceiling of the 0..1 range: the tallest skyscrapers reach 400 m
 CAM_Z = 6000.0
 
 
@@ -135,7 +137,14 @@ def bake_height_geometry(x0, y0, x1, y1, ppm, out="//height.png", max_h=MAX_HEIG
     grid = np.zeros((h, w), dtype=np.float32)
 
     for T, poly in result["buildings"]:
-        _raster_height(grid, poly, T.H, cx, cy, x0, y0)
+        # A tower steps back: each tier in turn, by its insets from the plot's corners.
+        for roof, ix, iy in (towers.SHAPES[T.name][0] if T in pc.TOWER_TYPES else ((T.H, 0.0, 0.0),)):
+            p, (a, b) = poly, (ix / T.F, iy / T.D)
+            if roof != T.H:
+                p = [pc.add(pc.add(poly[0], pc.mul(pc.sub(poly[1], poly[0]), u)),
+                            pc.mul(pc.sub(poly[3], poly[0]), v))
+                     for u, v in ((a, b), (1 - a, b), (1 - a, 1 - b), (a, 1 - b))]
+            _raster_height(grid, p, roof, cx, cy, x0, y0)
     for T, poly in result["buildings"]:          # courtyards are holes, not solid roof
         if not T.courtyard:
             continue
@@ -173,6 +182,11 @@ def bake_height_geometry(x0, y0, x1, y1, ppm, out="//height.png", max_h=MAX_HEIG
                 pa, pb = br.at(s0), br.at(s1)
                 _raster_height(grid, pc.rect_poly((pa[0] + sh, pa[1]), (pb[0] + sh, pb[1]), pc.MAJOR_WIDTH / 2),
                                z, cx, cy, x0, y0)
+    for line in result["lines"]:                           # maglev decks
+        for sh in (-pc.MAP_W, 0.0, pc.MAP_W):
+            pa, pb = line.at(line.start), line.at(line.end)
+            _raster_height(grid, pc.rect_poly((pa[0] + sh, pa[1]), (pb[0] + sh, pb[1]), maglev_shapes.DECK),
+                           line.z, cx, cy, x0, y0)
     _save_gray(np.clip(grid / max_h, 0.0, 1.0), out)
     return grid
 

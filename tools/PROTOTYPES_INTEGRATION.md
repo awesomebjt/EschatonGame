@@ -34,6 +34,9 @@ Where the integration departed from the guide below:
   height, which z-fought with the exterior roof whenever interiors were drawn (< 150 m).
   Only its ceiling is emitted now.
 
+- **Skyscrapers (2026-12-21).** Types 20–39 are `tools/towers.py`'s, not this plan's: their
+  walls carry a material and the shader draws their storeys. See "Skyscrapers" in
+  `docs/WORLD_PIPELINE.md`. They have no Forma models.
 - **LOD0 exterior from Forma (2026-12-02).** `tools/forma_buildings.py` models each type
   in Forma from the same `BuildingPlan` and writes `assets/models/buildings/NN_<name>/lod0.glb`;
   the engine (`src/world/building_models.cpp`, cgltf) swaps it in for `(type, lod 0, exterior)`.

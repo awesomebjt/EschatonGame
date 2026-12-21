@@ -191,6 +191,7 @@ bool WorldRenderer::create(const world::WorldData& w)
     u_facades      = bgfx::createUniform("u_facades",     bgfx::UniformType::Vec4, world::k_max_facades);
     u_facade_trim  = bgfx::createUniform("u_facadeTrim",  bgfx::UniformType::Vec4, world::k_max_facades);
     u_palette      = bgfx::createUniform("u_palette",     bgfx::UniformType::Vec4, world::k_mat_count);
+    u_tower        = bgfx::createUniform("u_tower",       bgfx::UniformType::Vec4, 3);
     u_light_color  = bgfx::createUniform("u_lightColor",  bgfx::UniformType::Vec4);
     u_column       = bgfx::createUniform("u_column",      bgfx::UniformType::Vec4);
     u_cap          = bgfx::createUniform("u_cap",         bgfx::UniformType::Vec4);
@@ -247,6 +248,7 @@ bool WorldRenderer::create(const world::WorldData& w)
     m_interior_max = pi.interior_max_distance;
     m_facade       = {pi.bay, pi.window_w, pi.window_h, pi.window_sill};
     m_recess       = pi.recess;
+    std::copy(std::begin(pi.tower), std::end(pi.tower), m_tower.begin());
     // Without facades in the manifest there is one: the building material, with the
     // models' own trim.
     m_facades.fill({m.building_rgb[0], m.building_rgb[1], m.building_rgb[2], world::k_finish_regolith});
@@ -283,6 +285,7 @@ bool WorldRenderer::create(const world::WorldData& w)
                     out.triangles = static_cast<uint32_t>(p.indices.size() / 3);
                 }
             }
+            bt.height = m.building_types[t].height;
             bt.count = static_cast<uint32_t>(w.buildings[t].size());
             if (bt.count) {
                 bt.instances = bgfx::createVertexBuffer(copy_vector(w.buildings[t]), inst_layout);
@@ -415,6 +418,7 @@ void WorldRenderer::destroy()
     destroy_handle(m_plate);   // and its textures
     m_plate_state = Plate::none;
     destroy_handle(u_palette);
+    destroy_handle(u_tower);
     destroy_handle(m_no_shadow);
     m_tree_shadow.destroy();
 }
@@ -432,6 +436,7 @@ void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const 
     bgfx::setUniform(u_facades, m_facades.data(), world::k_max_facades);
     bgfx::setUniform(u_facade_trim, m_facade_trim.data(), world::k_max_facades);
     bgfx::setUniform(u_palette, m_palette.data(), world::k_mat_count);
+    bgfx::setUniform(u_tower, m_tower.data(), 3);
     bgfx::setVertexBuffer(0, mesh.vb);
     bgfx::setIndexBuffer(mesh.ib);
     if (near) bgfx::setInstanceDataBuffer(near);
@@ -686,7 +691,10 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
                 const world::BuildingInstance& b  = m_instances[ref.type][ref.index];
                 const float dx = static_cast<float>(ox + b.x);
                 const float dy = static_cast<float>(oy + b.y);
-                const float dz = static_cast<float>(b.z - cam.alt);
+                // To the nearest height of the building: a skyscraper's top is as close to a
+                // camera flying past it as its street door is to one walking by.
+                const float dz = static_cast<float>(
+                    std::clamp<double>(cam.alt, b.z, b.z + m_types[ref.type].height) - cam.alt);
                 const float d2 = dx * dx + dy * dy + dz * dz;
 
                 uint8_t& lod = m_lod[ref.type][ref.index];

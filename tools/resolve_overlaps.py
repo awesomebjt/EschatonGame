@@ -18,7 +18,8 @@ runs it after every export; run it by hand after a --region export.
    two buildings from one tile never do: only seam pairs conflict, whatever the
    tile size.
 2. Largest first, a building is kept unless it conflicts with one already kept.
-3. Each dropped building's plot is refilled with whatever types fit inside its old
+   (Skyscrapers can't: every tile lays the strips' blocks out alike.)
+3. Each dropped building's plot is refilled with whatever old-city types fit inside its
    footprint, largest first: the same street line and facing, packed from one end,
    flush against (within 5 mm of) every kept building. Inside the old footprint only
    buildings can be in the way, because the plot was already clear of the roads, the
@@ -140,7 +141,8 @@ def resolve(world, dry_run=False):
     pairs = sum(len(v) for v in adj.values()) // 2
 
     keep, dropped = set(), []
-    for n in sorted(adj, key=lambda n: (-area[recs[n][2]], recs[n][0], recs[n][1])):
+    tower = [bool(t.get("tower")) for t in types]
+    for n in sorted(adj, key=lambda n: (not tower[recs[n][2]], -area[recs[n][2]], recs[n][0], recs[n][1])):
         if adj[n] & keep:
             dropped.append(n)
         else:
@@ -148,7 +150,7 @@ def resolve(world, dry_run=False):
     dropped_set = set(dropped)
 
     # Refill each dropped plot, largest footprint first, packed from its +x end.
-    by_size = sorted(range(len(types)), key=lambda k: (-area[k], k))
+    by_size = sorted((k for k in range(len(types)) if not tower[k]), key=lambda k: (-area[k], k))
     obstacle = np.array([owner[k] not in dropped_set for k in range(len(owner))])
     refills = []                          # (type, x, y, rot, coords)
     for n in sorted(dropped, key=lambda n: (recs[n][0], recs[n][1])):

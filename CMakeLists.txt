@@ -127,7 +127,7 @@ endif()
 # --- cgltf (glTF / glb reader) ---------------------------------------------
 # Single header; the implementation is compiled in src/world/building_models.cpp.
 # Reads the Forma-modelled LOD0 buildings in assets/models/buildings/, the bridges in
-# assets/models/bridges/ and the trees in assets/models/trees/ (src/world/tree_models.cpp).
+# assets/models/bridges/ and maglev/, and the trees in assets/models/trees/ (src/world/tree_models.cpp).
 FetchContent_Declare(
     cgltf
     GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git

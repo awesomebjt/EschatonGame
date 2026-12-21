@@ -1,0 +1,287 @@
+{
+ "version": 1,
+ "generator": "tools/forma_maglev.py",
+ "note": "Maglev guideway modelled in Forma. Placement is world/maglev.bin (grid_city.plan_lines); modules are matched by name.",
+ "axes": "glTF Y-up; module-local (x along the line, y across, z up from the running surface) = (x, -z, y) of glTF",
+ "color": [
+  0.9,
+  0.9,
+  0.88
+ ],
+ "iron": [
+  0.3,
+  0.33,
+  0.36
+ ],
+ "lod_bands": [
+  120.0,
+  400.0,
+  1200.0
+ ],
+ "modules": [
+  {
+   "index": 0,
+   "name": "span",
+   "lods": [
+    {
+     "glb": "00_span/lod0.glb",
+     "triangles": 684,
+     "vertices": 1338,
+     "min": [
+      -16.667,
+      -4.66,
+      -3.0
+     ],
+     "max": [
+      16.667,
+      4.66,
+      0.02
+     ]
+    },
+    {
+     "glb": "00_span/lod1.glb",
+     "triangles": 556,
+     "vertices": 1098,
+     "min": [
+      -16.667,
+      -4.6,
+      -3.0
+     ],
+     "max": [
+      16.667,
+      4.6,
+      0.02
+     ]
+    },
+    {
+     "glb": "00_span/lod2.glb",
+     "triangles": 108,
+     "vertices": 210,
+     "min": [
+      -16.667,
+      -4.6,
+      -3.0
+     ],
+     "max": [
+      16.667,
+      4.6,
+      0.02
+     ]
+    },
+    {
+     "glb": "00_span/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -16.667,
+      -4.6,
+      -2.4
+     ],
+     "max": [
+      16.667,
+      4.6,
+      -0.35
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "name": "long",
+   "lods": [
+    {
+     "glb": "01_long/lod0.glb",
+     "triangles": 2000,
+     "vertices": 3786,
+     "min": [
+      -33.333,
+      -4.66,
+      -3.0
+     ],
+     "max": [
+      33.333,
+      4.66,
+      8.05
+     ]
+    },
+    {
+     "glb": "01_long/lod1.glb",
+     "triangles": 1712,
+     "vertices": 3306,
+     "min": [
+      -33.333,
+      -4.6,
+      -3.0
+     ],
+     "max": [
+      33.333,
+      4.6,
+      8.05
+     ]
+    },
+    {
+     "glb": "01_long/lod2.glb",
+     "triangles": 544,
+     "vertices": 1026,
+     "min": [
+      -33.333,
+      -4.6,
+      -3.0
+     ],
+     "max": [
+      33.333,
+      4.6,
+      8.05
+     ]
+    },
+    {
+     "glb": "01_long/lod3.glb",
+     "triangles": 152,
+     "vertices": 264,
+     "min": [
+      -33.333,
+      -4.6,
+      -2.4
+     ],
+     "max": [
+      33.333,
+      4.6,
+      8.05
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "name": "pillar",
+   "lods": [
+    {
+     "glb": "02_pillar/lod0.glb",
+     "triangles": 364,
+     "vertices": 600,
+     "min": [
+      -1.55,
+      -3.2,
+      -21.0
+     ],
+     "max": [
+      1.55,
+      3.2,
+      -2.96
+     ]
+    },
+    {
+     "glb": "02_pillar/lod1.glb",
+     "triangles": 108,
+     "vertices": 216,
+     "min": [
+      -1.55,
+      -3.2,
+      -21.0
+     ],
+     "max": [
+      1.55,
+      3.2,
+      -2.96
+     ]
+    },
+    {
+     "glb": "02_pillar/lod2.glb",
+     "triangles": 72,
+     "vertices": 144,
+     "min": [
+      -1.55,
+      -3.2,
+      -21.0
+     ],
+     "max": [
+      1.55,
+      3.2,
+      -2.96
+     ]
+    },
+    {
+     "glb": "02_pillar/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -1.15,
+      -2.6,
+      -21.0
+     ],
+     "max": [
+      1.15,
+      2.6,
+      -2.96
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "name": "tall",
+   "lods": [
+    {
+     "glb": "03_tall/lod0.glb",
+     "triangles": 364,
+     "vertices": 600,
+     "min": [
+      -1.55,
+      -3.2,
+      -31.0
+     ],
+     "max": [
+      1.55,
+      3.2,
+      -2.96
+     ]
+    },
+    {
+     "glb": "03_tall/lod1.glb",
+     "triangles": 108,
+     "vertices": 216,
+     "min": [
+      -1.55,
+      -3.2,
+      -31.0
+     ],
+     "max": [
+      1.55,
+      3.2,
+      -2.96
+     ]
+    },
+    {
+     "glb": "03_tall/lod2.glb",
+     "triangles": 72,
+     "vertices": 144,
+     "min": [
+      -1.55,
+      -3.2,
+      -31.0
+     ],
+     "max": [
+      1.55,
+      3.2,
+      -2.96
+     ]
+    },
+    {
+     "glb": "03_tall/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -1.15,
+      -2.6,
+      -31.0
+     ],
+     "max": [
+      1.15,
+      2.6,
+      -2.96
+     ]
+    }
+   ]
+  }
+ ]
+}

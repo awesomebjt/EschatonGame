@@ -213,6 +213,43 @@ int main(int argc, char** argv)
         }
     }
 
+    // -- Skyscrapers: into every type's lobby ------------------------------------------
+    {
+        int         types = 0, shut = 0;
+        float       worst = 0;
+        double      least = 1e9;
+        const char* name  = "";
+        for (size_t type = 0; type < w->buildings.size(); ++type) {
+            if (!m.building_types[type].tower || w->buildings[type].empty()) continue;
+            const world::BuildingInstance& b = w->buildings[type][w->buildings[type].size() / 2];
+            ++types;
+            // The doors are in the bays about the middle: one of them there, or either side of it.
+            double in = -3;
+            for (const double door : {0.0, 2.0}) {
+                Sim sim(cw, m);
+                double x, y, lx, ly;
+                building_to_map(m, b, door, -3, x, y);
+                sim.place(x, y, 0.1);
+                sim.run(0.5);
+                sim.run(3.0, 1.0f, 0, -b.rot);
+                const auto v = sim.view();
+                map_to_building(m, b, v.x, v.y, lx, ly);
+                in    = std::max(in, ly);
+                worst = std::max(worst, sim.worst_penetration);
+            }
+            least = std::min(least, in);
+            if (in < 2) {
+                ++shut;
+                name = m.building_types[type].name.c_str();
+            }
+        }
+        if (types) {
+            std::snprintf(buf, sizeof buf, "%d types, %d shut %s, %.1f m in or more, penetration %.3f", types, shut, name,
+                          least, worst);
+            check(shut == 0 && worst < 0.03f, "walks into the skyscrapers' lobbies", buf);
+        }
+    }
+
     // -- Jump and fall: height, and Coriolis drift --------------------------------
     {
         Sim sim(cw, m);
@@ -609,6 +646,73 @@ int main(int argc, char** argv)
                 break;
             }
             if (!met) check(false, "a bridge's pillar stops the capsule", "no pillar standing in the water");
+        }
+    }
+
+    // -- The maglev: the stations' plots, the pillars, the guideway -----------------------
+    if (m.maglev) {
+        // Bare level ground, but for the lines' pillars: seen from under the lower line's deck.
+        int plots = 0, bad = 0;
+        double bx = 0, by = 0;
+        for (const world::StationPlot& p : m.stations) {
+            if (!cw.raycast_down(p.x, p.y + 20, 13.0)) continue;   // not exported
+            ++plots;
+            for (double u = -p.half_x + 1; u < p.half_x; u += 4.7) {
+                for (double v = -p.half_y + 1; v < p.half_y; v += 4.7) {
+                    if (std::min(std::fabs(u), std::fabs(v)) < 3.0) continue;
+                    const auto g = cw.raycast_down(p.x + u, p.y + v, 13.0);
+                    if (g && std::fabs(g->alt) < 0.01 && !g->building) continue;
+                    ++bad;
+                    bx = p.x + u;
+                    by = p.y + v;
+                }
+            }
+        }
+        std::snprintf(buf, sizeof buf, "%d plots, %d points not bare ground (last at %.0f, %.0f)", plots, bad, bx, by);
+        check(plots > 0 && bad == 0, "the stations' plots are clear", buf);
+
+        for (size_t t = 0; t < m.maglev->types.size(); ++t) {
+            const std::string& name = m.maglev->types[t].name;
+            const bool         pillar = name == "pillar" || name == "tall";
+            if (!pillar && name != "span") continue;
+            for (const auto& b : w->maglev[t]) {
+                const double c = std::cos(b.rot), s = std::sin(b.rot);
+                const double x0 = (b.col + 0.5) * m.chunk_x + b.x, y0 = (b.row + 0.5) * m.chunk_y + b.y;
+                const float  yaw = static_cast<float>(0.5 * std::numbers::pi - b.rot);   // along the line
+                Sim sim(cw, m);
+                if (pillar) {
+                    // From 7 m along the line toward it, over level ground.
+                    bool clear = true;
+                    for (double d = 3; d <= 7 && clear; d += 1) {
+                        const auto g = cw.raycast_down(x0 - d * c, y0 - d * s, 3.0);
+                        clear = g && std::fabs(g->alt) < 0.13;
+                    }
+                    if (!clear) continue;
+                    sim.place(x0 - 7 * c, y0 - 7 * s, 0.1);
+                    sim.run(0.5);
+                    sim.run(4.0, 1.0f, 0, yaw);
+                    const auto   v = sim.view();
+                    const double d = std::hypot(world::wrap_dx(v.x - x0), v.y - y0);
+                    std::snprintf(buf, sizeof buf, "'%s' stopped it %.2f m from the axis, penetration %.3f", name.c_str(),
+                                  d, sim.worst_penetration);
+                    check(d > 1.8 && d < 1.95 && sim.worst_penetration < 0.03f, "a maglev pillar stops the capsule",
+                          buf);
+                } else {
+                    // Along a guide beam at a sprint: over the joints between spans.
+                    if (!cw.raycast_down(x0, y0, 5.0)) continue;
+                    sim.place(x0 - s * 2.35, y0 + c * 2.35, b.z + 0.05);
+                    sim.run(0.5);
+                    sim.min_clearance = 1e9;
+                    sim.run(15.0, 1.0f, 0, yaw, false, true);
+                    const auto   v = sim.view();
+                    const double d = std::hypot(world::wrap_dx(v.x - x0), v.y - y0);
+                    std::snprintf(buf, sizeof buf, "ran %.0f m along the line at alt %.1f, ended %+.2f m from its level, "
+                                  "penetration %.3f", d, v.alt, v.alt - b.z, sim.worst_penetration);
+                    check(d > 80 && std::fabs(v.alt - b.z) < 0.02 && sim.worst_penetration < 0.03f,
+                          "the maglev's guideway carries it", buf);
+                }
+                break;
+            }
         }
     }
 

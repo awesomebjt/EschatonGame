@@ -6,7 +6,7 @@ canonical component/system tables — keep this file for things that table doesn
 capture (ordering constraints, registry lifetime quirks, query performance notes).
 
 Key constraint carried over from the world-generation rework: **static world content
-is not entities.** At ~375k buildings per cylinder, only *interactive* buildings
+is not entities.** At ~258k buildings per cylinder, only *interactive* buildings
 (enterable, scripted, quest-relevant) get an EnTT entity, spawned from an override
 list keyed by position on chunk load — everything else is a flat instance array owned
 by the world/render layers. Don't reach for `registry.create()` for bulk world dressing.

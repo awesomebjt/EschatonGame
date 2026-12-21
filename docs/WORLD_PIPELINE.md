@@ -11,18 +11,21 @@ session's context.
 assets/world/
 ├── manifest.json            map constants, palette, building catalogue, chunk table
 ├── prototypes.json          prototype index: LOD bands, facade tile, per-type plans
-├── prototypes.bin           exterior + glazing, 20 types × LOD0–3        (format v2)
+├── prototypes.bin           exterior + glazing, 40 types × LOD0–3        (format v2)
 ├── prototypes_interior.bin  interior rooms, LOD0 only                    (format v2)
 ├── prototypes_collision.bin solid massing the player collides with       (format v2)
 ├── chunk_III_JJJ.bin        terrain mesh + building/monument instances, chunk-local
 ├── hills.npz                the rolling hills' heightfield (tools/hills.py), already
 │                            meshed into the chunks; read by place_trees.py
 ├── bridges.bin              every stone module of every bridge (tools/export_chunks.py)
+├── maglev.bin               every module of the maglev lines, in the same format
 └── trees.bin                every park and forest tree (tools/place_trees.py)
 
 assets/models/bridges/
 ├── index.json               module → glb per LOD, LOD bands, stone colour, triangle counts
 └── NN_<module>/lod0…3.glb   bridge modules (tools/forma_bridges.py), plus units.forma sources
+
+assets/models/maglev/        the maglev lines' modules, laid out likewise (tools/forma_maglev.py)
 
 assets/models/trees/
 ├── index.json               species → glb per LOD, LOD bands, triangle counts
@@ -33,7 +36,10 @@ assets/models/trees/
 width), the material colour palette, the building catalogue with exact plots
 (`footprint`: what the generator packs edge to edge) and heights, how far inside them the
 walls stand (`building_inset`, sides and back), the facade finishes (`facades`: name,
-finish, share, colour, trim), roundabout specs (S/M/L radii and counts), and the chunk table. C++ should
+finish, share, colour, trim), roundabout specs (S/M/L radii and counts), the skyscraper
+strips (`strips`: axis, rectangle, station and street pitch), and the chunk table. In the
+catalogue, types 0–19 are the old city's and 20–39 the skyscrapers' (`tower`); `light` marks
+the ones with a light on top at night. C++ should
 read map constants from here rather than hardcoding them — see the "World data" rule
 under Coding Conventions in the root `CLAUDE.md`.
 
@@ -65,9 +71,9 @@ layout.begin()
 
 Use `BGFX_BUFFER_INDEX32` — dense chunks exceed 65,535 vertices.
 
-All positions in a chunk file are relative to the chunk centre. Measured sizes: ~35 KB
-per chunk, ~110 MB for the full map, of which the building instances for all ~375k
-buildings are about 7 MB.
+All positions in a chunk file are relative to the chunk centre. Measured sizes: ~130 KB
+per chunk, ~530 MB for the full map, of which the building instances for all ~258k
+buildings are about 5 MB.
 
 **End rows.** `map.end_rows` (8) more chunk rows lie beyond each end: `j` from
 −`end_rows` to −1 and from `rows` to `rows + end_rows − 1`, terrain only (no buildings or
@@ -139,6 +145,21 @@ The collision part is built from the building plan: the outer walls as closed
 arch spandrels are lost), the carriage passage as a walled and roofed tunnel to the
 courtyard, the colonnade as square pillars, and the roof. Windows are solid.
 
+### Skyscrapers
+
+Types 20–39 come from `tools/towers.py`, by the same rules but for these:
+
+- **Materials.** The tangent's `w` is 1 + `world::BuildingMaterial` on these meshes too, not
+  always 1: facade, trim, roof, iron, and `k_mat_strip` (5) for the walls between the piers.
+- **Walls.** A strip is one quad to the top of its tier; `fs_building` draws the storeys on it
+  from `tower_facade` in `prototypes.json` (bay 4 m, pier 1.2 m, storey 4 m, ground storey
+  8 m, sills, heads, relief). `u` is a whole number of bays at the middle of every pier, `v`
+  the height above the ground. LOD0 and 1 have modelled piers in front of the strips; LOD2
+  and 3 are flat and the shader draws the piers as well.
+- **Parts.** No window glazing (the shader does it), door panes at LOD0–1, and a lobby as the
+  interior. The collision part is the tiers, the lobby and its doors.
+- `plans` gives `tiers` (rectangle, foot, roof) and `top` instead of floors and bays.
+
 ## Prototype Local Space
 
 Origin at the midpoint of the street-facing edge at ground level, +X along the
@@ -209,6 +230,29 @@ per module, a glb for each LOD, matched to the manifest by `name`. The glb conve
 the buildings' (one primitive, material `trim`). Dimensions the models and the collision
 boxes share are in `tools/bridge_shapes.py`; change them there and rerun
 `forma_bridges.py`, then rewrite the manifest (any export does).
+
+## Maglev Lines and Stations
+
+`grid_city.plan_lines` lays the lines out: one along the axis of each skyscraper strip, 27 m
+up, and one round the circumference in three legs through each row of stations, 17 m up. A
+leg is a row of spans between pillars.
+
+`maglev.bin` has the format of `bridges.bin`: the second field is the line's number, `z` the
+running surface's height, `slope` always 0 and `stretch` 0.5 to 1.8. The modules are `span`
+(33.3 m), `long` (66.7 m, hung from arches, where a road is too wide for a span), `pillar` (of
+the lateral lines) and `tall` (of the axis lines). `tools/maglev_shapes.py` has the dimensions
+the models and the collision boxes share; `assets/models/maglev/index.json` is a bridge index
+with one more colour, `iron`.
+
+The manifest's `maglev` block has `file`, `modules`, `width`, `types` as the bridges' does, and:
+
+- `lines`: `name`, `kind` (`axis` or `lateral`), `z`, and where each starts and ends.
+- `stations`: the plots kept for stations, one for each strip and row: `zone` (strip), `index`
+  (row, from y = 0), the crossing of the two lines (`x`, `y`), and `half_x`, `half_y`. Each is
+  224 × 178 m of lawn with a paved rim and a street all round it. Nothing stands on it but
+  the lines' pillars, so a station has the lines' two levels to connect.
+- `clear`: rectangles `[x0, y0, x1, y1]` (`x1` may pass the map's width) under the lines and
+  on the plots, where `hills.py` raises nothing and `place_trees.py` plants nothing.
 
 ## Trees
 

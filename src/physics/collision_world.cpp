@@ -69,10 +69,14 @@ bool CollisionWorld::build(const world::WorldData& w)
         }
     }
 
-    // The bridges' stonework collides as the boxes the manifest gives for each module.
+    // The bridges' stonework and the maglev lines collide as the boxes the manifest gives for
+    // each module.
     m_building_types = m_proto.size();
-    if (w.manifest.bridges) {
-        for (const world::BridgeType& t : w.manifest.bridges->types) {
+    m_buildings.clear();
+    for (const auto& [block, modules] : {std::pair{&m.bridges, &w.bridges}, std::pair{&m.maglev, &w.maglev}}) {
+        if (!*block) continue;
+        const size_t first = m_proto.size();
+        for (const world::BridgeType& t : (*block)->types) {
             std::vector<float> tris, boxes;
             float reach = 0;
             for (const std::array<float, 6>& b : t.boxes) {
@@ -99,15 +103,14 @@ bool CollisionWorld::build(const world::WorldData& w)
             m_proto_box.push_back(std::move(boxes));
             proto_reach.push_back(reach);
         }
+        for (size_t t = 0; t < modules->size(); ++t) {
+            for (const world::BridgeInstance& b : (*modules)[t])
+                m_buildings.push_back({static_cast<uint16_t>(first + t), static_cast<int16_t>(b.col),
+                                       static_cast<int16_t>(b.row), b.x, b.y, b.z, b.rot, std::cos(b.rot),
+                                       std::sin(b.rot), b.stretch, b.slope});
+        }
     }
 
-    m_buildings.clear();
-    for (size_t t = 0; t < w.bridges.size(); ++t) {
-        for (const world::BridgeInstance& b : w.bridges[t])
-            m_buildings.push_back({static_cast<uint16_t>(m_building_types + t), static_cast<int16_t>(b.col),
-                                   static_cast<int16_t>(b.row), b.x, b.y, b.z, b.rot, std::cos(b.rot),
-                                   std::sin(b.rot), b.stretch, b.slope});
-    }
     for (size_t t = 0; t < w.buildings.size(); ++t) {
         for (const world::BuildingInstance& b : w.buildings[t]) {
             m_buildings.push_back({static_cast<uint16_t>(t), static_cast<int16_t>(b.col),

@@ -6,6 +6,7 @@
 #   <DIST_DIR>/world/               manifest, prototypes and chunks: what load_world reads
 #   <DIST_DIR>/assets/models/buildings/   LOD0 building models (index.json, */lod0.glb)
 #   <DIST_DIR>/assets/models/bridges/     bridge stonework (index.json, */lod*.glb)
+#   <DIST_DIR>/assets/models/maglev/      the maglev lines' guideway, likewise
 #
 # plus <DIST_DIR>.tar.gz beside it (.zip for a Windows build). The executable
 # finds world/, assets/ and shaders/ next to itself (resolve_data_dirs in main.cpp). Run
@@ -36,7 +37,8 @@ file(GLOB world_files
      "${WORLD_DIR}/prototypes*.bin"
      "${WORLD_DIR}/chunk_*.bin"
      "${WORLD_DIR}/trees.bin"
-     "${WORLD_DIR}/bridges.bin")
+     "${WORLD_DIR}/bridges.bin"
+     "${WORLD_DIR}/maglev.bin")
 file(COPY ${world_files} DESTINATION "${DIST_DIR}/world")
 
 # The Forma-modelled LOD0 buildings: optional, the game falls back to the
@@ -45,11 +47,14 @@ if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/buildings/index.json")
     file(COPY "${ASSETS_DIR}/models/buildings/" DESTINATION "${DIST_DIR}/assets/models/buildings"
          FILES_MATCHING PATTERN "index.json" PATTERN "lod0.glb")
 endif()
-# The bridges' stonework: without it they collide but only their roadways are drawn.
-if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/bridges/index.json")
-    file(COPY "${ASSETS_DIR}/models/bridges/" DESTINATION "${DIST_DIR}/assets/models/bridges"
-         FILES_MATCHING PATTERN "index.json" PATTERN "lod*.glb")
-endif()
+# The bridges' stonework: without it they collide but only their roadways are drawn. The same
+# goes for the maglev lines, which have no roadway.
+foreach(modules bridges maglev)
+    if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/${modules}/index.json")
+        file(COPY "${ASSETS_DIR}/models/${modules}/" DESTINATION "${DIST_DIR}/assets/models/${modules}"
+             FILES_MATCHING PATTERN "index.json" PATTERN "lod*.glb")
+    endif()
+endforeach()
 # The trees' models: without them the trees still collide but aren't drawn.
 if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/trees/index.json")
     file(COPY "${ASSETS_DIR}/models/trees/" DESTINATION "${DIST_DIR}/assets/models/trees"

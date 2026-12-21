@@ -21,10 +21,11 @@ struct BridgeStats
     uint64_t triangles = 0;
 };
 
-// The bridges' stonework: parapets, arches, pillars, pylons. (Their roadways are terrain.)
-// Every module of every bridge is an instance with its own LOD, like the buildings near the
-// camera; there are only ~7,000 on the whole cylinder, so all of them are culled and
-// sorted into (type, LOD) buckets each frame, with no far path.
+// The bridges' stonework: parapets, arches, pillars, pylons (their roadways are terrain); and,
+// in another of these, the maglev lines' guideway and pillars. Every module is an instance with
+// its own LOD, like the buildings near the camera; there are only ~9,000 and ~13,000 on the whole
+// cylinder, so all of them are culled and sorted into (type, LOD) buckets each frame, with no
+// far path.
 class BridgeRenderer
 {
 public:
@@ -37,9 +38,10 @@ public:
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
                 const TreeShadowBinding& shade);
 
-    // Their decks between the abutments, for TreeRenderer::covers.
-    static std::vector<ShadeCover> shade_covers(const world::Manifest& m, const world::WorldData& w,
-                                                const world::BridgeModels& models);
+    // Appends their decks between the pillars to `out` (TreeRenderer::covers), `underside`
+    // metres below the roadway or running surface.
+    static void shade_covers(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& modules,
+                             const world::BridgeModels& models, float underside, std::vector<ShadeCover>& out);
 
     const BridgeStats& stats() const { return m_stats; }
 
@@ -63,7 +65,7 @@ private:
 
     std::vector<Type>                           m_types;
     std::array<float, world::k_bridge_lods - 1> m_bands{};
-    std::array<float, 3>                        m_rgb{};
+    std::array<float, 8>                        m_stone{};   // u_stone: the stone's colour, the iron's
     double m_radius = 0, m_map_w = 0, m_map_h = 0, m_chunk_x = 0, m_chunk_y = 0;
     int    m_columns = 0;
     BridgeStats m_stats;

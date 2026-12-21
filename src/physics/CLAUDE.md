@@ -48,7 +48,11 @@ tricks, tuning constants that deviate from the reference formulas and why.
   then one shell per bridge module, made of the manifest's boxes. `Building::stretch` and
   `slope` place them like the renderer does; types from `m_building_types` on are bridges, so
   `RayHit::building` stays false for them. The roadway is terrain. Parapets are 1 m over the
-  footway, under the jump's 1.25 m, so one can jump into the river.
+  footway, under the jump's 1.25 m, so one can jump into the river. The maglev lines' modules
+  are more of the same, after the bridges'.
+- **Skyscrapers** collide as their tiers, and one can walk into the lobby of each.
+  `physics_check` enters one of every type, looks over the stations' plots for anything but bare
+  ground, walks into both kinds of maglev pillar and sprints along a guide beam.
 - **River banks** are 27°, under the 45° limit: `physics_check` walks down to the water and
   back at several places, runs up every bridge ramp, and walks into a parapet and a pillar.
   `find_spawn` takes only ground within 0.5 m of street level, or it could pick the river.

@@ -72,13 +72,13 @@ struct TreeRecordV1
     uint16_t rot;
 };
 
-// One stone module of a bridge in bridges.bin (tools/export_chunks.py). Module-local
-// (x along the road, y across it, z up from the roadway) goes to
+// One stone module of a bridge in bridges.bin, or one of a maglev line in maglev.bin, where z
+// is the running surface's (tools/export_chunks.py). Module-local (x along the road, y across it, z up from the roadway) goes to
 // translate(x, y, z) · rotateZ(rot) of (stretch · x, y, z + slope · stretch · x).
 struct BridgeRecord
 {
     uint16_t type;                         // into BridgeManifest::types
-    uint16_t bridge;                       // which bridge it belongs to
+    uint16_t bridge;                       // which bridge (or line) it belongs to
     int16_t  i, j;                         // the chunk whose centre x, y are relative to
     float    x, y, z, rot, stretch, slope;
 };
@@ -136,7 +136,10 @@ enum BuildingMaterial : uint8_t
     k_mat_roof,         // zinc
     k_mat_iron,         // railings
     k_mat_frame,        // window casements
-    k_mat_count
+    k_mat_count,        // of the materials the glb models name
+    // A skyscraper's wall between its piers (tools/towers.py): in the facade's colour, with
+    // the windows of every storey drawn by fs_building from PrototypeIndex::tower.
+    k_mat_strip = k_mat_count,
 };
 
 struct PrototypeMesh
@@ -168,6 +171,10 @@ struct PrototypeIndex
     float bay = 0;          // tile size; UVs repeat every `bay` metres
     float window_w = 0, window_h = 0, window_sill = 0;   // height includes the arch
     float recess = 0;       // how deep the LOD0 openings are
+    // The pattern on the skyscrapers' walls (tools/towers.py FACADE), metres: bay, pier width,
+    // storey, ground storey; then sill and head of a window, and of the ground storey's; then
+    // how far the windows lie behind the piers. Zero in worlds without towers.
+    float tower[9] = {};
     std::string          shell_file, interior_file, collision_file;
 };
 
@@ -176,6 +183,8 @@ struct BuildingType
     std::string name;
     float       height    = 0.0f;
     bool        courtyard = false;
+    bool        tower     = false;   // a skyscraper of the grid strips
+    bool        light     = false;   // one of the tallest: a light on its top at night
     // The plot, counter-clockwise, origin at the middle of its street edge: what the
     // generator packs edge to edge. The walls stand a little inside it (the manifest's
     // building_inset, already in the prototypes).
@@ -232,8 +241,8 @@ struct TreeFile
     std::vector<TreeRecord> trees;
 };
 
-// The manifest's bridges block: where the modules are listed, and what of each the
-// player collides with. The models are matched by name (assets/models/bridges/index.json).
+// The manifest's bridges block, or its maglev block: where the modules are listed, and what of each the
+// player collides with. The models are matched by name (assets/models/{bridges,maglev}/index.json).
 struct BridgeType
 {
     std::string                       name;
@@ -243,8 +252,16 @@ struct BridgeType
 struct BridgeManifest
 {
     std::string             file;              // relative to the world directory
-    float                   width = 0;         // of the roadway, metres
+    float                   width = 0;         // of the roadway or the deck, metres
     std::vector<BridgeType> types;
+};
+
+// A plot of the grid strips kept clear for a maglev station, where the lines cross: a
+// rectangle in map metres. Nothing is built on them yet.
+struct StationPlot
+{
+    double x = 0, y = 0;
+    float  half_x = 0, half_y = 0;
 };
 
 struct ChunkEntry
@@ -272,6 +289,8 @@ struct Manifest
     std::vector<ChunkEntry>   chunks;
     std::optional<TreeManifest> trees;   // absent in worlds planted before trees
     std::optional<BridgeManifest> bridges;   // absent in worlds from before the stone bridges
+    std::optional<BridgeManifest> maglev;    // and from before the maglev lines
+    std::vector<StationPlot>      stations;  // strip by strip, from y = 0
     // Each monument size's top above the floor (S, M, L): platform plus monument, the
     // dome's apex for L. From the manifest's monuments block; 0 if it has none.
     float                     monument_top[3] = {0, 0, 0};

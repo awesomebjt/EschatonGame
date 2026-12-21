@@ -57,6 +57,34 @@ struct Reader
     }
 };
 
+// The manifest's bridges or maglev block, if there is one. False if it is malformed.
+bool parse_modules(const json::Value& block, const char* what, std::optional<BridgeManifest>& out)
+{
+    if (!block.is_object()) return true;
+    BridgeManifest b;
+    b.file  = block["file"].as_string();
+    b.width = static_cast<float>(block["width"].as_double());
+    const json::Value& types = block["types"];
+    for (size_t k = 0; k < types.size(); ++k) {
+        BridgeType t;
+        t.name = types[k]["name"].as_string();
+        const json::Value& boxes = types[k]["collision"];
+        for (size_t n = 0; n < boxes.size(); ++n) {
+            std::array<float, 6> box{};
+            for (size_t c = 0; c < 6 && boxes[n].size() == 6; ++c)
+                box[c] = static_cast<float>(boxes[n][c].as_double());
+            t.boxes.push_back(box);
+        }
+        b.types.push_back(std::move(t));
+    }
+    if (b.file.empty() || b.types.empty()) {
+        std::fprintf(stderr, "world: manifest %s block is incomplete\n", what);
+        return false;
+    }
+    out = std::move(b);
+    return true;
+}
+
 } // namespace
 
 std::optional<Manifest> load_manifest(const std::string& path)
@@ -99,6 +127,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
         t.name      = types[i]["name"].as_string();
         t.height    = static_cast<float>(types[i]["height"].as_double());
         t.courtyard = types[i]["courtyard"].as_bool();
+        t.tower     = types[i]["tower"].as_bool();
+        t.light     = types[i]["light"].as_bool();
         const json::Value& plot = types[i]["footprint"];
         for (size_t k = 0; k < 4 && plot.size() == 4; ++k)
             for (size_t c = 0; c < 2; ++c) t.plot[k][c] = static_cast<float>(plot[k][c].as_double());
@@ -170,30 +200,14 @@ std::optional<Manifest> load_manifest(const std::string& path)
                                                + mon["L"]["dome_radius"].as_double());
     }
 
-    const json::Value& bridges = (*doc)["bridges"];
-    if (bridges.is_object()) {
-        BridgeManifest b;
-        b.file  = bridges["file"].as_string();
-        b.width = static_cast<float>(bridges["width"].as_double());
-        const json::Value& bt = bridges["types"];
-        for (size_t k = 0; k < bt.size(); ++k) {
-            BridgeType t;
-            t.name = bt[k]["name"].as_string();
-            const json::Value& boxes = bt[k]["collision"];
-            for (size_t n = 0; n < boxes.size(); ++n) {
-                std::array<float, 6> box{};
-                for (size_t c = 0; c < 6 && boxes[n].size() == 6; ++c)
-                    box[c] = static_cast<float>(boxes[n][c].as_double());
-                t.boxes.push_back(box);
-            }
-            b.types.push_back(std::move(t));
-        }
-        if (b.file.empty() || b.types.empty()) {
-            std::fprintf(stderr, "world: manifest bridges block is incomplete\n");
-            return std::nullopt;
-        }
-        m.bridges = std::move(b);
-    }
+    if (!parse_modules((*doc)["bridges"], "bridges", m.bridges)
+        || !parse_modules((*doc)["maglev"], "maglev", m.maglev))
+        return std::nullopt;
+    const json::Value& stations = (*doc)["maglev"]["stations"];
+    for (size_t k = 0; k < stations.size(); ++k)
+        m.stations.push_back({stations[k]["x"].as_double(), stations[k]["y"].as_double(),
+                              static_cast<float>(stations[k]["half_x"].as_double()),
+                              static_cast<float>(stations[k]["half_y"].as_double())});
 
     const json::Value& trees = (*doc)["trees"];
     if (trees.is_object()) {
@@ -282,6 +296,12 @@ std::optional<PrototypeIndex> load_prototype_index(const std::string& path)
     x.window_h    = static_cast<float>(tile["window"]["height"].as_double());
     x.window_sill = static_cast<float>(tile["window"]["sill"].as_double());
     x.recess      = static_cast<float>(tile["recess"].as_double());
+    const json::Value& tower = (*doc)["tower_facade"];
+    if (tower.is_object()) {
+        constexpr const char* k_keys[9] = {"bay",       "pier",      "floor", "ground", "sill", "head",
+                                           "shop_sill", "shop_head", "relief"};
+        for (size_t k = 0; k < 9; ++k) x.tower[k] = static_cast<float>(tower[k_keys[k]].as_double());
+    }
     const json::Value& files = (*doc)["files"];
     x.shell_file     = files["shell"].as_string();
     x.interior_file  = files["interior"].as_string();

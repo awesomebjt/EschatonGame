@@ -821,7 +821,7 @@ def pack_mesh(mesh):
     vtx = bytearray()
     for pos, nrm, tan, uv in mesh.v:
         vtx += struct.pack("<12f", pos[0], pos[1], pos[2], nrm[0], nrm[1], nrm[2],
-                           tan[0], tan[1], tan[2], 1.0, uv[0], uv[1])
+                           tan[0], tan[1], tan[2], tan[3] if len(tan) > 3 else 1.0, uv[0], uv[1])
     idx = bytearray()
     for tri in mesh.f:
         idx += struct.pack("<3I", *tri)
@@ -833,21 +833,26 @@ def build_all(out_dir, bake=False, report=False):
     entries, blobs, total_tris = [], [], 0
     all_problems = []
     plans = []
+    import towers           # it builds on this module
 
-    for ti, btype in enumerate(pc.BUILDING_TYPES):
-        plan = BuildingPlan(ti, btype)
+    for ti, btype in enumerate(pc.ALL_TYPES):
+        if btype in pc.TOWER_TYPES:
+            plan = towers.TowerPlan(ti, btype)
+            meshes = towers.emit(plan)
+            all_problems += towers.validate(plan, meshes)
+        else:
+            plan = BuildingPlan(ti, btype)
+            meshes = []
+            for band in LOD_BANDS:
+                shell, glass, door_glass = emit_exterior(plan, band)
+                meshes.append((band["lod"], PART_EXTERIOR, shell))
+                if band["openings"]:
+                    meshes.append((band["lod"], PART_DOOR_GLAZING, door_glass))
+                    meshes.append((band["lod"], PART_GLAZING, glass))
+            meshes.append((0, PART_INTERIOR, emit_interior(plan, LOD_BANDS[0])))
+            all_problems += validate(plan, meshes)
+            meshes.append((0, PART_COLLISION, emit_collision(plan)))
         plans.append(plan)
-        meshes = []
-        for band in LOD_BANDS:
-            shell, glass, door_glass = emit_exterior(plan, band)
-            meshes.append((band["lod"], PART_EXTERIOR, shell))
-            if band["openings"]:
-                meshes.append((band["lod"], PART_DOOR_GLAZING, door_glass))
-            if band["openings"]:
-                meshes.append((band["lod"], PART_GLAZING, glass))
-        meshes.append((0, PART_INTERIOR, emit_interior(plan, LOD_BANDS[0])))
-        all_problems += validate(plan, meshes)
-        meshes.append((0, PART_COLLISION, emit_collision(plan)))
 
         for lod, part, mesh in meshes:
             if not mesh.f:
@@ -869,8 +874,6 @@ def build_all(out_dir, bake=False, report=False):
                 per.setdefault(lod, 0)
                 per[lod] += mesh.tris
             print(f"  {plan.name:<16} {int(plan.height):>3} m  "
-                  f"{len(plan.floors)} floors  "
-                  f"bays {sum(len(b) for b in plan.bays):>3}  "
                   f"tris {per}")
 
     shells = [b for b in blobs if PART_FILES[b[2]] == "shell"]
@@ -900,6 +903,7 @@ def build_all(out_dir, bake=False, report=False):
                         openings=b["openings"]) for b in LOD_BANDS],
         interior_max_distance=INTERIOR_MAX_DISTANCE,
         facade_tile=facade_tile_spec(),
+        tower_facade=towers.FACADE,
         files=dict(shell="prototypes.bin", interior="prototypes_interior.bin",
                    collision="prototypes_collision.bin"),
         meshes=entries,
@@ -910,7 +914,7 @@ def build_all(out_dir, bake=False, report=False):
             os.path.join(out_dir, "facade_tile.png"))
     json.dump(index, open(os.path.join(out_dir, "prototypes.json"), "w"), indent=1)
 
-    print(f"  {len(pc.BUILDING_TYPES)} types, {len(blobs)} meshes, {total_tris} triangles")
+    print(f"  {len(pc.ALL_TYPES)} types, {len(blobs)} meshes, {total_tris} triangles")
     print(f"  prototypes.bin {os.path.getsize(path) / 1e6:.1f} MB  "
           f"prototypes_interior.bin {os.path.getsize(ipath) / 1e6:.1f} MB")
     if all_problems:

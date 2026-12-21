@@ -864,7 +864,7 @@ def help
     Light.kelvin(2700, 0.6)     a custom colour temperature and strength (6600 K at 1 is day's white)
     Light.color = "#ffb070"     the column's colour directly (tints everything); Light.saturation (night 0.5)
     Light.mist  .air  .beacons  night mist (per m), air glow (night 0.1), monument lights (night 1)
-    Beacons                     the monuments' lights: .enabled, .scale (on top of Light.beacons), .drawn
+    Beacons                     the monuments' and tallest towers' lights: .enabled, .scale (on top of Light.beacons), .drawn
     Clouds                      .coverage .alt .lean .seed (regenerate), .shadow .enabled, .set_wind(x, y)
     Trees                       .enabled, .thin (m; distant forests thinned past it), .spread, .shadow
     screenshot("file.png")      save the next frame (console included)

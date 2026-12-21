@@ -18,7 +18,7 @@ lifetime/threading rules.
 - **Whole-cylinder draw, ~181 calls.** Terrain is merged into 160 groups of 5 × 4 chunks
   (vertices relative to the group centre, offset per draw via `u_offset`), plus one
   emissive light-column tube. Buildings are **one instanced draw per type for all
-  272k instances**: the instance carries chunk-relative position + chunk (col, row), and
+  258k instances**: the instance carries chunk-relative position + chunk (col, row), and
   the shader rebuilds a camera-relative origin from whole-chunk steps, so no absolute
   25 km coordinate is ever held in float. This replaces the per-chunk band budget in the
   root file for now; no frustum culling.
@@ -149,10 +149,12 @@ lifetime/threading rules.
   `Light.reset`. No clock drives it yet, and it is per client (not synced in
   multiplayer).
 - **Monument lights** (`monument_lights.*`, `vs_beacon`/`fs_beacon`; `g_beacons` in
-  `main.cpp`): a painted light above each of the 800 monuments, which at night read as
-  stars across the darkened far side (`docs/decisions/0006-night-sky.md`). Positions come
+  `main.cpp`): a painted light above each of the 646 monuments and each skyscraper of the two
+  tallest types (`BuildingType::light`), which at night read as stars across the darkened far
+  side (`docs/decisions/0006-night-sky.md`). Positions come
   from the chunks' monument tables (`WorldData::monuments`, absolute map metres), heights
-  from the manifest (`Manifest::monument_top`: 6.5 / 11.5 / 106.5 m) plus a small lift.
+  from the manifest (`Manifest::monument_top`: 6.5 / 11.5 / 106.5 m) plus a small lift; a
+  tower's is over the middle of its plot at the type's height.
   - Each frame the CPU builds 32-byte instances: the camera-relative position (x
     wrapped), the core's radius in metres and its least radius in pixels, and the colour
     times `LightParams::beacons` × `scale` × the clear air's transmittance (the CPU
@@ -164,7 +166,7 @@ lifetime/threading rules.
     A building within that reach in front of the light won't hide it: 6 core radii, 30 m
     for a near dome, ~190 m for one 8 km away (seen from below there, nothing is in front).
   - Per size (S, M, L): gold, gold, warm white; the domes' level is 1.8, which saturates
-    the core and brightens the halo, so they read as the brightest stars.
+    the core and brightens the halo, so they read as the brightest stars. Towers are 1.1.
   - They light nothing. Console: `Beacons.enabled`, `Beacons.scale`, `Beacons.drawn`.
 - **Beyond the ends** there are no clouds (`CloudRenderer::submit` skips clouds whose
   centre is past y = 0 / map_h; the field itself repeats) and no cloud shadow
@@ -177,6 +179,17 @@ lifetime/threading rules.
   exterior faces above ground on the greybox LODs are drawn as roof too, so the roofline
   doesn't change colour at the LOD0 → LOD1 handover. `v_tangent` became a vec4 for
   this; the avatar shaders carry their visor position in `.xyz`.
+- **Skyscrapers** (`tools/towers.py`; types with `BuildingType::tower`) draw like any building,
+  with one more material, `k_mat_strip`: the walls between the piers. `vs_building` passes it as
+  `v_tangent.w = -10 - finish`, and `tower_strip` in `fs_building` draws the storeys from
+  `u_tower` (`prototypes.json`'s `tower_facade`), so a tower of 100 storeys is ~2–5k triangles.
+  - Its patterns are `stripes()`, the exact average of a stripe pattern over a pixel's width:
+    nothing to fade by hand, and nothing shimmers.
+  - LOD2 and 3 have no modelled piers, so it draws them, and their flanks as wide as the angle
+    of view would show. Without the flanks towers turn darker at the LOD1 handover.
+  - Near LODs show rooms behind the glass (`room()`, as the old city's glazing does).
+  - A building's LOD goes by the distance to the nearest height of it, not to its foot, or a
+    camera at a tower's top would see the coarse one.
 - **Facade finishes.** `BuildingInstance::facade` picks one of the manifest's `facades`
   (up to 8). `vs_building` passes wall fragments' finish as `v_tangent.w = -finish`, and
   `fs_building`'s `wall_finish` draws it: ashlar-like regolith, red brick, plaster or
@@ -202,14 +215,14 @@ lifetime/threading rules.
     no trees, and buildings on the near bank aren't in reflections.
   - A depth attachment can't use `BGFX_ATTACHMENT_AUTO_GEN_MIPS`, `init`'s default: pass
     `BGFX_ATTACHMENT_NONE` or bgfx asserts.
-- **Bridges** (`bridge_renderer.*`, `vs_bridge` with `fs_building`): ~7,150 stone modules, the
-  roadways being terrain. Every module has its own LOD wherever it is (the buildings' bands
+- **Bridges** (`bridge_renderer.*`, `vs_bridge` with `fs_building`): ~8,800 stone modules, the
+  roadways being terrain. A second `BridgeRenderer` (`g_maglev`) draws the maglev lines' ~12,700. Every module has its own LOD wherever it is (the buildings' bands
   and hysteresis), so there is no far draw or ring: the CPU culls and buckets all of them each
   frame into transient buffers, at most 5 types × 4 LODs.
   - `vs_bridge` stretches a module along the road, shears it to the ramp and lays it on the
     cylinder vertex by vertex. Buildings are rigid; a parapet must stay on its road.
-  - It is drawn as the buildings' trim (ashlar). The colour is `u_stone`, from
-    `assets/models/bridges/index.json`: past 0.9 because walls only get ~0.4–0.6 of the light.
+  - It is drawn as the buildings' trim (ashlar), and the lines' rails as iron. The colours are
+    `u_stone[2]`, from the models' `index.json`: past 0.9 because walls only get ~0.4–0.6 of the light.
 - **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.45M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes

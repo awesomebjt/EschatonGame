@@ -36,7 +36,7 @@ Nothing known. Add it here when you find it.
   now leaves in view.
 - [ ] Light modes exist (dawn, day, dusk, night; the console's `Light`), but no clock
   runs a day/night cycle and the light isn't synced between players. At night only the
-  monuments light up: windows stay dark and streets unlit, so the near city is one dim
+  monuments and the tallest towers light up: windows stay dark and streets unlit, so the near city is one dim
   silver. Window lights must stay dimmer and sparser than the monuments' or the stars
   overhead are lost among them (`docs/decisions/0006-night-sky.md`).
 - [ ] The monuments' night lights are painted points: they light nothing, not even the
@@ -58,9 +58,12 @@ Nothing known. Add it here when you find it.
 
 - [ ] The river ripples and reflects the far side, but it is a flat, solid surface: one
   walks on it. No swimming, no flow.
-- [ ] Two bridges cross on their ramps at (17238, 14535), boulevards 1040 and 1042 of the
-  default seed: each one's parapets run across the other's road, 0.7 m apart in height. The
-  boulevard graph shouldn't let two edges cross.
+- [ ] The maglev lines have no stations and no trains yet. The plots are kept
+  (`maglev.stations` in the manifest).
+- [ ] Five maglev pillars stand in the roadway of roundabouts that a lateral line crosses off
+  centre (`place_pillars` in `grid_city.py` can't span those).
+- [ ] The skyscrapers' lobbies are bare rooms with a lift core, and nothing above them can be
+  reached. The towers have no Forma models.
 - [ ] A few hairline cracks (under 2 cm) where a terrain face's long edge meets another's
   extra vertex, which the curvature pulls apart: at chunk edges and around roundabout
   platforms. The river's banks hide theirs with a skirt (`CHANNEL_SKIRT`).
