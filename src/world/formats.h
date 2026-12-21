@@ -58,6 +58,16 @@ struct TreeRecord
     uint8_t  kind;      // bits 0-6 species (manifest order); bit 7: stands on a river island
     uint8_t  scale;     // 0.5 + scale / 255, uniform
     uint16_t rot;       // about z, rot / 65536 * 2 pi
+    uint16_t z;         // its foot above the floor, cm (version 2; on the hills)
+};
+
+// Version 1, before the hills: no z (islands at the manifest's island_z, else 0).
+struct TreeRecordV1
+{
+    uint16_t x, y;
+    uint8_t  kind;
+    uint8_t  scale;
+    uint16_t rot;
 };
 
 // Building prototype vertex (prototypes.bin v2), its own bgfx layout. UVs are
@@ -77,7 +87,8 @@ static_assert(sizeof(Vertex) == 28);
 static_assert(sizeof(BuildingInst) == 20);
 static_assert(sizeof(MonumentInst) == 16);
 static_assert(sizeof(BuildVertex) == 48);
-static_assert(sizeof(TreeRecord) == 8);
+static_assert(sizeof(TreeRecord) == 10);
+static_assert(sizeof(TreeRecordV1) == 8);
 
 struct ChunkData
 {
@@ -201,6 +212,7 @@ struct TreeManifest
 // trees.bin: every tree, sorted by chunk (offsets[j * columns + i] is chunk (i, j)'s first).
 struct TreeFile
 {
+    uint32_t                version = 0;   // 1: no z in the records (filled in as 0)
     uint32_t                columns = 0, rows = 0, species = 0;
     std::vector<uint32_t>   offsets;   // columns * rows + 1
     std::vector<TreeRecord> trees;

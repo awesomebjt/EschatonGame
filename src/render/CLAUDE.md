@@ -227,9 +227,12 @@ lifetime/threading rules.
     `shadow_slice` (60k) trees a frame. It is swapped in a frame after the last slice,
     because view 2 renders after view 0 within a frame. `--shot` waits for
     `shadow_settled()`.
-  - **Far map.** An R8 3138 × 4000 map (~8 m) of crown optical depth, splatted bilinearly
-    at load and blurred twice with [1 2 1]. It replaces the window beyond ~600–760 m from
-    the camera, and only within ~4–10 m of the ground.
+  - **Far map.** An RG8 3138 × 4000 map (~8 m), splatted bilinearly at load and blurred
+    twice with [1 2 1]: R the crowns' optical depth, G the height of the ground under
+    them (each tree's foot weighted by its shade, / 64 m), because on the hills
+    (`tools/hills.py`, up to 20 m) "near the ground" isn't near the floor's level. It
+    replaces the window beyond ~600–760 m from the camera, and only within ~4–10 m of
+    that ground.
   - **Sampling.** `tree_shadow()` in `fs_world`, `fs_building` and `fs_tree`: shaded where
     the fragment's altitude (from `v_relPos`) is below the window's underside, with
     ground-fixed flecks. `column_light_shaded()` removes the direct light and 45% of the

@@ -307,7 +307,7 @@ std::optional<WorldData> load_world(const std::string& dir)
                 TreeInstance& t = ts.instances[b + n];
                 t.x      = static_cast<float>((r.x / 65535.0 - 0.5) * m.chunk_x);
                 t.y      = static_cast<float>((r.y / 65535.0 - 0.5) * m.chunk_y);
-                t.z      = (r.kind & 0x80) ? m.trees->island_z : 0.0f;
+                t.z      = file->version >= 2 ? r.z * 0.01f : (r.kind & 0x80) ? m.trees->island_z : 0.0f;
                 t.rot    = r.rot * (k_tau / 65536.0f);
                 t.col    = static_cast<float>(i);
                 t.row    = static_cast<float>(j);

@@ -29,9 +29,12 @@ world/manifest.json         map constants, material palette, building catalogue,
 world/prototypes*.bin       the 20 building types, via prototypes.py (format v2, see
                             PROTOTYPES_INTEGRATION.md); rerun that alone for model changes
 world/chunk_<i>_<j>.bin     one file per chunk: terrain mesh + building/monument instances
+world/hills.npz             the rolling hills on the large green expanses, via hills.py,
+                            which raises them in the chunks just written (after --all and
+                            --ends; --region doesn't: rerun hills.py, then place_trees.py)
 world/trees.bin             the park and forest trees, via place_trees.py, replanted after
-                            --all and --ends (the green changes with the chunks; --no-trees
-                            skips it, and --region never replants: rerun place_trees.py)
+                            --all and --ends, on the hills (the green changes with the
+                            chunks; --no-trees skips it, and --region never replants)
 
 After every export, resolve_overlaps.py removes the buildings that stand inside one
 another where tiles (or a --region and the chunks around it) meet, and refills their
@@ -69,6 +72,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paris_city as pc
+import hills
 import place_trees
 import resolve_overlaps
 import prototypes
@@ -207,6 +211,9 @@ def write_manifest(out_dir, chunk_list):
                  columns=int(round(pc.MAP_W / pc.CHUNK_X)),
                  rows=int(round(pc.MAP_H / pc.CHUNK_Y)),
                  green_border=pc.GREEN_BORDER,
+                 # parkland share of superblocks mid-map, rising from green_end_ramp
+                 # out from each end to all of them at the green border
+                 green_share=pc.GREEN_ZONE_SHARE, green_end_ramp=pc.GREEN_END_RAMP,
                  cylinder_radius=pc.MAP_W / (2 * math.pi),
                  # chunk rows beyond each end (j < 0 and j >= rows): the mountains
                  # in the end caps' bowls; no buildings
@@ -339,6 +346,9 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
         prototypes.build_all(out_dir)
     write_manifest(out_dir, chunk_list)
     resolve_overlaps.resolve(out_dir)    # buildings two tiles both placed at their seam
+    # The hills read the whole map's green (an expanse's size decides its relief) and
+    # the trees stand on them, so this goes after the overlaps and before the planting.
+    hills.apply(out_dir, jobs=jobs)
     if trees:
         # Plants from the chunks just written (every chunk, since the four largest
         # green expanses decide where the forests go), so it runs after the manifest.
@@ -371,6 +381,9 @@ if __name__ == "__main__":
     else:
         export_and_index(tuple(a.region) if a.region else "river", a.out)
         resolve_overlaps.resolve(a.out)   # where the region meets the chunks around it
-        if os.path.exists(os.path.join(a.out, "trees.bin")):
+        if os.path.exists(os.path.join(a.out, "hills.npz")):
+            print("note: the region's chunks are flat; rerun hills.py, then place_trees.py, "
+                  "once the export is complete", file=sys.stderr)
+        elif os.path.exists(os.path.join(a.out, "trees.bin")):
             print("note: trees.bin was planted on the old chunks; rerun place_trees.py "
                   "once the export is complete", file=sys.stderr)

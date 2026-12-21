@@ -15,6 +15,8 @@ assets/world/
 ├── prototypes_interior.bin  interior rooms, LOD0 only                    (format v2)
 ├── prototypes_collision.bin solid massing the player collides with       (format v2)
 ├── chunk_III_JJJ.bin        terrain mesh + building/monument instances, chunk-local
+├── hills.npz                the rolling hills' heightfield (tools/hills.py), already
+│                            meshed into the chunks; read by place_trees.py
 └── trees.bin                every park and forest tree (tools/place_trees.py)
 
 assets/models/trees/
@@ -71,9 +73,25 @@ height (`height`, 850 m); `end_caps` gives the cap radius. The caps themselves a
 
 **Normals and colours.** Terrain faces are flat-shaded (each face's own normal,
 material colour in `rgba`), except the mountains (material 9), whose vertices carry
-smooth normals and a per-vertex shade of the slate colour. The engine draws grass on
-anything in the exact park colour (or with alpha 254 rather than 255, for park tinted per
-vertex) and water on anything in the exact water colour.
+smooth normals and a per-vertex shade of the slate colour, and the hills, which do the
+same with the park colour (lighter and yellower on crests, darker in hollows) and alpha
+254 instead of 255. The tools and the engine both use 254 to recognise hill grass as park.
+The engine draws grass on it and on anything in the exact park colour, and water on
+anything in the exact water colour.
+
+**Hills.** `tools/hills.py` raises the large green expanses after the export (and
+`export_chunks.py` runs it after `--all` and `--ends`): 0–20 m of smooth noise, only
+where the green is broad (a ~100 m blur of it near 1), and exactly 0 within 50 m of
+anything that isn't green (roads, plots, water, islands, the mountains), so it meets
+the rest of the terrain at ground level. It is a heightfield on the mountains' lattice
+(columns every `CURVE_STRIP` = 23.905 m, the engine's curvature strips, rows every
+12.5 m): each raised cell is two triangles split on the flatter diagonal, and the park
+faces around them are re-triangulated flat, keeping every vertex the old faces had on
+their outline. Rerunning it rebuilds the same chunks (it is idempotent). The manifest
+gains a `hills` block: `height`, `wavelengths`, `lattice`, `area_km2`, `cells`,
+`chunks`, `max_height`, `max_slope_deg`. `hills.npz` holds the field (`h`, float32,
+rows × 1050 columns over rows 0 … map length, plus `strip` and `row`); a tree's foot
+height is the meshed surface there (`HillField.surface_z`, the same diagonal rule).
 
 ## Prototype Format (v2)
 
@@ -144,33 +162,40 @@ at the sides and back, so anything more intersects a neighbour.
 
 ## Trees
 
-Planted after the export, from the exported chunks themselves, by
+Planted after the export and the hills, from the exported chunks themselves, by
 `tools/place_trees.py` (`export_chunks.py` runs it after `--all` and `--ends`). Green is
-every park-coloured terrain face (parks, the green strips, river islands) minus water,
-rasterised at 2.5 m; its connected expanses (wrapping in x) are found, and the four
-largest are forest at one tree per 25 m², the rest park at one per 2,500 m². Both are
+every park-coloured terrain face (parks, the green strips, the hills, river islands)
+minus water, rasterised at 2.5 m; its connected expanses (wrapping in x) are found, and
+the four largest are forest at one tree per 25 m², as is any expanse reaching into an
+end strip (the river cuts a piece off one), the rest park at one per 2,500 m². Both are
 jittered grids with too-close trunks thinned, species weighted per setting and grouped
-into stands by slow noise, crowns held inside the green but for a 2 m overhang.
+into stands by slow noise, crowns held inside the green but for a 2 m overhang. Each
+tree stands on the terrain: on the hills' surface, an island's 15 cm, or 0.
 
 ### `trees.bin`
 
 ```
 0    4   magic "TREE"
-4    4   u32 version (1)
+4    4   u32 version (2)
 8    4   u32 species        // manifest trees.species, in order
 12   4   u32 columns        // chunk columns (50)
 16   4   u32 rows           // chunk rows (64); trees only grow in rows 0 … rows − 1
 20   4   u32 count
 24   …   u32 offsets[columns * rows + 1]   // first tree of chunk (i, j) at j * columns + i
-then count × 8 bytes, sorted by chunk:
+then count × 10 bytes, sorted by chunk:
     u16 x, y     across the chunk: (x / 65535 − 0.5) · chunk_x from its centre (2 mm steps)
-    u8  kind     bits 0–6 species; bit 7: on a river island (z = trees.island_z), else z = 0
+    u8  kind     bits 0–6 species; bit 7: on a river island
     u8  scale    0.5 + scale / 255, uniform (0.78 … 1.25 in practice)
     u16 rot      about z, rot / 65536 · 2π
+    u16 z        its foot above the floor, cm (the hills; an island's 15 cm)
 ```
 
+Version 1 had 8-byte records without `z` (island trees at `trees.island_z`, the rest at
+0); the engine still loads it.
+
 `manifest.json` gains a `trees` block: `file`, `version`, `count`, `island_z`,
-`park_spacing`, `forest_spacing`, the four `forests` (area, y range), per-`settings`
+`park_spacing`, `forest_spacing`, the `forests` (area, y range; the four largest, then
+the end strips' cut-off pieces), per-`settings`
 totals, and `species` — `name`, `label`, `height`, `crown_radius`, `crown_base`,
 `trunk_radius`, `collision_height` (the trunk collider's height at scale 1, up to the
 crown or the first fork), `shadow` (fraction of the column's light the crown stops) and

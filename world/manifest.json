@@ -9,8 +9,20 @@
   "columns": 50,
   "rows": 64,
   "green_border": 1000.0,
+  "green_share": 0.075,
+  "green_end_ramp": 3000.0,
   "cylinder_radius": 3994.789071606573,
   "end_rows": 8
+ },
+ "mountains": {
+  "depth": 500.0,
+  "crest": 800.0,
+  "back": 855.0,
+  "height": 850.0
+ },
+ "end_caps": {
+  "shape": "hemisphere",
+  "radius": 3994.789071606573
  },
  "materials": {
   "0": [
@@ -755,8 +767,8 @@
     251.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -768,8 +780,8 @@
     251.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5004,
+   "triangles": 1668,
    "buildings": 0,
    "monuments": 0
   },
@@ -781,9 +793,9 @@
     251.0,
     1750.0
    ],
-   "vertices": 6465,
-   "triangles": 2269,
-   "buildings": 94,
+   "vertices": 8186,
+   "triangles": 2834,
+   "buildings": 54,
    "monuments": 1
   },
   {
@@ -794,9 +806,9 @@
     251.0,
     2250.0
    ],
-   "vertices": 5381,
-   "triangles": 1843,
-   "buildings": 129,
+   "vertices": 6664,
+   "triangles": 2232,
+   "buildings": 18,
    "monuments": 0
   },
   {
@@ -807,9 +819,9 @@
     251.0,
     2750.0
    ],
-   "vertices": 2708,
-   "triangles": 920,
-   "buildings": 10,
+   "vertices": 6620,
+   "triangles": 2212,
+   "buildings": 0,
    "monuments": 0
   },
   {
@@ -820,9 +832,9 @@
     251.0,
     3250.0
    ],
-   "vertices": 6518,
-   "triangles": 2276,
-   "buildings": 68,
+   "vertices": 7148,
+   "triangles": 2480,
+   "buildings": 64,
    "monuments": 1
   },
   {
@@ -846,8 +858,8 @@
     251.0,
     4250.0
    ],
-   "vertices": 4477,
-   "triangles": 1527,
+   "vertices": 5602,
+   "triangles": 1902,
    "buildings": 62,
    "monuments": 0
   },
@@ -1093,8 +1105,8 @@
     251.0,
     13750.0
    ],
-   "vertices": 6320,
-   "triangles": 2204,
+   "vertices": 7553,
+   "triangles": 2615,
    "buildings": 54,
    "monuments": 1
   },
@@ -1106,8 +1118,8 @@
     251.0,
     14250.0
    ],
-   "vertices": 4303,
-   "triangles": 1463,
+   "vertices": 6418,
+   "triangles": 2168,
    "buildings": 49,
    "monuments": 0
   },
@@ -1132,8 +1144,8 @@
     251.0,
     15250.0
    ],
-   "vertices": 7099,
-   "triangles": 2475,
+   "vertices": 7405,
+   "triangles": 2577,
    "buildings": 81,
    "monuments": 1
   },
@@ -1145,8 +1157,8 @@
     251.0,
     15750.0
    ],
-   "vertices": 5639,
-   "triangles": 1929,
+   "vertices": 5831,
+   "triangles": 1993,
    "buildings": 83,
    "monuments": 0
   },
@@ -1158,8 +1170,8 @@
     251.0,
     16250.0
    ],
-   "vertices": 5073,
-   "triangles": 1857,
+   "vertices": 5247,
+   "triangles": 1915,
    "buildings": 42,
    "monuments": 0
   },
@@ -1405,8 +1417,8 @@
     251.0,
     25750.0
    ],
-   "vertices": 4284,
-   "triangles": 1438,
+   "vertices": 7068,
+   "triangles": 2366,
    "buildings": 16,
    "monuments": 0
   },
@@ -1418,8 +1430,8 @@
     251.0,
     26250.0
    ],
-   "vertices": 5053,
-   "triangles": 1739,
+   "vertices": 5437,
+   "triangles": 1867,
    "buildings": 92,
    "monuments": 0
   },
@@ -1431,8 +1443,8 @@
     251.0,
     26750.0
    ],
-   "vertices": 4926,
-   "triangles": 1708,
+   "vertices": 4935,
+   "triangles": 1711,
    "buildings": 133,
    "monuments": 0
   },
@@ -1444,8 +1456,8 @@
     251.0,
     27250.0
    ],
-   "vertices": 6858,
-   "triangles": 2376,
+   "vertices": 6912,
+   "triangles": 2394,
    "buildings": 83,
    "monuments": 0
   },
@@ -1496,9 +1508,9 @@
     251.0,
     29250.0
    ],
-   "vertices": 7634,
-   "triangles": 2660,
-   "buildings": 91,
+   "vertices": 8431,
+   "triangles": 2919,
+   "buildings": 73,
    "monuments": 1
   },
   {
@@ -1509,9 +1521,9 @@
     251.0,
     29750.0
    ],
-   "vertices": 3941,
-   "triangles": 1359,
-   "buildings": 129,
+   "vertices": 5436,
+   "triangles": 1832,
+   "buildings": 41,
    "monuments": 0
   },
   {
@@ -1522,9 +1534,9 @@
     251.0,
     30250.0
    ],
-   "vertices": 4151,
-   "triangles": 1419,
-   "buildings": 73,
+   "vertices": 6586,
+   "triangles": 2200,
+   "buildings": 12,
    "monuments": 0
   },
   {
@@ -1535,8 +1547,8 @@
     251.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -1548,8 +1560,8 @@
     251.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -1795,8 +1807,8 @@
     753.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -1808,8 +1820,8 @@
     753.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -1821,8 +1833,8 @@
     753.0,
     1750.0
    ],
-   "vertices": 3078,
-   "triangles": 1042,
+   "vertices": 5514,
+   "triangles": 1854,
    "buildings": 28,
    "monuments": 0
   },
@@ -1834,9 +1846,9 @@
     753.0,
     2250.0
    ],
-   "vertices": 4301,
-   "triangles": 1469,
-   "buildings": 124,
+   "vertices": 4484,
+   "triangles": 1528,
+   "buildings": 122,
    "monuments": 0
   },
   {
@@ -1847,9 +1859,9 @@
     753.0,
     2750.0
    ],
-   "vertices": 6970,
-   "triangles": 2440,
-   "buildings": 96,
+   "vertices": 7901,
+   "triangles": 2739,
+   "buildings": 87,
    "monuments": 1
   },
   {
@@ -2172,8 +2184,8 @@
     753.0,
     15250.0
    ],
-   "vertices": 4648,
-   "triangles": 1598,
+   "vertices": 4711,
+   "triangles": 1619,
    "buildings": 117,
    "monuments": 0
   },
@@ -2185,8 +2197,8 @@
     753.0,
     15750.0
    ],
-   "vertices": 3879,
-   "triangles": 1327,
+   "vertices": 3975,
+   "triangles": 1359,
    "buildings": 109,
    "monuments": 0
   },
@@ -2198,8 +2210,8 @@
     753.0,
     16250.0
    ],
-   "vertices": 4095,
-   "triangles": 1489,
+   "vertices": 4341,
+   "triangles": 1571,
    "buildings": 52,
    "monuments": 0
   },
@@ -2393,8 +2405,8 @@
     753.0,
     23750.0
    ],
-   "vertices": 4260,
-   "triangles": 1476,
+   "vertices": 4350,
+   "triangles": 1506,
    "buildings": 78,
    "monuments": 0
   },
@@ -2445,8 +2457,8 @@
     753.0,
     25750.0
    ],
-   "vertices": 2919,
-   "triangles": 987,
+   "vertices": 3153,
+   "triangles": 1065,
    "buildings": 101,
    "monuments": 0
   },
@@ -2458,8 +2470,8 @@
     753.0,
     26250.0
    ],
-   "vertices": 4246,
-   "triangles": 1436,
+   "vertices": 5266,
+   "triangles": 1776,
    "buildings": 49,
    "monuments": 0
   },
@@ -2510,8 +2522,8 @@
     753.0,
     28250.0
    ],
-   "vertices": 4643,
-   "triangles": 1647,
+   "vertices": 4952,
+   "triangles": 1750,
    "buildings": 58,
    "monuments": 0
   },
@@ -2523,8 +2535,8 @@
     753.0,
     28750.0
    ],
-   "vertices": 7903,
-   "triangles": 2749,
+   "vertices": 7924,
+   "triangles": 2756,
    "buildings": 75,
    "monuments": 1
   },
@@ -2549,8 +2561,8 @@
     753.0,
     29750.0
    ],
-   "vertices": 5529,
-   "triangles": 1903,
+   "vertices": 5517,
+   "triangles": 1899,
    "buildings": 121,
    "monuments": 0
   },
@@ -2562,9 +2574,9 @@
     753.0,
     30250.0
    ],
-   "vertices": 6431,
-   "triangles": 2253,
-   "buildings": 85,
+   "vertices": 8699,
+   "triangles": 2985,
+   "buildings": 70,
    "monuments": 1
   },
   {
@@ -2575,8 +2587,8 @@
     753.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4947,
+   "triangles": 1649,
    "buildings": 0,
    "monuments": 0
   },
@@ -2588,8 +2600,8 @@
     753.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -2835,8 +2847,8 @@
     1255.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -2848,8 +2860,8 @@
     1255.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -2861,9 +2873,9 @@
     1255.0,
     1750.0
    ],
-   "vertices": 975,
-   "triangles": 327,
-   "buildings": 3,
+   "vertices": 5454,
+   "triangles": 1820,
+   "buildings": 4,
    "monuments": 0
   },
   {
@@ -2874,9 +2886,9 @@
     1255.0,
     2250.0
    ],
-   "vertices": 7866,
-   "triangles": 2714,
-   "buildings": 82,
+   "vertices": 8532,
+   "triangles": 2932,
+   "buildings": 72,
    "monuments": 1
   },
   {
@@ -3446,8 +3458,8 @@
     1255.0,
     24250.0
    ],
-   "vertices": 3074,
-   "triangles": 1102,
+   "vertices": 4229,
+   "triangles": 1487,
    "buildings": 53,
    "monuments": 1
   },
@@ -3537,8 +3549,8 @@
     1255.0,
     27750.0
    ],
-   "vertices": 4682,
-   "triangles": 1584,
+   "vertices": 5720,
+   "triangles": 1930,
    "buildings": 60,
    "monuments": 0
   },
@@ -3550,8 +3562,8 @@
     1255.0,
     28250.0
    ],
-   "vertices": 5280,
-   "triangles": 1878,
+   "vertices": 5526,
+   "triangles": 1960,
    "buildings": 57,
    "monuments": 0
   },
@@ -3589,9 +3601,9 @@
     1255.0,
     29750.0
    ],
-   "vertices": 6972,
-   "triangles": 2444,
-   "buildings": 106,
+   "vertices": 7631,
+   "triangles": 2643,
+   "buildings": 86,
    "monuments": 1
   },
   {
@@ -3602,9 +3614,9 @@
     1255.0,
     30250.0
    ],
-   "vertices": 2263,
-   "triangles": 771,
-   "buildings": 22,
+   "vertices": 6405,
+   "triangles": 2139,
+   "buildings": 9,
    "monuments": 0
   },
   {
@@ -3615,8 +3627,8 @@
     1255.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -3628,8 +3640,8 @@
     1255.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -3875,8 +3887,8 @@
     1757.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -3888,8 +3900,8 @@
     1757.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -3901,9 +3913,9 @@
     1757.0,
     1750.0
    ],
-   "vertices": 5155,
-   "triangles": 1807,
-   "buildings": 54,
+   "vertices": 7932,
+   "triangles": 2726,
+   "buildings": 17,
    "monuments": 1
   },
   {
@@ -3914,9 +3926,9 @@
     1757.0,
     2250.0
    ],
-   "vertices": 5626,
-   "triangles": 1916,
-   "buildings": 133,
+   "vertices": 6128,
+   "triangles": 2048,
+   "buildings": 11,
    "monuments": 0
   },
   {
@@ -3927,9 +3939,9 @@
     1757.0,
     2750.0
    ],
-   "vertices": 3024,
-   "triangles": 1038,
-   "buildings": 125,
+   "vertices": 3810,
+   "triangles": 1294,
+   "buildings": 115,
    "monuments": 0
   },
   {
@@ -3966,8 +3978,8 @@
     1757.0,
     4250.0
    ],
-   "vertices": 5042,
-   "triangles": 1770,
+   "vertices": 5324,
+   "triangles": 1864,
    "buildings": 83,
    "monuments": 0
   },
@@ -3979,8 +3991,8 @@
     1757.0,
     4750.0
    ],
-   "vertices": 7034,
-   "triangles": 2504,
+   "vertices": 7130,
+   "triangles": 2536,
    "buildings": 87,
    "monuments": 0
   },
@@ -4486,8 +4498,8 @@
     1757.0,
     24250.0
    ],
-   "vertices": 6007,
-   "triangles": 2031,
+   "vertices": 6115,
+   "triangles": 2067,
    "buildings": 94,
    "monuments": 0
   },
@@ -4577,8 +4589,8 @@
     1757.0,
     27750.0
    ],
-   "vertices": 5527,
-   "triangles": 1945,
+   "vertices": 6442,
+   "triangles": 2250,
    "buildings": 69,
    "monuments": 1
   },
@@ -4590,8 +4602,8 @@
     1757.0,
     28250.0
    ],
-   "vertices": 4054,
-   "triangles": 1442,
+   "vertices": 5383,
+   "triangles": 1885,
    "buildings": 35,
    "monuments": 0
   },
@@ -4603,8 +4615,8 @@
     1757.0,
     28750.0
    ],
-   "vertices": 2988,
-   "triangles": 1028,
+   "vertices": 4962,
+   "triangles": 1686,
    "buildings": 50,
    "monuments": 0
   },
@@ -4616,9 +4628,9 @@
     1757.0,
     29250.0
    ],
-   "vertices": 7193,
-   "triangles": 2445,
-   "buildings": 92,
+   "vertices": 7593,
+   "triangles": 2577,
+   "buildings": 85,
    "monuments": 0
   },
   {
@@ -4629,9 +4641,9 @@
     1757.0,
     29750.0
    ],
-   "vertices": 4754,
-   "triangles": 1680,
-   "buildings": 49,
+   "vertices": 7536,
+   "triangles": 2602,
+   "buildings": 38,
    "monuments": 1
   },
   {
@@ -4642,8 +4654,8 @@
     1757.0,
     30250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -4655,8 +4667,8 @@
     1757.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -4668,8 +4680,8 @@
     1757.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -4915,8 +4927,8 @@
     2259.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -4928,8 +4940,8 @@
     2259.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -4941,8 +4953,8 @@
     2259.0,
     1750.0
    ],
-   "vertices": 2948,
-   "triangles": 1004,
+   "vertices": 5735,
+   "triangles": 1933,
    "buildings": 31,
    "monuments": 0
   },
@@ -4954,9 +4966,9 @@
     2259.0,
     2250.0
    ],
-   "vertices": 4242,
-   "triangles": 1462,
-   "buildings": 116,
+   "vertices": 4970,
+   "triangles": 1694,
+   "buildings": 96,
    "monuments": 0
   },
   {
@@ -4967,9 +4979,9 @@
     2259.0,
     2750.0
    ],
-   "vertices": 6964,
-   "triangles": 2446,
-   "buildings": 107,
+   "vertices": 7606,
+   "triangles": 2632,
+   "buildings": 73,
    "monuments": 1
   },
   {
@@ -5006,8 +5018,8 @@
     2259.0,
     4250.0
    ],
-   "vertices": 7634,
-   "triangles": 2670,
+   "vertices": 7757,
+   "triangles": 2711,
    "buildings": 103,
    "monuments": 1
   },
@@ -5019,8 +5031,8 @@
     2259.0,
     4750.0
    ],
-   "vertices": 6858,
-   "triangles": 2488,
+   "vertices": 7053,
+   "triangles": 2553,
    "buildings": 85,
    "monuments": 0
   },
@@ -5058,8 +5070,8 @@
     2259.0,
     6250.0
    ],
-   "vertices": 7173,
-   "triangles": 2435,
+   "vertices": 7512,
+   "triangles": 2548,
    "buildings": 81,
    "monuments": 0
   },
@@ -5071,8 +5083,8 @@
     2259.0,
     6750.0
    ],
-   "vertices": 5974,
-   "triangles": 2092,
+   "vertices": 7135,
+   "triangles": 2479,
    "buildings": 56,
    "monuments": 1
   },
@@ -5149,8 +5161,8 @@
     2259.0,
     9750.0
    ],
-   "vertices": 5203,
-   "triangles": 1851,
+   "vertices": 5620,
+   "triangles": 1990,
    "buildings": 85,
    "monuments": 1
   },
@@ -5162,8 +5174,8 @@
     2259.0,
     10250.0
    ],
-   "vertices": 6062,
-   "triangles": 2056,
+   "vertices": 6356,
+   "triangles": 2154,
    "buildings": 106,
    "monuments": 0
   },
@@ -5305,8 +5317,8 @@
     2259.0,
     15750.0
    ],
-   "vertices": 5426,
-   "triangles": 1842,
+   "vertices": 6026,
+   "triangles": 2042,
    "buildings": 55,
    "monuments": 0
   },
@@ -5318,8 +5330,8 @@
     2259.0,
     16250.0
    ],
-   "vertices": 6695,
-   "triangles": 2321,
+   "vertices": 6710,
+   "triangles": 2326,
    "buildings": 93,
    "monuments": 0
   },
@@ -5591,8 +5603,8 @@
     2259.0,
     26750.0
    ],
-   "vertices": 6476,
-   "triangles": 2206,
+   "vertices": 6485,
+   "triangles": 2209,
    "buildings": 115,
    "monuments": 0
   },
@@ -5604,8 +5616,8 @@
     2259.0,
     27250.0
    ],
-   "vertices": 6241,
-   "triangles": 2207,
+   "vertices": 6889,
+   "triangles": 2423,
    "buildings": 61,
    "monuments": 1
   },
@@ -5643,9 +5655,9 @@
     2259.0,
     28750.0
    ],
-   "vertices": 6371,
-   "triangles": 2407,
-   "buildings": 53,
+   "vertices": 7085,
+   "triangles": 2645,
+   "buildings": 51,
    "monuments": 1
   },
   {
@@ -5656,9 +5668,9 @@
     2259.0,
     29250.0
    ],
-   "vertices": 5817,
-   "triangles": 2051,
-   "buildings": 106,
+   "vertices": 7982,
+   "triangles": 2756,
+   "buildings": 24,
    "monuments": 0
   },
   {
@@ -5669,9 +5681,9 @@
     2259.0,
     29750.0
    ],
-   "vertices": 5006,
+   "vertices": 5096,
    "triangles": 1700,
-   "buildings": 99,
+   "buildings": 9,
    "monuments": 0
   },
   {
@@ -5682,8 +5694,8 @@
     2259.0,
     30250.0
    ],
-   "vertices": 366,
-   "triangles": 122,
+   "vertices": 5088,
+   "triangles": 1696,
    "buildings": 1,
    "monuments": 0
   },
@@ -5695,8 +5707,8 @@
     2259.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -5708,8 +5720,8 @@
     2259.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -5955,8 +5967,8 @@
     2761.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -5968,8 +5980,8 @@
     2761.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -5981,8 +5993,8 @@
     2761.0,
     1750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5043,
+   "triangles": 1681,
    "buildings": 0,
    "monuments": 0
   },
@@ -5994,8 +6006,8 @@
     2761.0,
     2250.0
    ],
-   "vertices": 6341,
-   "triangles": 2215,
+   "vertices": 7550,
+   "triangles": 2618,
    "buildings": 52,
    "monuments": 1
   },
@@ -6098,8 +6110,8 @@
     2761.0,
     6250.0
    ],
-   "vertices": 6848,
-   "triangles": 2390,
+   "vertices": 7055,
+   "triangles": 2459,
    "buildings": 73,
    "monuments": 1
   },
@@ -6111,8 +6123,8 @@
     2761.0,
     6750.0
    ],
-   "vertices": 3494,
-   "triangles": 1186,
+   "vertices": 5693,
+   "triangles": 1919,
    "buildings": 34,
    "monuments": 0
   },
@@ -6189,8 +6201,8 @@
     2761.0,
     9750.0
    ],
-   "vertices": 1123,
-   "triangles": 379,
+   "vertices": 5521,
+   "triangles": 1845,
    "buildings": 1,
    "monuments": 0
   },
@@ -6202,8 +6214,8 @@
     2761.0,
     10250.0
    ],
-   "vertices": 500,
-   "triangles": 168,
+   "vertices": 5147,
+   "triangles": 1717,
    "buildings": 0,
    "monuments": 0
   },
@@ -6215,8 +6227,8 @@
     2761.0,
     10750.0
    ],
-   "vertices": 4169,
-   "triangles": 1421,
+   "vertices": 6218,
+   "triangles": 2104,
    "buildings": 35,
    "monuments": 0
   },
@@ -6319,8 +6331,8 @@
     2761.0,
     14750.0
    ],
-   "vertices": 7140,
-   "triangles": 2436,
+   "vertices": 7353,
+   "triangles": 2507,
    "buildings": 74,
    "monuments": 0
   },
@@ -6345,8 +6357,8 @@
     2761.0,
     15750.0
    ],
-   "vertices": 2969,
-   "triangles": 1003,
+   "vertices": 4478,
+   "triangles": 1506,
    "buildings": 57,
    "monuments": 0
   },
@@ -6358,8 +6370,8 @@
     2761.0,
     16250.0
    ],
-   "vertices": 5708,
-   "triangles": 1972,
+   "vertices": 7604,
+   "triangles": 2604,
    "buildings": 8,
    "monuments": 1
   },
@@ -6592,8 +6604,8 @@
     2761.0,
     25250.0
    ],
-   "vertices": 5660,
-   "triangles": 1992,
+   "vertices": 5786,
+   "triangles": 2034,
    "buildings": 78,
    "monuments": 1
   },
@@ -6605,8 +6617,8 @@
     2761.0,
     25750.0
    ],
-   "vertices": 3062,
-   "triangles": 1034,
+   "vertices": 3185,
+   "triangles": 1075,
    "buildings": 105,
    "monuments": 0
   },
@@ -6631,8 +6643,8 @@
     2761.0,
     26750.0
    ],
-   "vertices": 4762,
-   "triangles": 1672,
+   "vertices": 6229,
+   "triangles": 2161,
    "buildings": 53,
    "monuments": 1
   },
@@ -6644,8 +6656,8 @@
     2761.0,
     27250.0
    ],
-   "vertices": 268,
-   "triangles": 90,
+   "vertices": 5068,
+   "triangles": 1690,
    "buildings": 0,
    "monuments": 0
   },
@@ -6657,8 +6669,8 @@
     2761.0,
     27750.0
    ],
-   "vertices": 4313,
-   "triangles": 1477,
+   "vertices": 4718,
+   "triangles": 1612,
    "buildings": 102,
    "monuments": 0
   },
@@ -6696,8 +6708,8 @@
     2761.0,
     29250.0
    ],
-   "vertices": 5278,
-   "triangles": 1958,
+   "vertices": 5474,
+   "triangles": 2022,
    "buildings": 94,
    "monuments": 0
   },
@@ -6709,9 +6721,9 @@
     2761.0,
     29750.0
    ],
-   "vertices": 5217,
-   "triangles": 1887,
-   "buildings": 115,
+   "vertices": 5319,
+   "triangles": 1897,
+   "buildings": 65,
    "monuments": 0
   },
   {
@@ -6722,9 +6734,9 @@
     2761.0,
     30250.0
    ],
-   "vertices": 3972,
-   "triangles": 1436,
-   "buildings": 39,
+   "vertices": 7294,
+   "triangles": 2532,
+   "buildings": 26,
    "monuments": 1
   },
   {
@@ -6735,8 +6747,8 @@
     2761.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -6748,8 +6760,8 @@
     2761.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -6995,8 +7007,8 @@
     3263.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -7008,8 +7020,8 @@
     3263.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -7021,8 +7033,8 @@
     3263.0,
     1750.0
    ],
-   "vertices": 2051,
-   "triangles": 759,
+   "vertices": 5858,
+   "triangles": 2028,
    "buildings": 8,
    "monuments": 1
   },
@@ -7034,8 +7046,8 @@
     3263.0,
     2250.0
    ],
-   "vertices": 5891,
-   "triangles": 1995,
+   "vertices": 5957,
+   "triangles": 2017,
    "buildings": 110,
    "monuments": 0
   },
@@ -7138,8 +7150,8 @@
     3263.0,
     6250.0
    ],
-   "vertices": 6061,
-   "triangles": 2059,
+   "vertices": 6505,
+   "triangles": 2207,
    "buildings": 83,
    "monuments": 0
   },
@@ -7203,8 +7215,8 @@
     3263.0,
     8750.0
    ],
-   "vertices": 6557,
-   "triangles": 2299,
+   "vertices": 6662,
+   "triangles": 2334,
    "buildings": 93,
    "monuments": 1
   },
@@ -7229,8 +7241,8 @@
     3263.0,
     9750.0
    ],
-   "vertices": 4237,
-   "triangles": 1439,
+   "vertices": 5908,
+   "triangles": 1996,
    "buildings": 67,
    "monuments": 0
   },
@@ -7242,8 +7254,8 @@
     3263.0,
     10250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5037,
+   "triangles": 1679,
    "buildings": 0,
    "monuments": 0
   },
@@ -7255,8 +7267,8 @@
     3263.0,
     10750.0
    ],
-   "vertices": 4788,
-   "triangles": 1726,
+   "vertices": 6678,
+   "triangles": 2356,
    "buildings": 35,
    "monuments": 1
   },
@@ -7359,8 +7371,8 @@
     3263.0,
     14750.0
    ],
-   "vertices": 5789,
-   "triangles": 1941,
+   "vertices": 7460,
+   "triangles": 2498,
    "buildings": 10,
    "monuments": 0
   },
@@ -7385,8 +7397,8 @@
     3263.0,
     15750.0
    ],
-   "vertices": 4575,
-   "triangles": 1605,
+   "vertices": 5199,
+   "triangles": 1813,
    "buildings": 67,
    "monuments": 1
   },
@@ -7398,8 +7410,8 @@
     3263.0,
     16250.0
    ],
-   "vertices": 4862,
-   "triangles": 1654,
+   "vertices": 6899,
+   "triangles": 2333,
    "buildings": 31,
    "monuments": 0
   },
@@ -7411,8 +7423,8 @@
     3263.0,
     16750.0
    ],
-   "vertices": 5277,
-   "triangles": 1775,
+   "vertices": 6489,
+   "triangles": 2179,
    "buildings": 52,
    "monuments": 0
   },
@@ -7580,8 +7592,8 @@
     3263.0,
     23250.0
    ],
-   "vertices": 8043,
-   "triangles": 2917,
+   "vertices": 8412,
+   "triangles": 3040,
    "buildings": 55,
    "monuments": 1
   },
@@ -7593,8 +7605,8 @@
     3263.0,
     23750.0
    ],
-   "vertices": 5272,
-   "triangles": 1860,
+   "vertices": 5437,
+   "triangles": 1915,
    "buildings": 129,
    "monuments": 0
   },
@@ -7632,8 +7644,8 @@
     3263.0,
     25250.0
    ],
-   "vertices": 4022,
-   "triangles": 1396,
+   "vertices": 4073,
+   "triangles": 1413,
    "buildings": 111,
    "monuments": 0
   },
@@ -7645,8 +7657,8 @@
     3263.0,
     25750.0
    ],
-   "vertices": 2825,
-   "triangles": 959,
+   "vertices": 6026,
+   "triangles": 2026,
    "buildings": 6,
    "monuments": 0
   },
@@ -7658,8 +7670,8 @@
     3263.0,
     26250.0
    ],
-   "vertices": 8006,
-   "triangles": 2774,
+   "vertices": 8054,
+   "triangles": 2790,
    "buildings": 80,
    "monuments": 1
   },
@@ -7684,8 +7696,8 @@
     3263.0,
     27250.0
    ],
-   "vertices": 1874,
-   "triangles": 632,
+   "vertices": 5474,
+   "triangles": 1832,
    "buildings": 12,
    "monuments": 0
   },
@@ -7697,8 +7709,8 @@
     3263.0,
     27750.0
    ],
-   "vertices": 3492,
-   "triangles": 1256,
+   "vertices": 6222,
+   "triangles": 2166,
    "buildings": 27,
    "monuments": 1
   },
@@ -7749,9 +7761,9 @@
     3263.0,
     29750.0
    ],
-   "vertices": 5937,
-   "triangles": 2203,
-   "buildings": 46,
+   "vertices": 6239,
+   "triangles": 2299,
+   "buildings": 34,
    "monuments": 1
   },
   {
@@ -7762,9 +7774,9 @@
     3263.0,
     30250.0
    ],
-   "vertices": 6109,
-   "triangles": 2089,
-   "buildings": 54,
+   "vertices": 7179,
+   "triangles": 2437,
+   "buildings": 11,
    "monuments": 0
   },
   {
@@ -7775,8 +7787,8 @@
     3263.0,
     30750.0
    ],
-   "vertices": 261,
-   "triangles": 87,
+   "vertices": 5070,
+   "triangles": 1690,
    "buildings": 0,
    "monuments": 0
   },
@@ -7788,8 +7800,8 @@
     3263.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -8035,8 +8047,8 @@
     3765.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4629,
+   "triangles": 1543,
    "buildings": 0,
    "monuments": 0
   },
@@ -8048,8 +8060,8 @@
     3765.0,
     1250.0
    ],
-   "vertices": 574,
-   "triangles": 192,
+   "vertices": 5227,
+   "triangles": 1743,
    "buildings": 1,
    "monuments": 0
   },
@@ -8061,8 +8073,8 @@
     3765.0,
     1750.0
    ],
-   "vertices": 5488,
-   "triangles": 1848,
+   "vertices": 5980,
+   "triangles": 2012,
    "buildings": 93,
    "monuments": 0
   },
@@ -8243,8 +8255,8 @@
     3765.0,
     8750.0
    ],
-   "vertices": 2038,
-   "triangles": 686,
+   "vertices": 6043,
+   "triangles": 2021,
    "buildings": 4,
    "monuments": 0
   },
@@ -8256,8 +8268,8 @@
     3765.0,
     9250.0
    ],
-   "vertices": 4062,
-   "triangles": 1388,
+   "vertices": 5235,
+   "triangles": 1779,
    "buildings": 76,
    "monuments": 0
   },
@@ -8269,8 +8281,8 @@
     3765.0,
     9750.0
    ],
-   "vertices": 6587,
-   "triangles": 2253,
+   "vertices": 6581,
+   "triangles": 2251,
    "buildings": 106,
    "monuments": 0
   },
@@ -8282,8 +8294,8 @@
     3765.0,
     10250.0
    ],
-   "vertices": 7039,
-   "triangles": 2699,
+   "vertices": 7729,
+   "triangles": 2929,
    "buildings": 51,
    "monuments": 1
   },
@@ -8295,8 +8307,8 @@
     3765.0,
     10750.0
    ],
-   "vertices": 5715,
-   "triangles": 2041,
+   "vertices": 5739,
+   "triangles": 2049,
    "buildings": 77,
    "monuments": 0
   },
@@ -8399,8 +8411,8 @@
     3765.0,
     14750.0
    ],
-   "vertices": 5314,
-   "triangles": 1794,
+   "vertices": 6043,
+   "triangles": 2037,
    "buildings": 85,
    "monuments": 0
   },
@@ -8412,8 +8424,8 @@
     3765.0,
     15250.0
    ],
-   "vertices": 6051,
-   "triangles": 2109,
+   "vertices": 6501,
+   "triangles": 2259,
    "buildings": 76,
    "monuments": 1
   },
@@ -8425,8 +8437,8 @@
     3765.0,
     15750.0
    ],
-   "vertices": 495,
-   "triangles": 167,
+   "vertices": 5229,
+   "triangles": 1745,
    "buildings": 0,
    "monuments": 0
   },
@@ -8438,8 +8450,8 @@
     3765.0,
     16250.0
    ],
-   "vertices": 3368,
-   "triangles": 1144,
+   "vertices": 5417,
+   "triangles": 1827,
    "buildings": 46,
    "monuments": 0
   },
@@ -8620,8 +8632,8 @@
     3765.0,
     23250.0
    ],
-   "vertices": 7395,
-   "triangles": 2621,
+   "vertices": 7629,
+   "triangles": 2699,
    "buildings": 81,
    "monuments": 0
   },
@@ -8633,8 +8645,8 @@
     3765.0,
     23750.0
    ],
-   "vertices": 5771,
-   "triangles": 1961,
+   "vertices": 8024,
+   "triangles": 2712,
    "buildings": 18,
    "monuments": 0
   },
@@ -8724,8 +8736,8 @@
     3765.0,
     27250.0
    ],
-   "vertices": 7937,
-   "triangles": 2773,
+   "vertices": 8330,
+   "triangles": 2904,
    "buildings": 68,
    "monuments": 1
   },
@@ -8737,8 +8749,8 @@
     3765.0,
     27750.0
    ],
-   "vertices": 5880,
-   "triangles": 1996,
+   "vertices": 5970,
+   "triangles": 2026,
    "buildings": 105,
    "monuments": 0
   },
@@ -8776,9 +8788,9 @@
     3765.0,
     29250.0
    ],
-   "vertices": 5796,
-   "triangles": 2034,
-   "buildings": 105,
+   "vertices": 7237,
+   "triangles": 2501,
+   "buildings": 52,
    "monuments": 1
   },
   {
@@ -8789,9 +8801,9 @@
     3765.0,
     29750.0
    ],
-   "vertices": 6460,
-   "triangles": 2326,
-   "buildings": 56,
+   "vertices": 7425,
+   "triangles": 2619,
+   "buildings": 0,
    "monuments": 0
   },
   {
@@ -8802,9 +8814,9 @@
     3765.0,
     30250.0
    ],
-   "vertices": 5332,
-   "triangles": 1906,
-   "buildings": 124,
+   "vertices": 7501,
+   "triangles": 2587,
+   "buildings": 0,
    "monuments": 0
   },
   {
@@ -8815,9 +8827,9 @@
     3765.0,
     30750.0
    ],
-   "vertices": 3434,
-   "triangles": 1190,
-   "buildings": 28,
+   "vertices": 6962,
+   "triangles": 2348,
+   "buildings": 9,
    "monuments": 0
   },
   {
@@ -8828,8 +8840,8 @@
     3765.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -9075,8 +9087,8 @@
     4267.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4611,
+   "triangles": 1537,
    "buildings": 0,
    "monuments": 0
   },
@@ -9088,8 +9100,8 @@
     4267.0,
     1250.0
    ],
-   "vertices": 1589,
-   "triangles": 603,
+   "vertices": 5867,
+   "triangles": 2029,
    "buildings": 2,
    "monuments": 1
   },
@@ -9101,8 +9113,8 @@
     4267.0,
     1750.0
    ],
-   "vertices": 6573,
-   "triangles": 2207,
+   "vertices": 7434,
+   "triangles": 2494,
    "buildings": 50,
    "monuments": 0
   },
@@ -9114,8 +9126,8 @@
     4267.0,
     2250.0
    ],
-   "vertices": 5147,
-   "triangles": 1769,
+   "vertices": 5501,
+   "triangles": 1887,
    "buildings": 103,
    "monuments": 0
   },
@@ -9127,8 +9139,8 @@
     4267.0,
     2750.0
    ],
-   "vertices": 7158,
-   "triangles": 2414,
+   "vertices": 7845,
+   "triangles": 2643,
    "buildings": 64,
    "monuments": 0
   },
@@ -9140,8 +9152,8 @@
     4267.0,
     3250.0
    ],
-   "vertices": 2784,
-   "triangles": 946,
+   "vertices": 5268,
+   "triangles": 1774,
    "buildings": 29,
    "monuments": 0
   },
@@ -9153,8 +9165,8 @@
     4267.0,
     3750.0
    ],
-   "vertices": 2831,
-   "triangles": 957,
+   "vertices": 2939,
+   "triangles": 993,
    "buildings": 99,
    "monuments": 0
   },
@@ -9283,8 +9295,8 @@
     4267.0,
     8750.0
    ],
-   "vertices": 3558,
-   "triangles": 1208,
+   "vertices": 5487,
+   "triangles": 1851,
    "buildings": 54,
    "monuments": 0
   },
@@ -9296,8 +9308,8 @@
     4267.0,
     9250.0
    ],
-   "vertices": 1454,
-   "triangles": 492,
+   "vertices": 5435,
+   "triangles": 1819,
    "buildings": 9,
    "monuments": 0
   },
@@ -9322,8 +9334,8 @@
     4267.0,
     10250.0
    ],
-   "vertices": 3663,
-   "triangles": 1245,
+   "vertices": 4137,
+   "triangles": 1403,
    "buildings": 102,
    "monuments": 0
   },
@@ -9335,8 +9347,8 @@
     4267.0,
     10750.0
    ],
-   "vertices": 2812,
-   "triangles": 1012,
+   "vertices": 3703,
+   "triangles": 1309,
    "buildings": 27,
    "monuments": 0
   },
@@ -9465,8 +9477,8 @@
     4267.0,
     15750.0
    ],
-   "vertices": 4551,
-   "triangles": 1549,
+   "vertices": 6192,
+   "triangles": 2096,
    "buildings": 62,
    "monuments": 0
   },
@@ -9478,8 +9490,8 @@
     4267.0,
     16250.0
    ],
-   "vertices": 709,
-   "triangles": 239,
+   "vertices": 5311,
+   "triangles": 1773,
    "buildings": 0,
    "monuments": 0
   },
@@ -9491,8 +9503,8 @@
     4267.0,
     16750.0
    ],
-   "vertices": 7197,
-   "triangles": 2527,
+   "vertices": 7347,
+   "triangles": 2577,
    "buildings": 89,
    "monuments": 1
   },
@@ -9803,8 +9815,8 @@
     4267.0,
     28750.0
    ],
-   "vertices": 5527,
-   "triangles": 1867,
+   "vertices": 7015,
+   "triangles": 2363,
    "buildings": 43,
    "monuments": 0
   },
@@ -9816,9 +9828,9 @@
     4267.0,
     29250.0
    ],
-   "vertices": 3303,
-   "triangles": 1159,
-   "buildings": 32,
+   "vertices": 6390,
+   "triangles": 2182,
+   "buildings": 20,
    "monuments": 0
   },
   {
@@ -9829,9 +9841,9 @@
     4267.0,
     29750.0
    ],
-   "vertices": 5074,
-   "triangles": 1870,
-   "buildings": 59,
+   "vertices": 6514,
+   "triangles": 2326,
+   "buildings": 16,
    "monuments": 0
   },
   {
@@ -9842,9 +9854,9 @@
     4267.0,
     30250.0
    ],
-   "vertices": 6800,
-   "triangles": 2340,
-   "buildings": 97,
+   "vertices": 8459,
+   "triangles": 2865,
+   "buildings": 12,
    "monuments": 0
   },
   {
@@ -9855,9 +9867,9 @@
     4267.0,
     30750.0
    ],
-   "vertices": 2562,
-   "triangles": 928,
-   "buildings": 13,
+   "vertices": 6399,
+   "triangles": 2205,
+   "buildings": 3,
    "monuments": 1
   },
   {
@@ -9868,8 +9880,8 @@
     4267.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -10115,8 +10127,8 @@
     4769.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -10128,8 +10140,8 @@
     4769.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -10141,8 +10153,8 @@
     4769.0,
     1750.0
    ],
-   "vertices": 3857,
-   "triangles": 1287,
+   "vertices": 6587,
+   "triangles": 2197,
    "buildings": 10,
    "monuments": 0
   },
@@ -10154,9 +10166,9 @@
     4769.0,
     2250.0
    ],
-   "vertices": 5419,
-   "triangles": 1841,
-   "buildings": 30,
+   "vertices": 7378,
+   "triangles": 2486,
+   "buildings": 11,
    "monuments": 0
   },
   {
@@ -10167,9 +10179,9 @@
     4769.0,
     2750.0
    ],
-   "vertices": 3030,
-   "triangles": 1096,
-   "buildings": 51,
+   "vertices": 6798,
+   "triangles": 2340,
+   "buildings": 0,
    "monuments": 1
   },
   {
@@ -10180,8 +10192,8 @@
     4769.0,
     3250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -10193,8 +10205,8 @@
     4769.0,
     3750.0
    ],
-   "vertices": 1299,
-   "triangles": 439,
+   "vertices": 5544,
+   "triangles": 1854,
    "buildings": 6,
    "monuments": 0
   },
@@ -10206,8 +10218,8 @@
     4769.0,
     4250.0
    ],
-   "vertices": 8878,
-   "triangles": 3070,
+   "vertices": 9022,
+   "triangles": 3118,
    "buildings": 70,
    "monuments": 1
   },
@@ -10245,8 +10257,8 @@
     4769.0,
     5750.0
    ],
-   "vertices": 6568,
-   "triangles": 2310,
+   "vertices": 6883,
+   "triangles": 2415,
    "buildings": 72,
    "monuments": 1
   },
@@ -10323,8 +10335,8 @@
     4769.0,
     8750.0
    ],
-   "vertices": 6381,
-   "triangles": 2179,
+   "vertices": 6396,
+   "triangles": 2184,
    "buildings": 113,
    "monuments": 0
   },
@@ -10336,8 +10348,8 @@
     4769.0,
     9250.0
    ],
-   "vertices": 4837,
-   "triangles": 1707,
+   "vertices": 5803,
+   "triangles": 2029,
    "buildings": 58,
    "monuments": 1
   },
@@ -10518,8 +10530,8 @@
     4769.0,
     16250.0
    ],
-   "vertices": 5435,
-   "triangles": 1917,
+   "vertices": 5624,
+   "triangles": 1980,
    "buildings": 97,
    "monuments": 1
   },
@@ -10583,8 +10595,8 @@
     4769.0,
     18750.0
    ],
-   "vertices": 4105,
-   "triangles": 1395,
+   "vertices": 4792,
+   "triangles": 1624,
    "buildings": 81,
    "monuments": 0
   },
@@ -10609,8 +10621,8 @@
     4769.0,
     19750.0
    ],
-   "vertices": 4465,
-   "triangles": 1569,
+   "vertices": 6262,
+   "triangles": 2168,
    "buildings": 33,
    "monuments": 1
   },
@@ -10622,8 +10634,8 @@
     4769.0,
     20250.0
    ],
-   "vertices": 5190,
-   "triangles": 1790,
+   "vertices": 5235,
+   "triangles": 1805,
    "buildings": 116,
    "monuments": 0
   },
@@ -10843,8 +10855,8 @@
     4769.0,
     28750.0
    ],
-   "vertices": 2837,
-   "triangles": 959,
+   "vertices": 4472,
+   "triangles": 1504,
    "buildings": 54,
    "monuments": 0
   },
@@ -10856,9 +10868,9 @@
     4769.0,
     29250.0
    ],
-   "vertices": 1640,
-   "triangles": 590,
-   "buildings": 17,
+   "vertices": 4532,
+   "triangles": 1554,
+   "buildings": 22,
    "monuments": 0
   },
   {
@@ -10869,8 +10881,8 @@
     4769.0,
     29750.0
    ],
-   "vertices": 1898,
-   "triangles": 726,
+   "vertices": 3821,
+   "triangles": 1367,
    "buildings": 22,
    "monuments": 0
   },
@@ -10882,8 +10894,8 @@
     4769.0,
     30250.0
    ],
-   "vertices": 1398,
-   "triangles": 538,
+   "vertices": 5616,
+   "triangles": 1944,
    "buildings": 0,
    "monuments": 1
   },
@@ -10895,8 +10907,8 @@
     4769.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -10908,8 +10920,8 @@
     4769.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -11155,8 +11167,8 @@
     5271.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -11168,8 +11180,8 @@
     5271.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -11181,9 +11193,9 @@
     5271.0,
     1750.0
    ],
-   "vertices": 2982,
-   "triangles": 1004,
-   "buildings": 14,
+   "vertices": 6988,
+   "triangles": 2332,
+   "buildings": 10,
    "monuments": 0
   },
   {
@@ -11194,9 +11206,9 @@
     5271.0,
     2250.0
    ],
-   "vertices": 6915,
-   "triangles": 2417,
-   "buildings": 76,
+   "vertices": 8272,
+   "triangles": 2856,
+   "buildings": 48,
    "monuments": 1
   },
   {
@@ -11207,9 +11219,9 @@
     5271.0,
     2750.0
    ],
-   "vertices": 5135,
-   "triangles": 1769,
-   "buildings": 110,
+   "vertices": 6801,
+   "triangles": 2285,
+   "buildings": 36,
    "monuments": 0
   },
   {
@@ -11220,8 +11232,8 @@
     5271.0,
     3250.0
    ],
-   "vertices": 2119,
-   "triangles": 731,
+   "vertices": 5479,
+   "triangles": 1851,
    "buildings": 14,
    "monuments": 0
   },
@@ -11233,8 +11245,8 @@
     5271.0,
     3750.0
    ],
-   "vertices": 5623,
-   "triangles": 1981,
+   "vertices": 6628,
+   "triangles": 2316,
    "buildings": 63,
    "monuments": 1
   },
@@ -11272,8 +11284,8 @@
     5271.0,
     5250.0
    ],
-   "vertices": 6932,
-   "triangles": 2418,
+   "vertices": 7136,
+   "triangles": 2486,
    "buildings": 73,
    "monuments": 1
   },
@@ -11285,8 +11297,8 @@
     5271.0,
     5750.0
    ],
-   "vertices": 2555,
-   "triangles": 863,
+   "vertices": 5672,
+   "triangles": 1902,
    "buildings": 17,
    "monuments": 0
   },
@@ -11298,8 +11310,8 @@
     5271.0,
     6250.0
    ],
-   "vertices": 5702,
-   "triangles": 1962,
+   "vertices": 5891,
+   "triangles": 2025,
    "buildings": 105,
    "monuments": 0
   },
@@ -11415,8 +11427,8 @@
     5271.0,
     10750.0
    ],
-   "vertices": 5867,
-   "triangles": 2053,
+   "vertices": 5933,
+   "triangles": 2075,
    "buildings": 99,
    "monuments": 0
   },
@@ -11428,8 +11440,8 @@
     5271.0,
     11250.0
    ],
-   "vertices": 3379,
-   "triangles": 1201,
+   "vertices": 3511,
+   "triangles": 1245,
    "buildings": 110,
    "monuments": 0
   },
@@ -11649,8 +11661,8 @@
     5271.0,
     19750.0
    ],
-   "vertices": 3568,
-   "triangles": 1204,
+   "vertices": 4528,
+   "triangles": 1524,
    "buildings": 71,
    "monuments": 0
   },
@@ -11662,8 +11674,8 @@
     5271.0,
     20250.0
    ],
-   "vertices": 3966,
-   "triangles": 1348,
+   "vertices": 4947,
+   "triangles": 1675,
    "buildings": 59,
    "monuments": 0
   },
@@ -11857,8 +11869,8 @@
     5271.0,
     27750.0
    ],
-   "vertices": 6803,
-   "triangles": 2291,
+   "vertices": 8486,
+   "triangles": 2852,
    "buildings": 35,
    "monuments": 0
   },
@@ -11870,8 +11882,8 @@
     5271.0,
     28250.0
    ],
-   "vertices": 5346,
-   "triangles": 1836,
+   "vertices": 6201,
+   "triangles": 2121,
    "buildings": 74,
    "monuments": 0
   },
@@ -11883,8 +11895,8 @@
     5271.0,
     28750.0
    ],
-   "vertices": 4622,
-   "triangles": 1602,
+   "vertices": 4625,
+   "triangles": 1603,
    "buildings": 116,
    "monuments": 0
   },
@@ -11896,8 +11908,8 @@
     5271.0,
     29250.0
    ],
-   "vertices": 3398,
-   "triangles": 1178,
+   "vertices": 5588,
+   "triangles": 1908,
    "buildings": 26,
    "monuments": 0
   },
@@ -11909,8 +11921,8 @@
     5271.0,
     29750.0
    ],
-   "vertices": 2724,
-   "triangles": 1010,
+   "vertices": 4185,
+   "triangles": 1497,
    "buildings": 26,
    "monuments": 0
   },
@@ -11922,8 +11934,8 @@
     5271.0,
     30250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -11935,8 +11947,8 @@
     5271.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -11948,8 +11960,8 @@
     5271.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -12195,8 +12207,8 @@
     5773.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -12208,8 +12220,8 @@
     5773.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -12221,9 +12233,9 @@
     5773.0,
     1750.0
    ],
-   "vertices": 4839,
-   "triangles": 1707,
-   "buildings": 28,
+   "vertices": 7552,
+   "triangles": 2592,
+   "buildings": 6,
    "monuments": 1
   },
   {
@@ -12234,9 +12246,9 @@
     5773.0,
     2250.0
    ],
-   "vertices": 4013,
-   "triangles": 1359,
-   "buildings": 30,
+   "vertices": 7000,
+   "triangles": 2342,
+   "buildings": 9,
    "monuments": 0
   },
   {
@@ -12247,8 +12259,8 @@
     5773.0,
     2750.0
    ],
-   "vertices": 5873,
-   "triangles": 2031,
+   "vertices": 5555,
+   "triangles": 1925,
    "buildings": 127,
    "monuments": 0
   },
@@ -12507,8 +12519,8 @@
     5773.0,
     12750.0
    ],
-   "vertices": 4636,
-   "triangles": 1582,
+   "vertices": 4714,
+   "triangles": 1608,
    "buildings": 114,
    "monuments": 0
   },
@@ -12897,8 +12909,8 @@
     5773.0,
     27750.0
    ],
-   "vertices": 3933,
-   "triangles": 1363,
+   "vertices": 4176,
+   "triangles": 1444,
    "buildings": 107,
    "monuments": 0
   },
@@ -12910,8 +12922,8 @@
     5773.0,
     28250.0
    ],
-   "vertices": 4078,
-   "triangles": 1382,
+   "vertices": 5008,
+   "triangles": 1692,
    "buildings": 54,
    "monuments": 0
   },
@@ -12936,8 +12948,8 @@
     5773.0,
     29250.0
    ],
-   "vertices": 6722,
-   "triangles": 2382,
+   "vertices": 7307,
+   "triangles": 2577,
    "buildings": 74,
    "monuments": 1
   },
@@ -12949,8 +12961,8 @@
     5773.0,
     29750.0
    ],
-   "vertices": 4551,
-   "triangles": 1631,
+   "vertices": 4932,
+   "triangles": 1758,
    "buildings": 49,
    "monuments": 0
   },
@@ -12962,8 +12974,8 @@
     5773.0,
     30250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -12975,8 +12987,8 @@
     5773.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -12988,8 +13000,8 @@
     5773.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -13235,8 +13247,8 @@
     6275.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -13248,8 +13260,8 @@
     6275.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -13261,9 +13273,9 @@
     6275.0,
     1750.0
    ],
-   "vertices": 1454,
-   "triangles": 490,
-   "buildings": 11,
+   "vertices": 5681,
+   "triangles": 1895,
+   "buildings": 8,
    "monuments": 0
   },
   {
@@ -13274,9 +13286,9 @@
     6275.0,
     2250.0
    ],
-   "vertices": 6718,
-   "triangles": 2292,
-   "buildings": 111,
+   "vertices": 8308,
+   "triangles": 2798,
+   "buildings": 31,
    "monuments": 0
   },
   {
@@ -13417,8 +13429,8 @@
     6275.0,
     7750.0
    ],
-   "vertices": 5255,
-   "triangles": 1839,
+   "vertices": 7058,
+   "triangles": 2440,
    "buildings": 45,
    "monuments": 1
   },
@@ -13430,8 +13442,8 @@
     6275.0,
     8250.0
    ],
-   "vertices": 3894,
-   "triangles": 1332,
+   "vertices": 5769,
+   "triangles": 1957,
    "buildings": 55,
    "monuments": 0
   },
@@ -13508,8 +13520,8 @@
     6275.0,
     11250.0
    ],
-   "vertices": 7130,
-   "triangles": 2488,
+   "vertices": 8060,
+   "triangles": 2798,
    "buildings": 57,
    "monuments": 1
   },
@@ -13521,8 +13533,8 @@
     6275.0,
     11750.0
    ],
-   "vertices": 6287,
-   "triangles": 2215,
+   "vertices": 6992,
+   "triangles": 2450,
    "buildings": 70,
    "monuments": 0
   },
@@ -13534,8 +13546,8 @@
     6275.0,
     12250.0
    ],
-   "vertices": 5820,
-   "triangles": 2076,
+   "vertices": 5979,
+   "triangles": 2129,
    "buildings": 74,
    "monuments": 0
   },
@@ -13547,8 +13559,8 @@
     6275.0,
     12750.0
    ],
-   "vertices": 6916,
-   "triangles": 2390,
+   "vertices": 7459,
+   "triangles": 2571,
    "buildings": 77,
    "monuments": 1
   },
@@ -13820,8 +13832,8 @@
     6275.0,
     23250.0
    ],
-   "vertices": 5969,
-   "triangles": 2097,
+   "vertices": 5993,
+   "triangles": 2105,
    "buildings": 94,
    "monuments": 1
   },
@@ -13833,8 +13845,8 @@
     6275.0,
     23750.0
    ],
-   "vertices": 2943,
-   "triangles": 1007,
+   "vertices": 3582,
+   "triangles": 1220,
    "buildings": 83,
    "monuments": 0
   },
@@ -13859,8 +13871,8 @@
     6275.0,
     24750.0
    ],
-   "vertices": 6358,
-   "triangles": 2250,
+   "vertices": 6574,
+   "triangles": 2322,
    "buildings": 91,
    "monuments": 1
   },
@@ -13989,8 +14001,8 @@
     6275.0,
     29750.0
    ],
-   "vertices": 4333,
-   "triangles": 1593,
+   "vertices": 5767,
+   "triangles": 2071,
    "buildings": 31,
    "monuments": 0
   },
@@ -14002,8 +14014,8 @@
     6275.0,
     30250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -14015,8 +14027,8 @@
     6275.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -14028,8 +14040,8 @@
     6275.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -14275,8 +14287,8 @@
     6777.0,
     750.0
    ],
-   "vertices": 234,
-   "triangles": 96,
+   "vertices": 2655,
+   "triangles": 903,
    "buildings": 0,
    "monuments": 0
   },
@@ -14288,8 +14300,8 @@
     6777.0,
     1250.0
    ],
-   "vertices": 2333,
-   "triangles": 825,
+   "vertices": 5474,
+   "triangles": 1872,
    "buildings": 20,
    "monuments": 0
   },
@@ -14301,8 +14313,8 @@
     6777.0,
     1750.0
    ],
-   "vertices": 2348,
-   "triangles": 790,
+   "vertices": 5612,
+   "triangles": 1878,
    "buildings": 23,
    "monuments": 0
   },
@@ -14314,8 +14326,8 @@
     6777.0,
     2250.0
    ],
-   "vertices": 5522,
-   "triangles": 1944,
+   "vertices": 5474,
+   "triangles": 1928,
    "buildings": 119,
    "monuments": 1
   },
@@ -14470,8 +14482,8 @@
     6777.0,
     8250.0
    ],
-   "vertices": 4036,
-   "triangles": 1370,
+   "vertices": 4909,
+   "triangles": 1661,
    "buildings": 70,
    "monuments": 0
   },
@@ -14548,8 +14560,8 @@
     6777.0,
     11250.0
    ],
-   "vertices": 4379,
-   "triangles": 1489,
+   "vertices": 6809,
+   "triangles": 2299,
    "buildings": 24,
    "monuments": 0
   },
@@ -14561,8 +14573,8 @@
     6777.0,
     11750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4989,
+   "triangles": 1663,
    "buildings": 0,
    "monuments": 0
   },
@@ -14574,8 +14586,8 @@
     6777.0,
     12250.0
    ],
-   "vertices": 5802,
-   "triangles": 2092,
+   "vertices": 7641,
+   "triangles": 2705,
    "buildings": 24,
    "monuments": 0
   },
@@ -14821,8 +14833,8 @@
     6777.0,
     21750.0
    ],
-   "vertices": 4293,
-   "triangles": 1477,
+   "vertices": 4392,
+   "triangles": 1510,
    "buildings": 115,
    "monuments": 0
   },
@@ -14834,8 +14846,8 @@
     6777.0,
     22250.0
    ],
-   "vertices": 2533,
-   "triangles": 857,
+   "vertices": 5773,
+   "triangles": 1937,
    "buildings": 17,
    "monuments": 0
   },
@@ -14847,8 +14859,8 @@
     6777.0,
     22750.0
    ],
-   "vertices": 9729,
-   "triangles": 3347,
+   "vertices": 10224,
+   "triangles": 3512,
    "buildings": 54,
    "monuments": 1
   },
@@ -14860,8 +14872,8 @@
     6777.0,
     23250.0
    ],
-   "vertices": 2644,
-   "triangles": 888,
+   "vertices": 6205,
+   "triangles": 2075,
    "buildings": 7,
    "monuments": 0
   },
@@ -14873,8 +14885,8 @@
     6777.0,
     23750.0
    ],
-   "vertices": 4136,
-   "triangles": 1406,
+   "vertices": 4337,
+   "triangles": 1473,
    "buildings": 86,
    "monuments": 0
   },
@@ -15029,8 +15041,8 @@
     6777.0,
     29750.0
    ],
-   "vertices": 6990,
-   "triangles": 2438,
+   "vertices": 8211,
+   "triangles": 2845,
    "buildings": 46,
    "monuments": 1
   },
@@ -15042,8 +15054,8 @@
     6777.0,
     30250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -15055,8 +15067,8 @@
     6777.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -15068,8 +15080,8 @@
     6777.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4491,
+   "triangles": 1497,
    "buildings": 0,
    "monuments": 0
   },
@@ -15315,8 +15327,8 @@
     7279.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4584,
+   "triangles": 1528,
    "buildings": 0,
    "monuments": 0
   },
@@ -15328,8 +15340,8 @@
     7279.0,
     1250.0
    ],
-   "vertices": 4351,
-   "triangles": 1557,
+   "vertices": 5542,
+   "triangles": 1954,
    "buildings": 37,
    "monuments": 0
   },
@@ -15341,9 +15353,9 @@
     7279.0,
     1750.0
    ],
-   "vertices": 6765,
-   "triangles": 2409,
-   "buildings": 67,
+   "vertices": 8056,
+   "triangles": 2832,
+   "buildings": 45,
    "monuments": 1
   },
   {
@@ -15393,8 +15405,8 @@
     7279.0,
     3750.0
    ],
-   "vertices": 3869,
-   "triangles": 1307,
+   "vertices": 6614,
+   "triangles": 2222,
    "buildings": 24,
    "monuments": 0
   },
@@ -15406,8 +15418,8 @@
     7279.0,
     4250.0
    ],
-   "vertices": 4421,
-   "triangles": 1519,
+   "vertices": 4940,
+   "triangles": 1692,
    "buildings": 106,
    "monuments": 0
   },
@@ -15445,8 +15457,8 @@
     7279.0,
     5750.0
    ],
-   "vertices": 4013,
-   "triangles": 1381,
+   "vertices": 5867,
+   "triangles": 1999,
    "buildings": 42,
    "monuments": 0
   },
@@ -15458,8 +15470,8 @@
     7279.0,
     6250.0
    ],
-   "vertices": 6501,
-   "triangles": 2345,
+   "vertices": 7299,
+   "triangles": 2611,
    "buildings": 24,
    "monuments": 0
   },
@@ -15601,8 +15613,8 @@
     7279.0,
     11750.0
    ],
-   "vertices": 5795,
-   "triangles": 1969,
+   "vertices": 6482,
+   "triangles": 2198,
    "buildings": 77,
    "monuments": 0
   },
@@ -15614,8 +15626,8 @@
     7279.0,
     12250.0
    ],
-   "vertices": 7169,
-   "triangles": 2507,
+   "vertices": 7727,
+   "triangles": 2693,
    "buildings": 52,
    "monuments": 1
   },
@@ -15744,8 +15756,8 @@
     7279.0,
     17250.0
    ],
-   "vertices": 5496,
-   "triangles": 1970,
+   "vertices": 6423,
+   "triangles": 2279,
    "buildings": 53,
    "monuments": 1
   },
@@ -15874,8 +15886,8 @@
     7279.0,
     22250.0
    ],
-   "vertices": 8630,
-   "triangles": 2976,
+   "vertices": 9152,
+   "triangles": 3150,
    "buildings": 51,
    "monuments": 1
   },
@@ -15887,8 +15899,8 @@
     7279.0,
     22750.0
    ],
-   "vertices": 3484,
-   "triangles": 1174,
+   "vertices": 6985,
+   "triangles": 2341,
    "buildings": 5,
    "monuments": 0
   },
@@ -15900,8 +15912,8 @@
     7279.0,
     23250.0
    ],
-   "vertices": 5321,
-   "triangles": 1819,
+   "vertices": 5477,
+   "triangles": 1871,
    "buildings": 98,
    "monuments": 0
   },
@@ -15913,8 +15925,8 @@
     7279.0,
     23750.0
    ],
-   "vertices": 6989,
-   "triangles": 2419,
+   "vertices": 7208,
+   "triangles": 2492,
    "buildings": 63,
    "monuments": 1
   },
@@ -16056,8 +16068,8 @@
     7279.0,
     29250.0
    ],
-   "vertices": 6860,
-   "triangles": 2562,
+   "vertices": 7274,
+   "triangles": 2700,
    "buildings": 52,
    "monuments": 1
   },
@@ -16069,8 +16081,8 @@
     7279.0,
     29750.0
    ],
-   "vertices": 827,
-   "triangles": 277,
+   "vertices": 5204,
+   "triangles": 1736,
    "buildings": 3,
    "monuments": 0
   },
@@ -16082,8 +16094,8 @@
     7279.0,
     30250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -16095,8 +16107,8 @@
     7279.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -16108,8 +16120,8 @@
     7279.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4326,
+   "triangles": 1442,
    "buildings": 0,
    "monuments": 0
   },
@@ -16355,8 +16367,8 @@
     7781.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4680,
+   "triangles": 1560,
    "buildings": 0,
    "monuments": 0
   },
@@ -16368,9 +16380,9 @@
     7781.0,
     1250.0
    ],
-   "vertices": 5142,
-   "triangles": 1900,
-   "buildings": 17,
+   "vertices": 7578,
+   "triangles": 2706,
+   "buildings": 10,
    "monuments": 1
   },
   {
@@ -16381,9 +16393,9 @@
     7781.0,
     1750.0
    ],
-   "vertices": 2914,
-   "triangles": 1054,
-   "buildings": 88,
+   "vertices": 4600,
+   "triangles": 1596,
+   "buildings": 6,
    "monuments": 0
   },
   {
@@ -16394,9 +16406,9 @@
     7781.0,
     2250.0
    ],
-   "vertices": 3930,
-   "triangles": 1360,
-   "buildings": 131,
+   "vertices": 4776,
+   "triangles": 1636,
+   "buildings": 118,
    "monuments": 0
   },
   {
@@ -16433,8 +16445,8 @@
     7781.0,
     3750.0
    ],
-   "vertices": 5480,
-   "triangles": 1888,
+   "vertices": 5549,
+   "triangles": 1911,
    "buildings": 125,
    "monuments": 0
   },
@@ -16446,8 +16458,8 @@
     7781.0,
     4250.0
    ],
-   "vertices": 4368,
-   "triangles": 1484,
+   "vertices": 4908,
+   "triangles": 1664,
    "buildings": 71,
    "monuments": 0
   },
@@ -16485,8 +16497,8 @@
     7781.0,
     5750.0
    ],
-   "vertices": 5683,
-   "triangles": 1955,
+   "vertices": 5863,
+   "triangles": 2015,
    "buildings": 106,
    "monuments": 0
   },
@@ -16498,8 +16510,8 @@
     7781.0,
     6250.0
    ],
-   "vertices": 5764,
-   "triangles": 2108,
+   "vertices": 6553,
+   "triangles": 2371,
    "buildings": 18,
    "monuments": 1
   },
@@ -16511,8 +16523,8 @@
     7781.0,
     6750.0
    ],
-   "vertices": 5452,
-   "triangles": 1896,
+   "vertices": 5611,
+   "triangles": 1949,
    "buildings": 97,
    "monuments": 0
   },
@@ -16719,8 +16731,8 @@
     7781.0,
     14750.0
    ],
-   "vertices": 6032,
-   "triangles": 2080,
+   "vertices": 6074,
+   "triangles": 2094,
    "buildings": 106,
    "monuments": 0
   },
@@ -16732,8 +16744,8 @@
     7781.0,
     15250.0
    ],
-   "vertices": 1439,
-   "triangles": 485,
+   "vertices": 5327,
+   "triangles": 1781,
    "buildings": 3,
    "monuments": 0
   },
@@ -16745,8 +16757,8 @@
     7781.0,
     15750.0
    ],
-   "vertices": 2883,
-   "triangles": 983,
+   "vertices": 5028,
+   "triangles": 1698,
    "buildings": 55,
    "monuments": 0
   },
@@ -16758,8 +16770,8 @@
     7781.0,
     16250.0
    ],
-   "vertices": 6631,
-   "triangles": 2343,
+   "vertices": 6811,
+   "triangles": 2403,
    "buildings": 86,
    "monuments": 1
   },
@@ -16784,8 +16796,8 @@
     7781.0,
     17250.0
    ],
-   "vertices": 4153,
-   "triangles": 1427,
+   "vertices": 5614,
+   "triangles": 1914,
    "buildings": 65,
    "monuments": 0
   },
@@ -16797,8 +16809,8 @@
     7781.0,
     17750.0
    ],
-   "vertices": 6581,
-   "triangles": 2355,
+   "vertices": 6941,
+   "triangles": 2475,
    "buildings": 40,
    "monuments": 0
   },
@@ -16927,8 +16939,8 @@
     7781.0,
     22750.0
    ],
-   "vertices": 4109,
-   "triangles": 1379,
+   "vertices": 6605,
+   "triangles": 2211,
    "buildings": 11,
    "monuments": 0
   },
@@ -16940,8 +16952,8 @@
     7781.0,
     23250.0
    ],
-   "vertices": 7180,
-   "triangles": 2480,
+   "vertices": 8041,
+   "triangles": 2767,
    "buildings": 51,
    "monuments": 1
   },
@@ -17005,8 +17017,8 @@
     7781.0,
     25750.0
    ],
-   "vertices": 5173,
-   "triangles": 1747,
+   "vertices": 5812,
+   "triangles": 1960,
    "buildings": 67,
    "monuments": 0
   },
@@ -17018,8 +17030,8 @@
     7781.0,
     26250.0
    ],
-   "vertices": 5448,
-   "triangles": 1864,
+   "vertices": 5721,
+   "triangles": 1955,
    "buildings": 108,
    "monuments": 0
   },
@@ -17096,8 +17108,8 @@
     7781.0,
     29250.0
    ],
-   "vertices": 6788,
-   "triangles": 2408,
+   "vertices": 6926,
+   "triangles": 2454,
    "buildings": 54,
    "monuments": 0
   },
@@ -17109,8 +17121,8 @@
     7781.0,
     29750.0
    ],
-   "vertices": 1209,
-   "triangles": 419,
+   "vertices": 5262,
+   "triangles": 1770,
    "buildings": 11,
    "monuments": 0
   },
@@ -17122,8 +17134,8 @@
     7781.0,
     30250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -17135,8 +17147,8 @@
     7781.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -17148,8 +17160,8 @@
     7781.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -17395,8 +17407,8 @@
     8283.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -17408,9 +17420,9 @@
     8283.0,
     1250.0
    ],
-   "vertices": 2436,
-   "triangles": 882,
-   "buildings": 22,
+   "vertices": 4398,
+   "triangles": 1536,
+   "buildings": 19,
    "monuments": 0
   },
   {
@@ -17421,9 +17433,9 @@
     8283.0,
     1750.0
    ],
-   "vertices": 5918,
-   "triangles": 2086,
-   "buildings": 82,
+   "vertices": 6745,
+   "triangles": 2343,
+   "buildings": 0,
    "monuments": 0
   },
   {
@@ -17434,9 +17446,9 @@
     8283.0,
     2250.0
    ],
-   "vertices": 7116,
-   "triangles": 2506,
-   "buildings": 94,
+   "vertices": 7406,
+   "triangles": 2578,
+   "buildings": 45,
    "monuments": 1
   },
   {
@@ -17525,8 +17537,8 @@
     8283.0,
     5750.0
    ],
-   "vertices": 5927,
-   "triangles": 2063,
+   "vertices": 6299,
+   "triangles": 2187,
    "buildings": 89,
    "monuments": 1
   },
@@ -17551,8 +17563,8 @@
     8283.0,
     6750.0
    ],
-   "vertices": 2682,
-   "triangles": 904,
+   "vertices": 3753,
+   "triangles": 1261,
    "buildings": 59,
    "monuments": 0
   },
@@ -17759,8 +17771,8 @@
     8283.0,
     14750.0
    ],
-   "vertices": 4955,
-   "triangles": 1749,
+   "vertices": 4964,
+   "triangles": 1752,
    "buildings": 111,
    "monuments": 1
   },
@@ -17772,8 +17784,8 @@
     8283.0,
     15250.0
    ],
-   "vertices": 6043,
-   "triangles": 2025,
+   "vertices": 7630,
+   "triangles": 2554,
    "buildings": 40,
    "monuments": 0
   },
@@ -17785,8 +17797,8 @@
     8283.0,
     15750.0
    ],
-   "vertices": 2138,
-   "triangles": 720,
+   "vertices": 5708,
+   "triangles": 1910,
    "buildings": 4,
    "monuments": 0
   },
@@ -17798,8 +17810,8 @@
     8283.0,
     16250.0
    ],
-   "vertices": 6446,
-   "triangles": 2188,
+   "vertices": 6752,
+   "triangles": 2290,
    "buildings": 85,
    "monuments": 0
   },
@@ -17967,8 +17979,8 @@
     8283.0,
     22750.0
    ],
-   "vertices": 5183,
-   "triangles": 1821,
+   "vertices": 5561,
+   "triangles": 1947,
    "buildings": 76,
    "monuments": 1
   },
@@ -17980,8 +17992,8 @@
     8283.0,
     23250.0
    ],
-   "vertices": 5542,
-   "triangles": 1900,
+   "vertices": 5578,
+   "triangles": 1912,
    "buildings": 113,
    "monuments": 0
   },
@@ -18045,8 +18057,8 @@
     8283.0,
     25750.0
    ],
-   "vertices": 5728,
-   "triangles": 2012,
+   "vertices": 5911,
+   "triangles": 2073,
    "buildings": 114,
    "monuments": 0
   },
@@ -18058,8 +18070,8 @@
     8283.0,
     26250.0
    ],
-   "vertices": 3545,
-   "triangles": 1191,
+   "vertices": 6599,
+   "triangles": 2209,
    "buildings": 13,
    "monuments": 0
   },
@@ -18136,8 +18148,8 @@
     8283.0,
     29250.0
    ],
-   "vertices": 3391,
-   "triangles": 1155,
+   "vertices": 4477,
+   "triangles": 1517,
    "buildings": 60,
    "monuments": 0
   },
@@ -18149,8 +18161,8 @@
     8283.0,
     29750.0
    ],
-   "vertices": 4441,
-   "triangles": 1593,
+   "vertices": 5578,
+   "triangles": 1972,
    "buildings": 41,
    "monuments": 0
   },
@@ -18162,8 +18174,8 @@
     8283.0,
     30250.0
    ],
-   "vertices": 2706,
-   "triangles": 960,
+   "vertices": 4920,
+   "triangles": 1698,
    "buildings": 22,
    "monuments": 0
   },
@@ -18175,8 +18187,8 @@
     8283.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -18188,8 +18200,8 @@
     8283.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -18435,8 +18447,8 @@
     8785.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -18448,9 +18460,9 @@
     8785.0,
     1250.0
    ],
-   "vertices": 1926,
-   "triangles": 696,
-   "buildings": 19,
+   "vertices": 4422,
+   "triangles": 1528,
+   "buildings": 20,
    "monuments": 0
   },
   {
@@ -18461,9 +18473,9 @@
     8785.0,
     1750.0
    ],
-   "vertices": 5164,
-   "triangles": 1834,
-   "buildings": 92,
+   "vertices": 7559,
+   "triangles": 2623,
+   "buildings": 23,
    "monuments": 0
   },
   {
@@ -18474,9 +18486,9 @@
     8785.0,
     2250.0
    ],
-   "vertices": 5232,
-   "triangles": 1774,
-   "buildings": 107,
+   "vertices": 6085,
+   "triangles": 2053,
+   "buildings": 91,
    "monuments": 0
   },
   {
@@ -18981,8 +18993,8 @@
     8785.0,
     21750.0
    ],
-   "vertices": 3482,
-   "triangles": 1180,
+   "vertices": 5456,
+   "triangles": 1838,
    "buildings": 29,
    "monuments": 0
   },
@@ -18994,8 +19006,8 @@
     8785.0,
     22250.0
    ],
-   "vertices": 6140,
-   "triangles": 2162,
+   "vertices": 6845,
+   "triangles": 2397,
    "buildings": 69,
    "monuments": 1
   },
@@ -19176,8 +19188,8 @@
     8785.0,
     29250.0
    ],
-   "vertices": 3416,
-   "triangles": 1160,
+   "vertices": 3449,
+   "triangles": 1171,
    "buildings": 102,
    "monuments": 0
   },
@@ -19189,8 +19201,8 @@
     8785.0,
     29750.0
    ],
-   "vertices": 3111,
-   "triangles": 1375,
+   "vertices": 7098,
+   "triangles": 2704,
    "buildings": 2,
    "monuments": 1
   },
@@ -19202,8 +19214,8 @@
     8785.0,
     30250.0
    ],
-   "vertices": 4211,
-   "triangles": 1515,
+   "vertices": 4964,
+   "triangles": 1766,
    "buildings": 42,
    "monuments": 0
   },
@@ -19215,8 +19227,8 @@
     8785.0,
     30750.0
    ],
-   "vertices": 1025,
-   "triangles": 353,
+   "vertices": 5378,
+   "triangles": 1804,
    "buildings": 9,
    "monuments": 0
   },
@@ -19228,8 +19240,8 @@
     8785.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -19475,8 +19487,8 @@
     9287.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -19488,8 +19500,8 @@
     9287.0,
     1250.0
    ],
-   "vertices": 5725,
-   "triangles": 2059,
+   "vertices": 7477,
+   "triangles": 2643,
    "buildings": 18,
    "monuments": 1
   },
@@ -19501,9 +19513,9 @@
     9287.0,
     1750.0
    ],
-   "vertices": 5756,
-   "triangles": 2120,
-   "buildings": 6,
+   "vertices": 6338,
+   "triangles": 2308,
+   "buildings": 3,
    "monuments": 1
   },
   {
@@ -19514,9 +19526,9 @@
     9287.0,
     2250.0
    ],
-   "vertices": 5379,
-   "triangles": 1845,
-   "buildings": 122,
+   "vertices": 6717,
+   "triangles": 2257,
+   "buildings": 44,
    "monuments": 0
   },
   {
@@ -19527,9 +19539,9 @@
     9287.0,
     2750.0
    ],
-   "vertices": 4642,
-   "triangles": 1666,
-   "buildings": 133,
+   "vertices": 5449,
+   "triangles": 1927,
+   "buildings": 108,
    "monuments": 1
   },
   {
@@ -19670,8 +19682,8 @@
     9287.0,
     8250.0
    ],
-   "vertices": 6628,
-   "triangles": 2314,
+   "vertices": 6895,
+   "triangles": 2403,
    "buildings": 67,
    "monuments": 1
   },
@@ -20021,8 +20033,8 @@
     9287.0,
     21750.0
    ],
-   "vertices": 3267,
-   "triangles": 1107,
+   "vertices": 3702,
+   "triangles": 1252,
    "buildings": 96,
    "monuments": 0
   },
@@ -20034,8 +20046,8 @@
     9287.0,
     22250.0
    ],
-   "vertices": 7841,
-   "triangles": 2681,
+   "vertices": 8258,
+   "triangles": 2820,
    "buildings": 53,
    "monuments": 1
   },
@@ -20060,8 +20072,8 @@
     9287.0,
     23250.0
    ],
-   "vertices": 4923,
-   "triangles": 1701,
+   "vertices": 4992,
+   "triangles": 1724,
    "buildings": 106,
    "monuments": 0
   },
@@ -20073,8 +20085,8 @@
     9287.0,
     23750.0
    ],
-   "vertices": 4815,
-   "triangles": 1655,
+   "vertices": 5190,
+   "triangles": 1780,
    "buildings": 82,
    "monuments": 0
   },
@@ -20229,8 +20241,8 @@
     9287.0,
     29750.0
    ],
-   "vertices": 4043,
-   "triangles": 1373,
+   "vertices": 5303,
+   "triangles": 1793,
    "buildings": 67,
    "monuments": 0
   },
@@ -20242,8 +20254,8 @@
     9287.0,
     30250.0
    ],
-   "vertices": 2160,
-   "triangles": 780,
+   "vertices": 4545,
+   "triangles": 1575,
    "buildings": 22,
    "monuments": 0
   },
@@ -20255,8 +20267,8 @@
     9287.0,
     30750.0
    ],
-   "vertices": 2421,
-   "triangles": 857,
+   "vertices": 5475,
+   "triangles": 1875,
    "buildings": 24,
    "monuments": 0
   },
@@ -20268,8 +20280,8 @@
     9287.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -20515,8 +20527,8 @@
     9789.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -20528,8 +20540,8 @@
     9789.0,
     1250.0
    ],
-   "vertices": 3792,
-   "triangles": 1330,
+   "vertices": 6342,
+   "triangles": 2180,
    "buildings": 26,
    "monuments": 0
   },
@@ -20541,9 +20553,9 @@
     9789.0,
     1750.0
    ],
-   "vertices": 5500,
-   "triangles": 2008,
-   "buildings": 50,
+   "vertices": 5551,
+   "triangles": 2025,
+   "buildings": 48,
    "monuments": 0
   },
   {
@@ -20554,9 +20566,9 @@
     9789.0,
     2250.0
    ],
-   "vertices": 9619,
-   "triangles": 3593,
-   "buildings": 56,
+   "vertices": 10324,
+   "triangles": 3818,
+   "buildings": 25,
    "monuments": 1
   },
   {
@@ -20567,9 +20579,9 @@
     9789.0,
     2750.0
    ],
-   "vertices": 8051,
-   "triangles": 2729,
-   "buildings": 110,
+   "vertices": 7559,
+   "triangles": 2545,
+   "buildings": 83,
    "monuments": 0
   },
   {
@@ -20580,8 +20592,8 @@
     9789.0,
     3250.0
    ],
-   "vertices": 4712,
-   "triangles": 1596,
+   "vertices": 5714,
+   "triangles": 1930,
    "buildings": 56,
    "monuments": 0
   },
@@ -20593,8 +20605,8 @@
     9789.0,
     3750.0
    ],
-   "vertices": 5240,
-   "triangles": 1860,
+   "vertices": 6221,
+   "triangles": 2187,
    "buildings": 65,
    "monuments": 1
   },
@@ -20710,8 +20722,8 @@
     9789.0,
     8250.0
    ],
-   "vertices": 3346,
-   "triangles": 1122,
+   "vertices": 6121,
+   "triangles": 2047,
    "buildings": 15,
    "monuments": 0
   },
@@ -20723,8 +20735,8 @@
     9789.0,
     8750.0
    ],
-   "vertices": 4815,
-   "triangles": 1641,
+   "vertices": 5544,
+   "triangles": 1884,
    "buildings": 86,
    "monuments": 0
   },
@@ -20762,8 +20774,8 @@
     9789.0,
     10250.0
    ],
-   "vertices": 4897,
-   "triangles": 1661,
+   "vertices": 5896,
+   "triangles": 1994,
    "buildings": 64,
    "monuments": 0
   },
@@ -20775,8 +20787,8 @@
     9789.0,
     10750.0
    ],
-   "vertices": 3813,
-   "triangles": 1305,
+   "vertices": 5910,
+   "triangles": 2004,
    "buildings": 42,
    "monuments": 0
   },
@@ -20970,8 +20982,8 @@
     9789.0,
     18250.0
    ],
-   "vertices": 6540,
-   "triangles": 2324,
+   "vertices": 6690,
+   "triangles": 2374,
    "buildings": 74,
    "monuments": 1
   },
@@ -20983,8 +20995,8 @@
     9789.0,
     18750.0
    ],
-   "vertices": 4411,
-   "triangles": 1589,
+   "vertices": 4981,
+   "triangles": 1779,
    "buildings": 31,
    "monuments": 0
   },
@@ -21282,9 +21294,9 @@
     9789.0,
     30250.0
    ],
-   "vertices": 4870,
-   "triangles": 1742,
-   "buildings": 28,
+   "vertices": 6463,
+   "triangles": 2273,
+   "buildings": 27,
    "monuments": 1
   },
   {
@@ -21295,8 +21307,8 @@
     9789.0,
     30750.0
    ],
-   "vertices": 3436,
-   "triangles": 1258,
+   "vertices": 3910,
+   "triangles": 1416,
    "buildings": 23,
    "monuments": 0
   },
@@ -21308,8 +21320,8 @@
     9789.0,
     31250.0
    ],
-   "vertices": 174,
-   "triangles": 66,
+   "vertices": 4320,
+   "triangles": 1448,
    "buildings": 0,
    "monuments": 0
   },
@@ -21555,8 +21567,8 @@
     10291.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4575,
+   "triangles": 1525,
    "buildings": 0,
    "monuments": 0
   },
@@ -21568,8 +21580,8 @@
     10291.0,
     1250.0
    ],
-   "vertices": 1830,
-   "triangles": 638,
+   "vertices": 4878,
+   "triangles": 1654,
    "buildings": 12,
    "monuments": 0
   },
@@ -21581,9 +21593,9 @@
     10291.0,
     1750.0
    ],
-   "vertices": 6552,
-   "triangles": 2402,
-   "buildings": 70,
+   "vertices": 6489,
+   "triangles": 2381,
+   "buildings": 72,
    "monuments": 1
   },
   {
@@ -21620,8 +21632,8 @@
     10291.0,
     3250.0
    ],
-   "vertices": 4242,
-   "triangles": 1466,
+   "vertices": 4338,
+   "triangles": 1498,
    "buildings": 114,
    "monuments": 0
   },
@@ -21633,8 +21645,8 @@
     10291.0,
     3750.0
    ],
-   "vertices": 6440,
-   "triangles": 2184,
+   "vertices": 7436,
+   "triangles": 2516,
    "buildings": 51,
    "monuments": 0
   },
@@ -21802,8 +21814,8 @@
     10291.0,
     10250.0
    ],
-   "vertices": 6499,
-   "triangles": 2233,
+   "vertices": 6493,
+   "triangles": 2231,
    "buildings": 117,
    "monuments": 0
   },
@@ -21815,8 +21827,8 @@
     10291.0,
     10750.0
    ],
-   "vertices": 6696,
-   "triangles": 2332,
+   "vertices": 7395,
+   "triangles": 2565,
    "buildings": 61,
    "monuments": 1
   },
@@ -22010,8 +22022,8 @@
     10291.0,
     18250.0
    ],
-   "vertices": 4436,
-   "triangles": 1524,
+   "vertices": 4532,
+   "triangles": 1556,
    "buildings": 113,
    "monuments": 0
   },
@@ -22023,8 +22035,8 @@
     10291.0,
     18750.0
    ],
-   "vertices": 2837,
-   "triangles": 957,
+   "vertices": 4730,
+   "triangles": 1588,
    "buildings": 44,
    "monuments": 0
   },
@@ -22309,9 +22321,9 @@
     10291.0,
     29750.0
    ],
-   "vertices": 6672,
-   "triangles": 2242,
-   "buildings": 87,
+   "vertices": 6529,
+   "triangles": 2191,
+   "buildings": 68,
    "monuments": 0
   },
   {
@@ -22322,9 +22334,9 @@
     10291.0,
     30250.0
    ],
-   "vertices": 4750,
-   "triangles": 1612,
-   "buildings": 93,
+   "vertices": 7169,
+   "triangles": 2395,
+   "buildings": 10,
    "monuments": 0
   },
   {
@@ -22335,9 +22347,9 @@
     10291.0,
     30750.0
    ],
-   "vertices": 3286,
-   "triangles": 1160,
-   "buildings": 22,
+   "vertices": 5857,
+   "triangles": 2015,
+   "buildings": 21,
    "monuments": 0
   },
   {
@@ -22348,8 +22360,8 @@
     10291.0,
     31250.0
    ],
-   "vertices": 262,
-   "triangles": 110,
+   "vertices": 934,
+   "triangles": 334,
    "buildings": 0,
    "monuments": 0
   },
@@ -22595,8 +22607,8 @@
     10793.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 3573,
+   "triangles": 1191,
    "buildings": 0,
    "monuments": 0
   },
@@ -22608,9 +22620,9 @@
     10793.0,
     1250.0
    ],
-   "vertices": 7524,
-   "triangles": 2706,
-   "buildings": 49,
+   "vertices": 7566,
+   "triangles": 2718,
+   "buildings": 45,
    "monuments": 1
   },
   {
@@ -22621,9 +22633,9 @@
     10793.0,
     1750.0
    ],
-   "vertices": 7076,
-   "triangles": 2390,
-   "buildings": 101,
+   "vertices": 7376,
+   "triangles": 2470,
+   "buildings": 11,
    "monuments": 0
   },
   {
@@ -22634,9 +22646,9 @@
     10793.0,
     2250.0
    ],
-   "vertices": 3963,
-   "triangles": 1385,
-   "buildings": 125,
+   "vertices": 5409,
+   "triangles": 1857,
+   "buildings": 103,
    "monuments": 0
   },
   {
@@ -22751,8 +22763,8 @@
     10793.0,
     6750.0
    ],
-   "vertices": 9207,
-   "triangles": 3449,
+   "vertices": 9360,
+   "triangles": 3500,
    "buildings": 56,
    "monuments": 1
   },
@@ -22907,8 +22919,8 @@
     10793.0,
     12750.0
    ],
-   "vertices": 4346,
-   "triangles": 1524,
+   "vertices": 5873,
+   "triangles": 2033,
    "buildings": 36,
    "monuments": 0
   },
@@ -23349,9 +23361,9 @@
     10793.0,
     29750.0
    ],
-   "vertices": 6190,
-   "triangles": 2178,
-   "buildings": 104,
+   "vertices": 6538,
+   "triangles": 2292,
+   "buildings": 95,
    "monuments": 1
   },
   {
@@ -23362,9 +23374,9 @@
     10793.0,
     30250.0
    ],
-   "vertices": 3974,
-   "triangles": 1374,
-   "buildings": 130,
+   "vertices": 4805,
+   "triangles": 1627,
+   "buildings": 71,
    "monuments": 0
   },
   {
@@ -23375,9 +23387,9 @@
     10793.0,
     30750.0
    ],
-   "vertices": 4615,
-   "triangles": 1643,
-   "buildings": 78,
+   "vertices": 7341,
+   "triangles": 2521,
+   "buildings": 28,
    "monuments": 1
   },
   {
@@ -23388,8 +23400,8 @@
     10793.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 3990,
+   "triangles": 1330,
    "buildings": 0,
    "monuments": 0
   },
@@ -23635,8 +23647,8 @@
     11295.0,
     750.0
    ],
-   "vertices": 154,
-   "triangles": 56,
+   "vertices": 3682,
+   "triangles": 1232,
    "buildings": 0,
    "monuments": 0
   },
@@ -23648,8 +23660,8 @@
     11295.0,
     1250.0
    ],
-   "vertices": 3197,
-   "triangles": 1129,
+   "vertices": 5162,
+   "triangles": 1784,
    "buildings": 28,
    "monuments": 0
   },
@@ -23661,9 +23673,9 @@
     11295.0,
     1750.0
    ],
-   "vertices": 4440,
-   "triangles": 1532,
-   "buildings": 125,
+   "vertices": 5772,
+   "triangles": 1966,
+   "buildings": 91,
    "monuments": 0
   },
   {
@@ -23674,9 +23686,9 @@
     11295.0,
     2250.0
    ],
-   "vertices": 4411,
-   "triangles": 1537,
-   "buildings": 130,
+   "vertices": 5926,
+   "triangles": 1998,
+   "buildings": 55,
    "monuments": 0
   },
   {
@@ -23687,9 +23699,9 @@
     11295.0,
     2750.0
    ],
-   "vertices": 6134,
-   "triangles": 2084,
-   "buildings": 114,
+   "vertices": 6428,
+   "triangles": 2178,
+   "buildings": 112,
    "monuments": 0
   },
   {
@@ -23791,8 +23803,8 @@
     11295.0,
     6750.0
    ],
-   "vertices": 3677,
-   "triangles": 1239,
+   "vertices": 6707,
+   "triangles": 2249,
    "buildings": 12,
    "monuments": 0
   },
@@ -23804,8 +23816,8 @@
     11295.0,
     7250.0
    ],
-   "vertices": 4479,
-   "triangles": 1533,
+   "vertices": 5121,
+   "triangles": 1747,
    "buildings": 88,
    "monuments": 0
   },
@@ -23999,8 +24011,8 @@
     11295.0,
     14750.0
    ],
-   "vertices": 6537,
-   "triangles": 2231,
+   "vertices": 6540,
+   "triangles": 2232,
    "buildings": 103,
    "monuments": 0
   },
@@ -24012,8 +24024,8 @@
     11295.0,
     15250.0
    ],
-   "vertices": 6560,
-   "triangles": 2296,
+   "vertices": 6593,
+   "triangles": 2307,
    "buildings": 95,
    "monuments": 1
   },
@@ -24181,8 +24193,8 @@
     11295.0,
     21750.0
    ],
-   "vertices": 4822,
-   "triangles": 1640,
+   "vertices": 5002,
+   "triangles": 1700,
    "buildings": 107,
    "monuments": 0
   },
@@ -24194,8 +24206,8 @@
     11295.0,
     22250.0
    ],
-   "vertices": 6140,
-   "triangles": 2164,
+   "vertices": 6908,
+   "triangles": 2420,
    "buildings": 65,
    "monuments": 1
   },
@@ -24259,8 +24271,8 @@
     11295.0,
     24750.0
    ],
-   "vertices": 4833,
-   "triangles": 1781,
+   "vertices": 5973,
+   "triangles": 2161,
    "buildings": 25,
    "monuments": 0
   },
@@ -24272,8 +24284,8 @@
     11295.0,
     25250.0
    ],
-   "vertices": 6333,
-   "triangles": 2291,
+   "vertices": 6729,
+   "triangles": 2423,
    "buildings": 90,
    "monuments": 1
   },
@@ -24415,8 +24427,8 @@
     11295.0,
     30750.0
    ],
-   "vertices": 4207,
-   "triangles": 1419,
+   "vertices": 5971,
+   "triangles": 2007,
    "buildings": 46,
    "monuments": 0
   },
@@ -24428,8 +24440,8 @@
     11295.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4602,
+   "triangles": 1534,
    "buildings": 0,
    "monuments": 0
   },
@@ -24675,8 +24687,8 @@
     11797.0,
     750.0
    ],
-   "vertices": 178,
-   "triangles": 66,
+   "vertices": 3874,
+   "triangles": 1298,
    "buildings": 0,
    "monuments": 0
   },
@@ -24688,8 +24700,8 @@
     11797.0,
     1250.0
    ],
-   "vertices": 3905,
-   "triangles": 1403,
+   "vertices": 5894,
+   "triangles": 2066,
    "buildings": 35,
    "monuments": 0
   },
@@ -24701,8 +24713,8 @@
     11797.0,
     1750.0
    ],
-   "vertices": 2495,
-   "triangles": 845,
+   "vertices": 4910,
+   "triangles": 1650,
    "buildings": 40,
    "monuments": 0
   },
@@ -24727,8 +24739,8 @@
     11797.0,
     2750.0
    ],
-   "vertices": 5812,
-   "triangles": 2032,
+   "vertices": 5986,
+   "triangles": 2088,
    "buildings": 82,
    "monuments": 1
   },
@@ -24740,8 +24752,8 @@
     11797.0,
     3250.0
    ],
-   "vertices": 5246,
-   "triangles": 1800,
+   "vertices": 5459,
+   "triangles": 1871,
    "buildings": 105,
    "monuments": 0
   },
@@ -24831,8 +24843,8 @@
     11797.0,
     6750.0
    ],
-   "vertices": 5989,
-   "triangles": 2057,
+   "vertices": 5995,
+   "triangles": 2059,
    "buildings": 122,
    "monuments": 0
   },
@@ -24844,8 +24856,8 @@
     11797.0,
     7250.0
    ],
-   "vertices": 4979,
-   "triangles": 1687,
+   "vertices": 5213,
+   "triangles": 1765,
    "buildings": 80,
    "monuments": 0
   },
@@ -24857,8 +24869,8 @@
     11797.0,
     7750.0
    ],
-   "vertices": 6376,
-   "triangles": 2270,
+   "vertices": 7129,
+   "triangles": 2521,
    "buildings": 74,
    "monuments": 1
   },
@@ -24870,8 +24882,8 @@
     11797.0,
     8250.0
    ],
-   "vertices": 7044,
-   "triangles": 2516,
+   "vertices": 7308,
+   "triangles": 2604,
    "buildings": 73,
    "monuments": 0
   },
@@ -25039,8 +25051,8 @@
     11797.0,
     14750.0
    ],
-   "vertices": 5539,
-   "triangles": 1947,
+   "vertices": 6844,
+   "triangles": 2382,
    "buildings": 41,
    "monuments": 1
   },
@@ -25052,8 +25064,8 @@
     11797.0,
     15250.0
    ],
-   "vertices": 3401,
-   "triangles": 1159,
+   "vertices": 5453,
+   "triangles": 1843,
    "buildings": 41,
    "monuments": 0
   },
@@ -25169,8 +25181,8 @@
     11797.0,
     19750.0
    ],
-   "vertices": 6375,
-   "triangles": 2357,
+   "vertices": 6642,
+   "triangles": 2446,
    "buildings": 43,
    "monuments": 1
   },
@@ -25221,8 +25233,8 @@
     11797.0,
     21750.0
    ],
-   "vertices": 4653,
-   "triangles": 1633,
+   "vertices": 5043,
+   "triangles": 1763,
    "buildings": 80,
    "monuments": 1
   },
@@ -25234,8 +25246,8 @@
     11797.0,
     22250.0
    ],
-   "vertices": 3205,
-   "triangles": 1083,
+   "vertices": 5731,
+   "triangles": 1925,
    "buildings": 28,
    "monuments": 0
   },
@@ -25299,8 +25311,8 @@
     11797.0,
     24750.0
    ],
-   "vertices": 8795,
-   "triangles": 3169,
+   "vertices": 8789,
+   "triangles": 3167,
    "buildings": 91,
    "monuments": 0
   },
@@ -25442,8 +25454,8 @@
     11797.0,
     30250.0
    ],
-   "vertices": 7212,
-   "triangles": 2510,
+   "vertices": 7278,
+   "triangles": 2532,
    "buildings": 91,
    "monuments": 1
   },
@@ -25455,8 +25467,8 @@
     11797.0,
     30750.0
    ],
-   "vertices": 785,
-   "triangles": 263,
+   "vertices": 5231,
+   "triangles": 1745,
    "buildings": 3,
    "monuments": 0
   },
@@ -25468,8 +25480,8 @@
     11797.0,
     31250.0
    ],
-   "vertices": 230,
-   "triangles": 94,
+   "vertices": 2402,
+   "triangles": 818,
    "buildings": 0,
    "monuments": 0
   },
@@ -25715,8 +25727,8 @@
     12299.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -25728,8 +25740,8 @@
     12299.0,
     1250.0
    ],
-   "vertices": 3263,
-   "triangles": 1161,
+   "vertices": 5954,
+   "triangles": 2058,
    "buildings": 27,
    "monuments": 0
   },
@@ -25741,8 +25753,8 @@
     12299.0,
     1750.0
    ],
-   "vertices": 2915,
-   "triangles": 1045,
+   "vertices": 5288,
+   "triangles": 1836,
    "buildings": 29,
    "monuments": 0
   },
@@ -25754,8 +25766,8 @@
     12299.0,
     2250.0
    ],
-   "vertices": 4885,
-   "triangles": 1739,
+   "vertices": 5395,
+   "triangles": 1909,
    "buildings": 83,
    "monuments": 1
   },
@@ -25767,8 +25779,8 @@
     12299.0,
     2750.0
    ],
-   "vertices": 4509,
-   "triangles": 1553,
+   "vertices": 4518,
+   "triangles": 1556,
    "buildings": 114,
    "monuments": 0
   },
@@ -25780,8 +25792,8 @@
     12299.0,
     3250.0
    ],
-   "vertices": 2691,
-   "triangles": 911,
+   "vertices": 6195,
+   "triangles": 2079,
    "buildings": 9,
    "monuments": 0
   },
@@ -25793,8 +25805,8 @@
     12299.0,
     3750.0
    ],
-   "vertices": 7830,
-   "triangles": 2732,
+   "vertices": 8022,
+   "triangles": 2796,
    "buildings": 79,
    "monuments": 1
   },
@@ -25910,8 +25922,8 @@
     12299.0,
     8250.0
    ],
-   "vertices": 5352,
-   "triangles": 1880,
+   "vertices": 5463,
+   "triangles": 1917,
    "buildings": 66,
    "monuments": 0
   },
@@ -26066,8 +26078,8 @@
     12299.0,
     14250.0
    ],
-   "vertices": 5883,
-   "triangles": 1993,
+   "vertices": 7575,
+   "triangles": 2557,
    "buildings": 38,
    "monuments": 0
   },
@@ -26079,8 +26091,8 @@
     12299.0,
     14750.0
    ],
-   "vertices": 4744,
-   "triangles": 1616,
+   "vertices": 6730,
+   "triangles": 2278,
    "buildings": 48,
    "monuments": 0
   },
@@ -26092,8 +26104,8 @@
     12299.0,
     15250.0
    ],
-   "vertices": 4542,
-   "triangles": 1542,
+   "vertices": 4578,
+   "triangles": 1554,
    "buildings": 101,
    "monuments": 0
   },
@@ -26287,8 +26299,8 @@
     12299.0,
     22750.0
    ],
-   "vertices": 7694,
-   "triangles": 2666,
+   "vertices": 7682,
+   "triangles": 2662,
    "buildings": 76,
    "monuments": 1
   },
@@ -26482,8 +26494,8 @@
     12299.0,
     30250.0
    ],
-   "vertices": 6098,
-   "triangles": 2066,
+   "vertices": 6305,
+   "triangles": 2135,
    "buildings": 83,
    "monuments": 0
   },
@@ -26495,8 +26507,8 @@
     12299.0,
     30750.0
    ],
-   "vertices": 4664,
-   "triangles": 1592,
+   "vertices": 5774,
+   "triangles": 1962,
    "buildings": 52,
    "monuments": 0
   },
@@ -26508,8 +26520,8 @@
     12299.0,
     31250.0
    ],
-   "vertices": 246,
-   "triangles": 102,
+   "vertices": 2757,
+   "triangles": 939,
    "buildings": 0,
    "monuments": 0
   },
@@ -26755,8 +26767,8 @@
     12801.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -26768,8 +26780,8 @@
     12801.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4962,
+   "triangles": 1654,
    "buildings": 0,
    "monuments": 0
   },
@@ -26781,8 +26793,8 @@
     12801.0,
     1750.0
    ],
-   "vertices": 4309,
-   "triangles": 1551,
+   "vertices": 4663,
+   "triangles": 1669,
    "buildings": 47,
    "monuments": 0
   },
@@ -26794,8 +26806,8 @@
     12801.0,
     2250.0
    ],
-   "vertices": 2120,
-   "triangles": 716,
+   "vertices": 4934,
+   "triangles": 1654,
    "buildings": 26,
    "monuments": 0
   },
@@ -26859,8 +26871,8 @@
     12801.0,
     4750.0
    ],
-   "vertices": 7458,
-   "triangles": 2584,
+   "vertices": 7518,
+   "triangles": 2604,
    "buildings": 77,
    "monuments": 1
   },
@@ -27119,8 +27131,8 @@
     12801.0,
     14750.0
    ],
-   "vertices": 6002,
-   "triangles": 2034,
+   "vertices": 6026,
+   "triangles": 2042,
    "buildings": 91,
    "monuments": 0
   },
@@ -27223,8 +27235,8 @@
     12801.0,
     18750.0
    ],
-   "vertices": 7463,
-   "triangles": 2581,
+   "vertices": 8189,
+   "triangles": 2823,
    "buildings": 61,
    "monuments": 1
   },
@@ -27236,8 +27248,8 @@
     12801.0,
     19250.0
    ],
-   "vertices": 3839,
-   "triangles": 1325,
+   "vertices": 5621,
+   "triangles": 1919,
    "buildings": 54,
    "monuments": 0
   },
@@ -27249,8 +27261,8 @@
     12801.0,
     19750.0
    ],
-   "vertices": 4337,
-   "triangles": 1585,
+   "vertices": 4409,
+   "triangles": 1609,
    "buildings": 75,
    "monuments": 0
   },
@@ -27262,8 +27274,8 @@
     12801.0,
     20250.0
    ],
-   "vertices": 5999,
-   "triangles": 2061,
+   "vertices": 6965,
+   "triangles": 2383,
    "buildings": 54,
    "monuments": 0
   },
@@ -27314,8 +27326,8 @@
     12801.0,
     22250.0
    ],
-   "vertices": 6488,
-   "triangles": 2266,
+   "vertices": 6569,
+   "triangles": 2293,
    "buildings": 91,
    "monuments": 1
   },
@@ -27327,8 +27339,8 @@
     12801.0,
     22750.0
    ],
-   "vertices": 2714,
-   "triangles": 922,
+   "vertices": 6065,
+   "triangles": 2039,
    "buildings": 8,
    "monuments": 0
   },
@@ -27522,8 +27534,8 @@
     12801.0,
     30250.0
    ],
-   "vertices": 3127,
-   "triangles": 1063,
+   "vertices": 5599,
+   "triangles": 1887,
    "buildings": 42,
    "monuments": 0
   },
@@ -27535,8 +27547,8 @@
     12801.0,
     30750.0
    ],
-   "vertices": 5463,
-   "triangles": 1911,
+   "vertices": 7365,
+   "triangles": 2545,
    "buildings": 17,
    "monuments": 1
   },
@@ -27548,8 +27560,8 @@
     12801.0,
     31250.0
    ],
-   "vertices": 230,
-   "triangles": 94,
+   "vertices": 2570,
+   "triangles": 874,
    "buildings": 0,
    "monuments": 0
   },
@@ -27795,8 +27807,8 @@
     13303.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -27808,8 +27820,8 @@
     13303.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -27821,8 +27833,8 @@
     13303.0,
     1750.0
    ],
-   "vertices": 3848,
-   "triangles": 1392,
+   "vertices": 4490,
+   "triangles": 1606,
    "buildings": 34,
    "monuments": 0
   },
@@ -27834,8 +27846,8 @@
     13303.0,
     2250.0
    ],
-   "vertices": 1831,
-   "triangles": 619,
+   "vertices": 5170,
+   "triangles": 1732,
    "buildings": 16,
    "monuments": 0
   },
@@ -27899,8 +27911,8 @@
     13303.0,
     4750.0
    ],
-   "vertices": 3516,
-   "triangles": 1182,
+   "vertices": 6789,
+   "triangles": 2273,
    "buildings": 7,
    "monuments": 0
   },
@@ -27912,8 +27924,8 @@
     13303.0,
     5250.0
    ],
-   "vertices": 3655,
-   "triangles": 1233,
+   "vertices": 4126,
+   "triangles": 1390,
    "buildings": 90,
    "monuments": 0
   },
@@ -28029,8 +28041,8 @@
     13303.0,
     9750.0
    ],
-   "vertices": 6773,
-   "triangles": 2365,
+   "vertices": 7445,
+   "triangles": 2589,
    "buildings": 55,
    "monuments": 1
   },
@@ -28107,8 +28119,8 @@
     13303.0,
     12750.0
    ],
-   "vertices": 6063,
-   "triangles": 2081,
+   "vertices": 6072,
+   "triangles": 2084,
    "buildings": 113,
    "monuments": 0
   },
@@ -28120,8 +28132,8 @@
     13303.0,
     13250.0
    ],
-   "vertices": 7084,
-   "triangles": 2760,
+   "vertices": 7108,
+   "triangles": 2768,
    "buildings": 113,
    "monuments": 1
   },
@@ -28159,8 +28171,8 @@
     13303.0,
     14750.0
    ],
-   "vertices": 6913,
-   "triangles": 2409,
+   "vertices": 7723,
+   "triangles": 2679,
    "buildings": 64,
    "monuments": 1
   },
@@ -28172,8 +28184,8 @@
     13303.0,
     15250.0
    ],
-   "vertices": 2525,
-   "triangles": 855,
+   "vertices": 4853,
+   "triangles": 1631,
    "buildings": 38,
    "monuments": 0
   },
@@ -28250,8 +28262,8 @@
     13303.0,
     18250.0
    ],
-   "vertices": 6419,
-   "triangles": 2171,
+   "vertices": 6779,
+   "triangles": 2291,
    "buildings": 79,
    "monuments": 0
   },
@@ -28263,8 +28275,8 @@
     13303.0,
     18750.0
    ],
-   "vertices": 3322,
-   "triangles": 1178,
+   "vertices": 6589,
+   "triangles": 2267,
    "buildings": 5,
    "monuments": 1
   },
@@ -28276,8 +28288,8 @@
     13303.0,
     19250.0
    ],
-   "vertices": 251,
-   "triangles": 85,
+   "vertices": 5093,
+   "triangles": 1699,
    "buildings": 0,
    "monuments": 0
   },
@@ -28289,8 +28301,8 @@
     13303.0,
     19750.0
    ],
-   "vertices": 6035,
-   "triangles": 2141,
+   "vertices": 6863,
+   "triangles": 2417,
    "buildings": 0,
    "monuments": 0
   },
@@ -28367,8 +28379,8 @@
     13303.0,
     22750.0
    ],
-   "vertices": 4600,
-   "triangles": 1576,
+   "vertices": 4621,
+   "triangles": 1583,
    "buildings": 115,
    "monuments": 0
   },
@@ -28445,8 +28457,8 @@
     13303.0,
     25750.0
    ],
-   "vertices": 4612,
-   "triangles": 1702,
+   "vertices": 5560,
+   "triangles": 2018,
    "buildings": 26,
    "monuments": 1
   },
@@ -28562,8 +28574,8 @@
     13303.0,
     30250.0
    ],
-   "vertices": 8332,
-   "triangles": 2880,
+   "vertices": 8632,
+   "triangles": 2980,
    "buildings": 61,
    "monuments": 1
   },
@@ -28575,8 +28587,8 @@
     13303.0,
     30750.0
    ],
-   "vertices": 1313,
-   "triangles": 439,
+   "vertices": 5603,
+   "triangles": 1869,
    "buildings": 4,
    "monuments": 0
   },
@@ -28588,8 +28600,8 @@
     13303.0,
     31250.0
    ],
-   "vertices": 238,
-   "triangles": 98,
+   "vertices": 1315,
+   "triangles": 457,
    "buildings": 0,
    "monuments": 0
   },
@@ -28835,8 +28847,8 @@
     13805.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -28848,8 +28860,8 @@
     13805.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -28861,8 +28873,8 @@
     13805.0,
     1750.0
    ],
-   "vertices": 3302,
-   "triangles": 1160,
+   "vertices": 5333,
+   "triangles": 1837,
    "buildings": 23,
    "monuments": 0
   },
@@ -28874,8 +28886,8 @@
     13805.0,
     2250.0
    ],
-   "vertices": 6535,
-   "triangles": 2419,
+   "vertices": 6643,
+   "triangles": 2455,
    "buildings": 42,
    "monuments": 1
   },
@@ -28939,8 +28951,8 @@
     13805.0,
     4750.0
    ],
-   "vertices": 5189,
-   "triangles": 1751,
+   "vertices": 6899,
+   "triangles": 2321,
    "buildings": 37,
    "monuments": 0
   },
@@ -28952,8 +28964,8 @@
     13805.0,
     5250.0
    ],
-   "vertices": 5223,
-   "triangles": 1819,
+   "vertices": 6816,
+   "triangles": 2350,
    "buildings": 30,
    "monuments": 1
   },
@@ -29056,8 +29068,8 @@
     13805.0,
     9250.0
    ],
-   "vertices": 7077,
-   "triangles": 2481,
+   "vertices": 7662,
+   "triangles": 2676,
    "buildings": 58,
    "monuments": 1
   },
@@ -29069,8 +29081,8 @@
     13805.0,
     9750.0
    ],
-   "vertices": 3477,
-   "triangles": 1187,
+   "vertices": 6147,
+   "triangles": 2077,
    "buildings": 29,
    "monuments": 0
   },
@@ -29082,8 +29094,8 @@
     13805.0,
     10250.0
    ],
-   "vertices": 4526,
-   "triangles": 1540,
+   "vertices": 4922,
+   "triangles": 1672,
    "buildings": 96,
    "monuments": 0
   },
@@ -29147,8 +29159,8 @@
     13805.0,
     12750.0
    ],
-   "vertices": 7003,
-   "triangles": 2431,
+   "vertices": 8461,
+   "triangles": 2917,
    "buildings": 39,
    "monuments": 1
   },
@@ -29160,8 +29172,8 @@
     13805.0,
     13250.0
    ],
-   "vertices": 3712,
-   "triangles": 1254,
+   "vertices": 5734,
+   "triangles": 1928,
    "buildings": 42,
    "monuments": 0
   },
@@ -29173,8 +29185,8 @@
     13805.0,
     13750.0
    ],
-   "vertices": 5308,
-   "triangles": 1828,
+   "vertices": 5470,
+   "triangles": 1882,
    "buildings": 76,
    "monuments": 0
   },
@@ -29186,8 +29198,8 @@
     13805.0,
     14250.0
    ],
-   "vertices": 5289,
-   "triangles": 1915,
+   "vertices": 5619,
+   "triangles": 2025,
    "buildings": 48,
    "monuments": 0
   },
@@ -29199,8 +29211,8 @@
     13805.0,
     14750.0
    ],
-   "vertices": 4837,
-   "triangles": 1643,
+   "vertices": 6469,
+   "triangles": 2187,
    "buildings": 51,
    "monuments": 0
   },
@@ -29212,8 +29224,8 @@
     13805.0,
     15250.0
    ],
-   "vertices": 4699,
-   "triangles": 1597,
+   "vertices": 5542,
+   "triangles": 1878,
    "buildings": 82,
    "monuments": 0
   },
@@ -29290,8 +29302,8 @@
     13805.0,
     18250.0
    ],
-   "vertices": 5515,
-   "triangles": 1887,
+   "vertices": 6637,
+   "triangles": 2261,
    "buildings": 69,
    "monuments": 0
   },
@@ -29303,8 +29315,8 @@
     13805.0,
     18750.0
    ],
-   "vertices": 5311,
-   "triangles": 1785,
+   "vertices": 7285,
+   "triangles": 2443,
    "buildings": 16,
    "monuments": 0
   },
@@ -29316,8 +29328,8 @@
     13805.0,
     19250.0
    ],
-   "vertices": 3048,
-   "triangles": 1078,
+   "vertices": 5565,
+   "triangles": 1917,
    "buildings": 0,
    "monuments": 0
   },
@@ -29329,8 +29341,8 @@
     13805.0,
     19750.0
    ],
-   "vertices": 7260,
-   "triangles": 2574,
+   "vertices": 7341,
+   "triangles": 2601,
    "buildings": 15,
    "monuments": 1
   },
@@ -29485,8 +29497,8 @@
     13805.0,
     25750.0
    ],
-   "vertices": 2124,
-   "triangles": 714,
+   "vertices": 4488,
+   "triangles": 1502,
    "buildings": 29,
    "monuments": 0
   },
@@ -29602,8 +29614,8 @@
     13805.0,
     30250.0
    ],
-   "vertices": 1779,
-   "triangles": 597,
+   "vertices": 5571,
+   "triangles": 1861,
    "buildings": 11,
    "monuments": 0
   },
@@ -29615,8 +29627,8 @@
     13805.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -29628,8 +29640,8 @@
     13805.0,
     31250.0
    ],
-   "vertices": 234,
-   "triangles": 96,
+   "vertices": 1278,
+   "triangles": 444,
    "buildings": 0,
    "monuments": 0
   },
@@ -29875,8 +29887,8 @@
     14307.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4557,
+   "triangles": 1519,
    "buildings": 0,
    "monuments": 0
   },
@@ -29888,8 +29900,8 @@
     14307.0,
     1250.0
    ],
-   "vertices": 755,
-   "triangles": 253,
+   "vertices": 5228,
+   "triangles": 1744,
    "buildings": 3,
    "monuments": 0
   },
@@ -29901,8 +29913,8 @@
     14307.0,
     1750.0
    ],
-   "vertices": 8295,
-   "triangles": 3167,
+   "vertices": 8745,
+   "triangles": 3317,
    "buildings": 63,
    "monuments": 1
   },
@@ -29979,8 +29991,8 @@
     14307.0,
     4750.0
    ],
-   "vertices": 4286,
-   "triangles": 1476,
+   "vertices": 4442,
+   "triangles": 1528,
    "buildings": 105,
    "monuments": 0
   },
@@ -29992,8 +30004,8 @@
     14307.0,
     5250.0
    ],
-   "vertices": 6494,
-   "triangles": 2236,
+   "vertices": 7121,
+   "triangles": 2445,
    "buildings": 60,
    "monuments": 1
   },
@@ -30083,8 +30095,8 @@
     14307.0,
     8750.0
    ],
-   "vertices": 3939,
-   "triangles": 1395,
+   "vertices": 6363,
+   "triangles": 2203,
    "buildings": 13,
    "monuments": 1
   },
@@ -30096,8 +30108,8 @@
     14307.0,
     9250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4713,
+   "triangles": 1571,
    "buildings": 0,
    "monuments": 0
   },
@@ -30109,8 +30121,8 @@
     14307.0,
     9750.0
    ],
-   "vertices": 4104,
-   "triangles": 1402,
+   "vertices": 4830,
+   "triangles": 1644,
    "buildings": 82,
    "monuments": 0
   },
@@ -30200,8 +30212,8 @@
     14307.0,
     13250.0
    ],
-   "vertices": 6002,
-   "triangles": 2038,
+   "vertices": 6158,
+   "triangles": 2090,
    "buildings": 92,
    "monuments": 0
   },
@@ -30213,8 +30225,8 @@
     14307.0,
     13750.0
    ],
-   "vertices": 8388,
-   "triangles": 2938,
+   "vertices": 8541,
+   "triangles": 2989,
    "buildings": 82,
    "monuments": 1
   },
@@ -30226,8 +30238,8 @@
     14307.0,
     14250.0
    ],
-   "vertices": 4887,
-   "triangles": 1757,
+   "vertices": 4899,
+   "triangles": 1761,
    "buildings": 55,
    "monuments": 0
   },
@@ -30239,8 +30251,8 @@
     14307.0,
     14750.0
    ],
-   "vertices": 4128,
-   "triangles": 1430,
+   "vertices": 5730,
+   "triangles": 1964,
    "buildings": 45,
    "monuments": 0
   },
@@ -30343,8 +30355,8 @@
     14307.0,
     18750.0
    ],
-   "vertices": 6653,
-   "triangles": 2309,
+   "vertices": 7169,
+   "triangles": 2481,
    "buildings": 65,
    "monuments": 1
   },
@@ -30356,8 +30368,8 @@
     14307.0,
     19250.0
    ],
-   "vertices": 4684,
-   "triangles": 1664,
+   "vertices": 5059,
+   "triangles": 1789,
    "buildings": 0,
    "monuments": 0
   },
@@ -30369,8 +30381,8 @@
     14307.0,
     19750.0
    ],
-   "vertices": 1960,
-   "triangles": 668,
+   "vertices": 5620,
+   "triangles": 1888,
    "buildings": 7,
    "monuments": 0
   },
@@ -30564,8 +30576,8 @@
     14307.0,
     27250.0
    ],
-   "vertices": 6437,
-   "triangles": 2161,
+   "vertices": 7538,
+   "triangles": 2528,
    "buildings": 60,
    "monuments": 0
   },
@@ -30616,8 +30628,8 @@
     14307.0,
     29250.0
    ],
-   "vertices": 2648,
-   "triangles": 982,
+   "vertices": 2597,
+   "triangles": 965,
    "buildings": 122,
    "monuments": 1
   },
@@ -30629,9 +30641,9 @@
     14307.0,
     29750.0
    ],
-   "vertices": 6270,
-   "triangles": 2152,
-   "buildings": 111,
+   "vertices": 7095,
+   "triangles": 2421,
+   "buildings": 106,
    "monuments": 0
   },
   {
@@ -30642,8 +30654,8 @@
     14307.0,
     30250.0
    ],
-   "vertices": 2514,
-   "triangles": 852,
+   "vertices": 4806,
+   "triangles": 1616,
    "buildings": 42,
    "monuments": 0
   },
@@ -30655,8 +30667,8 @@
     14307.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -30668,8 +30680,8 @@
     14307.0,
     31250.0
    ],
-   "vertices": 226,
-   "triangles": 92,
+   "vertices": 964,
+   "triangles": 338,
    "buildings": 0,
    "monuments": 0
   },
@@ -30915,8 +30927,8 @@
     14809.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4341,
+   "triangles": 1447,
    "buildings": 0,
    "monuments": 0
   },
@@ -30928,8 +30940,8 @@
     14809.0,
     1250.0
    ],
-   "vertices": 5383,
-   "triangles": 1893,
+   "vertices": 6907,
+   "triangles": 2401,
    "buildings": 42,
    "monuments": 1
   },
@@ -30993,8 +31005,8 @@
     14809.0,
     3750.0
    ],
-   "vertices": 5138,
-   "triangles": 1734,
+   "vertices": 6392,
+   "triangles": 2152,
    "buildings": 47,
    "monuments": 0
   },
@@ -31006,8 +31018,8 @@
     14809.0,
     4250.0
    ],
-   "vertices": 3451,
-   "triangles": 1173,
+   "vertices": 4036,
+   "triangles": 1368,
    "buildings": 88,
    "monuments": 0
   },
@@ -31110,8 +31122,8 @@
     14809.0,
     8250.0
    ],
-   "vertices": 10129,
-   "triangles": 3551,
+   "vertices": 10960,
+   "triangles": 3828,
    "buildings": 10,
    "monuments": 1
   },
@@ -31123,8 +31135,8 @@
     14809.0,
     8750.0
    ],
-   "vertices": 3657,
-   "triangles": 1221,
+   "vertices": 6741,
+   "triangles": 2249,
    "buildings": 0,
    "monuments": 0
   },
@@ -31136,8 +31148,8 @@
     14809.0,
     9250.0
    ],
-   "vertices": 211,
-   "triangles": 71,
+   "vertices": 5059,
+   "triangles": 1687,
    "buildings": 0,
    "monuments": 0
   },
@@ -31149,8 +31161,8 @@
     14809.0,
     9750.0
    ],
-   "vertices": 3942,
-   "triangles": 1398,
+   "vertices": 6249,
+   "triangles": 2167,
    "buildings": 37,
    "monuments": 1
   },
@@ -31266,8 +31278,8 @@
     14809.0,
     14250.0
    ],
-   "vertices": 3694,
-   "triangles": 1256,
+   "vertices": 5974,
+   "triangles": 2016,
    "buildings": 39,
    "monuments": 0
   },
@@ -31279,8 +31291,8 @@
     14809.0,
     14750.0
    ],
-   "vertices": 4792,
-   "triangles": 1730,
+   "vertices": 5497,
+   "triangles": 1965,
    "buildings": 41,
    "monuments": 0
   },
@@ -31383,8 +31395,8 @@
     14809.0,
     18750.0
    ],
-   "vertices": 3246,
-   "triangles": 1170,
+   "vertices": 5784,
+   "triangles": 2016,
    "buildings": 30,
    "monuments": 1
   },
@@ -31396,8 +31408,8 @@
     14809.0,
     19250.0
    ],
-   "vertices": 5000,
-   "triangles": 1784,
+   "vertices": 5789,
+   "triangles": 2047,
    "buildings": 0,
    "monuments": 0
   },
@@ -31409,8 +31421,8 @@
     14809.0,
     19750.0
    ],
-   "vertices": 844,
-   "triangles": 294,
+   "vertices": 5416,
+   "triangles": 1818,
    "buildings": 0,
    "monuments": 0
   },
@@ -31422,8 +31434,8 @@
     14809.0,
     20250.0
    ],
-   "vertices": 7470,
-   "triangles": 2586,
+   "vertices": 8400,
+   "triangles": 2896,
    "buildings": 43,
    "monuments": 1
   },
@@ -31630,8 +31642,8 @@
     14809.0,
     28250.0
    ],
-   "vertices": 4406,
-   "triangles": 1520,
+   "vertices": 4496,
+   "triangles": 1550,
    "buildings": 133,
    "monuments": 0
   },
@@ -31643,9 +31655,9 @@
     14809.0,
     28750.0
    ],
-   "vertices": 4981,
-   "triangles": 1783,
-   "buildings": 100,
+   "vertices": 5920,
+   "triangles": 2084,
+   "buildings": 102,
    "monuments": 1
   },
   {
@@ -31656,9 +31668,9 @@
     14809.0,
     29250.0
    ],
-   "vertices": 6073,
-   "triangles": 2075,
-   "buildings": 119,
+   "vertices": 6390,
+   "triangles": 2170,
+   "buildings": 111,
    "monuments": 0
   },
   {
@@ -31669,9 +31681,9 @@
     14809.0,
     29750.0
    ],
-   "vertices": 4661,
-   "triangles": 1617,
-   "buildings": 138,
+   "vertices": 5829,
+   "triangles": 1969,
+   "buildings": 53,
    "monuments": 0
   },
   {
@@ -31682,9 +31694,9 @@
     14809.0,
     30250.0
    ],
-   "vertices": 6655,
-   "triangles": 2331,
-   "buildings": 79,
+   "vertices": 7493,
+   "triangles": 2595,
+   "buildings": 37,
    "monuments": 1
   },
   {
@@ -31695,8 +31707,8 @@
     14809.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -31708,8 +31720,8 @@
     14809.0,
     31250.0
    ],
-   "vertices": 282,
-   "triangles": 120,
+   "vertices": 1908,
+   "triangles": 662,
    "buildings": 0,
    "monuments": 0
   },
@@ -31955,8 +31967,8 @@
     15311.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4557,
+   "triangles": 1519,
    "buildings": 0,
    "monuments": 0
   },
@@ -31968,8 +31980,8 @@
     15311.0,
     1250.0
    ],
-   "vertices": 2346,
-   "triangles": 794,
+   "vertices": 5304,
+   "triangles": 1780,
    "buildings": 25,
    "monuments": 0
   },
@@ -32033,8 +32045,8 @@
     15311.0,
     3750.0
    ],
-   "vertices": 9054,
-   "triangles": 3188,
+   "vertices": 9294,
+   "triangles": 3268,
    "buildings": 83,
    "monuments": 1
   },
@@ -32046,8 +32058,8 @@
     15311.0,
     4250.0
    ],
-   "vertices": 5023,
-   "triangles": 1721,
+   "vertices": 5197,
+   "triangles": 1779,
    "buildings": 99,
    "monuments": 0
   },
@@ -32085,8 +32097,8 @@
     15311.0,
     5750.0
    ],
-   "vertices": 7437,
-   "triangles": 2853,
+   "vertices": 8376,
+   "triangles": 3166,
    "buildings": 49,
    "monuments": 1
   },
@@ -32098,8 +32110,8 @@
     15311.0,
     6250.0
    ],
-   "vertices": 5342,
-   "triangles": 1900,
+   "vertices": 6587,
+   "triangles": 2315,
    "buildings": 47,
    "monuments": 1
   },
@@ -32137,8 +32149,8 @@
     15311.0,
     7750.0
    ],
-   "vertices": 8333,
-   "triangles": 2923,
+   "vertices": 9413,
+   "triangles": 3283,
    "buildings": 22,
    "monuments": 1
   },
@@ -32150,8 +32162,8 @@
     15311.0,
     8250.0
    ],
-   "vertices": 5238,
-   "triangles": 1868,
+   "vertices": 6750,
+   "triangles": 2372,
    "buildings": 0,
    "monuments": 0
   },
@@ -32163,8 +32175,8 @@
     15311.0,
     8750.0
    ],
-   "vertices": 4196,
-   "triangles": 1402,
+   "vertices": 7268,
+   "triangles": 2426,
    "buildings": 0,
    "monuments": 0
   },
@@ -32176,8 +32188,8 @@
     15311.0,
     9250.0
    ],
-   "vertices": 6075,
-   "triangles": 2105,
+   "vertices": 8085,
+   "triangles": 2775,
    "buildings": 19,
    "monuments": 1
   },
@@ -32189,8 +32201,8 @@
     15311.0,
     9750.0
    ],
-   "vertices": 6858,
-   "triangles": 2338,
+   "vertices": 6843,
+   "triangles": 2333,
    "buildings": 108,
    "monuments": 0
   },
@@ -32306,8 +32318,8 @@
     15311.0,
     14250.0
    ],
-   "vertices": 5380,
-   "triangles": 1852,
+   "vertices": 6388,
+   "triangles": 2188,
    "buildings": 51,
    "monuments": 0
   },
@@ -32319,8 +32331,8 @@
     15311.0,
     14750.0
    ],
-   "vertices": 8541,
-   "triangles": 3035,
+   "vertices": 8676,
+   "triangles": 3080,
    "buildings": 104,
    "monuments": 1
   },
@@ -32423,8 +32435,8 @@
     15311.0,
     18750.0
    ],
-   "vertices": 4149,
-   "triangles": 1419,
+   "vertices": 4467,
+   "triangles": 1525,
    "buildings": 111,
    "monuments": 0
   },
@@ -32436,8 +32448,8 @@
     15311.0,
     19250.0
    ],
-   "vertices": 3322,
-   "triangles": 1162,
+   "vertices": 6010,
+   "triangles": 2058,
    "buildings": 0,
    "monuments": 0
   },
@@ -32449,8 +32461,8 @@
     15311.0,
     19750.0
    ],
-   "vertices": 4597,
-   "triangles": 1627,
+   "vertices": 5533,
+   "triangles": 1939,
    "buildings": 0,
    "monuments": 0
   },
@@ -32462,8 +32474,8 @@
     15311.0,
     20250.0
    ],
-   "vertices": 3434,
-   "triangles": 1158,
+   "vertices": 6764,
+   "triangles": 2268,
    "buildings": 0,
    "monuments": 0
   },
@@ -32475,8 +32487,8 @@
     15311.0,
     20750.0
    ],
-   "vertices": 3887,
-   "triangles": 1313,
+   "vertices": 6566,
+   "triangles": 2206,
    "buildings": 27,
    "monuments": 0
   },
@@ -32488,8 +32500,8 @@
     15311.0,
     21250.0
    ],
-   "vertices": 6872,
-   "triangles": 2412,
+   "vertices": 7163,
+   "triangles": 2509,
    "buildings": 79,
    "monuments": 1
   },
@@ -32514,8 +32526,8 @@
     15311.0,
     22250.0
    ],
-   "vertices": 3716,
-   "triangles": 1260,
+   "vertices": 5474,
+   "triangles": 1846,
    "buildings": 37,
    "monuments": 0
   },
@@ -32527,8 +32539,8 @@
     15311.0,
     22750.0
    ],
-   "vertices": 5167,
-   "triangles": 1781,
+   "vertices": 5524,
+   "triangles": 1900,
    "buildings": 101,
    "monuments": 0
   },
@@ -32657,8 +32669,8 @@
     15311.0,
     27750.0
    ],
-   "vertices": 4377,
-   "triangles": 1471,
+   "vertices": 6855,
+   "triangles": 2297,
    "buildings": 22,
    "monuments": 0
   },
@@ -32670,8 +32682,8 @@
     15311.0,
     28250.0
    ],
-   "vertices": 8584,
-   "triangles": 2970,
+   "vertices": 8506,
+   "triangles": 2944,
    "buildings": 64,
    "monuments": 1
   },
@@ -32683,9 +32695,9 @@
     15311.0,
     28750.0
    ],
-   "vertices": 2537,
-   "triangles": 879,
-   "buildings": 129,
+   "vertices": 2495,
+   "triangles": 865,
+   "buildings": 127,
    "monuments": 0
   },
   {
@@ -32696,9 +32708,9 @@
     15311.0,
     29250.0
    ],
-   "vertices": 4268,
-   "triangles": 1478,
-   "buildings": 128,
+   "vertices": 6370,
+   "triangles": 2140,
+   "buildings": 30,
    "monuments": 0
   },
   {
@@ -32709,9 +32721,9 @@
     15311.0,
     29750.0
    ],
-   "vertices": 5757,
-   "triangles": 1987,
-   "buildings": 109,
+   "vertices": 6773,
+   "triangles": 2301,
+   "buildings": 40,
    "monuments": 0
   },
   {
@@ -32722,9 +32734,9 @@
     15311.0,
     30250.0
    ],
-   "vertices": 3775,
-   "triangles": 1345,
-   "buildings": 36,
+   "vertices": 6587,
+   "triangles": 2269,
+   "buildings": 14,
    "monuments": 1
   },
   {
@@ -32735,8 +32747,8 @@
     15311.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -32748,8 +32760,8 @@
     15311.0,
     31250.0
    ],
-   "vertices": 170,
-   "triangles": 64,
+   "vertices": 4589,
+   "triangles": 1537,
    "buildings": 0,
    "monuments": 0
   },
@@ -32995,8 +33007,8 @@
     15813.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4593,
+   "triangles": 1531,
    "buildings": 0,
    "monuments": 0
   },
@@ -33008,8 +33020,8 @@
     15813.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5016,
+   "triangles": 1672,
    "buildings": 0,
    "monuments": 0
   },
@@ -33021,8 +33033,8 @@
     15813.0,
     1750.0
    ],
-   "vertices": 4953,
-   "triangles": 1691,
+   "vertices": 5625,
+   "triangles": 1915,
    "buildings": 81,
    "monuments": 0
   },
@@ -33047,8 +33059,8 @@
     15813.0,
     2750.0
    ],
-   "vertices": 4903,
-   "triangles": 1701,
+   "vertices": 4918,
+   "triangles": 1706,
    "buildings": 98,
    "monuments": 0
   },
@@ -33112,8 +33124,8 @@
     15813.0,
     5250.0
    ],
-   "vertices": 5723,
-   "triangles": 1949,
+   "vertices": 5945,
+   "triangles": 2023,
    "buildings": 87,
    "monuments": 0
   },
@@ -33125,8 +33137,8 @@
     15813.0,
     5750.0
    ],
-   "vertices": 274,
-   "triangles": 92,
+   "vertices": 5053,
+   "triangles": 1685,
    "buildings": 0,
    "monuments": 0
   },
@@ -33138,8 +33150,8 @@
     15813.0,
     6250.0
    ],
-   "vertices": 791,
-   "triangles": 267,
+   "vertices": 5267,
+   "triangles": 1759,
    "buildings": 2,
    "monuments": 0
   },
@@ -33151,8 +33163,8 @@
     15813.0,
     6750.0
    ],
-   "vertices": 6903,
-   "triangles": 2341,
+   "vertices": 7059,
+   "triangles": 2393,
    "buildings": 100,
    "monuments": 0
   },
@@ -33177,8 +33189,8 @@
     15813.0,
     7750.0
    ],
-   "vertices": 4787,
-   "triangles": 1693,
+   "vertices": 6983,
+   "triangles": 2425,
    "buildings": 26,
    "monuments": 0
   },
@@ -33190,8 +33202,8 @@
     15813.0,
     8250.0
    ],
-   "vertices": 2647,
-   "triangles": 965,
+   "vertices": 4999,
+   "triangles": 1749,
    "buildings": 0,
    "monuments": 0
   },
@@ -33203,8 +33215,8 @@
     15813.0,
     8750.0
    ],
-   "vertices": 7100,
-   "triangles": 2478,
+   "vertices": 8855,
+   "triangles": 3063,
    "buildings": 16,
    "monuments": 1
   },
@@ -33216,8 +33228,8 @@
     15813.0,
     9250.0
    ],
-   "vertices": 6247,
-   "triangles": 2131,
+   "vertices": 6250,
+   "triangles": 2132,
    "buildings": 107,
    "monuments": 0
   },
@@ -33346,8 +33358,8 @@
     15813.0,
     14250.0
    ],
-   "vertices": 8919,
-   "triangles": 3079,
+   "vertices": 9090,
+   "triangles": 3136,
    "buildings": 65,
    "monuments": 1
   },
@@ -33476,8 +33488,8 @@
     15813.0,
     19250.0
    ],
-   "vertices": 5812,
-   "triangles": 2062,
+   "vertices": 7426,
+   "triangles": 2600,
    "buildings": 38,
    "monuments": 1
   },
@@ -33489,8 +33501,8 @@
     15813.0,
     19750.0
    ],
-   "vertices": 2869,
-   "triangles": 1011,
+   "vertices": 5803,
+   "triangles": 1989,
    "buildings": 0,
    "monuments": 0
   },
@@ -33502,8 +33514,8 @@
     15813.0,
     20250.0
    ],
-   "vertices": 2691,
-   "triangles": 973,
+   "vertices": 5118,
+   "triangles": 1782,
    "buildings": 0,
    "monuments": 0
   },
@@ -33515,8 +33527,8 @@
     15813.0,
     20750.0
    ],
-   "vertices": 5493,
-   "triangles": 1915,
+   "vertices": 7752,
+   "triangles": 2668,
    "buildings": 6,
    "monuments": 1
   },
@@ -33528,8 +33540,8 @@
     15813.0,
     21250.0
    ],
-   "vertices": 4561,
-   "triangles": 1529,
+   "vertices": 4549,
+   "triangles": 1525,
    "buildings": 101,
    "monuments": 0
   },
@@ -33554,8 +33566,8 @@
     15813.0,
     22250.0
    ],
-   "vertices": 5489,
-   "triangles": 1949,
+   "vertices": 6359,
+   "triangles": 2239,
    "buildings": 75,
    "monuments": 1
   },
@@ -33567,8 +33579,8 @@
     15813.0,
     22750.0
    ],
-   "vertices": 5150,
-   "triangles": 1790,
+   "vertices": 5909,
+   "triangles": 2043,
    "buildings": 70,
    "monuments": 1
   },
@@ -33580,8 +33592,8 @@
     15813.0,
     23250.0
    ],
-   "vertices": 4498,
-   "triangles": 1526,
+   "vertices": 5131,
+   "triangles": 1737,
    "buildings": 70,
    "monuments": 0
   },
@@ -33593,8 +33605,8 @@
     15813.0,
     23750.0
    ],
-   "vertices": 5910,
-   "triangles": 2026,
+   "vertices": 6198,
+   "triangles": 2122,
    "buildings": 99,
    "monuments": 0
   },
@@ -33697,8 +33709,8 @@
     15813.0,
     27750.0
    ],
-   "vertices": 7600,
-   "triangles": 2640,
+   "vertices": 7606,
+   "triangles": 2642,
    "buildings": 82,
    "monuments": 1
   },
@@ -33736,9 +33748,9 @@
     15813.0,
     29250.0
    ],
-   "vertices": 3733,
-   "triangles": 1281,
-   "buildings": 125,
+   "vertices": 4912,
+   "triangles": 1666,
+   "buildings": 105,
    "monuments": 0
   },
   {
@@ -33749,9 +33761,9 @@
     15813.0,
     29750.0
    ],
-   "vertices": 6741,
-   "triangles": 2345,
-   "buildings": 108,
+   "vertices": 6994,
+   "triangles": 2420,
+   "buildings": 76,
    "monuments": 1
   },
   {
@@ -33762,8 +33774,8 @@
     15813.0,
     30250.0
    ],
-   "vertices": 4223,
-   "triangles": 1433,
+   "vertices": 5306,
+   "triangles": 1794,
    "buildings": 71,
    "monuments": 0
   },
@@ -33775,8 +33787,8 @@
     15813.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -33788,8 +33800,8 @@
     15813.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4611,
+   "triangles": 1537,
    "buildings": 0,
    "monuments": 0
   },
@@ -34035,8 +34047,8 @@
     16315.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -34048,9 +34060,9 @@
     16315.0,
     1250.0
    ],
-   "vertices": 1858,
-   "triangles": 628,
-   "buildings": 5,
+   "vertices": 6094,
+   "triangles": 2038,
+   "buildings": 4,
    "monuments": 0
   },
   {
@@ -34061,9 +34073,9 @@
     16315.0,
     1750.0
    ],
-   "vertices": 7045,
-   "triangles": 2445,
-   "buildings": 76,
+   "vertices": 7410,
+   "triangles": 2550,
+   "buildings": 13,
    "monuments": 1
   },
   {
@@ -34074,9 +34086,9 @@
     16315.0,
     2250.0
    ],
-   "vertices": 3407,
-   "triangles": 1173,
-   "buildings": 121,
+   "vertices": 4307,
+   "triangles": 1467,
+   "buildings": 110,
    "monuments": 0
   },
   {
@@ -34087,8 +34099,8 @@
     16315.0,
     2750.0
    ],
-   "vertices": 4888,
-   "triangles": 1646,
+   "vertices": 5239,
+   "triangles": 1763,
    "buildings": 84,
    "monuments": 0
   },
@@ -34152,8 +34164,8 @@
     16315.0,
     5250.0
    ],
-   "vertices": 6795,
-   "triangles": 2381,
+   "vertices": 7011,
+   "triangles": 2453,
    "buildings": 75,
    "monuments": 1
   },
@@ -34165,8 +34177,8 @@
     16315.0,
     5750.0
    ],
-   "vertices": 3067,
-   "triangles": 1043,
+   "vertices": 5701,
+   "triangles": 1921,
    "buildings": 28,
    "monuments": 0
   },
@@ -34178,8 +34190,8 @@
     16315.0,
     6250.0
    ],
-   "vertices": 418,
-   "triangles": 140,
+   "vertices": 5134,
+   "triangles": 1712,
    "buildings": 0,
    "monuments": 0
   },
@@ -34191,8 +34203,8 @@
     16315.0,
     6750.0
    ],
-   "vertices": 5642,
-   "triangles": 1978,
+   "vertices": 6395,
+   "triangles": 2229,
    "buildings": 59,
    "monuments": 1
   },
@@ -34230,8 +34242,8 @@
     16315.0,
     8250.0
    ],
-   "vertices": 6122,
-   "triangles": 2214,
+   "vertices": 6860,
+   "triangles": 2460,
    "buildings": 42,
    "monuments": 0
   },
@@ -34243,8 +34255,8 @@
     16315.0,
     8750.0
    ],
-   "vertices": 6389,
-   "triangles": 2235,
+   "vertices": 6737,
+   "triangles": 2351,
    "buildings": 100,
    "monuments": 1
   },
@@ -34386,8 +34398,8 @@
     16315.0,
     14250.0
    ],
-   "vertices": 3278,
-   "triangles": 1120,
+   "vertices": 5822,
+   "triangles": 1968,
    "buildings": 41,
    "monuments": 0
   },
@@ -34399,8 +34411,8 @@
     16315.0,
     14750.0
    ],
-   "vertices": 5417,
-   "triangles": 1937,
+   "vertices": 6290,
+   "triangles": 2228,
    "buildings": 48,
    "monuments": 0
   },
@@ -34412,8 +34424,8 @@
     16315.0,
     15250.0
    ],
-   "vertices": 6479,
-   "triangles": 2277,
+   "vertices": 7196,
+   "triangles": 2516,
    "buildings": 64,
    "monuments": 1
   },
@@ -34425,8 +34437,8 @@
     16315.0,
     15750.0
    ],
-   "vertices": 5083,
-   "triangles": 1725,
+   "vertices": 6517,
+   "triangles": 2203,
    "buildings": 54,
    "monuments": 0
   },
@@ -34438,8 +34450,8 @@
     16315.0,
     16250.0
    ],
-   "vertices": 3980,
-   "triangles": 1380,
+   "vertices": 3998,
+   "triangles": 1386,
    "buildings": 119,
    "monuments": 0
   },
@@ -34529,8 +34541,8 @@
     16315.0,
     19750.0
    ],
-   "vertices": 5183,
-   "triangles": 1825,
+   "vertices": 5405,
+   "triangles": 1899,
    "buildings": 89,
    "monuments": 0
   },
@@ -34542,8 +34554,8 @@
     16315.0,
     20250.0
    ],
-   "vertices": 5363,
-   "triangles": 1957,
+   "vertices": 6362,
+   "triangles": 2290,
    "buildings": 18,
    "monuments": 0
   },
@@ -34555,8 +34567,8 @@
     16315.0,
     20750.0
    ],
-   "vertices": 6302,
-   "triangles": 2124,
+   "vertices": 6710,
+   "triangles": 2260,
    "buildings": 86,
    "monuments": 0
   },
@@ -34568,8 +34580,8 @@
     16315.0,
     21250.0
    ],
-   "vertices": 4129,
-   "triangles": 1397,
+   "vertices": 5317,
+   "triangles": 1793,
    "buildings": 55,
    "monuments": 0
   },
@@ -34581,8 +34593,8 @@
     16315.0,
     21750.0
    ],
-   "vertices": 2994,
-   "triangles": 1012,
+   "vertices": 3213,
+   "triangles": 1085,
    "buildings": 101,
    "monuments": 0
   },
@@ -34620,8 +34632,8 @@
     16315.0,
     23250.0
    ],
-   "vertices": 2649,
-   "triangles": 897,
+   "vertices": 2856,
+   "triangles": 966,
    "buildings": 100,
    "monuments": 0
   },
@@ -34633,8 +34645,8 @@
     16315.0,
     23750.0
    ],
-   "vertices": 3973,
-   "triangles": 1349,
+   "vertices": 6820,
+   "triangles": 2298,
    "buildings": 16,
    "monuments": 0
   },
@@ -34724,8 +34736,8 @@
     16315.0,
     27250.0
    ],
-   "vertices": 8178,
-   "triangles": 2852,
+   "vertices": 8211,
+   "triangles": 2863,
    "buildings": 79,
    "monuments": 1
   },
@@ -34737,8 +34749,8 @@
     16315.0,
     27750.0
    ],
-   "vertices": 2506,
-   "triangles": 854,
+   "vertices": 5875,
+   "triangles": 1977,
    "buildings": 13,
    "monuments": 0
   },
@@ -34750,8 +34762,8 @@
     16315.0,
     28250.0
    ],
-   "vertices": 4792,
-   "triangles": 1642,
+   "vertices": 5743,
+   "triangles": 1959,
    "buildings": 73,
    "monuments": 0
   },
@@ -34776,8 +34788,8 @@
     16315.0,
     29250.0
    ],
-   "vertices": 5628,
-   "triangles": 1972,
+   "vertices": 5753,
+   "triangles": 2011,
    "buildings": 110,
    "monuments": 1
   },
@@ -34789,9 +34801,9 @@
     16315.0,
     29750.0
    ],
-   "vertices": 4642,
-   "triangles": 1606,
-   "buildings": 128,
+   "vertices": 4342,
+   "triangles": 1506,
+   "buildings": 130,
    "monuments": 0
   },
   {
@@ -34815,8 +34827,8 @@
     16315.0,
     30750.0
    ],
-   "vertices": 2945,
-   "triangles": 1061,
+   "vertices": 5831,
+   "triangles": 2023,
    "buildings": 16,
    "monuments": 1
   },
@@ -34828,8 +34840,8 @@
     16315.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4512,
+   "triangles": 1504,
    "buildings": 0,
    "monuments": 0
   },
@@ -35075,8 +35087,8 @@
     16817.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -35088,9 +35100,9 @@
     16817.0,
     1250.0
    ],
-   "vertices": 2594,
-   "triangles": 946,
-   "buildings": 18,
+   "vertices": 6911,
+   "triangles": 2373,
+   "buildings": 8,
    "monuments": 1
   },
   {
@@ -35101,9 +35113,9 @@
     16817.0,
     1750.0
    ],
-   "vertices": 4684,
-   "triangles": 1614,
-   "buildings": 132,
+   "vertices": 6025,
+   "triangles": 2011,
+   "buildings": 5,
    "monuments": 0
   },
   {
@@ -35114,9 +35126,9 @@
     16817.0,
     2250.0
    ],
-   "vertices": 5102,
-   "triangles": 1754,
-   "buildings": 126,
+   "vertices": 7360,
+   "triangles": 2464,
+   "buildings": 25,
    "monuments": 0
   },
   {
@@ -35218,8 +35230,8 @@
     16817.0,
     6250.0
    ],
-   "vertices": 8288,
-   "triangles": 2868,
+   "vertices": 8429,
+   "triangles": 2915,
    "buildings": 78,
    "monuments": 1
   },
@@ -35257,8 +35269,8 @@
     16817.0,
     7750.0
    ],
-   "vertices": 8040,
-   "triangles": 2796,
+   "vertices": 8037,
+   "triangles": 2795,
    "buildings": 77,
    "monuments": 1
   },
@@ -35296,8 +35308,8 @@
     16817.0,
     9250.0
    ],
-   "vertices": 5608,
-   "triangles": 1934,
+   "vertices": 6001,
+   "triangles": 2065,
    "buildings": 77,
    "monuments": 0
   },
@@ -35309,8 +35321,8 @@
     16817.0,
     9750.0
    ],
-   "vertices": 5902,
-   "triangles": 2040,
+   "vertices": 7894,
+   "triangles": 2704,
    "buildings": 27,
    "monuments": 1
   },
@@ -35322,8 +35334,8 @@
     16817.0,
     10250.0
    ],
-   "vertices": 3712,
-   "triangles": 1274,
+   "vertices": 5455,
+   "triangles": 1855,
    "buildings": 57,
    "monuments": 0
   },
@@ -35439,8 +35451,8 @@
     16817.0,
     14750.0
    ],
-   "vertices": 9205,
-   "triangles": 3255,
+   "vertices": 9271,
+   "triangles": 3277,
    "buildings": 87,
    "monuments": 0
   },
@@ -35452,8 +35464,8 @@
     16817.0,
     15250.0
    ],
-   "vertices": 5474,
-   "triangles": 1906,
+   "vertices": 7535,
+   "triangles": 2593,
    "buildings": 26,
    "monuments": 1
   },
@@ -35465,8 +35477,8 @@
     16817.0,
     15750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5010,
+   "triangles": 1670,
    "buildings": 0,
    "monuments": 0
   },
@@ -35478,8 +35490,8 @@
     16817.0,
     16250.0
    ],
-   "vertices": 2979,
-   "triangles": 1003,
+   "vertices": 6330,
+   "triangles": 2120,
    "buildings": 7,
    "monuments": 0
   },
@@ -35491,8 +35503,8 @@
     16817.0,
     16750.0
    ],
-   "vertices": 5023,
-   "triangles": 1765,
+   "vertices": 5767,
+   "triangles": 2013,
    "buildings": 65,
    "monuments": 1
   },
@@ -35504,8 +35516,8 @@
     16817.0,
     17250.0
    ],
-   "vertices": 3418,
-   "triangles": 1158,
+   "vertices": 6214,
+   "triangles": 2090,
    "buildings": 22,
    "monuments": 0
   },
@@ -35530,8 +35542,8 @@
     16817.0,
     18250.0
    ],
-   "vertices": 8716,
-   "triangles": 3006,
+   "vertices": 8947,
+   "triangles": 3083,
    "buildings": 61,
    "monuments": 1
   },
@@ -35543,8 +35555,8 @@
     16817.0,
     18750.0
    ],
-   "vertices": 3291,
-   "triangles": 1111,
+   "vertices": 6312,
+   "triangles": 2118,
    "buildings": 15,
    "monuments": 0
   },
@@ -35608,8 +35620,8 @@
     16817.0,
     21250.0
    ],
-   "vertices": 5184,
-   "triangles": 1774,
+   "vertices": 5931,
+   "triangles": 2023,
    "buildings": 72,
    "monuments": 0
   },
@@ -35621,8 +35633,8 @@
     16817.0,
     21750.0
    ],
-   "vertices": 4364,
-   "triangles": 1466,
+   "vertices": 5816,
+   "triangles": 1950,
    "buildings": 38,
    "monuments": 0
   },
@@ -35673,8 +35685,8 @@
     16817.0,
     23750.0
    ],
-   "vertices": 7392,
-   "triangles": 2556,
+   "vertices": 7422,
+   "triangles": 2566,
    "buildings": 58,
    "monuments": 1
   },
@@ -35686,8 +35698,8 @@
     16817.0,
     24250.0
    ],
-   "vertices": 3951,
-   "triangles": 1371,
+   "vertices": 3963,
+   "triangles": 1375,
    "buildings": 118,
    "monuments": 0
   },
@@ -35764,8 +35776,8 @@
     16817.0,
     27250.0
    ],
-   "vertices": 4607,
-   "triangles": 1615,
+   "vertices": 7103,
+   "triangles": 2447,
    "buildings": 23,
    "monuments": 1
   },
@@ -35777,8 +35789,8 @@
     16817.0,
     27750.0
    ],
-   "vertices": 3932,
-   "triangles": 1312,
+   "vertices": 7007,
+   "triangles": 2337,
    "buildings": 0,
    "monuments": 0
   },
@@ -35790,8 +35802,8 @@
     16817.0,
     28250.0
    ],
-   "vertices": 1499,
-   "triangles": 507,
+   "vertices": 5348,
+   "triangles": 1790,
    "buildings": 11,
    "monuments": 0
   },
@@ -35803,9 +35815,9 @@
     16817.0,
     28750.0
    ],
-   "vertices": 7835,
-   "triangles": 2657,
-   "buildings": 96,
+   "vertices": 7901,
+   "triangles": 2679,
+   "buildings": 101,
    "monuments": 0
   },
   {
@@ -35816,9 +35828,9 @@
     16817.0,
     29250.0
    ],
-   "vertices": 3880,
-   "triangles": 1354,
-   "buildings": 128,
+   "vertices": 5172,
+   "triangles": 1750,
+   "buildings": 68,
    "monuments": 0
   },
   {
@@ -35829,9 +35841,9 @@
     16817.0,
     29750.0
    ],
-   "vertices": 4530,
-   "triangles": 1568,
-   "buildings": 127,
+   "vertices": 5889,
+   "triangles": 2001,
+   "buildings": 71,
    "monuments": 0
   },
   {
@@ -35842,9 +35854,9 @@
     16817.0,
     30250.0
    ],
-   "vertices": 5717,
-   "triangles": 1999,
-   "buildings": 81,
+   "vertices": 6236,
+   "triangles": 2172,
+   "buildings": 78,
    "monuments": 1
   },
   {
@@ -35855,8 +35867,8 @@
     16817.0,
     30750.0
    ],
-   "vertices": 713,
-   "triangles": 239,
+   "vertices": 4436,
+   "triangles": 1480,
    "buildings": 3,
    "monuments": 0
   },
@@ -35868,8 +35880,8 @@
     16817.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4584,
+   "triangles": 1528,
    "buildings": 0,
    "monuments": 0
   },
@@ -36115,8 +36127,8 @@
     17319.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4689,
+   "triangles": 1563,
    "buildings": 0,
    "monuments": 0
   },
@@ -36128,8 +36140,8 @@
     17319.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -36141,9 +36153,9 @@
     17319.0,
     1750.0
    ],
-   "vertices": 3163,
-   "triangles": 1069,
-   "buildings": 48,
+   "vertices": 6632,
+   "triangles": 2212,
+   "buildings": 13,
    "monuments": 0
   },
   {
@@ -36154,9 +36166,9 @@
     17319.0,
     2250.0
    ],
-   "vertices": 6774,
-   "triangles": 2294,
-   "buildings": 112,
+   "vertices": 7259,
+   "triangles": 2435,
+   "buildings": 34,
    "monuments": 0
   },
   {
@@ -36297,8 +36309,8 @@
     17319.0,
     7750.0
    ],
-   "vertices": 3556,
-   "triangles": 1198,
+   "vertices": 6394,
+   "triangles": 2144,
    "buildings": 26,
    "monuments": 0
   },
@@ -36310,8 +36322,8 @@
     17319.0,
     8250.0
    ],
-   "vertices": 4906,
-   "triangles": 1676,
+   "vertices": 5836,
+   "triangles": 1986,
    "buildings": 82,
    "monuments": 0
   },
@@ -36349,8 +36361,8 @@
     17319.0,
     9750.0
    ],
-   "vertices": 3567,
-   "triangles": 1239,
+   "vertices": 5037,
+   "triangles": 1729,
    "buildings": 58,
    "monuments": 0
   },
@@ -36362,8 +36374,8 @@
     17319.0,
     10250.0
    ],
-   "vertices": 734,
-   "triangles": 248,
+   "vertices": 5273,
+   "triangles": 1761,
    "buildings": 1,
    "monuments": 0
   },
@@ -36375,8 +36387,8 @@
     17319.0,
     10750.0
    ],
-   "vertices": 6940,
-   "triangles": 2352,
+   "vertices": 7165,
+   "triangles": 2427,
    "buildings": 99,
    "monuments": 0
   },
@@ -36505,8 +36517,8 @@
     17319.0,
     15750.0
    ],
-   "vertices": 5475,
-   "triangles": 1865,
+   "vertices": 6108,
+   "triangles": 2076,
    "buildings": 95,
    "monuments": 0
   },
@@ -36518,8 +36530,8 @@
     17319.0,
     16250.0
    ],
-   "vertices": 6342,
-   "triangles": 2216,
+   "vertices": 7131,
+   "triangles": 2479,
    "buildings": 66,
    "monuments": 1
   },
@@ -36544,8 +36556,8 @@
     17319.0,
     17250.0
    ],
-   "vertices": 3285,
-   "triangles": 1121,
+   "vertices": 3315,
+   "triangles": 1131,
    "buildings": 110,
    "monuments": 0
   },
@@ -36557,8 +36569,8 @@
     17319.0,
     17750.0
    ],
-   "vertices": 7181,
-   "triangles": 2485,
+   "vertices": 7457,
+   "triangles": 2577,
    "buildings": 73,
    "monuments": 1
   },
@@ -36570,8 +36582,8 @@
     17319.0,
     18250.0
    ],
-   "vertices": 3463,
-   "triangles": 1181,
+   "vertices": 6241,
+   "triangles": 2107,
    "buildings": 22,
    "monuments": 0
   },
@@ -36583,8 +36595,8 @@
     17319.0,
     18750.0
    ],
-   "vertices": 5039,
-   "triangles": 1717,
+   "vertices": 5285,
+   "triangles": 1799,
    "buildings": 98,
    "monuments": 0
   },
@@ -36596,8 +36608,8 @@
     17319.0,
     19250.0
    ],
-   "vertices": 5284,
-   "triangles": 1848,
+   "vertices": 5293,
+   "triangles": 1851,
    "buildings": 79,
    "monuments": 1
   },
@@ -36622,8 +36634,8 @@
     17319.0,
     20250.0
    ],
-   "vertices": 3278,
-   "triangles": 1130,
+   "vertices": 3794,
+   "triangles": 1302,
    "buildings": 91,
    "monuments": 0
   },
@@ -36635,8 +36647,8 @@
     17319.0,
     20750.0
    ],
-   "vertices": 5079,
-   "triangles": 1839,
+   "vertices": 5478,
+   "triangles": 1972,
    "buildings": 47,
    "monuments": 0
   },
@@ -36648,8 +36660,8 @@
     17319.0,
     21250.0
    ],
-   "vertices": 7831,
-   "triangles": 2803,
+   "vertices": 8218,
+   "triangles": 2932,
    "buildings": 66,
    "monuments": 1
   },
@@ -36713,8 +36725,8 @@
     17319.0,
     23750.0
    ],
-   "vertices": 5889,
-   "triangles": 2015,
+   "vertices": 6093,
+   "triangles": 2083,
    "buildings": 111,
    "monuments": 0
   },
@@ -36726,8 +36738,8 @@
     17319.0,
     24250.0
    ],
-   "vertices": 4224,
-   "triangles": 1422,
+   "vertices": 7227,
+   "triangles": 2423,
    "buildings": 17,
    "monuments": 0
   },
@@ -36804,8 +36816,8 @@
     17319.0,
     27250.0
    ],
-   "vertices": 5286,
-   "triangles": 1814,
+   "vertices": 5301,
+   "triangles": 1819,
    "buildings": 122,
    "monuments": 0
   },
@@ -36817,8 +36829,8 @@
     17319.0,
     27750.0
    ],
-   "vertices": 7841,
-   "triangles": 2707,
+   "vertices": 8405,
+   "triangles": 2895,
    "buildings": 54,
    "monuments": 1
   },
@@ -36830,8 +36842,8 @@
     17319.0,
     28250.0
    ],
-   "vertices": 5634,
-   "triangles": 1916,
+   "vertices": 6939,
+   "triangles": 2351,
    "buildings": 67,
    "monuments": 0
   },
@@ -36843,8 +36855,8 @@
     17319.0,
     28750.0
    ],
-   "vertices": 6114,
-   "triangles": 2156,
+   "vertices": 6126,
+   "triangles": 2160,
    "buildings": 107,
    "monuments": 1
   },
@@ -36856,9 +36868,9 @@
     17319.0,
     29250.0
    ],
-   "vertices": 3573,
-   "triangles": 1249,
-   "buildings": 129,
+   "vertices": 4014,
+   "triangles": 1392,
+   "buildings": 127,
    "monuments": 0
   },
   {
@@ -36869,9 +36881,9 @@
     17319.0,
     29750.0
    ],
-   "vertices": 6400,
-   "triangles": 2182,
-   "buildings": 107,
+   "vertices": 7447,
+   "triangles": 2505,
+   "buildings": 18,
    "monuments": 0
   },
   {
@@ -36882,9 +36894,9 @@
     17319.0,
     30250.0
    ],
-   "vertices": 4567,
-   "triangles": 1549,
-   "buildings": 91,
+   "vertices": 7763,
+   "triangles": 2593,
+   "buildings": 8,
    "monuments": 0
   },
   {
@@ -36895,8 +36907,8 @@
     17319.0,
     30750.0
    ],
-   "vertices": 743,
-   "triangles": 249,
+   "vertices": 5267,
+   "triangles": 1757,
    "buildings": 2,
    "monuments": 0
   },
@@ -36908,8 +36920,8 @@
     17319.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -37155,8 +37167,8 @@
     17821.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4605,
+   "triangles": 1535,
    "buildings": 0,
    "monuments": 0
   },
@@ -37168,8 +37180,8 @@
     17821.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -37181,9 +37193,9 @@
     17821.0,
     1750.0
    ],
-   "vertices": 2390,
-   "triangles": 800,
-   "buildings": 13,
+   "vertices": 6329,
+   "triangles": 2111,
+   "buildings": 6,
    "monuments": 0
   },
   {
@@ -37194,9 +37206,9 @@
     17821.0,
     2250.0
    ],
-   "vertices": 7298,
-   "triangles": 2614,
-   "buildings": 103,
+   "vertices": 8485,
+   "triangles": 3007,
+   "buildings": 64,
    "monuments": 1
   },
   {
@@ -37207,9 +37219,9 @@
     17821.0,
     2750.0
    ],
-   "vertices": 5251,
-   "triangles": 1899,
-   "buildings": 123,
+   "vertices": 5425,
+   "triangles": 1957,
+   "buildings": 124,
    "monuments": 0
   },
   {
@@ -37350,8 +37362,8 @@
     17821.0,
     8250.0
    ],
-   "vertices": 5307,
-   "triangles": 1795,
+   "vertices": 5634,
+   "triangles": 1904,
    "buildings": 64,
    "monuments": 0
   },
@@ -37402,8 +37414,8 @@
     17821.0,
     10250.0
    ],
-   "vertices": 4344,
-   "triangles": 1484,
+   "vertices": 6615,
+   "triangles": 2241,
    "buildings": 21,
    "monuments": 0
   },
@@ -37415,8 +37427,8 @@
     17821.0,
     10750.0
    ],
-   "vertices": 6481,
-   "triangles": 2285,
+   "vertices": 6790,
+   "triangles": 2388,
    "buildings": 83,
    "monuments": 1
   },
@@ -37493,8 +37505,8 @@
     17821.0,
     13750.0
    ],
-   "vertices": 6534,
-   "triangles": 2288,
+   "vertices": 6813,
+   "triangles": 2381,
    "buildings": 85,
    "monuments": 1
   },
@@ -37506,8 +37518,8 @@
     17821.0,
     14250.0
    ],
-   "vertices": 4807,
-   "triangles": 1681,
+   "vertices": 5209,
+   "triangles": 1815,
    "buildings": 91,
    "monuments": 0
   },
@@ -37558,8 +37570,8 @@
     17821.0,
     16250.0
    ],
-   "vertices": 5884,
-   "triangles": 2004,
+   "vertices": 6031,
+   "triangles": 2053,
    "buildings": 93,
    "monuments": 0
   },
@@ -37571,8 +37583,8 @@
     17821.0,
     16750.0
    ],
-   "vertices": 2745,
-   "triangles": 929,
+   "vertices": 5094,
+   "triangles": 1712,
    "buildings": 34,
    "monuments": 0
   },
@@ -37584,8 +37596,8 @@
     17821.0,
     17250.0
    ],
-   "vertices": 5745,
-   "triangles": 2013,
+   "vertices": 5832,
+   "triangles": 2042,
    "buildings": 90,
    "monuments": 1
   },
@@ -37610,8 +37622,8 @@
     17821.0,
     18250.0
    ],
-   "vertices": 3577,
-   "triangles": 1211,
+   "vertices": 4081,
+   "triangles": 1379,
    "buildings": 86,
    "monuments": 0
   },
@@ -37662,8 +37674,8 @@
     17821.0,
     20250.0
    ],
-   "vertices": 5156,
-   "triangles": 1772,
+   "vertices": 5213,
+   "triangles": 1791,
    "buildings": 108,
    "monuments": 0
   },
@@ -37896,9 +37908,9 @@
     17821.0,
     29250.0
    ],
-   "vertices": 6633,
-   "triangles": 2259,
-   "buildings": 99,
+   "vertices": 6596,
+   "triangles": 2226,
+   "buildings": 75,
    "monuments": 0
   },
   {
@@ -37909,9 +37921,9 @@
     17821.0,
     29750.0
    ],
-   "vertices": 7117,
-   "triangles": 2487,
-   "buildings": 101,
+   "vertices": 7543,
+   "triangles": 2611,
+   "buildings": 33,
    "monuments": 1
   },
   {
@@ -37922,9 +37934,9 @@
     17821.0,
     30250.0
    ],
-   "vertices": 3809,
-   "triangles": 1325,
-   "buildings": 144,
+   "vertices": 5032,
+   "triangles": 1704,
+   "buildings": 71,
    "monuments": 0
   },
   {
@@ -37935,9 +37947,9 @@
     17821.0,
     30750.0
    ],
-   "vertices": 4126,
-   "triangles": 1414,
-   "buildings": 63,
+   "vertices": 7291,
+   "triangles": 2439,
+   "buildings": 21,
    "monuments": 0
   },
   {
@@ -37948,8 +37960,8 @@
     17821.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -38195,8 +38207,8 @@
     18323.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -38208,8 +38220,8 @@
     18323.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -38221,9 +38233,9 @@
     18323.0,
     1750.0
    ],
-   "vertices": 6236,
-   "triangles": 2220,
-   "buildings": 72,
+   "vertices": 8187,
+   "triangles": 2839,
+   "buildings": 11,
    "monuments": 1
   },
   {
@@ -38234,9 +38246,9 @@
     18323.0,
     2250.0
    ],
-   "vertices": 4987,
-   "triangles": 1765,
-   "buildings": 130,
+   "vertices": 7102,
+   "triangles": 2430,
+   "buildings": 8,
    "monuments": 0
   },
   {
@@ -38247,9 +38259,9 @@
     18323.0,
     2750.0
    ],
-   "vertices": 5893,
-   "triangles": 2117,
-   "buildings": 64,
+   "vertices": 5977,
+   "triangles": 2143,
+   "buildings": 58,
    "monuments": 0
   },
   {
@@ -38416,8 +38428,8 @@
     18323.0,
     9250.0
    ],
-   "vertices": 3854,
-   "triangles": 1306,
+   "vertices": 4691,
+   "triangles": 1585,
    "buildings": 81,
    "monuments": 0
   },
@@ -38533,8 +38545,8 @@
     18323.0,
     13750.0
    ],
-   "vertices": 5315,
-   "triangles": 1793,
+   "vertices": 6368,
+   "triangles": 2144,
    "buildings": 79,
    "monuments": 0
   },
@@ -38546,8 +38558,8 @@
     18323.0,
     14250.0
    ],
-   "vertices": 1998,
-   "triangles": 676,
+   "vertices": 5925,
+   "triangles": 1985,
    "buildings": 10,
    "monuments": 0
   },
@@ -38611,8 +38623,8 @@
     18323.0,
     16750.0
    ],
-   "vertices": 7156,
-   "triangles": 2492,
+   "vertices": 7855,
+   "triangles": 2725,
    "buildings": 53,
    "monuments": 1
   },
@@ -38936,9 +38948,9 @@
     18323.0,
     29250.0
    ],
-   "vertices": 5041,
-   "triangles": 1813,
-   "buildings": 124,
+   "vertices": 6040,
+   "triangles": 2138,
+   "buildings": 99,
    "monuments": 1
   },
   {
@@ -38949,9 +38961,9 @@
     18323.0,
     29750.0
    ],
-   "vertices": 4377,
-   "triangles": 1505,
-   "buildings": 141,
+   "vertices": 5481,
+   "triangles": 1845,
+   "buildings": 49,
    "monuments": 0
   },
   {
@@ -38962,9 +38974,9 @@
     18323.0,
     30250.0
    ],
-   "vertices": 5828,
-   "triangles": 1996,
-   "buildings": 125,
+   "vertices": 6150,
+   "triangles": 2078,
+   "buildings": 87,
    "monuments": 0
   },
   {
@@ -38975,8 +38987,8 @@
     18323.0,
     30750.0
    ],
-   "vertices": 6062,
-   "triangles": 2110,
+   "vertices": 7111,
+   "triangles": 2457,
    "buildings": 58,
    "monuments": 1
   },
@@ -38988,8 +39000,8 @@
     18323.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4611,
+   "triangles": 1537,
    "buildings": 0,
    "monuments": 0
   },
@@ -39235,8 +39247,8 @@
     18825.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -39248,8 +39260,8 @@
     18825.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -39261,9 +39273,9 @@
     18825.0,
     1750.0
    ],
-   "vertices": 2000,
-   "triangles": 674,
-   "buildings": 23,
+   "vertices": 5873,
+   "triangles": 1959,
+   "buildings": 10,
    "monuments": 0
   },
   {
@@ -39274,9 +39286,9 @@
     18825.0,
     2250.0
    ],
-   "vertices": 5777,
-   "triangles": 2019,
-   "buildings": 124,
+   "vertices": 7151,
+   "triangles": 2443,
+   "buildings": 5,
    "monuments": 0
   },
   {
@@ -39287,9 +39299,9 @@
     18825.0,
     2750.0
    ],
-   "vertices": 5083,
-   "triangles": 1941,
-   "buildings": 41,
+   "vertices": 5329,
+   "triangles": 2023,
+   "buildings": 39,
    "monuments": 1
   },
   {
@@ -39586,8 +39598,8 @@
     18825.0,
     14250.0
    ],
-   "vertices": 4677,
-   "triangles": 1629,
+   "vertices": 4851,
+   "triangles": 1687,
    "buildings": 57,
    "monuments": 0
   },
@@ -39768,8 +39780,8 @@
     18825.0,
     21250.0
    ],
-   "vertices": 3562,
-   "triangles": 1256,
+   "vertices": 4873,
+   "triangles": 1693,
    "buildings": 38,
    "monuments": 0
   },
@@ -39859,8 +39871,8 @@
     18825.0,
     24750.0
    ],
-   "vertices": 8061,
-   "triangles": 2817,
+   "vertices": 8070,
+   "triangles": 2820,
    "buildings": 86,
    "monuments": 1
   },
@@ -39872,8 +39884,8 @@
     18825.0,
     25250.0
    ],
-   "vertices": 3585,
-   "triangles": 1213,
+   "vertices": 6243,
+   "triangles": 2099,
    "buildings": 14,
    "monuments": 0
   },
@@ -39885,8 +39897,8 @@
     18825.0,
     25750.0
    ],
-   "vertices": 5394,
-   "triangles": 1828,
+   "vertices": 5547,
+   "triangles": 1879,
    "buildings": 100,
    "monuments": 0
   },
@@ -39976,8 +39988,8 @@
     18825.0,
     29250.0
    ],
-   "vertices": 5011,
-   "triangles": 1717,
+   "vertices": 5317,
+   "triangles": 1819,
    "buildings": 102,
    "monuments": 0
   },
@@ -40002,9 +40014,9 @@
     18825.0,
     30250.0
    ],
-   "vertices": 4667,
-   "triangles": 1639,
-   "buildings": 54,
+   "vertices": 6287,
+   "triangles": 2177,
+   "buildings": 52,
    "monuments": 1
   },
   {
@@ -40015,8 +40027,8 @@
     18825.0,
     30750.0
    ],
-   "vertices": 393,
-   "triangles": 131,
+   "vertices": 5154,
+   "triangles": 1718,
    "buildings": 0,
    "monuments": 0
   },
@@ -40028,8 +40040,8 @@
     18825.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -40275,8 +40287,8 @@
     19327.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -40288,8 +40300,8 @@
     19327.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -40301,8 +40313,8 @@
     19327.0,
     1750.0
    ],
-   "vertices": 2391,
-   "triangles": 807,
+   "vertices": 5823,
+   "triangles": 1951,
    "buildings": 12,
    "monuments": 0
   },
@@ -40314,9 +40326,9 @@
     19327.0,
     2250.0
    ],
-   "vertices": 8642,
-   "triangles": 3254,
-   "buildings": 75,
+   "vertices": 8882,
+   "triangles": 3334,
+   "buildings": 69,
    "monuments": 1
   },
   {
@@ -40327,9 +40339,9 @@
     19327.0,
     2750.0
    ],
-   "vertices": 3787,
-   "triangles": 1375,
-   "buildings": 35,
+   "vertices": 3799,
+   "triangles": 1379,
+   "buildings": 36,
    "monuments": 0
   },
   {
@@ -40340,8 +40352,8 @@
     19327.0,
     3250.0
    ],
-   "vertices": 4997,
-   "triangles": 1729,
+   "vertices": 5144,
+   "triangles": 1778,
    "buildings": 103,
    "monuments": 0
   },
@@ -40509,8 +40521,8 @@
     19327.0,
     9750.0
    ],
-   "vertices": 4063,
-   "triangles": 1497,
+   "vertices": 4348,
+   "triangles": 1592,
    "buildings": 16,
    "monuments": 0
   },
@@ -40600,8 +40612,8 @@
     19327.0,
     13250.0
    ],
-   "vertices": 3207,
-   "triangles": 1087,
+   "vertices": 3885,
+   "triangles": 1313,
    "buildings": 75,
    "monuments": 0
   },
@@ -40613,8 +40625,8 @@
     19327.0,
     13750.0
    ],
-   "vertices": 4124,
-   "triangles": 1414,
+   "vertices": 6320,
+   "triangles": 2146,
    "buildings": 36,
    "monuments": 0
   },
@@ -40899,8 +40911,8 @@
     19327.0,
     24750.0
    ],
-   "vertices": 4374,
-   "triangles": 1490,
+   "vertices": 6828,
+   "triangles": 2308,
    "buildings": 26,
    "monuments": 0
   },
@@ -40912,8 +40924,8 @@
     19327.0,
     25250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -40925,8 +40937,8 @@
     19327.0,
     25750.0
    ],
-   "vertices": 4263,
-   "triangles": 1427,
+   "vertices": 6993,
+   "triangles": 2337,
    "buildings": 21,
    "monuments": 0
   },
@@ -41016,9 +41028,9 @@
     19327.0,
     29250.0
    ],
-   "vertices": 3492,
-   "triangles": 1186,
-   "buildings": 21,
+   "vertices": 6605,
+   "triangles": 2223,
+   "buildings": 20,
    "monuments": 0
   },
   {
@@ -41029,9 +41041,9 @@
     19327.0,
     29750.0
    ],
-   "vertices": 6457,
-   "triangles": 2239,
-   "buildings": 67,
+   "vertices": 8910,
+   "triangles": 3048,
+   "buildings": 14,
    "monuments": 1
   },
   {
@@ -41042,8 +41054,8 @@
     19327.0,
     30250.0
    ],
-   "vertices": 303,
-   "triangles": 101,
+   "vertices": 5121,
+   "triangles": 1707,
    "buildings": 0,
    "monuments": 0
   },
@@ -41055,8 +41067,8 @@
     19327.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -41068,8 +41080,8 @@
     19327.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -41315,8 +41327,8 @@
     19829.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -41328,8 +41340,8 @@
     19829.0,
     1250.0
    ],
-   "vertices": 481,
-   "triangles": 161,
+   "vertices": 5110,
+   "triangles": 1704,
    "buildings": 3,
    "monuments": 0
   },
@@ -41341,9 +41353,9 @@
     19829.0,
     1750.0
    ],
-   "vertices": 6881,
-   "triangles": 2411,
-   "buildings": 60,
+   "vertices": 8663,
+   "triangles": 2993,
+   "buildings": 44,
    "monuments": 1
   },
   {
@@ -41354,8 +41366,8 @@
     19829.0,
     2250.0
    ],
-   "vertices": 4588,
-   "triangles": 1572,
+   "vertices": 4747,
+   "triangles": 1625,
    "buildings": 120,
    "monuments": 0
   },
@@ -41367,8 +41379,8 @@
     19829.0,
     2750.0
    ],
-   "vertices": 4697,
-   "triangles": 1623,
+   "vertices": 4817,
+   "triangles": 1663,
    "buildings": 87,
    "monuments": 0
   },
@@ -41380,9 +41392,9 @@
     19829.0,
     3250.0
    ],
-   "vertices": 4918,
-   "triangles": 1774,
-   "buildings": 39,
+   "vertices": 4282,
+   "triangles": 1562,
+   "buildings": 43,
    "monuments": 0
   },
   {
@@ -41523,8 +41535,8 @@
     19829.0,
     8750.0
    ],
-   "vertices": 7133,
-   "triangles": 2495,
+   "vertices": 7739,
+   "triangles": 2697,
    "buildings": 51,
    "monuments": 1
   },
@@ -41549,8 +41561,8 @@
     19829.0,
     9750.0
    ],
-   "vertices": 5337,
-   "triangles": 1855,
+   "vertices": 6237,
+   "triangles": 2155,
    "buildings": 36,
    "monuments": 0
   },
@@ -41653,8 +41665,8 @@
     19829.0,
     13750.0
    ],
-   "vertices": 7533,
-   "triangles": 2607,
+   "vertices": 8100,
+   "triangles": 2796,
    "buildings": 59,
    "monuments": 1
   },
@@ -41835,8 +41847,8 @@
     19829.0,
     20750.0
    ],
-   "vertices": 6619,
-   "triangles": 2331,
+   "vertices": 7072,
+   "triangles": 2482,
    "buildings": 47,
    "monuments": 1
   },
@@ -41939,8 +41951,8 @@
     19829.0,
     24750.0
    ],
-   "vertices": 5352,
-   "triangles": 1838,
+   "vertices": 5787,
+   "triangles": 1983,
    "buildings": 97,
    "monuments": 0
   },
@@ -41952,8 +41964,8 @@
     19829.0,
     25250.0
    ],
-   "vertices": 2264,
-   "triangles": 766,
+   "vertices": 5054,
+   "triangles": 1696,
    "buildings": 33,
    "monuments": 0
   },
@@ -41965,8 +41977,8 @@
     19829.0,
     25750.0
    ],
-   "vertices": 3397,
-   "triangles": 1143,
+   "vertices": 6352,
+   "triangles": 2128,
    "buildings": 16,
    "monuments": 0
   },
@@ -42056,9 +42068,9 @@
     19829.0,
     29250.0
    ],
-   "vertices": 8051,
-   "triangles": 2793,
-   "buildings": 85,
+   "vertices": 8056,
+   "triangles": 2792,
+   "buildings": 73,
    "monuments": 1
   },
   {
@@ -42069,9 +42081,9 @@
     19829.0,
     29750.0
    ],
-   "vertices": 4951,
-   "triangles": 1703,
-   "buildings": 132,
+   "vertices": 5975,
+   "triangles": 2011,
+   "buildings": 23,
    "monuments": 0
   },
   {
@@ -42082,9 +42094,9 @@
     19829.0,
     30250.0
    ],
-   "vertices": 2420,
-   "triangles": 822,
-   "buildings": 33,
+   "vertices": 6212,
+   "triangles": 2072,
+   "buildings": 9,
    "monuments": 0
   },
   {
@@ -42095,8 +42107,8 @@
     19829.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -42108,8 +42120,8 @@
     19829.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4722,
+   "triangles": 1574,
    "buildings": 0,
    "monuments": 0
   },
@@ -42355,8 +42367,8 @@
     20331.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4629,
+   "triangles": 1543,
    "buildings": 0,
    "monuments": 0
   },
@@ -42368,8 +42380,8 @@
     20331.0,
     1250.0
    ],
-   "vertices": 3244,
-   "triangles": 1162,
+   "vertices": 6340,
+   "triangles": 2194,
    "buildings": 17,
    "monuments": 1
   },
@@ -42381,8 +42393,8 @@
     20331.0,
     1750.0
    ],
-   "vertices": 5891,
-   "triangles": 2015,
+   "vertices": 6034,
+   "triangles": 2060,
    "buildings": 116,
    "monuments": 0
   },
@@ -42394,8 +42406,8 @@
     20331.0,
     2250.0
    ],
-   "vertices": 2380,
-   "triangles": 808,
+   "vertices": 5617,
+   "triangles": 1887,
    "buildings": 15,
    "monuments": 0
   },
@@ -42407,8 +42419,8 @@
     20331.0,
     2750.0
    ],
-   "vertices": 7818,
-   "triangles": 2736,
+   "vertices": 8697,
+   "triangles": 3029,
    "buildings": 40,
    "monuments": 1
   },
@@ -42446,8 +42458,8 @@
     20331.0,
     4250.0
    ],
-   "vertices": 6351,
-   "triangles": 2231,
+   "vertices": 6987,
+   "triangles": 2443,
    "buildings": 35,
    "monuments": 1
   },
@@ -42563,8 +42575,8 @@
     20331.0,
     8750.0
    ],
-   "vertices": 3555,
-   "triangles": 1215,
+   "vertices": 5814,
+   "triangles": 1968,
    "buildings": 41,
    "monuments": 0
   },
@@ -42576,8 +42588,8 @@
     20331.0,
     9250.0
    ],
-   "vertices": 6813,
-   "triangles": 2305,
+   "vertices": 6912,
+   "triangles": 2338,
    "buildings": 88,
    "monuments": 0
   },
@@ -42875,8 +42887,8 @@
     20331.0,
     20750.0
    ],
-   "vertices": 2012,
-   "triangles": 692,
+   "vertices": 2213,
+   "triangles": 759,
    "buildings": 108,
    "monuments": 0
   },
@@ -43031,8 +43043,8 @@
     20331.0,
     26750.0
    ],
-   "vertices": 6214,
-   "triangles": 2156,
+   "vertices": 6505,
+   "triangles": 2253,
    "buildings": 53,
    "monuments": 0
   },
@@ -43083,9 +43095,9 @@
     20331.0,
     28750.0
    ],
-   "vertices": 7071,
-   "triangles": 2463,
-   "buildings": 105,
+   "vertices": 7289,
+   "triangles": 2531,
+   "buildings": 98,
    "monuments": 1
   },
   {
@@ -43096,9 +43108,9 @@
     20331.0,
     29250.0
    ],
-   "vertices": 4886,
-   "triangles": 1680,
-   "buildings": 128,
+   "vertices": 5518,
+   "triangles": 1874,
+   "buildings": 110,
    "monuments": 0
   },
   {
@@ -43109,9 +43121,9 @@
     20331.0,
     29750.0
    ],
-   "vertices": 3213,
-   "triangles": 1125,
-   "buildings": 123,
+   "vertices": 3894,
+   "triangles": 1350,
+   "buildings": 121,
    "monuments": 0
   },
   {
@@ -43122,9 +43134,9 @@
     20331.0,
     30250.0
    ],
-   "vertices": 7011,
-   "triangles": 2453,
-   "buildings": 70,
+   "vertices": 8850,
+   "triangles": 3044,
+   "buildings": 48,
    "monuments": 1
   },
   {
@@ -43135,8 +43147,8 @@
     20331.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -43148,8 +43160,8 @@
     20331.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4665,
+   "triangles": 1555,
    "buildings": 0,
    "monuments": 0
   },
@@ -43395,8 +43407,8 @@
     20833.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4653,
+   "triangles": 1551,
    "buildings": 0,
    "monuments": 0
   },
@@ -43408,8 +43420,8 @@
     20833.0,
     1250.0
    ],
-   "vertices": 767,
-   "triangles": 257,
+   "vertices": 5126,
+   "triangles": 1710,
    "buildings": 3,
    "monuments": 0
   },
@@ -43421,8 +43433,8 @@
     20833.0,
     1750.0
    ],
-   "vertices": 4570,
-   "triangles": 1572,
+   "vertices": 4612,
+   "triangles": 1586,
    "buildings": 128,
    "monuments": 0
   },
@@ -43434,8 +43446,8 @@
     20833.0,
     2250.0
    ],
-   "vertices": 8554,
-   "triangles": 2966,
+   "vertices": 8674,
+   "triangles": 3006,
    "buildings": 69,
    "monuments": 1
   },
@@ -43447,8 +43459,8 @@
     20833.0,
     2750.0
    ],
-   "vertices": 2799,
-   "triangles": 945,
+   "vertices": 6174,
+   "triangles": 2070,
    "buildings": 11,
    "monuments": 0
   },
@@ -43460,8 +43472,8 @@
     20833.0,
     3250.0
    ],
-   "vertices": 5199,
-   "triangles": 1801,
+   "vertices": 5256,
+   "triangles": 1820,
    "buildings": 115,
    "monuments": 0
   },
@@ -43499,8 +43511,8 @@
     20833.0,
     4750.0
    ],
-   "vertices": 3863,
-   "triangles": 1311,
+   "vertices": 5702,
+   "triangles": 1924,
    "buildings": 37,
    "monuments": 0
   },
@@ -43512,8 +43524,8 @@
     20833.0,
     5250.0
    ],
-   "vertices": 4982,
-   "triangles": 1702,
+   "vertices": 6431,
+   "triangles": 2185,
    "buildings": 51,
    "monuments": 0
   },
@@ -43525,8 +43537,8 @@
     20833.0,
     5750.0
    ],
-   "vertices": 6819,
-   "triangles": 2351,
+   "vertices": 8172,
+   "triangles": 2802,
    "buildings": 46,
    "monuments": 1
   },
@@ -43538,8 +43550,8 @@
     20833.0,
     6250.0
    ],
-   "vertices": 3041,
-   "triangles": 1035,
+   "vertices": 4187,
+   "triangles": 1417,
    "buildings": 71,
    "monuments": 0
   },
@@ -43941,8 +43953,8 @@
     20833.0,
     21750.0
    ],
-   "vertices": 4302,
-   "triangles": 1494,
+   "vertices": 4488,
+   "triangles": 1556,
    "buildings": 81,
    "monuments": 0
   },
@@ -44110,8 +44122,8 @@
     20833.0,
     28250.0
    ],
-   "vertices": 6499,
-   "triangles": 2329,
+   "vertices": 6529,
+   "triangles": 2339,
    "buildings": 68,
    "monuments": 1
   },
@@ -44123,9 +44135,9 @@
     20833.0,
     28750.0
    ],
-   "vertices": 5696,
-   "triangles": 1942,
-   "buildings": 114,
+   "vertices": 5582,
+   "triangles": 1904,
+   "buildings": 108,
    "monuments": 0
   },
   {
@@ -44136,9 +44148,9 @@
     20833.0,
     29250.0
    ],
-   "vertices": 3620,
-   "triangles": 1264,
-   "buildings": 137,
+   "vertices": 5747,
+   "triangles": 1937,
+   "buildings": 33,
    "monuments": 0
   },
   {
@@ -44149,9 +44161,9 @@
     20833.0,
     29750.0
    ],
-   "vertices": 7635,
-   "triangles": 2681,
-   "buildings": 106,
+   "vertices": 7515,
+   "triangles": 2623,
+   "buildings": 62,
    "monuments": 1
   },
   {
@@ -44162,9 +44174,9 @@
     20833.0,
     30250.0
    ],
-   "vertices": 3096,
-   "triangles": 1056,
-   "buildings": 29,
+   "vertices": 7008,
+   "triangles": 2350,
+   "buildings": 21,
    "monuments": 0
   },
   {
@@ -44175,8 +44187,8 @@
     20833.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -44188,8 +44200,8 @@
     20833.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -44435,8 +44447,8 @@
     21335.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -44448,8 +44460,8 @@
     21335.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -44461,9 +44473,9 @@
     21335.0,
     1750.0
    ],
-   "vertices": 4679,
-   "triangles": 1665,
-   "buildings": 62,
+   "vertices": 6758,
+   "triangles": 2354,
+   "buildings": 55,
    "monuments": 1
   },
   {
@@ -44487,8 +44499,8 @@
     21335.0,
     2750.0
    ],
-   "vertices": 3153,
-   "triangles": 1077,
+   "vertices": 3162,
+   "triangles": 1080,
    "buildings": 129,
    "monuments": 0
   },
@@ -44500,8 +44512,8 @@
     21335.0,
     3250.0
    ],
-   "vertices": 7723,
-   "triangles": 2691,
+   "vertices": 7729,
+   "triangles": 2693,
    "buildings": 88,
    "monuments": 1
   },
@@ -44539,8 +44551,8 @@
     21335.0,
     4750.0
    ],
-   "vertices": 5127,
-   "triangles": 1811,
+   "vertices": 5313,
+   "triangles": 1873,
    "buildings": 121,
    "monuments": 0
   },
@@ -44552,8 +44564,8 @@
     21335.0,
     5250.0
    ],
-   "vertices": 5339,
-   "triangles": 1851,
+   "vertices": 7898,
+   "triangles": 2704,
    "buildings": 0,
    "monuments": 1
   },
@@ -44565,8 +44577,8 @@
     21335.0,
     5750.0
    ],
-   "vertices": 2081,
-   "triangles": 695,
+   "vertices": 5969,
+   "triangles": 1991,
    "buildings": 0,
    "monuments": 0
   },
@@ -44578,8 +44590,8 @@
     21335.0,
     6250.0
    ],
-   "vertices": 5270,
-   "triangles": 1764,
+   "vertices": 7208,
+   "triangles": 2410,
    "buildings": 8,
    "monuments": 0
   },
@@ -45137,8 +45149,8 @@
     21335.0,
     27750.0
    ],
-   "vertices": 7451,
-   "triangles": 2899,
+   "vertices": 8456,
+   "triangles": 3234,
    "buildings": 29,
    "monuments": 1
   },
@@ -45150,8 +45162,8 @@
     21335.0,
     28250.0
    ],
-   "vertices": 3729,
-   "triangles": 1339,
+   "vertices": 5760,
+   "triangles": 2016,
    "buildings": 0,
    "monuments": 0
   },
@@ -45163,8 +45175,8 @@
     21335.0,
     28750.0
    ],
-   "vertices": 4688,
-   "triangles": 1606,
+   "vertices": 5141,
+   "triangles": 1757,
    "buildings": 99,
    "monuments": 0
   },
@@ -45176,9 +45188,9 @@
     21335.0,
     29250.0
    ],
-   "vertices": 6605,
-   "triangles": 2333,
-   "buildings": 104,
+   "vertices": 7082,
+   "triangles": 2486,
+   "buildings": 87,
    "monuments": 1
   },
   {
@@ -45189,9 +45201,9 @@
     21335.0,
     29750.0
    ],
-   "vertices": 7170,
-   "triangles": 2436,
-   "buildings": 107,
+   "vertices": 8082,
+   "triangles": 2726,
+   "buildings": 88,
    "monuments": 0
   },
   {
@@ -45202,9 +45214,9 @@
     21335.0,
     30250.0
    ],
-   "vertices": 3317,
-   "triangles": 1127,
-   "buildings": 56,
+   "vertices": 4973,
+   "triangles": 1679,
+   "buildings": 53,
    "monuments": 0
   },
   {
@@ -45215,8 +45227,8 @@
     21335.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -45228,8 +45240,8 @@
     21335.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -45475,8 +45487,8 @@
     21837.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -45488,9 +45500,9 @@
     21837.0,
     1250.0
    ],
-   "vertices": 2191,
-   "triangles": 733,
-   "buildings": 14,
+   "vertices": 6061,
+   "triangles": 2023,
+   "buildings": 9,
    "monuments": 0
   },
   {
@@ -45501,9 +45513,9 @@
     21837.0,
     1750.0
    ],
-   "vertices": 5344,
-   "triangles": 1822,
-   "buildings": 106,
+   "vertices": 6031,
+   "triangles": 2017,
+   "buildings": 8,
    "monuments": 0
   },
   {
@@ -45514,9 +45526,9 @@
     21837.0,
     2250.0
    ],
-   "vertices": 3754,
-   "triangles": 1306,
-   "buildings": 138,
+   "vertices": 4269,
+   "triangles": 1473,
+   "buildings": 130,
    "monuments": 0
   },
   {
@@ -45592,8 +45604,8 @@
     21837.0,
     5250.0
    ],
-   "vertices": 6518,
-   "triangles": 2244,
+   "vertices": 6764,
+   "triangles": 2326,
    "buildings": 110,
    "monuments": 0
   },
@@ -45605,8 +45617,8 @@
     21837.0,
     5750.0
    ],
-   "vertices": 2823,
-   "triangles": 959,
+   "vertices": 5208,
+   "triangles": 1754,
    "buildings": 34,
    "monuments": 0
   },
@@ -45618,8 +45630,8 @@
     21837.0,
     6250.0
    ],
-   "vertices": 2972,
-   "triangles": 996,
+   "vertices": 6209,
+   "triangles": 2075,
    "buildings": 11,
    "monuments": 0
   },
@@ -46177,8 +46189,8 @@
     21837.0,
     27750.0
    ],
-   "vertices": 4054,
-   "triangles": 1450,
+   "vertices": 6094,
+   "triangles": 2130,
    "buildings": 2,
    "monuments": 0
   },
@@ -46190,8 +46202,8 @@
     21837.0,
     28250.0
    ],
-   "vertices": 2005,
-   "triangles": 705,
+   "vertices": 5845,
+   "triangles": 1985,
    "buildings": 0,
    "monuments": 0
   },
@@ -46203,8 +46215,8 @@
     21837.0,
     28750.0
    ],
-   "vertices": 3619,
-   "triangles": 1291,
+   "vertices": 6277,
+   "triangles": 2177,
    "buildings": 28,
    "monuments": 1
   },
@@ -46216,9 +46228,9 @@
     21837.0,
     29250.0
    ],
-   "vertices": 5932,
-   "triangles": 2022,
-   "buildings": 120,
+   "vertices": 6052,
+   "triangles": 2062,
+   "buildings": 115,
    "monuments": 0
   },
   {
@@ -46229,9 +46241,9 @@
     21837.0,
     29750.0
    ],
-   "vertices": 4360,
-   "triangles": 1516,
-   "buildings": 125,
+   "vertices": 5577,
+   "triangles": 1883,
+   "buildings": 49,
    "monuments": 0
   },
   {
@@ -46242,9 +46254,9 @@
     21837.0,
     30250.0
    ],
-   "vertices": 7767,
-   "triangles": 2967,
-   "buildings": 83,
+   "vertices": 7858,
+   "triangles": 2982,
+   "buildings": 37,
    "monuments": 1
   },
   {
@@ -46255,8 +46267,8 @@
     21837.0,
     30750.0
    ],
-   "vertices": 784,
-   "triangles": 268,
+   "vertices": 5329,
+   "triangles": 1783,
    "buildings": 0,
    "monuments": 0
   },
@@ -46268,8 +46280,8 @@
     21837.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4653,
+   "triangles": 1551,
    "buildings": 0,
    "monuments": 0
   },
@@ -46515,8 +46527,8 @@
     22339.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -46528,9 +46540,9 @@
     22339.0,
     1250.0
    ],
-   "vertices": 3502,
-   "triangles": 1254,
-   "buildings": 20,
+   "vertices": 7220,
+   "triangles": 2482,
+   "buildings": 9,
    "monuments": 1
   },
   {
@@ -46541,9 +46553,9 @@
     22339.0,
     1750.0
    ],
-   "vertices": 5018,
-   "triangles": 1728,
-   "buildings": 133,
+   "vertices": 6007,
+   "triangles": 2005,
+   "buildings": 1,
    "monuments": 0
   },
   {
@@ -46554,9 +46566,9 @@
     22339.0,
     2250.0
    ],
-   "vertices": 6832,
-   "triangles": 2392,
-   "buildings": 110,
+   "vertices": 7635,
+   "triangles": 2637,
+   "buildings": 61,
    "monuments": 1
   },
   {
@@ -46931,8 +46943,8 @@
     22339.0,
     16750.0
    ],
-   "vertices": 5724,
-   "triangles": 2026,
+   "vertices": 5820,
+   "triangles": 2058,
    "buildings": 73,
    "monuments": 0
   },
@@ -46944,8 +46956,8 @@
     22339.0,
     17250.0
    ],
-   "vertices": 3742,
-   "triangles": 1270,
+   "vertices": 3964,
+   "triangles": 1344,
    "buildings": 106,
    "monuments": 0
   },
@@ -47061,8 +47073,8 @@
     22339.0,
     21750.0
    ],
-   "vertices": 5728,
-   "triangles": 1934,
+   "vertices": 6802,
+   "triangles": 2292,
    "buildings": 36,
    "monuments": 0
   },
@@ -47074,8 +47086,8 @@
     22339.0,
     22250.0
    ],
-   "vertices": 4969,
-   "triangles": 1713,
+   "vertices": 5047,
+   "triangles": 1739,
    "buildings": 106,
    "monuments": 0
   },
@@ -47230,8 +47242,8 @@
     22339.0,
     28250.0
    ],
-   "vertices": 5123,
-   "triangles": 1889,
+   "vertices": 6548,
+   "triangles": 2364,
    "buildings": 53,
    "monuments": 1
   },
@@ -47243,8 +47255,8 @@
     22339.0,
     28750.0
    ],
-   "vertices": 5527,
-   "triangles": 1879,
+   "vertices": 5701,
+   "triangles": 1937,
    "buildings": 99,
    "monuments": 0
   },
@@ -47269,9 +47281,9 @@
     22339.0,
     29750.0
    ],
-   "vertices": 5484,
-   "triangles": 1896,
-   "buildings": 138,
+   "vertices": 5760,
+   "triangles": 1980,
+   "buildings": 117,
    "monuments": 0
   },
   {
@@ -47282,9 +47294,9 @@
     22339.0,
     30250.0
    ],
-   "vertices": 4993,
-   "triangles": 1763,
-   "buildings": 52,
+   "vertices": 6694,
+   "triangles": 2310,
+   "buildings": 12,
    "monuments": 1
   },
   {
@@ -47295,8 +47307,8 @@
     22339.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -47308,8 +47320,8 @@
     22339.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -47555,8 +47567,8 @@
     22841.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -47568,8 +47580,8 @@
     22841.0,
     1250.0
    ],
-   "vertices": 171,
-   "triangles": 57,
+   "vertices": 5016,
+   "triangles": 1672,
    "buildings": 0,
    "monuments": 0
   },
@@ -47581,9 +47593,9 @@
     22841.0,
     1750.0
    ],
-   "vertices": 4151,
-   "triangles": 1415,
-   "buildings": 81,
+   "vertices": 7226,
+   "triangles": 2420,
+   "buildings": 14,
    "monuments": 0
   },
   {
@@ -47594,9 +47606,9 @@
     22841.0,
     2250.0
    ],
-   "vertices": 5722,
-   "triangles": 1942,
-   "buildings": 117,
+   "vertices": 5795,
+   "triangles": 1963,
+   "buildings": 105,
    "monuments": 0
   },
   {
@@ -48101,8 +48113,8 @@
     22841.0,
     21750.0
    ],
-   "vertices": 6590,
-   "triangles": 2282,
+   "vertices": 7223,
+   "triangles": 2493,
    "buildings": 44,
    "monuments": 0
   },
@@ -48114,8 +48126,8 @@
     22841.0,
     22250.0
    ],
-   "vertices": 5218,
-   "triangles": 1764,
+   "vertices": 6130,
+   "triangles": 2068,
    "buildings": 55,
    "monuments": 0
   },
@@ -48309,9 +48321,9 @@
     22841.0,
     29750.0
    ],
-   "vertices": 5268,
-   "triangles": 1796,
-   "buildings": 109,
+   "vertices": 5807,
+   "triangles": 1971,
+   "buildings": 78,
    "monuments": 0
   },
   {
@@ -48322,9 +48334,9 @@
     22841.0,
     30250.0
    ],
-   "vertices": 5823,
-   "triangles": 1975,
-   "buildings": 78,
+   "vertices": 7277,
+   "triangles": 2435,
+   "buildings": 11,
    "monuments": 0
   },
   {
@@ -48335,8 +48347,8 @@
     22841.0,
     30750.0
    ],
-   "vertices": 676,
-   "triangles": 226,
+   "vertices": 5236,
+   "triangles": 1746,
    "buildings": 1,
    "monuments": 0
   },
@@ -48348,8 +48360,8 @@
     22841.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -48595,8 +48607,8 @@
     23343.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4575,
+   "triangles": 1525,
    "buildings": 0,
    "monuments": 0
   },
@@ -48608,9 +48620,9 @@
     23343.0,
     1250.0
    ],
-   "vertices": 2588,
-   "triangles": 940,
-   "buildings": 17,
+   "vertices": 6032,
+   "triangles": 2088,
+   "buildings": 15,
    "monuments": 1
   },
   {
@@ -48621,9 +48633,9 @@
     23343.0,
     1750.0
    ],
-   "vertices": 7249,
-   "triangles": 2511,
-   "buildings": 84,
+   "vertices": 6985,
+   "triangles": 2423,
+   "buildings": 82,
    "monuments": 1
   },
   {
@@ -48660,8 +48672,8 @@
     23343.0,
     3250.0
    ],
-   "vertices": 4562,
-   "triangles": 1530,
+   "vertices": 4910,
+   "triangles": 1646,
    "buildings": 92,
    "monuments": 0
   },
@@ -48673,8 +48685,8 @@
     23343.0,
     3750.0
    ],
-   "vertices": 5529,
-   "triangles": 1991,
+   "vertices": 6426,
+   "triangles": 2290,
    "buildings": 70,
    "monuments": 1
   },
@@ -48842,8 +48854,8 @@
     23343.0,
     10250.0
    ],
-   "vertices": 6422,
-   "triangles": 2222,
+   "vertices": 6662,
+   "triangles": 2302,
    "buildings": 54,
    "monuments": 0
   },
@@ -48855,8 +48867,8 @@
     23343.0,
     10750.0
    ],
-   "vertices": 5026,
-   "triangles": 1710,
+   "vertices": 6841,
+   "triangles": 2315,
    "buildings": 38,
    "monuments": 0
   },
@@ -49336,9 +49348,9 @@
     23343.0,
     29250.0
    ],
-   "vertices": 6301,
-   "triangles": 2207,
-   "buildings": 104,
+   "vertices": 6319,
+   "triangles": 2213,
+   "buildings": 110,
    "monuments": 1
   },
   {
@@ -49349,9 +49361,9 @@
     23343.0,
     29750.0
    ],
-   "vertices": 6863,
-   "triangles": 2413,
-   "buildings": 110,
+   "vertices": 8356,
+   "triangles": 2880,
+   "buildings": 65,
    "monuments": 1
   },
   {
@@ -49362,9 +49374,9 @@
     23343.0,
     30250.0
    ],
-   "vertices": 4711,
-   "triangles": 1619,
-   "buildings": 136,
+   "vertices": 5901,
+   "triangles": 1969,
+   "buildings": 0,
    "monuments": 0
   },
   {
@@ -49375,9 +49387,9 @@
     23343.0,
     30750.0
    ],
-   "vertices": 4516,
-   "triangles": 1556,
-   "buildings": 64,
+   "vertices": 8319,
+   "triangles": 2785,
+   "buildings": 10,
    "monuments": 0
   },
   {
@@ -49388,8 +49400,8 @@
     23343.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4554,
+   "triangles": 1518,
    "buildings": 0,
    "monuments": 0
   },
@@ -49635,8 +49647,8 @@
     23845.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4593,
+   "triangles": 1531,
    "buildings": 0,
    "monuments": 0
   },
@@ -49648,9 +49660,9 @@
     23845.0,
     1250.0
    ],
-   "vertices": 2498,
-   "triangles": 854,
-   "buildings": 15,
+   "vertices": 5802,
+   "triangles": 1944,
+   "buildings": 7,
    "monuments": 0
   },
   {
@@ -49661,9 +49673,9 @@
     23845.0,
     1750.0
    ],
-   "vertices": 4941,
-   "triangles": 1703,
-   "buildings": 127,
+   "vertices": 5221,
+   "triangles": 1759,
+   "buildings": 48,
    "monuments": 0
   },
   {
@@ -49674,9 +49686,9 @@
     23845.0,
     2250.0
    ],
-   "vertices": 4310,
-   "triangles": 1498,
-   "buildings": 116,
+   "vertices": 5213,
+   "triangles": 1791,
+   "buildings": 92,
    "monuments": 0
   },
   {
@@ -49700,8 +49712,8 @@
     23845.0,
     3250.0
    ],
-   "vertices": 6237,
-   "triangles": 2197,
+   "vertices": 6774,
+   "triangles": 2376,
    "buildings": 74,
    "monuments": 1
   },
@@ -49713,8 +49725,8 @@
     23845.0,
     3750.0
    ],
-   "vertices": 3169,
-   "triangles": 1073,
+   "vertices": 5494,
+   "triangles": 1848,
    "buildings": 31,
    "monuments": 0
   },
@@ -49882,8 +49894,8 @@
     23845.0,
     10250.0
    ],
-   "vertices": 5109,
-   "triangles": 1865,
+   "vertices": 5172,
+   "triangles": 1886,
    "buildings": 40,
    "monuments": 1
   },
@@ -49895,8 +49907,8 @@
     23845.0,
     10750.0
    ],
-   "vertices": 3680,
-   "triangles": 1240,
+   "vertices": 5333,
+   "triangles": 1791,
    "buildings": 55,
    "monuments": 0
   },
@@ -49908,8 +49920,8 @@
     23845.0,
     11250.0
    ],
-   "vertices": 7071,
-   "triangles": 2391,
+   "vertices": 7089,
+   "triangles": 2397,
    "buildings": 88,
    "monuments": 0
   },
@@ -49934,8 +49946,8 @@
     23845.0,
     12250.0
    ],
-   "vertices": 5680,
-   "triangles": 1924,
+   "vertices": 6397,
+   "triangles": 2163,
    "buildings": 71,
    "monuments": 0
   },
@@ -50077,8 +50089,8 @@
     23845.0,
     17750.0
    ],
-   "vertices": 4252,
-   "triangles": 1446,
+   "vertices": 5797,
+   "triangles": 1961,
    "buildings": 62,
    "monuments": 0
   },
@@ -50090,8 +50102,8 @@
     23845.0,
     18250.0
    ],
-   "vertices": 5792,
-   "triangles": 2042,
+   "vertices": 5924,
+   "triangles": 2086,
    "buildings": 99,
    "monuments": 1
   },
@@ -50142,8 +50154,8 @@
     23845.0,
     20250.0
    ],
-   "vertices": 3987,
-   "triangles": 1349,
+   "vertices": 4959,
+   "triangles": 1673,
    "buildings": 48,
    "monuments": 0
   },
@@ -50155,8 +50167,8 @@
     23845.0,
     20750.0
    ],
-   "vertices": 2178,
-   "triangles": 740,
+   "vertices": 2241,
+   "triangles": 761,
    "buildings": 99,
    "monuments": 0
   },
@@ -50376,9 +50388,9 @@
     23845.0,
     29250.0
    ],
-   "vertices": 5461,
-   "triangles": 1887,
-   "buildings": 116,
+   "vertices": 6441,
+   "triangles": 2183,
+   "buildings": 76,
    "monuments": 0
   },
   {
@@ -50389,9 +50401,9 @@
     23845.0,
     29750.0
    ],
-   "vertices": 4083,
-   "triangles": 1413,
-   "buildings": 123,
+   "vertices": 5401,
+   "triangles": 1831,
+   "buildings": 67,
    "monuments": 0
   },
   {
@@ -50402,9 +50414,9 @@
     23845.0,
     30250.0
    ],
-   "vertices": 7644,
-   "triangles": 2664,
-   "buildings": 98,
+   "vertices": 7915,
+   "triangles": 2729,
+   "buildings": 24,
    "monuments": 1
   },
   {
@@ -50415,9 +50427,9 @@
     23845.0,
     30750.0
    ],
-   "vertices": 5001,
-   "triangles": 1763,
-   "buildings": 44,
+   "vertices": 7015,
+   "triangles": 2411,
+   "buildings": 7,
    "monuments": 1
   },
   {
@@ -50428,8 +50440,8 @@
     23845.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4554,
+   "triangles": 1518,
    "buildings": 0,
    "monuments": 0
   },
@@ -50675,8 +50687,8 @@
     24347.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -50688,8 +50700,8 @@
     24347.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -50701,9 +50713,9 @@
     24347.0,
     1750.0
    ],
-   "vertices": 3308,
-   "triangles": 1116,
-   "buildings": 48,
+   "vertices": 6686,
+   "triangles": 2230,
+   "buildings": 11,
    "monuments": 0
   },
   {
@@ -50714,9 +50726,9 @@
     24347.0,
     2250.0
    ],
-   "vertices": 7529,
-   "triangles": 2603,
-   "buildings": 104,
+   "vertices": 7639,
+   "triangles": 2609,
+   "buildings": 0,
    "monuments": 1
   },
   {
@@ -50727,9 +50739,9 @@
     24347.0,
     2750.0
    ],
-   "vertices": 3678,
-   "triangles": 1290,
-   "buildings": 128,
+   "vertices": 5606,
+   "triangles": 1922,
+   "buildings": 91,
    "monuments": 0
   },
   {
@@ -50974,8 +50986,8 @@
     24347.0,
     12250.0
    ],
-   "vertices": 5167,
-   "triangles": 1761,
+   "vertices": 6958,
+   "triangles": 2358,
    "buildings": 48,
    "monuments": 0
   },
@@ -50987,8 +50999,8 @@
     24347.0,
     12750.0
    ],
-   "vertices": 7340,
-   "triangles": 2532,
+   "vertices": 7853,
+   "triangles": 2703,
    "buildings": 73,
    "monuments": 1
   },
@@ -51117,8 +51129,8 @@
     24347.0,
     17750.0
    ],
-   "vertices": 6361,
-   "triangles": 2233,
+   "vertices": 7603,
+   "triangles": 2647,
    "buildings": 38,
    "monuments": 1
   },
@@ -51130,8 +51142,8 @@
     24347.0,
     18250.0
    ],
-   "vertices": 5130,
-   "triangles": 1726,
+   "vertices": 7530,
+   "triangles": 2526,
    "buildings": 7,
    "monuments": 0
   },
@@ -51182,8 +51194,8 @@
     24347.0,
     20250.0
    ],
-   "vertices": 5405,
-   "triangles": 1909,
+   "vertices": 6449,
+   "triangles": 2257,
    "buildings": 68,
    "monuments": 1
   },
@@ -51195,8 +51207,8 @@
     24347.0,
     20750.0
    ],
-   "vertices": 4202,
-   "triangles": 1422,
+   "vertices": 5399,
+   "triangles": 1821,
    "buildings": 48,
    "monuments": 0
   },
@@ -51208,8 +51220,8 @@
     24347.0,
     21250.0
    ],
-   "vertices": 5331,
-   "triangles": 1785,
+   "vertices": 5403,
+   "triangles": 1809,
    "buildings": 88,
    "monuments": 0
   },
@@ -51221,8 +51233,8 @@
     24347.0,
     21750.0
    ],
-   "vertices": 6277,
-   "triangles": 2187,
+   "vertices": 7108,
+   "triangles": 2464,
    "buildings": 53,
    "monuments": 1
   },
@@ -51234,8 +51246,8 @@
     24347.0,
     22250.0
    ],
-   "vertices": 4566,
-   "triangles": 1646,
+   "vertices": 4599,
+   "triangles": 1657,
    "buildings": 60,
    "monuments": 0
   },
@@ -51351,8 +51363,8 @@
     24347.0,
     26750.0
    ],
-   "vertices": 4917,
-   "triangles": 1661,
+   "vertices": 5310,
+   "triangles": 1792,
    "buildings": 75,
    "monuments": 0
   },
@@ -51416,9 +51428,9 @@
     24347.0,
     29250.0
    ],
-   "vertices": 4058,
-   "triangles": 1402,
-   "buildings": 133,
+   "vertices": 4496,
+   "triangles": 1548,
+   "buildings": 134,
    "monuments": 0
   },
   {
@@ -51429,9 +51441,9 @@
     24347.0,
     29750.0
    ],
-   "vertices": 5452,
-   "triangles": 1878,
-   "buildings": 123,
+   "vertices": 6538,
+   "triangles": 2214,
+   "buildings": 33,
    "monuments": 0
   },
   {
@@ -51442,9 +51454,9 @@
     24347.0,
     30250.0
    ],
-   "vertices": 4030,
-   "triangles": 1358,
-   "buildings": 30,
+   "vertices": 6707,
+   "triangles": 2247,
+   "buildings": 8,
    "monuments": 0
   },
   {
@@ -51455,8 +51467,8 @@
     24347.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -51468,8 +51480,8 @@
     24347.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -51715,8 +51727,8 @@
     24849.0,
     750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -51728,8 +51740,8 @@
     24849.0,
     1250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -51741,9 +51753,9 @@
     24849.0,
     1750.0
    ],
-   "vertices": 4586,
-   "triangles": 1540,
-   "buildings": 36,
+   "vertices": 7023,
+   "triangles": 2343,
+   "buildings": 9,
    "monuments": 0
   },
   {
@@ -51754,9 +51766,9 @@
     24849.0,
     2250.0
    ],
-   "vertices": 7683,
-   "triangles": 2653,
-   "buildings": 63,
+   "vertices": 9187,
+   "triangles": 3137,
+   "buildings": 2,
    "monuments": 1
   },
   {
@@ -51767,9 +51779,9 @@
     24849.0,
     2750.0
    ],
-   "vertices": 4541,
-   "triangles": 1561,
-   "buildings": 109,
+   "vertices": 6724,
+   "triangles": 2250,
+   "buildings": 12,
    "monuments": 0
   },
   {
@@ -51780,9 +51792,9 @@
     24849.0,
     3250.0
    ],
-   "vertices": 4875,
-   "triangles": 1667,
-   "buildings": 126,
+   "vertices": 5361,
+   "triangles": 1819,
+   "buildings": 117,
    "monuments": 0
   },
   {
@@ -52170,8 +52182,8 @@
     24849.0,
     18250.0
    ],
-   "vertices": 4564,
-   "triangles": 1562,
+   "vertices": 5596,
+   "triangles": 1906,
    "buildings": 76,
    "monuments": 0
   },
@@ -52183,8 +52195,8 @@
     24849.0,
     18750.0
    ],
-   "vertices": 4431,
-   "triangles": 1507,
+   "vertices": 5118,
+   "triangles": 1736,
    "buildings": 77,
    "monuments": 0
   },
@@ -52248,8 +52260,8 @@
     24849.0,
     21250.0
    ],
-   "vertices": 4902,
-   "triangles": 1720,
+   "vertices": 5679,
+   "triangles": 1979,
    "buildings": 72,
    "monuments": 1
   },
@@ -52261,8 +52273,8 @@
     24849.0,
     21750.0
    ],
-   "vertices": 3196,
-   "triangles": 1082,
+   "vertices": 5395,
+   "triangles": 1815,
    "buildings": 24,
    "monuments": 0
   },
@@ -52391,8 +52403,8 @@
     24849.0,
     26750.0
    ],
-   "vertices": 2705,
-   "triangles": 919,
+   "vertices": 4634,
+   "triangles": 1562,
    "buildings": 51,
    "monuments": 0
   },
@@ -52404,8 +52416,8 @@
     24849.0,
     27250.0
    ],
-   "vertices": 2753,
-   "triangles": 997,
+   "vertices": 4112,
+   "triangles": 1450,
    "buildings": 24,
    "monuments": 0
   },
@@ -52456,9 +52468,9 @@
     24849.0,
     29250.0
    ],
-   "vertices": 5347,
-   "triangles": 1831,
-   "buildings": 111,
+   "vertices": 5771,
+   "triangles": 1971,
+   "buildings": 105,
    "monuments": 0
   },
   {
@@ -52469,9 +52481,9 @@
     24849.0,
     29750.0
    ],
-   "vertices": 6465,
-   "triangles": 2253,
-   "buildings": 97,
+   "vertices": 6924,
+   "triangles": 2394,
+   "buildings": 36,
    "monuments": 1
   },
   {
@@ -52482,9 +52494,9 @@
     24849.0,
     30250.0
    ],
-   "vertices": 1061,
-   "triangles": 359,
-   "buildings": 8,
+   "vertices": 5543,
+   "triangles": 1849,
+   "buildings": 6,
    "monuments": 0
   },
   {
@@ -52495,8 +52507,8 @@
     24849.0,
     30750.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 5040,
+   "triangles": 1680,
    "buildings": 0,
    "monuments": 0
   },
@@ -52508,8 +52520,8 @@
     24849.0,
     31250.0
    ],
-   "vertices": 126,
-   "triangles": 42,
+   "vertices": 4596,
+   "triangles": 1532,
    "buildings": 0,
    "monuments": 0
   },
@@ -52631,26 +52643,34 @@
    "monuments": 0
   }
  ],
- "mountains": {
-  "depth": 500.0,
-  "crest": 800.0,
-  "back": 855.0,
-  "height": 850.0
- },
- "end_caps": {
-  "shape": "hemisphere",
-  "radius": 3994.789071606573
+ "hills": {
+  "file": "hills.npz",
+  "height": 20.0,
+  "wavelengths": [
+   1000.0,
+   470.0,
+   220.0
+  ],
+  "lattice": [
+   23.904761904761905,
+   12.5
+  ],
+  "area_km2": 82.86,
+  "cells": 293399,
+  "chunks": 894,
+  "max_height": 20.0,
+  "max_slope_deg": 13.6
  },
  "trees": {
   "file": "trees.bin",
-  "version": 1,
-  "count": 2452221,
+  "version": 2,
+  "count": 2483353,
   "island_z": 0.15,
   "park_spacing": 50.0,
   "forest_spacing": 5.0,
   "forests": [
    {
-    "area_km2": 29.928,
+    "area_km2": 29.929,
     "y_range": [
      28962.5,
      31500.0
@@ -52658,7 +52678,7 @@
     "centre_y": 30784.4
    },
    {
-    "area_km2": 27.185,
+    "area_km2": 27.188,
     "y_range": [
      500.0,
      2307.5
@@ -52680,18 +52700,98 @@
      20802.5
     ],
     "centre_y": 20019.1
+   },
+   {
+    "area_km2": 0.648,
+    "y_range": [
+     31000.0,
+     31500.0
+    ],
+    "centre_y": 31364.5
+   },
+   {
+    "area_km2": 0.013,
+    "y_range": [
+     31505.0,
+     31730.0
+    ],
+    "centre_y": 31621.6
+   },
+   {
+    "area_km2": 0.002,
+    "y_range": [
+     31280.0,
+     31372.5
+    ],
+    "centre_y": 31316.1
+   },
+   {
+    "area_km2": 0.0,
+    "y_range": [
+     31477.5,
+     31500.0
+    ],
+    "centre_y": 31490.7
+   },
+   {
+    "area_km2": 0.0,
+    "y_range": [
+     31375.0,
+     31377.5
+    ],
+    "centre_y": 31376.2
+   },
+   {
+    "area_km2": 0.0,
+    "y_range": [
+     31470.0,
+     31472.5
+    ],
+    "centre_y": 31471.2
+   },
+   {
+    "area_km2": 0.0,
+    "y_range": [
+     31467.5,
+     31470.0
+    ],
+    "centre_y": 31468.8
+   },
+   {
+    "area_km2": 0.0,
+    "y_range": [
+     31372.5,
+     31375.0
+    ],
+    "centre_y": 31373.8
+   },
+   {
+    "area_km2": 0.0,
+    "y_range": [
+     31475.0,
+     31477.5
+    ],
+    "centre_y": 31476.2
+   },
+   {
+    "area_km2": 0.0,
+    "y_range": [
+     31472.5,
+     31475.0
+    ],
+    "centre_y": 31473.8
    }
   ],
   "settings": {
    "forest": {
-    "trees": 2411471,
-    "area_km2": 60.594,
+    "trees": 2438824,
+    "area_km2": 61.261,
     "m2_per_tree": 25.1
    },
    "park": {
-    "trees": 40750,
-    "area_km2": 101.164,
-    "m2_per_tree": 2482.6
+    "trees": 44529,
+    "area_km2": 111.389,
+    "m2_per_tree": 2501.5
    }
   },
   "species": [
@@ -52704,7 +52804,7 @@
     "trunk_radius": 0.62,
     "collision_height": 4.0,
     "shadow": 0.88,
-    "count": 783029
+    "count": 791654
    },
    {
     "name": "sugar_maple",
@@ -52715,7 +52815,7 @@
     "trunk_radius": 0.4,
     "collision_height": 4.2,
     "shadow": 0.9,
-    "count": 763447
+    "count": 773909
    },
    {
     "name": "red_maple",
@@ -52726,7 +52826,7 @@
     "trunk_radius": 0.16,
     "collision_height": 1.6,
     "shadow": 0.8,
-    "count": 100827
+    "count": 103176
    },
    {
     "name": "birch",
@@ -52737,7 +52837,7 @@
     "trunk_radius": 0.21,
     "collision_height": 5.0,
     "shadow": 0.62,
-    "count": 697804
+    "count": 704652
    },
    {
     "name": "cherry",
@@ -52748,7 +52848,7 @@
     "trunk_radius": 0.3,
     "collision_height": 2.3,
     "shadow": 0.75,
-    "count": 107114
+    "count": 109962
    }
   ]
  },

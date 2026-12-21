@@ -58,6 +58,14 @@ Nothing known. Add it here when you find it.
 
 - [ ] The river ripples and reflects the far side, but it is a flat, solid surface: no
   channel, no swimming, no flow.
+- [ ] The hills (`tools/hills.py`) flatten 50 m before the mountain foot rather than
+  running up into the range, so each end's forest has a level band along the foot.
+- [ ] `export_chunks.py --region` leaves the region's hills flat and its trees stale until
+  `hills.py` and then `place_trees.py` are rerun (it prints a note).
+- [ ] `hills.py` isn't quite idempotent, though the docs say so. A rerun covers the same
+  ground, but cuts the flat park around the hills into a few percent more triangles each
+  time (~800 chunks change), and the first rerun moved 0.02% of the height field, by up to
+  0.28 m. Rerun `place_trees.py` after it, and don't commit the churn for nothing.
 - [ ] Roundabout platforms (1.5 m) are unreachable: above the 0.35 m step and the
   ~1.25 m jump. `physics_check` doesn't cover bridge ramps or platforms
   (`WorldData::monuments` now gives their positions).

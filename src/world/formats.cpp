@@ -308,13 +308,24 @@ std::optional<TreeFile> load_tree_file(const std::string& path)
     char     magic[4];
     uint32_t version = 0, count = 0;
     TreeFile t;
-    if (!r.read(magic) || std::memcmp(magic, "TREE", 4) != 0 || !r.read(version) || version != 1
-        || !r.read(t.species) || !r.read(t.columns) || !r.read(t.rows) || !r.read(count)) {
-        std::fprintf(stderr, "world: %s is not a version-1 tree file\n", path.c_str());
+    if (!r.read(magic) || std::memcmp(magic, "TREE", 4) != 0 || !r.read(version) || version < 1
+        || version > 2 || !r.read(t.species) || !r.read(t.columns) || !r.read(t.rows) || !r.read(count)) {
+        std::fprintf(stderr, "world: %s is not a version-1 or -2 tree file\n", path.c_str());
         return std::nullopt;
     }
+    t.version = version;
     const size_t chunks = static_cast<size_t>(t.columns) * t.rows;
-    if (!r.read_array(t.offsets, chunks + 1) || !r.read_array(t.trees, count)) {
+    bool ok = r.read_array(t.offsets, chunks + 1);
+    if (ok && version == 1) {
+        std::vector<TreeRecordV1> old;
+        ok = r.read_array(old, count);
+        t.trees.resize(old.size());
+        for (size_t k = 0; k < old.size(); ++k)
+            t.trees[k] = {old[k].x, old[k].y, old[k].kind, old[k].scale, old[k].rot, 0};
+    } else if (ok) {
+        ok = r.read_array(t.trees, count);
+    }
+    if (!ok) {
         std::fprintf(stderr, "world: %s is truncated\n", path.c_str());
         return std::nullopt;
     }

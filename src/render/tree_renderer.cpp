@@ -100,6 +100,7 @@ void chunk_uniform(double x, double y, double chunk_x, double chunk_y, float out
 constexpr int   k_far_w   = 3138;   // ~8 m a texel around (25,100 m)
 constexpr int   k_far_h   = 4000;   // 8 m along (32,000 m)
 constexpr float k_far_max = 0.92f;  // the densest forest still lets a little through
+constexpr float k_far_ground = 64.0f;   // m at G = 1: the ground under the trees (k_far_ground in tree_shadow.sh)
 
 // Chunk bounding sphere: half the chunk's diagonal plus crowns overhanging its edges
 // and the trees' height, centred a few metres up.
@@ -198,7 +199,11 @@ bool TreeRenderer::create(const world::Manifest& m, world::TreeSet trees, const 
 
 void TreeRenderer::build_far_shadow()
 {
+    // R: crown optical depth. G: the height of the ground under them (the hills), the
+    // trees' feet averaged by how much shade each gives, so the shade knows which
+    // fragments are near the ground there.
     std::vector<float> depth(static_cast<size_t>(k_far_w) * k_far_h, 0.0f);
+    std::vector<float> foot(depth.size(), 0.0f);
     const double tx = m_map_w / k_far_w, ty = m_map_h / k_far_h;
     const double texel_area = tx * ty;
     for (const Chunk& c : m_chunks) {
@@ -218,9 +223,11 @@ void TreeRenderer::build_far_shadow()
                     if (row < 0 || row >= k_far_h) continue;
                     const double wv = b ? fv : 1 - fv;
                     for (int a = 0; a < 2; ++a) {
-                        const int col = ((iu + a) % k_far_w + k_far_w) % k_far_w;
-                        depth[static_cast<size_t>(row) * k_far_w + col]
-                            += static_cast<float>(amount * wv * (a ? fu : 1 - fu));
+                        const int    col = ((iu + a) % k_far_w + k_far_w) % k_far_w;
+                        const size_t at  = static_cast<size_t>(row) * k_far_w + col;
+                        const float  w   = static_cast<float>(amount * wv * (a ? fu : 1 - fu));
+                        depth[at] += w;
+                        foot[at]  += w * t.z;
                     }
                 }
             }
@@ -228,25 +235,31 @@ void TreeRenderer::build_far_shadow()
     }
     // Spread over a crown's width: two passes of a [1 2 1] / 4 blur, x wrapping.
     std::vector<float> tmp(depth.size());
-    for (int pass = 0; pass < 2; ++pass) {
-        for (int y = 0; y < k_far_h; ++y) {
-            const float* r = &depth[static_cast<size_t>(y) * k_far_w];
-            float*       o = &tmp[static_cast<size_t>(y) * k_far_w];
-            for (int x = 0; x < k_far_w; ++x)
-                o[x] = 0.25f * (r[(x + k_far_w - 1) % k_far_w] + 2 * r[x] + r[(x + 1) % k_far_w]);
-        }
-        for (int y = 0; y < k_far_h; ++y) {
-            const float* up = &tmp[static_cast<size_t>(std::max(y - 1, 0)) * k_far_w];
-            const float* r  = &tmp[static_cast<size_t>(y) * k_far_w];
-            const float* dn = &tmp[static_cast<size_t>(std::min(y + 1, k_far_h - 1)) * k_far_w];
-            float*       o  = &depth[static_cast<size_t>(y) * k_far_w];
-            for (int x = 0; x < k_far_w; ++x) o[x] = 0.25f * (up[x] + 2 * r[x] + dn[x]);
+    for (std::vector<float>* field : {&depth, &foot}) {
+        std::vector<float>& f = *field;
+        for (int pass = 0; pass < 2; ++pass) {
+            for (int y = 0; y < k_far_h; ++y) {
+                const float* r = &f[static_cast<size_t>(y) * k_far_w];
+                float*       o = &tmp[static_cast<size_t>(y) * k_far_w];
+                for (int x = 0; x < k_far_w; ++x)
+                    o[x] = 0.25f * (r[(x + k_far_w - 1) % k_far_w] + 2 * r[x] + r[(x + 1) % k_far_w]);
+            }
+            for (int y = 0; y < k_far_h; ++y) {
+                const float* up = &tmp[static_cast<size_t>(std::max(y - 1, 0)) * k_far_w];
+                const float* r  = &tmp[static_cast<size_t>(y) * k_far_w];
+                const float* dn = &tmp[static_cast<size_t>(std::min(y + 1, k_far_h - 1)) * k_far_w];
+                float*       o  = &f[static_cast<size_t>(y) * k_far_w];
+                for (int x = 0; x < k_far_w; ++x) o[x] = 0.25f * (up[x] + 2 * r[x] + dn[x]);
+            }
         }
     }
-    const bgfx::Memory* mem = bgfx::alloc(static_cast<uint32_t>(depth.size()));
-    for (size_t k = 0; k < depth.size(); ++k)
-        mem->data[k] = static_cast<uint8_t>(std::lround(255.0f * k_far_max * (1.0f - std::exp(-depth[k]))));
-    m_far_shadow = bgfx::createTexture2D(k_far_w, k_far_h, false, 1, bgfx::TextureFormat::R8,
+    const bgfx::Memory* mem = bgfx::alloc(static_cast<uint32_t>(2 * depth.size()));
+    for (size_t k = 0; k < depth.size(); ++k) {
+        const float ground = depth[k] > 1e-6f ? foot[k] / depth[k] : 0.0f;
+        mem->data[2 * k]     = static_cast<uint8_t>(std::lround(255.0f * k_far_max * (1.0f - std::exp(-depth[k]))));
+        mem->data[2 * k + 1] = static_cast<uint8_t>(std::lround(255.0f * std::clamp(ground / k_far_ground, 0.0f, 1.0f)));
+    }
+    m_far_shadow = bgfx::createTexture2D(k_far_w, k_far_h, false, 1, bgfx::TextureFormat::RG8,
                                          BGFX_SAMPLER_V_CLAMP, mem);
 }
 

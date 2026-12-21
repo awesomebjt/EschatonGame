@@ -8,13 +8,15 @@ export and needs no regeneration: export_chunks.py calls it after --all and
 --ends, and it can be rerun alone after changing the densities or the species.
 
 1. Green, rasterised at the generator's park cell (2.5 m) from the terrain itself:
-   every park-coloured face (parks, the green strips in front of the mountains,
-   river islands), minus wherever water lies over it.
+   every park-coloured face (parks, the green strips in front of the mountains, the
+   hills raised on them, river islands), minus wherever water lies over it.
 2. The green expanses: connected regions of that raster, wrapping around the
    circumference. Gaps of one cell are bridged first: no road or river is that
    narrow, so such a gap is a rasterising sliver where two green faces meet.
 3. The four largest expanses become forest, at a mean spacing of FOREST_SPACING
-   (one tree per 25 m^2); everywhere else in the green gets one per PARK_SPACING^2
+   (one tree per 25 m^2), and so does any expanse that reaches into the green strip in
+   front of either end's mountains (the river can cut a piece of a strip off from the
+   rest, and the strips are all forest); everywhere else gets one per PARK_SPACING^2
    (one per 2,500 m^2). Both are a jittered grid (each cell one uniformly random
    candidate), so the density is exact on average and nothing lines up. Trunks are
    thinned so the player can always pass between two: their colliders (TRUNK_MARGIN
@@ -24,23 +26,28 @@ export and needs no regeneration: export_chunks.py calls it after --all and
    trees grow in stands rather than salt-and-pepper. A tree near the edge of its
    green is held to a crown that fits (it may overhang a road by a couple of
    metres, not stand in it), by scale and if need be by species.
+5. Each tree stands on the terrain: on the hills (hills.npz, from hills.py, which
+   export_chunks.py runs first) at the meshed surface's height, on an island at
+   its 15 cm, otherwise at ground level.
 
 Writes trees.bin beside the chunks and a "trees" block into manifest.json.
 
 trees.bin (little-endian)
     magic       char[4]  "TREE"
-    version     u32      1
+    version     u32      2
     species     u32      number of species (manifest trees.species, in order)
     columns     u32      chunk columns
     rows        u32      chunk rows (trees only grow in rows 0 .. rows - 1)
     count       u32      trees
     offsets     u32[columns * rows + 1]   first tree of chunk (i, j) at j * columns + i
-    trees       { u16 x, y; u8 kind; u8 scale; u16 rot }  8 bytes, sorted by chunk
+    trees       { u16 x, y; u8 kind; u8 scale; u16 rot; u16 z }  10 bytes, by chunk
                 x, y   across the chunk: (x / 65535 - 0.5) * chunk_x from the chunk centre
                 kind   bits 0-6 species, bit 7 set: stands on a river island
-                       (manifest trees.island_z up, 15 cm), else on the ground at z = 0
                 scale  0.5 + scale / 255 (0.5 .. 1.5), uniform
                 rot    angle about z, rot / 65536 * 2 pi
+                z      height of its foot above the floor, centimetres
+                (version 1 had no z: 8 bytes, island trees at manifest trees.island_z,
+                the rest at 0)
 """
 
 import argparse
@@ -59,7 +66,7 @@ from tree_species import SPECIES  # noqa: E402
 CELL = 2.5                  # raster cell, m (the generator's PARK_CELL)
 PARK_SPACING = 50.0         # mean spacing in ordinary green: one tree per 2,500 m^2
 FOREST_SPACING = 5.0        # mean spacing in the forests: one tree per 25 m^2
-FORESTS = 4                 # the largest green expanses become forest
+FORESTS = 4                 # the largest green expanses become forest (with the end strips')
 EDGE_CELLS = 1              # trunks stand at least this many cells inside the green
 DIST_CAP = 6                # edge distance is measured out to this many cells (15 m)
 CROWN_OVERHANG = 2.0        # m a crown may reach past the edge of its green
@@ -68,8 +75,9 @@ TRUNK_MARGIN = 1.15         # trunks collide this much wider (physics/collision_
 WALK_GAP = 0.8              # m of air between trunk colliders: the 0.6 m capsule and 0.2 m spare
 SEED_SALT = 0x7EE5
 
-VERSION = 1
+VERSION = 2
 ISLAND_Z = 0.15             # paris_city.Z_ISLAND
+HILL_ALPHA = 254            # hills.HILL_ALPHA: terrain vertex alpha marking shaded park
 VERTEX = np.dtype([("p", "<f4", 3), ("n", "<f4", 3), ("c", "u1", 4)])
 
 
@@ -80,12 +88,12 @@ def rgb_bytes(c):
 # --------------------------------------------------------------------------- #
 # 1. Rasterise green and water from the chunks
 # --------------------------------------------------------------------------- #
-def scan_triangles(tri, nx, ny0, band, grid):
+def scan_triangles(tri, nx, ny0, band, grid, cell=CELL):
     """Marks every cell of `grid` (band rows from ny0) whose centre lies inside one
     of the triangles (T, 3, 2), in global map metres. x wraps at nx cells."""
     if len(tri) == 0:
         return
-    ys = tri[:, :, 1] / CELL - 0.5
+    ys = tri[:, :, 1] / cell - 0.5
     lo = np.ceil(ys.min(axis=1)).astype(np.int64)
     hi = np.floor(ys.max(axis=1)).astype(np.int64)
     lo = np.maximum(lo, ny0)
@@ -97,7 +105,7 @@ def scan_triangles(tri, nx, ny0, band, grid):
         return
     t_idx = np.repeat(np.arange(len(tri)), n)
     row = lo.repeat(n) + (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n))
-    yc = (row + 0.5) * CELL
+    yc = (row + 0.5) * cell
     xl = np.full(len(row), np.inf)
     xr = np.full(len(row), -np.inf)
     T = tri[t_idx]
@@ -110,8 +118,8 @@ def scan_triangles(tri, nx, ny0, band, grid):
             x = xa + (yc - ya) * (xb - xa) / np.where(ok, dy, 1.0)
         xl = np.where(ok, np.minimum(xl, x), xl)
         xr = np.where(ok, np.maximum(xr, x), xr)
-    cl = np.ceil(xl / CELL - 0.5 - 1e-6)
-    cr = np.floor(xr / CELL - 0.5 + 1e-6)
+    cl = np.ceil(xl / cell - 0.5 - 1e-6)
+    cr = np.floor(xr / cell - 0.5 + 1e-6)
     good = np.isfinite(cl) & np.isfinite(cr) & (cr >= cl)
     row, cl, cr = row[good] - ny0, cl[good].astype(np.int64), cr[good].astype(np.int64)
     # Difference array with a margin either side for faces past the wrap.
@@ -125,13 +133,14 @@ def scan_triangles(tri, nx, ny0, band, grid):
     grid[:, nx - pad:] |= cover[:, :pad]                       # before x = 0
 
 
-def rasterise(world, manifest):
+def rasterise(world, manifest, cell=CELL):
+    """Green, river-island and water rasters at `cell` over rows 0 .. rows - 1."""
     m = manifest["map"]
     cx, cy = m["chunk_x"], m["chunk_y"]
     cols, rows = m["columns"], m["rows"]
-    nx = int(round(m["width"] / CELL))
-    ny = int(round(m["height"] / CELL))
-    band = int(round(cy / CELL))
+    nx = int(round(m["width"] / cell))
+    ny = int(round(m["height"] / cell))
+    band = int(round(cy / cell))
     pal = manifest["materials"]
     park = np.array(rgb_bytes(pal["1"]), np.uint8)
     water = np.array(rgb_bytes(pal["4"]), np.uint8)
@@ -152,18 +161,23 @@ def rasterise(world, manifest):
             v = np.frombuffer(data, VERTEX, nv, 40)
             idx = np.frombuffer(data, "<u4", ni, 40 + nv * VERTEX.itemsize).reshape(-1, 3)
             col = v["c"][idx[:, 0], :3]
+            alpha = v["c"][idx[:, 0], 3]
             pos = v["p"][idx].astype(np.float64)
             pos[:, :, 0] += ox
             pos[:, :, 1] += oy
-            is_park = np.all(col == park, axis=1)
+            # Hill grass is shaded per vertex and tagged by its alpha (hills.HILL_ALPHA).
+            is_park = np.all(col == park, axis=1) | (alpha == HILL_ALPHA)
             is_water = np.all(col == water, axis=1)
             z = pos[:, :, 2].mean(axis=1)
             flat = np.abs(pos[:, :, 2].max(axis=1) - pos[:, :, 2].min(axis=1)) < 0.02
-            scan_triangles(pos[is_park & flat & (z < 0.1)][:, :, :2], nx, ny0, band, g)
-            scan_triangles(pos[is_park & flat & (z >= 0.1)][:, :, :2], nx, ny0, band, isl)
-            scan_triangles(pos[is_water][:, :, :2], nx, ny0, band, w)
+            # Islands are flat at their own height over the river; every other park
+            # face is ground, sloping where hills.py has raised it.
+            on_island = is_park & flat & (np.abs(z - ISLAND_Z) < 0.01)
+            scan_triangles(pos[is_park & ~on_island][:, :, :2], nx, ny0, band, g, cell)
+            scan_triangles(pos[on_island][:, :, :2], nx, ny0, band, isl, cell)
+            scan_triangles(pos[is_water][:, :, :2], nx, ny0, band, w, cell)
         green[ny0:ny0 + band] = isl | (g & ~w)
-        island[ny0:ny0 + band] = isl
+        island[ny0:ny0 + band] = isl & w
         wet[ny0:ny0 + band] = w & ~isl
     return green, island, wet
 
@@ -379,7 +393,7 @@ def plant(green, island, forest_mask, dist, manifest, seed):
     return out
 
 
-def write(world, manifest, plantings, seed):
+def write(world, manifest, plantings, seed, ground_z):
     m = manifest["map"]
     cx, cy = m["chunk_x"], m["chunk_y"]
     cols, rows = m["columns"], m["rows"]
@@ -390,13 +404,14 @@ def write(world, manifest, plantings, seed):
     sp = np.concatenate([p["species"] for p in plantings]).astype(np.uint8)
     sc = np.concatenate([p["scale"] for p in plantings])
     isl = np.concatenate([p["island"] for p in plantings])
+    pz = np.where(isl, ISLAND_Z, ground_z(px, py))
     rng = np.random.default_rng(seed + 1)
     rot = rng.integers(0, 65536, len(px), dtype=np.uint16)
     i = np.floor(px / cx).astype(np.int64) % cols
     j = np.clip(np.floor(py / cy).astype(np.int64), 0, rows - 1)
     chunk = j * cols + i
     order = np.lexsort((py, px, chunk))
-    px, py, sp, sc, rot, i, j, chunk, isl = (a[order] for a in (px, py, sp, sc, rot, i, j, chunk, isl))
+    px, py, pz, sp, sc, rot, i, j, chunk, isl = (a[order] for a in (px, py, pz, sp, sc, rot, i, j, chunk, isl))
     ux = np.clip(np.round((px / cx - i + 0.0) * 65535), 0, 65535).astype(np.uint16)
     uy = np.clip(np.round((py / cy - j + 0.0) * 65535), 0, 65535).astype(np.uint16)
     kind = sp | (isl.astype(np.uint8) << 7)
@@ -406,9 +421,10 @@ def write(world, manifest, plantings, seed):
     offsets = np.cumsum(offsets).astype(np.uint32)
 
     rec = np.zeros(len(px), np.dtype([("x", "<u2"), ("y", "<u2"), ("kind", "u1"), ("sc", "u1"),
-                                      ("rot", "<u2")]))
-    assert rec.dtype.itemsize == 8
+                                      ("rot", "<u2"), ("z", "<u2")]))
+    assert rec.dtype.itemsize == 10
     rec["x"], rec["y"], rec["kind"], rec["sc"], rec["rot"] = ux, uy, kind, scale_b, rot
+    rec["z"] = np.clip(np.round(pz * 100.0), 0, 65535).astype(np.uint16)
     path = os.path.join(world, "trees.bin")
     with open(path, "wb") as fh:
         fh.write(b"TREE" + struct.pack("<5I", VERSION, len(SPECIES), cols, rows, len(px)))
@@ -436,8 +452,16 @@ def place(world, report=False, seed=None):
     sizes = np.bincount(labels, weights=(end - start).astype(np.float64)) * CELL * CELL
     roots = np.nonzero(sizes)[0]
     biggest = roots[np.argsort(-sizes[roots])][:FORESTS]
+    # Every expanse in the strips within green_border of the ends (the mountains are
+    # slate, so that is the strip in front of them), and the largest still first.
+    m = manifest["map"]
+    border = m.get("green_border", 1000.0)
+    in_strip = ((row + 1) * CELL <= border) | (row * CELL >= m["height"] - border)
+    strip = np.setdiff1d(np.unique(labels[in_strip]), biggest)
+    strip = strip[np.argsort(-sizes[strip])]
+    forests_at = np.concatenate([biggest, strip])
     forest_mask = np.zeros_like(green)
-    sel = np.isin(labels, biggest)
+    sel = np.isin(labels, forests_at)
     for r, s, e in zip(row[sel], start[sel], end[sel]):
         forest_mask[r, s:e] = True
     forest_mask &= joined
@@ -445,12 +469,20 @@ def place(world, report=False, seed=None):
 
     dist = edge_distance(joined)
     plantings = plant(joined, island, forest_mask, dist, manifest, seed)
-    path, count, per_species = write(world, manifest, plantings, seed)
+    hills_path = os.path.join(world, "hills.npz")
+    if os.path.exists(hills_path):
+        import hills                     # here: hills.py imports this module
+        field = hills.HillField.load(hills_path)
+        ground_z = field.surface_z
+    else:
+        def ground_z(x, y):
+            return np.zeros(np.shape(x))
+    path, count, per_species = write(world, manifest, plantings, seed, ground_z)
     t3 = time.time()
 
     # Describe the forests: area, trees, where.
     forests = []
-    for root in biggest:
+    for root in forests_at:
         sel = labels == root
         r, s, e = row[sel], start[sel], end[sel]
         mid_y = (np.average(r, weights=e - s) + 0.5) * CELL
@@ -478,8 +510,11 @@ def place(world, report=False, seed=None):
     for setting, st in stats.items():
         print(f"  {setting:6s} {st['trees']:8d} trees over {st['area_km2']:7.2f} km^2, "
               f"one per {st['m2_per_tree']:.0f} m^2")
-    for f_ in forests:
+    for f_ in forests[:FORESTS]:
         print(f"  forest {f_['area_km2']:.2f} km^2 at y {f_['y_range'][0]:.0f}-{f_['y_range'][1]:.0f}")
+    if len(forests) > FORESTS:
+        print(f"  forest {sum(f_['area_km2'] for f_ in forests[FORESTS:]):.2f} km^2 more in "
+              f"{len(forests) - FORESTS} pieces of the end strips cut off from the rest")
     if report:
         top = roots[np.argsort(-sizes[roots])][:10]
         print("  largest expanses (km^2):", ", ".join(f"{sizes[r] / 1e6:.2f}" for r in top))

@@ -54,7 +54,9 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
 - **Trees** (`formats.cpp` `load_tree_file`, `world_loader.cpp`, `tree_models.cpp`):
   - **Loading.** Optional: a manifest without a `trees` block has none. `trees.bin` is
     checked against the manifest's species and chunk grid, then expanded to
-    `TreeInstance` (the 32-byte GPU record).
+    `TreeInstance` (the 32-byte GPU record). Version 2 records carry each tree's foot
+    height in cm (it stands on the hills); version 1 (8 bytes, no z) still loads, islands
+    at the manifest's `island_z` and everything else at 0.
   - **Ordering.** Instances are re-sorted within each chunk by (species, hash of chunk and
     index), and `TreeSet::start` holds CSR offsets per (chunk, species). The renderer's
     distance thinning relies on that shuffled order.

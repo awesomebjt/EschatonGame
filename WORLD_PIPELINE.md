@@ -13,7 +13,9 @@ paris_city.py ──► export_chunks.py ──► world/                 ──
                                          prototypes.bin            chunk streamer
                                          chunk_III_JJJ.bin         bgfx renderer
                          │
-                         └─► place_trees.py ──► world/trees.bin  (from the chunks)
+                         ├─► hills.py ──► the chunks' large green raised into hills,
+                         │                world/hills.npz
+                         └─► place_trees.py ──► world/trees.bin  (from the chunks, on the hills)
 forma_trees.py ──────────────────────────► assets/models/trees/  (4 LODs per species)
 
 paris_city.py ──► render_map.py   ──► backdrop colour plate  ──► POM cylinder shader
@@ -175,11 +177,13 @@ the round trip against the generator's own footprints: maximum vertex error 0.00
 ### 3.4 `trees.bin`
 
 Every park and forest tree, planted by `place_trees.py` from the exported chunks
-(`export_chunks.py` reruns it after `--all` and `--ends`): ~2.46 million trees, 8 bytes
-each, grouped by chunk with an offsets table, each a position within its chunk, a
-species, a scale and a rotation. The four largest connected green expanses (the two end
-strips with the parks beside them, ~27–30 km² each, and two ~1.5–2 km² riverside parks
-mid-map) are forest at one tree per 25 m²; all other green gets one per 2,500 m².
+after `hills.py` has raised the hills (`export_chunks.py` reruns both after `--all` and
+`--ends`): ~2.48 million trees, 10 bytes each (version 2), grouped by chunk with an
+offsets table, each a position within its chunk, a species, a scale, a rotation and the
+height of its foot (on the hills). The four largest connected green expanses (the two
+end strips with the parks beside them, ~27–30 km² each, and two ~1.5–2 km² riverside
+parks mid-map), and any piece of an end strip the river cuts off, are forest at one
+tree per 25 m²; all other green gets one per 2,500 m².
 Species, models and the byte layout: `docs/WORLD_PIPELINE.md` → "Trees".
 
 ---

@@ -64,7 +64,7 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 ### Interior Composition
 
 - **Urban zones** — Haussmann-style city: boulevards between monumental roundabouts, minor street grids, continuous block frontage
-- **Green zones** — 7.5% of city superblocks are parkland, plus a 500 m green strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~2.45M trees), the four largest expanses as dense forest (see "Trees" under World Generation)
+- **Green zones** — 7.5% of city superblocks are parkland mid-map, rising to all of them toward each end (from 3 km out to the forest strip), plus a 500 m forest strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~2.48M trees), the four largest expanses and the end strips as dense forest, and the broad expanses rolling in hills up to 20 m (see "Trees" and "Hills" under World Generation)
 - **Mountains** — a ring range at each end, under the end cap (see "Mountains and End Caps" below)
 - **Water features** — a single river making five helical laps of the circumference (lakes and canals not yet generated)
 - **Infrastructure** — bridges carrying boulevards over the river, quay streets along both banks, monument platforms at every roundabout
@@ -158,7 +158,7 @@ Rim speed = ωr ≈ 198 m/s
 
 The exporter emits no collision meshes; `src/physics/collision_world.*` derives them at load, in **flat map space** (the rendered curvature moves a wall the player can touch by about a millimetre):
 
-- **Terrain** — the exporter's own triangles, before the render-side curvature cuts. They already include roads (sunk 12 cm below the pavement behind vertical curbs, an easy step at 0.35 m step height), roundabout platforms (1.5 m), bridge decks (ramping to 6 m over 80 m, on solid embankments below 2.5 m) and the baked monuments.
+- **Terrain** — the exporter's own triangles, before the render-side curvature cuts. They already include roads (sunk 12 cm below the pavement behind vertical curbs, an easy step at 0.35 m step height), roundabout platforms (1.5 m), bridge decks (ramping to 6 m over 80 m, on solid embankments below 2.5 m), the baked monuments and the hills (slopes under 14°).
 - **Buildings** — each instance tested against its type's collision shell (`prototypes_collision.bin`, 74–556 triangles) rather than a footprint box or the detail render mesh: 12 cm wall slabs open at every street door (1.6 × 3 m), the 2 m × 3 m carriage passage and between the courtyard pillars, so the player can walk into ground floors and courtyards. Windows are solid (glazed); upper floors are unreachable (no stairs).
 - **Water** — the river is a flat **solid** surface for now; there is no carved channel. Swimming comes with the water work.
 - **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide. Planting keeps 0.8 m of air between trunk colliders, more than the capsule's 0.6 m, so the player can't wedge between two.
@@ -250,7 +250,7 @@ Earlier drafts described a library of hand-authored 500 m tiles referenced from 
 
 Each chunk file contains:
 
-- a **terrain mesh** — ground, parks, water, islands, roads, bridge decks, roundabout roadways and platforms, flat-shaded with material colour packed per vertex; the end mountains, smooth-shaded with a per-vertex rock shade
+- a **terrain mesh** — ground, parks, water, islands, roads, bridge decks, roundabout roadways and platforms, flat-shaded with material colour packed per vertex; the end mountains, smooth-shaded with a per-vertex rock shade; the hills (raised afterwards by `tools/hills.py`), smooth-shaded with tinted grass
 - a **building instance table** — `(type, x, y, z, rot)`, 20 bytes each
 - a **monument instance table** — `(size, x, y, z)`, 16 bytes each
 
@@ -294,7 +294,7 @@ Generation order, each pass constraining the next:
 
 **3. Boulevards.** The k-nearest-neighbour graph over the hubs, bearing-filtered. Edges that would graze the river for more than 900 m (3 × the widest river) are dropped (otherwise a road nearly parallel to the river becomes a kilometre-long viaduct). Hub count is trimmed to a multiple of 50 so roundabout ratios come out exact.
 
-**4. Superblocks.** The planar arrangement of boulevards plus the map border. **7.5%** of superblocks, chosen by a deterministic hash of their centroid, are set aside as parkland — no streets, no buildings, including on the boulevard frontage facing them.
+**4. Superblocks.** The planar arrangement of boulevards plus the map border. **7.5%** of superblocks mid-map, rising toward the ends, are set aside as parkland — no streets, no buildings, including on the boulevard frontage facing them. Each is chosen by a deterministic hash of its centroid against `green_share(y)`: 7.5% beyond `GREEN_END_RAMP` (3 km) from an end, then a smoothstep up to every superblock at the forest strip (1 km from the end; 54% at 2 km). Mid-map the draw and the share are unchanged, and a block green at one share stays green at any higher one.
 
 **5. Minor streets.** Within each remaining superblock, streets fan out perpendicular from the longest boulevard at 98 m centreline pitch, then bend after at least 50 m to meet the far boulevard square-on. Streets never cross the river; they stop at the quay and resume on the far bank. Quay streets run along both banks so the riverside gets frontage instead of dead ends. Superblocks over 120 ha (common beside the river, which hubs keep clear of) are first halved by a minor street across their long axis, recursively, since a single fan leaves most of an oversized block empty.
 
@@ -307,7 +307,9 @@ Generation order, each pass constraining the next:
 | | |
 |---|---|
 | Map | 25,100 × 32,000 m, X wraps |
-| Green border | 1,000 m at both axial ends: the outer 500 m is the foot of the mountains, the inner 500 m parkland; the river passes through in a gorge |
+| Green border | 1,000 m at both axial ends: the outer 500 m is the foot of the mountains, the inner 500 m forest; the river passes through in a gorge |
+| Green share | 7.5% of superblocks mid-map; from 3 km from an end, a smoothstep up to 100% at the green border |
+| Hills | broad green only, 0–20 m, exactly 0 within 50 m of anything not green; slopes median 1.8°, max ~14° |
 | Mountains | slate (material 9), foot 500 m in front of each end; crest line ~800 m out from the foot (summits within ~1 km; median 850 m, passes ~0.7 km, peaks ~1.1 km); front ~43°, back ~45°, passing under the cap ~1 km beyond the end; empty bowl behind |
 | End caps | hemispheres of radius R centred on the axis at y = 0 and 32,000; built by the engine, not exported |
 | Chunk | 502 × 500 m (50 × 64), plus 8 terrain-only rows beyond each end for the mountains |
@@ -340,11 +342,15 @@ The axial ends are closed by hemispheres of the cylinder's own radius, centred o
 
 ### Trees
 
-Planted after the export from the exported chunks, not by the generator (`tools/place_trees.py`, rerun by `export_chunks.py` after `--all`/`--ends`). Green (park-coloured terrain minus water, at 2.5 m) is split into connected expanses; the **four largest become forest at one tree per 25 m²** (5 m mean spacing), every other green area gets **one per 2,500 m²** (50 m). On the default seed the forests are the two end strips merged with the parks against them (27 and 30 km²) and two riverside parks mid-map (2.0 and 1.5 km²): 2.41M forest trees and 41k park trees. Species (`tools/tree_species.py`): English oak, sugar maple, Japanese maple, silver birch, flowering cherry; weighted per setting (forests are mostly oak, maple and birch), grouped into stands by slow noise, scaled 0.78–1.25. Crowns may overhang their green by 2 m. Trunks are thinned so their colliders keep 0.8 m of air (`WALK_GAP`): a forest is always passable. Format: `docs/WORLD_PIPELINE.md` → "Trees". Rationale: `docs/decisions/0004-trees.md`.
+Planted after the export and the hills from the exported chunks, not by the generator (`tools/place_trees.py`, rerun by `export_chunks.py` after `--all`/`--ends`). Green (park-coloured terrain minus water, at 2.5 m) is split into connected expanses; the **four largest become forest at one tree per 25 m²** (5 m mean spacing), and so does any expanse reaching into an end strip (the river cuts a 0.65 km² piece off the far one), so the forest runs at least 500 m out from every mountain foot; every other green area gets **one per 2,500 m²** (50 m). On the default seed the forests are the two end strips merged with the parks against them (27 and 30 km²) and two riverside parks mid-map (2.0 and 1.5 km²): 2.44M forest trees and 45k park trees. Each stands on the hills' surface (`trees.bin` v2 carries its height). Species (`tools/tree_species.py`): English oak, sugar maple, Japanese maple, silver birch, flowering cherry; weighted per setting (forests are mostly oak, maple and birch), grouped into stands by slow noise, scaled 0.78–1.25. Crowns may overhang their green by 2 m. Trunks are thinned so their colliders keep 0.8 m of air (`WALK_GAP`): a forest is always passable. Format: `docs/WORLD_PIPELINE.md` → "Trees". Rationale: `docs/decisions/0004-trees.md`.
+
+### Hills
+
+Raised after the export by `tools/hills.py` (rerun by `export_chunks.py` after `--all`/`--ends`, before the trees; idempotent, ~1 min). The green (minus water and islands) is blurred over ~100 m, and only broad expanses rise: parks under ~200 m across stay flat, and the height is exactly 0 within 50 m of anything that isn't green (roads, plots, water, the mountain foot), so it meets the city at ground level and nothing is carved. Height is 0–20 m of smooth three-octave noise on the cylinder (1,000 / 470 / 220 m), a heightfield on the mountains' lattice (curvature strips × 12.5 m, so the loader never cuts it again), smooth-shaded, with the grass tinted lighter on crests and darker in hollows because the overhead column barely shades a slope. The surrounding park faces are re-triangulated flat. On the default seed: 82.9 km² in 894 chunks, slopes median 1.8°, 99th percentile 9.3°, steepest 13.6°. `world/hills.npz` keeps the field for `place_trees.py`. Format: `docs/WORLD_PIPELINE.md` → "Hills". Rationale (with the green ramp toward the ends): `docs/decisions/0007-green-ends-and-hills.md`.
 
 ### Not Yet Generated
 
-The biome targets from earlier drafts (30% water, 20% park, 25% urban, 25% industrial) are **not** met by the current generator, which produces a single continuous city plus one river. Current coverage is roughly 15% green (7.5% reserved superblocks plus riverside and leftover parks), ~4% water, the rest urban.
+The biome targets from earlier drafts (30% water, 20% park, 25% urban, 25% industrial) are **not** met by the current generator, which produces a single continuous city plus one river. Current coverage is roughly 15% green mid-map (7.5% reserved superblocks plus riverside and leftover parks), rising to nearly all green within 1.5 km of each end and ~21% overall, ~4% water, the rest urban.
 
 Planned as later passes, on a coarse biome grid feeding the generator as a mask:
 
@@ -401,10 +407,14 @@ python3 prototypes.py --out assets/world/ --report
 # detailed LOD0 building models (needs the `forma` CLI; ~25 s, writes assets/models/buildings/)
 python3 forma_buildings.py
 
-# everything, tile by tile (~20-25 min on the default 4 workers, ~110 MB); replants the trees
+# everything, tile by tile (~20-25 min on the default 4 workers, ~110 MB); raises the hills, replants the trees
 python3 export_chunks.py --all --tile 5020 4000 --out assets/world/
 
-# the trees alone on an existing export (~1 min, ~20 MB trees.bin + the manifest's trees block)
+# the hills alone on an existing export (~1 min; rewrites the chunks they touch, writes hills.npz;
+# rerun place_trees.py after, so the trees stand on them)
+python3 hills.py --world assets/world/ --report
+
+# the trees alone on an existing export (~1 min, ~25 MB trees.bin + the manifest's trees block)
 python3 place_trees.py --world assets/world/
 
 # resolve buildings standing inside one another at tile seams (~1 min; export_chunks runs it)
@@ -664,6 +674,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How the trees are modelled, planted, drawn and shaded**: `docs/decisions/0004-trees.md`
 - **Why the air is clear (no fog wall) and what it's made of**: `docs/decisions/0005-clear-air-haze.md`
 - **How night darkens the far side and makes the monuments into stars**: `docs/decisions/0006-night-sky.md`
+- **Why the green grows toward the ends, and how the hills are raised**: `docs/decisions/0007-green-ends-and-hills.md`
 - **How the grass, water and facade colours work, and why walls stand inside their plots**: `docs/decisions/0008-surfaces-and-facades.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius
 - **bgfx documentation**: https://bkaradzic.github.io/bgfx/

@@ -22,7 +22,9 @@ area of the world, about 2.46 million trees.
 - **Placement.** `tools/place_trees.py` plants the trees after the export, from the
   exported chunks rather than the generator. It writes `world/trees.bin` (8 bytes a tree,
   grouped by chunk) and a `trees` block in the manifest. `export_chunks.py` reruns it
-  after `--all` and `--ends`.
+  after `--all` and `--ends`. (Since `0007-green-ends-and-hills.md`, 10 bytes: each tree
+  stands on the hills, and its foot height is stored. Any expanse reaching into an end
+  strip is forest too.)
 - **Density.** "About 1 tree per 50 m" is read as a mean spacing: one tree per 2,500 m²
   of ordinary green. The four largest connected green expanses get one per 25 m² (a 5 m
   mean spacing).

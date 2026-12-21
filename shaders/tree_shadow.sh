@@ -8,7 +8,9 @@
 //         surface above (/ u_treeShadowMap.z metres), so only what is below a crown
 //         is in its shade (the crown's own leaves are not).
 //   far   coverage over the whole floor at a few metres a texel, splatted from the
-//         trees' positions, for whatever is beyond the window and near the ground.
+//         trees' positions, for whatever is beyond the window and near the ground:
+//         r the shade, g the ground's height there (the trees' feet; / 64 m, as
+//         k_far_ground in tree_renderer.cpp), so it follows the hills.
 // v_shadowUv.xy is the cloud map's uv (the far map is that plus an offset), .zw
 // the near window's.
 
@@ -57,6 +59,9 @@ float tree_shadow(vec4 uv, float alt)
     vec2  m = far_uv * u_treeShadowMap.xy;
     s_near *= 0.72 + 0.28 * tree_noise(m * 0.9) + 0.12 * tree_noise(m * 2.3) - 0.06;
 
-    float s_far = texture2D(s_treeShadowFar, far_uv).r * (1.0 - smoothstep(4.0, 10.0, alt));
+    // r: shade; g: the ground under the trees there / k_far_ground (the hills), so the
+    // far shade falls on what is near the ground rather than near the floor's level.
+    vec2  far = texture2D(s_treeShadowFar, far_uv).rg;
+    float s_far = far.r * (1.0 - smoothstep(4.0, 10.0, alt - far.g * 64.0));
     return clamp(mix(s_far, s_near, near), 0.0, 1.0) * u_treeShadow.w;
 }

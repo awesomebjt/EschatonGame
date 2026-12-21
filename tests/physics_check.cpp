@@ -411,6 +411,77 @@ int main(int argc, char** argv)
         if (!walked) check(false, "walks between the tightest trunks", "no tight pair with a clear way through");
     }
 
+    // -- Hills: the trees stand on them, and they can be walked over ----------------------
+    // tools/hills.py raises the large green expanses as smooth relief; place_trees.py
+    // stands each tree on the hills' field, which has to agree with the meshed terrain.
+    if (!w->trees.empty()) {
+        const world::TreeSet& ts = w->trees;
+        const size_t          S  = ts.species_count();
+        size_t n = 0, seen = 0;
+        double worst = 0, worst_x = 0, worst_y = 0;
+        double walk_x = 0, walk_y = 0, walk_z = 0;   // a raised tree in a sparse park, to walk from
+        for (int j = 0; j < ts.rows; ++j) {
+            for (int i = 0; i < ts.columns; ++i) {
+                const uint32_t b = ts.first(i, j, 0), e = ts.end(i, j, S - 1);
+                for (uint32_t k = b; k < e; ++k) {
+                    const world::TreeInstance& t = ts.instances[k];
+                    if (t.z < 0.2f) continue;
+                    const double tx = world::wrap_x((i + 0.5) * m.chunk_x + t.x);
+                    const double ty = (j + 0.5) * m.chunk_y + t.y;
+                    if (e - b <= 60 && t.z > walk_z) {
+                        walk_x = tx;
+                        walk_y = ty;
+                        walk_z = t.z;
+                    }
+                    if (seen++ % 41) continue;
+                    ++n;
+                    const auto   g   = cw.raycast_down(tx, ty, t.z + 1.0);
+                    const double err = g ? std::fabs(g->alt - t.z) : 1e9;
+                    if (err > worst) {
+                        worst   = err;
+                        worst_x = tx;
+                        worst_y = ty;
+                    }
+                }
+            }
+        }
+        if (seen == 0) {
+            std::printf("SKIP  trees stand on the hills         no tree above 0.2 m: a world without hills\n");
+        } else {
+            std::snprintf(buf, sizeof buf, "%zu of %zu raised trees: foot off the terrain by %.3f m at most "
+                          "(at %.0f, %.0f)", n, seen, worst, worst_x, worst_y);
+            check(worst < 0.03, "trees stand on the hills", buf);
+        }
+        // Across a hill in a park, from beside its highest tree: up or down its slopes
+        // for 20 s without catching, sinking in or leaving the ground for long.
+        if (walk_z > 0) {
+            Sim sim(cw, m);
+            const auto start = cw.raycast_down(walk_x, walk_y + 2.0, walk_z + 5.0);
+            sim.place(walk_x, walk_y + 2.0, start ? start->alt : walk_z);
+            sim.run(0.5);
+            sim.worst_penetration = 0;
+            sim.min_clearance     = 1e9;
+            double lo = 1e9, hi = -1e9;
+            int    grounded = 0, frames = 0;
+            for (int s = 0; s < 80; ++s) {
+                sim.run(0.25, 1.0f, 0, static_cast<float>(std::numbers::pi / 2));   // toward +x
+                const auto v = sim.view();
+                lo = std::min(lo, v.alt);
+                hi = std::max(hi, v.alt);
+                grounded += v.grounded;
+                ++frames;
+            }
+            const auto   v    = sim.view();
+            const double went = world::wrap_dx(v.x - walk_x);
+            std::snprintf(buf, sizeof buf, "from (%.0f, %.0f) alt %.1f: %.0f m, alt %.1f .. %.1f, grounded %d/%d, "
+                          "clearance >= %.3f, penetration %.3f", walk_x, walk_y + 2.0, walk_z, went, lo, hi,
+                          grounded, frames, sim.min_clearance, sim.worst_penetration);
+            check(went > 60.0 && hi - lo > 0.5 && grounded >= frames * 9 / 10 && sim.min_clearance > -0.03
+                      && sim.worst_penetration < 0.03f,
+                  "walks over a hill", buf);
+        }
+    }
+
     // -- The ends: into the mountains, and the cap as a wall --------------------------
     if (m.end_rows > 0) {
         const double R = m.radius;

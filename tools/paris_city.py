@@ -137,7 +137,9 @@ MONUMENT_M = (3.0, 10.0)
 MONUMENT_L = (65.0, 40.0)   # off-white drum, plus a 65 m hemisphere on top (~105 m total)
 
 # Green zones
-GREEN_ZONE_SHARE = 0.075    # fraction of superblocks left entirely as parkland
+GREEN_ZONE_SHARE = 0.075    # fraction of superblocks left entirely as parkland, mid-map
+GREEN_END_RAMP = 3000.0     # from this far from an end the share rises, until every
+                            # superblock is parkland at the forest strip (GREEN_BORDER)
 
 # Buildings
 COURTYARD_THRESHOLD = 60.0
@@ -808,10 +810,21 @@ class GreenZones:
                    for idx in self.grid.get((int(p[0] // self.cell), int(p[1] // self.cell)), ()))
 
 
+def green_share(y):
+    """Share of superblocks set aside as parkland at axial position y: GREEN_ZONE_SHARE
+    mid-map, rising smoothly over the last GREEN_END_RAMP before each end to all of
+    them at the forest strip, so the city gives way to parkland and then forest."""
+    d = min(y, MAP_H - y)
+    t = min(1.0, max(0.0, (GREEN_END_RAMP - d) / (GREEN_END_RAMP - GREEN_BORDER)))
+    return GREEN_ZONE_SHARE + (1.0 - GREEN_ZONE_SHARE) * t * t * (3.0 - 2.0 * t)
+
+
 def is_green_face(pts):
     cx = sum(p[0] for p in pts) / len(pts)
     cy = sum(p[1] for p in pts) / len(pts)
-    return sub_rng("green-zone", round(cx % MAP_W, 1), round(cy, 1)).random() < GREEN_ZONE_SHARE
+    # The same draw as ever, against a share that rises toward the ends: superblocks
+    # mid-map are chosen exactly as before.
+    return sub_rng("green-zone", round(cx % MAP_W, 1), round(cy, 1)).random() < green_share(cy)
 
 
 def ray_face(p, d, pts):
