@@ -23,8 +23,10 @@ assets/models/trees/
 ```
 
 `manifest.json` is the human-readable index: map constants (map size, chunk size, wrap
-width), the material colour palette, the building catalogue with exact footprints and
-heights, roundabout specs (S/M/L radii and counts), and the chunk table. C++ should
+width), the material colour palette, the building catalogue with exact plots
+(`footprint`: what the generator packs edge to edge) and heights, how far inside them the
+walls stand (`building_inset`, sides and back), the facade finishes (`facades`: name,
+finish, share, colour, trim), roundabout specs (S/M/L radii and counts), and the chunk table. C++ should
 read map constants from here rather than hardcoding them — see the "World data" rule
 under Coding Conventions in the root `CLAUDE.md`.
 
@@ -69,7 +71,9 @@ height (`height`, 850 m); `end_caps` gives the cap radius. The caps themselves a
 
 **Normals and colours.** Terrain faces are flat-shaded (each face's own normal,
 material colour in `rgba`), except the mountains (material 9), whose vertices carry
-smooth normals and a per-vertex shade of the slate colour.
+smooth normals and a per-vertex shade of the slate colour. The engine draws grass on
+anything in the exact park colour (or with alpha 254 rather than 255, for park tinted per
+vertex) and water on anything in the exact water colour.
 
 ## Prototype Format (v2)
 
@@ -131,11 +135,12 @@ resolves to the greybox detail models from `prototypes.py`. To upgrade:
    Instances must be sorted by `(type, variant)`, which is the same load-time pass
    that already sorts by type.
 
-**Art contract, non-negotiable parts:** stay inside the footprint quad, match the
+**Art contract, non-negotiable parts:** stay inside the plot's `footprint` quad, walls at
+`prototypes.built_footprint`, match the
 catalogue height, model at true metres, keep the 2 × 3 m passage and ~10 m wings on
 courtyard types. Ornament may overhang by about a metre — there is 3 m of curb and 4 m
-of alley — but buildings are placed with party walls touching, so anything more
-intersects a neighbour.
+of alley — but plots are packed edge to edge and the walls stand only 1.25 m inside them
+at the sides and back, so anything more intersects a neighbour.
 
 ## Trees
 

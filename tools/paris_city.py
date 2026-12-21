@@ -145,6 +145,14 @@ COURTYARD_WALL = 10.0
 PASSAGE_WIDTH = 2.0
 PASSAGE_HEIGHT = 3.0
 
+# A BType's footprint is its *plot*: what the frontage walk packs side by side, tests for
+# overlap and exports. The building stands this far inside its plot's sides and back
+# (prototypes.built_footprint), so neighbours are twice this apart, wall to wall, and
+# their cornices and balconies (up to 0.75 m out) clear each other. The street front
+# stays on the building line. Changing it needs prototypes.py and forma_buildings.py
+# rerun, not a new export: the plots, and so the placement, don't move.
+BUILDING_INSET = 1.25
+
 # Parks
 PARK_CELL = 2.5
 PARK_MIN_AREA = 500.0
@@ -168,6 +176,18 @@ COL_PLATFORM = (0.78, 0.76, 0.72)
 COL_WATER = (0.16, 0.27, 0.34)
 MAT_GROUND, MAT_PARK, MAT_ROAD, MAT_PLATFORM, MAT_WATER, MAT_GOLD, MAT_MONUMENT = range(7)
 MAT_BUILDING = 7
+# What the walls are finished in. The engine gives every city block (buildings whose plots
+# are within an alley of each other, src/world/facades.cpp) one of these, drawn by share.
+# finish picks the surface pattern in fs_building.sc; trim is the dressed stone of the
+# LOD0 models. The first is COL_BUILDING, the colour of anything without a block.
+# Colours may pass 1: the column is overhead, so a wall gets only ~0.4-0.6 of its light,
+# and plaster at 0.93 would look grey.
+FACADES = [
+    dict(name="regolith", finish="regolith", share=0.30, color=COL_BUILDING, trim=(0.88, 0.84, 0.75)),
+    dict(name="plaster", finish="plaster", share=0.27, color=(1.34, 1.32, 1.26), trim=(1.08, 1.06, 1.00)),
+    dict(name="brick", finish="brick", share=0.25, color=(0.90, 0.39, 0.29), trim=(1.02, 0.96, 0.84)),
+    dict(name="concrete", finish="concrete", share=0.18, color=(0.83, 0.83, 0.82), trim=(0.94, 0.94, 0.93)),
+]
 MAT_CURB = 8
 COL_CURB = (0.58, 0.57, 0.54)
 MAT_MOUNTAIN = 9
@@ -1244,10 +1264,12 @@ def add_monument(acc, centre, size, gold_mat, stone_mat):
 
 
 def inset_quad(q, w):
+    """The quad with each edge (i to i + 1) moved inward by w, a number or one per edge."""
+    ws = w if isinstance(w, (tuple, list)) else (w,) * 4
     lines = []
     for i in range(4):
         a, b = q[i], q[(i + 1) % 4]
-        nn = mul(left(unit(sub(b, a))), w)
+        nn = mul(left(unit(sub(b, a))), ws[i])
         lines.append((add(a, nn), add(b, nn)))
     out = []
     for i in range(4):

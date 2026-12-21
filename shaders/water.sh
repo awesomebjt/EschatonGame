@@ -1,0 +1,97 @@
+// The river's surface (fs_world, surface 2): gentle ripples, and what they reflect.
+//
+// Ripples are four layers of one wave texture, 2.5 to 63 m across, each sliding its own
+// way, so the sum never repeats or marches in step. Slopes too fine for a pixel don't
+// vanish: the texture carries their mean square, and what the mips average away comes
+// back as roughness, which blurs the reflection the way a rippled mirror far off does.
+//
+// The reflection is of the habitat itself. The mirrored ray is followed to where it
+// meets the hull, and the colour there read from a plan of the whole floor (the plate,
+// WorldRenderer::update_plate), so the far side's rivers and parks lie in the water
+// where they should; past an end it meets the cap. What stands on the bank isn't in it.
+// The column is a line light 73 times brighter than a white floor under it, so even the
+// 2% that water reflects straight down makes the glitter path seen looking along the axis.
+
+SAMPLER2D(s_ripples, 4);        // rg: slope, b: mean square slope (surface_textures.h)
+SAMPLER2D(s_plate, 5);          // the floor from above, lit by white light, with mips
+uniform vec4 u_water[4];        // [0], [1]: the layers' uv at the camera; [2]: their uv per metre;
+                                // [3] x: the column's radius, y: the plate's metres per texel (0: none yet)
+
+// One layer: its slope (xy) and the variance its filtering lost (z), of unit waves.
+vec3 ripple_layer(vec2 uv, vec2 dx, vec2 dy)
+{
+    vec3  t = texture2DGrad(s_ripples, uv, dx, dy).xyz;
+    vec2  s = (t.xy * 2.0 - 1.0) * 4.0;     // k_ripple_range
+    float m = t.z * 32.0;                   // 2 k_ripple_range²
+    return vec3(s, max(0.5 * (m - dot(s, s)), 0.0));
+}
+
+// base: the water's own colour; rel: map metres from the camera (dx, dy: its screen
+// derivatives); p: render position; up: toward the axis; at: map uv (x / width,
+// y / length); light: the column's light on it; open: how much of the column it sees.
+vec3 water(vec3 base, vec2 rel, vec2 dx, vec2 dy, vec3 p, vec3 up, vec2 at, float light, float open)
+{
+    vec3 amp0 = vec3(0.034, 0.034, 0.0012);     // slope, slope, slope²
+    vec3 amp1 = vec3(0.032, 0.032, 0.0010);
+    vec3 amp2 = vec3(0.024, 0.024, 0.0006);
+    vec3 amp3 = vec3(0.014, 0.014, 0.0002);
+    vec4 k = u_water[2];
+    vec3 r = amp0 * ripple_layer(u_water[0].xy + rel * k.x, dx * k.x, dy * k.x)
+           + amp1 * ripple_layer(u_water[0].zw + rel * k.y, dx * k.y, dy * k.y)
+           + amp2 * ripple_layer(u_water[1].xy + rel * k.z, dx * k.z, dy * k.z)
+           + amp3 * ripple_layer(u_water[1].zw + rel * k.w, dx * k.w, dy * k.w);
+    // Variance of the slope within the pixel: what the filtering lost, plus the
+    // capillary ripples finer than the texture holds.
+    float rough2 = r.z + 0.00035;
+
+    vec3  axis    = vec3(0.0, 0.0, 1.0);
+    vec3  tangent = vec3(up.y, -up.x, 0.0);
+    vec3  n    = normalize(up - r.x * tangent - r.y * axis);
+    vec3  view = normalize(p);
+    float nv   = clamp(-dot(n, view), 0.0, 1.0);
+    // Schlick, with the grazing rise softened by roughness (Bruneton et al. 2010).
+    float rough   = sqrt(rough2);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
+
+    vec3 m = reflect(view, n);
+    // How far apart neighbouring pixels' rays go, before anything folds them.
+    float spread = max(length(dFdx(m)), length(dFdy(m)));
+    // A ray mirrored into the water would bounce again; send it back up.
+    float rise = dot(m, up);
+    m += up * (max(abs(rise), 0.01) - rise);
+    m = normalize(m);
+
+    // Follow it across the hull: in the cross-section it leaves the floor at (0, -R).
+    float R  = u_cylinder.x;
+    float a  = dot(m, tangent);
+    float b  = dot(m, up);
+    float c  = m.z;
+    float k2 = max(a * a + b * b, 1e-6);
+    float t  = 2.0 * R * b / k2;
+    float map_h = u_ground[1].w;
+    float y0    = at.y * map_h;
+    float t_end = (c > 0.0 ? map_h - y0 : y0) / max(abs(c), 1e-5);
+    float cap   = smoothstep(0.92, 1.08, t / max(t_end, 1.0));
+    t = min(t, t_end + 0.3 * R);
+    vec2  hit = vec2(a * t, b * t - R);     // from the axis
+    vec2  uv  = vec2(at.x + atan2(hit.x, -hit.y) * R / u_ground[1].z, (y0 + c * t) / map_h);
+
+    vec3 far = vec3(0.42, 0.44, 0.40);
+    if (u_water[3].y > 0.0) {
+        // The ray's cone where it lands, longer the lower it comes in.
+        float blur = (2.0 * rough + spread) * t / sqrt(max(b, 0.05));
+        far = texture2DLod(s_plate, uv, max(log2(blur / u_water[3].y), 0.0)).rgb;
+    }
+    far = mix(far, vec3(0.62, 0.64, 0.66), cap) * u_lightColor.rgb;
+    vec3 clear = exp(-(u_fog[0].xyz + u_fog[1].x) * air_segment(vec2(0.0, -1.0), hit / R, t));
+    far = far * clear + u_fogColor.rgb * (1.0 - clear);
+
+    // The column: how far the ray passes from the axis, as an angle, against the
+    // column's own half-width and the spread the roughness gives the reflected ray.
+    float width2 = u_water[3].x * u_water[3].x / (R * R);
+    float lobe2  = width2 + 4.0 * rough2;
+    float glint  = 73.0 * sqrt(width2 / lobe2) * exp(-0.5 * a * a / (k2 * lobe2));
+
+    vec3 body = base * light * u_lightColor.rgb;
+    return mix(body, far, fresnel) + fresnel * glint * open * u_lightColor.rgb;
+}

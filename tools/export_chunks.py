@@ -220,6 +220,9 @@ def write_manifest(out_dir, chunk_list):
                              courtyard=T.courtyard,
                              footprint=[[x - T.F / 2.0, y] for x, y in T.local])
                         for T in pc.BUILDING_TYPES],
+        # footprint above is the plot; the walls stand this far inside its sides and back
+        building_inset=pc.BUILDING_INSET,
+        facades=[dict(f, color=list(f["color"]), trim=list(f["trim"])) for f in pc.FACADES],
         courtyard=dict(wall=pc.COURTYARD_WALL, passage_w=pc.PASSAGE_WIDTH,
                        passage_h=pc.PASSAGE_HEIGHT, threshold=pc.COURTYARD_THRESHOLD),
         monuments=dict(platform_height=pc.PLATFORM_HEIGHT,

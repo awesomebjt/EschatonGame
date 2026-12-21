@@ -27,8 +27,8 @@ NN_<name>/units.forma   its Forma-Pipe source, unit by unit, with placement coun
 
 Built from the same `prototypes.BuildingPlan` as the greybox LODs, the glazing, the
 interior rooms and the collision shell, so footprint, height, window bays, doors,
-courtyard pillars and the passage are identical. The outer wall face is the
-footprint, nothing rises above the type's height, and projections (balconies,
+courtyard pillars and the passage are identical. The outer wall face is
+`prototypes.built_footprint` (1.25 m inside the plot at the sides and back), nothing rises above the type's height, and projections (balconies,
 cornice) stay within 0.75 m of the wall.
 
 - Wall slabs with the arched openings cut through, rusticated ground floor

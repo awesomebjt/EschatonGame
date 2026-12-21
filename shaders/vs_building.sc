@@ -5,14 +5,15 @@ $output v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 #include "cylinder.sh"
 
 // i_data0: x, y, z, rot   position relative to the owning chunk's centre
-// i_data1: col, row, shade
+// i_data1: col, row, shade, facade
 uniform vec4 u_camChunk;    // xy: camera's chunk column and row, zw: camera minus that chunk's centre
 uniform vec4 u_grid;        // xy: chunk size in metres, z: column count
 uniform vec4 u_shadowUv;    // xy: camera's cloud-shadow uv, zw: uv per map metre
 uniform vec4 u_treeShadow;  // xy: camera's uv in the tree shade window, z: uv per map metre
 uniform vec4 u_ring;        // x: near ring radius in chunks; y: 1 = drop instances inside it
-uniform vec4 u_facadeColor; // rgb: building material
-uniform vec4 u_palette[5];  // rgb per material (facade, trim, roof, iron, frame); facade unused
+uniform vec4 u_facades[8];     // per facade (world::Facade), rgb: wall colour, w: finish
+uniform vec4 u_facadeTrim[8];  // rgb: its dressed stone
+uniform vec4 u_palette[5];     // rgb per material (facade, trim, roof, iron, frame); first two unused
 
 void main()
 {
@@ -58,9 +59,15 @@ void main()
     // Small per-building brightness variation so identical rows don't read as one
     // slab; alpha carries the same seed for per-window variation. Dressed stone
     // varies less than the masonry; paint, zinc and iron not at all.
-    vec3 rgb = u_facadeColor.rgb * (0.86 + 0.24 * i_data1.z);
-    if (mat > 0.5)
-        rgb = u_palette[int(mat)].rgb * (mat < 1.5 ? 0.93 + 0.1 * i_data1.z : 1.0);
+    int  facade = int(i_data1.w + 0.5);
+    vec3 rgb = u_facades[facade].rgb * (0.86 + 0.24 * i_data1.z);
+    if (mat > 1.5)
+        rgb = u_palette[int(mat)].rgb;
+    else if (mat > 0.5)
+        rgb = u_facadeTrim[facade].rgb * (0.93 + 0.1 * i_data1.z);
+    // Walls carry their finish (world::FacadeFinish) below zero.
+    if (mat < 0.5)
+        mat = -u_facades[facade].w;
     v_color0    = vec4(rgb, i_data1.z);
     v_normal    = cyl_direction(n, tangent, up);
     v_tangent   = vec4(cyl_direction(t, tangent, up), mat);

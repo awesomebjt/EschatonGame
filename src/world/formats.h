@@ -27,6 +27,16 @@ struct Vertex                              // maps 1:1 onto the bgfx terrain lay
     uint8_t rgba[4];
 };
 
+// What a terrain vertex's surface is, for the shader (fs_world). The files carry it only
+// as colour (rgba[3] is 255, or 254 on the hills' tinted grass); load_world recognises
+// the palette's park and water and puts this in rgba[3] instead.
+enum TerrainSurface : uint8_t
+{
+    k_surface_plain = 0,
+    k_surface_grass = 1,
+    k_surface_water = 2,
+};
+
 struct BuildingInst                        // chunk-local, placed as translate · rotateZ(rot)
 {
     uint16_t type;
@@ -141,7 +151,31 @@ struct BuildingType
     std::string name;
     float       height    = 0.0f;
     bool        courtyard = false;
+    // The plot, counter-clockwise, origin at the middle of its street edge: what the
+    // generator packs edge to edge. The walls stand a little inside it (the manifest's
+    // building_inset, already in the prototypes).
+    float       plot[4][2] = {};
 };
+
+// Surface pattern of a wall, by fs_building's masonry mode.
+enum FacadeFinish : uint8_t
+{
+    k_finish_regolith = 0,   // pale sintered-regolith brick, the original look
+    k_finish_plaster,
+    k_finish_concrete,
+    k_finish_brick,
+};
+
+// One of the finishes city blocks come in (the manifest's facades; facades.h).
+struct Facade
+{
+    std::string  name;
+    FacadeFinish finish  = k_finish_regolith;
+    float        share   = 1;             // of the blocks, relative to the others'
+    float        rgb[3]  = {1, 1, 1};
+    float        trim[3] = {1, 1, 1};     // dressed stone on the LOD0 models
+};
+inline constexpr size_t k_max_facades = 8;   // u_facades in vs_building.sc
 
 // One tree species as the manifest's trees block lists it. The models are matched
 // by name (assets/models/trees/index.json); these numbers are what the world
@@ -190,6 +224,8 @@ struct Manifest
 
     std::vector<BuildingType> building_types;
     float                     building_rgb[3] = {1, 1, 1};   // the building material
+    std::vector<Facade>       facades;   // empty in older worlds: all building_rgb
+    uint8_t                   park_rgb[3] = {0, 0, 0}, water_rgb[3] = {0, 0, 0};   // as in the chunks
     std::vector<ChunkEntry>   chunks;
     std::optional<TreeManifest> trees;   // absent in worlds planted before trees
     // Each monument size's top above the floor (S, M, L): platform plus monument, the

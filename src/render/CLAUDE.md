@@ -37,8 +37,8 @@ lifetime/threading rules.
   grid; parallax tests the opening again at the recess depth to show the reveal),
   glazing (each bay ray-cast as a 5 × 4.5 × 6 m room, seeded per window and building,
   with Fresnel toward the haze), interior (plain plaster). Lighting is shared with
-  `fs_world` through `shaders/lighting.sh`. Building colour is the manifest's
-  material 7, not baked into vertices.
+  `fs_world` through `shaders/lighting.sh`. Building colour is the
+  instance's facade finish (below), not baked into vertices.
 - **Buildings are rigid** (tangent plane at their origin, per root CLAUDE.md); the base
   ring is sunk by x² / 2R + 0.1 m so wide footprints meet the curving floor.
 - **Reversed-Z, infinite far, D32F** on [0, 1]-depth backends. Terrain layers sit 5 cm
@@ -62,7 +62,7 @@ lifetime/threading rules.
   theirs per puff in `vs_cloud` (passed in `v_color0`).
 - **Views, in render order:** 0 the world (cleared to the haze colour), 1 the clouds
   (same camera and target, no clear), 2 the trees' shade window (a render target), 3 the
-  console. The clouds can't share view 0: bgfx sorts a view's blended draws by program,
+  console, 4 the plate (a render target, drawn once). The clouds can't share view 0: bgfx sorts a view's blended draws by program,
   not submission, and they must cover the monuments' lights, which are blended too.
 - **`BGFX_CAPS_INSTANCING` no longer exists.** bgfx raised its renderer baseline
   (upstream 8c8b6b569) and removed caps every backend supports; no fallback needed.
@@ -171,12 +171,32 @@ lifetime/threading rules.
   (`u_cloudShadow.yz` = camera y and map length, `fs_world` masks outside [0, map_h]).
 - **Building materials.** `vs_building` reads the material from `a_tangent.w`
   (1 + `world::BuildingMaterial`) and passes it in `v_tangent.w`; colour comes from
-  `u_facadeColor` for the facade and `u_palette[5]` (from the models' `index.json`) for
+  `u_facades` / `u_facadeTrim` (by the instance's finish) for the facade and trim, and `u_palette[5]` (from the models' `index.json`) for
   the rest. `fs_building`'s masonry mode shades them apart: brick (facade), large
   ashlar blocks (trim), standing-seam zinc (roof), flat iron and paint. Up-facing
   exterior faces above ground on the greybox LODs are drawn as roof too, so the roofline
   doesn't change colour at the LOD0 → LOD1 handover. `v_tangent` became a vec4 for
   this; the avatar shaders carry their visor position in `.xyz`.
+- **Facade finishes.** `BuildingInstance::facade` picks one of the manifest's `facades`
+  (up to 8). `vs_building` passes wall fragments' finish as `v_tangent.w = -finish`, and
+  `fs_building`'s `wall_finish` draws it: ashlar-like regolith, red brick, plaster or
+  concrete, each fading to its average before it nears pixel size.
+- **Terrain surfaces.** The loader puts a `TerrainSurface` in the vertex alpha (0 plain, 1
+  grass, 2 water) and `fs_world` branches on it. Rationale and cost for both:
+  `docs/decisions/0008-surfaces-and-facades.md`.
+  - **Grass** (`grass.sh`, sampler 3): patch numbers are integers counted from the
+    camera's honeycomb cell (`u_ground`) and wrapped around the circumference, so there is
+    no seam at x = 0 and no large coordinate in float. The texture (`surface_textures.*`)
+    must average 0.5, or distant parks change colour.
+  - **Water** (`water.sh`, samplers 4 and 5): `k_ripples` in `world_renderer.cpp` holds
+    each layer's repeats around the circumference (whole numbers, so it wraps) and its
+    drift. `WorldRenderer::time` moves them; it is per client.
+  - **The plate** (`update_plate`, `vs_plate*`/`fs_plate`): terrain and LOD3 buildings from
+    above, 2048 × 2612 (~12 m a texel) with mips, under white light, so it survives light
+    changes; `water` applies `u_lightColor` and the haze along the reflected path. It has
+    no trees, and buildings on the near bank aren't in reflections.
+  - A depth attachment can't use `BGFX_ATTACHMENT_AUTO_GEN_MIPS`, `init`'s default: pass
+    `BGFX_ATTACHMENT_NONE` or bgfx asserts.
 - **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.45M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes

@@ -31,6 +31,7 @@
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
 #include "world/building_models.h"
+#include "world/facades.h"
 #include "world/hull.h"
 #include "world/tree_models.h"
 #include "world/world_loader.h"
@@ -61,6 +62,7 @@ static constexpr bgfx::ViewId k_view_world       = 0;
 static constexpr bgfx::ViewId k_view_clouds      = 1;   // same camera and target, no clear
 static constexpr bgfx::ViewId k_view_tree_shadow = 2;   // the trees' shade window (render target)
 static constexpr bgfx::ViewId k_view_console     = 3;
+static constexpr bgfx::ViewId k_view_plate       = 4;   // the plan the river reflects (render target, drawn once)
 static bool                  g_scene_loaded = false;
 static bool                  g_load_failed  = false;
 static int                   g_load_wait    = 0;   // frames the LOADING card has been up
@@ -182,6 +184,8 @@ static bool load_scene()
     if (models.loaded)
         printf("buildings: %zu of %zu types at LOD0 from Forma models (%.1fM triangles)\n", models.loaded,
                world->prototypes.size(), models.triangles / 1e6);
+    if (const size_t blocks = world::assign_facades(*world))
+        printf("facades: %zu blocks in %zu finishes\n", blocks, world->manifest.facades.size());
     const uint64_t t1 = SDL_GetTicksNS();
 
     if (!g_world.create(*world)) {
@@ -380,6 +384,8 @@ static void render_scene()
     g_world.cloud_shadow.offset_y = g_clouds.offset_y();
     if (g_trees.enabled) g_trees.update_shadow(k_view_tree_shadow, g_cam);
     g_world.tree_shadow = g_trees.enabled ? g_trees.shadow() : render::TreeShadowBinding{};
+    g_world.time = SDL_GetTicksNS() * 1e-9;
+    g_world.update_plate(k_view_plate);
     g_world.submit(k_view_world, g_cam, reversed_z);
     float view_proj[16];
     bx::mtxMul(view_proj, view, proj);
@@ -593,7 +599,7 @@ int main(int argc, char* argv[])
     init.type              = bgfx::RendererType::Count; // auto-select
     init.swapChain.width  = k_width;
     init.swapChain.height = k_height;
-    init.reset             = BGFX_RESET_VSYNC | BGFX_RESET_MSAA_X4;
+    init.reset             = BGFX_RESET_VSYNC | BGFX_RESET_MSAA_X4 | BGFX_RESET_MAXANISOTROPY;
     // 32-bit float depth for reversed-Z (see render_scene).
     init.swapChain.formatDepthStencil = bgfx::TextureFormat::D32F;
     init.callback          = &g_bgfx_callback;

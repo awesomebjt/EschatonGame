@@ -175,6 +175,8 @@ The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a 
 The visual strategy prioritizes **shaders over high-resolution textures** to keep memory footprint low and maximize hardware compatibility.
 
 - **Procedural texturing** — noise-based materials for terrain, concrete, vegetation
+- **Grass and water** — a hex-tiled blade texture that never visibly repeats; a rippling river that reflects the far side of the cylinder (`shaders/grass.sh`, `shaders/water.sh`)
+- **Facades** — four finishes (regolith beige, plaster white, brick red, concrete grey), one per city block (`src/world/facades.*`)
 - **Atmospheric scattering** — clear-air haze, per colour, thinning toward the axis; the far side stays in view with a faint blue cast
 - **Clouds** — scattered cumulus at ~1.5 km as sorted soft puffs, with a whole-floor shadow map shaped by the line light; winds aloft run spinward (see `src/render/CLAUDE.md`)
 - **Central column lighting** — the light column is a massive linear area light; approximate with a multi-sample linear light model
@@ -314,6 +316,8 @@ Generation order, each pass constraining the next:
 | Block depth | 90 m street-edge to street-edge (3 + 40 + 4 alley + 40 + 3) |
 | Street pitch | 98 m centreline |
 | Building types | 20; footprints 5–100 m, depth ≤ 40 m, heights 20–40 m in 5 m steps |
+| Building walls | 1.25 m inside the plot at the sides and back (`BUILDING_INSET`), on the building line at the front; ~2.5 m between neighbours |
+| Facades | 4 finishes, one per block (plots within 8 m): regolith 30%, plaster 27%, brick 25%, concrete 18% (`FACADES`) |
 | Courtyards | any side over 60 m; 10 m wings; 2 m × 3 m street passage |
 | River | 5 laps, 50–300 m wide (mean ~180 m), islands in the middle 50 m where over 270 m wide |
 | Bridges | boulevards only; deck at 6 m with 80 m ramps |
@@ -636,8 +640,8 @@ eschaton/
 - [ ] Audio middleware selection (OpenAL Soft vs miniaudio vs FMOD)
 - [x] Terrain polygon subdivision — done at load time: faces are cut along global map-X lines every ~24 m (see `src/world/CLAUDE.md`)
 - [ ] Texture compression format for the backdrop plate (BC7 colour, BC4 height?)
-- [ ] Grass and ground cover (trees are done: instanced geometry, `docs/decisions/0004-trees.md`)
-- [ ] Water rendering approach; river is currently a flat surface with no carved channel
+- [ ] Ground cover as geometry (the grass is a texture; trees are instanced geometry, `docs/decisions/0004-trees.md`)
+- [ ] A carved river channel (the surface ripples and reflects, but it is flat and solid)
 - [ ] Lake, industrial and agricultural generation passes
 - [ ] Move generator config from Python constants into a TOML seed file
 - [ ] Interactive-building override list format (which instances become entities)
@@ -660,6 +664,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How the trees are modelled, planted, drawn and shaded**: `docs/decisions/0004-trees.md`
 - **Why the air is clear (no fog wall) and what it's made of**: `docs/decisions/0005-clear-air-haze.md`
 - **How night darkens the far side and makes the monuments into stars**: `docs/decisions/0006-night-sky.md`
+- **How the grass, water and facade colours work, and why walls stand inside their plots**: `docs/decisions/0008-surfaces-and-facades.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius
 - **bgfx documentation**: https://bkaradzic.github.io/bgfx/
 - **bgfx shaderc**: https://bkaradzic.github.io/bgfx/tools.html#shader-compiler-shaderc

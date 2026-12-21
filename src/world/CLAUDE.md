@@ -28,6 +28,14 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   pre-cuts ground, park and road areas on the same lines before triangulating them
   (roads are holes cut 12 cm into the ground, so their areas are general polygons), so
   those faces arrive already inside one strip; curbs and bridge decks are still cut here.
+- **Surface tags** (`tag_surfaces`): the exported vertex alpha (255, or 254 on hill grass) is
+  replaced at load by a `TerrainSurface`: grass where the colour is the palette's park or
+  the alpha 254, water where it is the palette's water, else plain. A pass that tints park
+  or water vertices must mark them, or they lose their texture.
+- **Facades** (`facades.cpp`, after `load_building_models`): union-find over plots within
+  `k_block_gap` (8 m) makes the blocks, and each takes one finish by position hash and the
+  manifest's shares: about 17,000 blocks on the default seed. Uses `BuildingType::plot`, the
+  generator's plot, not the walls, which stand 1.25 m inside it.
 - **Monument instance tables are not drawn**: the monuments are already baked into the
   terrain mesh by `build_chunk_meshes`. The tables are counted and kept for scripting.
 - **LOD0 building models** (`building_models.cpp`): after `load_world`, `main.cpp` calls

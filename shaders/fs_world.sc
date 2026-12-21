@@ -1,9 +1,11 @@
-$input v_color0, v_normal, v_up, v_relPos, v_shadowUv
+$input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0
 
 #include <bgfx_shader.sh>
 #include "fog.sh"
 #include "lighting.sh"
 #include "tree_shadow.sh"
+#include "grass.sh"
+#include "water.sh"
 
 uniform vec4 u_material;      // x: 1 = emissive (the light column), 0 = lit; yzw: the column's glow
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off), y: camera map y, z: map length
@@ -22,7 +24,23 @@ void main()
     float trees  = tree_shadow(v_shadowUv, tree_altitude(v_relPos, u_cylinder)) * (1.0 - u_material.x);
     float light  = column_light_shaded(n, up, shadow, trees);
     // The column shows its glow (LightParams::glow), not the light it gives.
-    vec3 col = v_color0.rgb * mix(light * u_lightColor.rgb, u_material.yzw, u_material.x);
+    vec3 lit = mix(light * u_lightColor.rgb, u_material.yzw, u_material.x);
+
+    // The surface rides in the vertex alpha (world::TerrainSurface), one for the whole face.
+    float surface = floor(v_color0.a * 255.0 + 0.5);
+    vec2  rel = v_texcoord0;
+    vec2  dx  = dFdx(rel);
+    vec2  dy  = dFdy(rel);
+    vec3  col;
+    if (surface == 1.0) {
+        col = grass(v_color0.rgb, rel, dx, dy) * lit;
+    } else if (surface == 2.0) {
+        // The far shade map's uv is the map's own: (x / width, y / length).
+        col = water(v_color0.rgb, rel, dx, dy, v_relPos, up, v_shadowUv.xy + u_treeShadowFar.xy, light,
+                    (1.0 - shadow) * (1.0 - trees));
+    } else {
+        col = v_color0.rgb * lit;
+    }
 
     // The column is far brighter than anything it lights, more than this image can
     // hold; at full strength the haze would bury its far reaches, so it takes half

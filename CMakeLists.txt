@@ -225,6 +225,8 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_tree.sc
                 ${SHADER_SRC_DIR}/vs_tree_shadow.sc
                 ${SHADER_SRC_DIR}/vs_beacon.sc
+                ${SHADER_SRC_DIR}/vs_plate.sc
+                ${SHADER_SRC_DIR}/vs_plate_building.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -243,6 +245,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_tree.sc
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
                 ${SHADER_SRC_DIR}/fs_beacon.sc
+                ${SHADER_SRC_DIR}/fs_plate.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -258,7 +261,8 @@ foreach(out ${VS_OUTPUT_FILES})
 endforeach()
 foreach(out ${FS_OUTPUT_FILES})
     add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh
-                                                    ${SHADER_SRC_DIR}/lighting.sh ${SHADER_SRC_DIR}/tree_shadow.sh)
+                                                    ${SHADER_SRC_DIR}/lighting.sh ${SHADER_SRC_DIR}/tree_shadow.sh
+                                                    ${SHADER_SRC_DIR}/grass.sh ${SHADER_SRC_DIR}/water.sh)
 endforeach()
 
 add_custom_target(compile_shaders ALL DEPENDS ${VS_OUTPUT_FILES} ${FS_OUTPUT_FILES})
@@ -283,11 +287,13 @@ add_executable(eschaton
     src/render/light_modes.cpp
     src/render/monument_lights.cpp
     src/render/shader.cpp
+    src/render/surface_textures.cpp
     src/render/tree_renderer.cpp
     src/render/tree_shadow.cpp
     src/render/world_renderer.cpp
     src/world/building_models.cpp
     src/world/clouds.cpp
+    src/world/facades.cpp
     src/world/formats.cpp
     src/world/tree_models.cpp
     src/world/world_loader.cpp

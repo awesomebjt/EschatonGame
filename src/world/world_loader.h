@@ -26,7 +26,8 @@ struct TerrainGroup
 struct BuildingInstance
 {
     float x, y, z, rot;           // relative to the owning chunk's centre
-    float col, row, shade, pad;   // chunk indices; per-instance tint seed in [0, 1)
+    float col, row, shade;        // chunk indices; per-instance tint seed in [0, 1)
+    float facade;                 // index into Manifest::facades; 0 until assign_facades
 };
 static_assert(sizeof(BuildingInstance) == 32);
 

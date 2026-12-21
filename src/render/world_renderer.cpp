@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "render/shader.h"
+#include "render/surface_textures.h"
 #include "world/world_loader.h"
 #include "world/wrap.h"
 
@@ -24,6 +25,25 @@ constexpr uint8_t  k_column_rgb[3]   = {255, 246, 222};
 // 128 rows put one every 0.7 degrees, 49 m of arc.
 constexpr int k_cap_columns = 512;
 constexpr int k_cap_rows    = 128;
+
+// Distance between the grass patches; GRASS_CELL in grass.sh. Divides the circumference.
+constexpr double k_grass_cell = 1.0;
+
+// The river's ripple layers: how far each repeats, and which way and how fast it slides
+// over the map (m/s). Sizes divide the circumference, so the seam at x = 0 doesn't show;
+// opposed directions make the surface work rather than slide. The mean drift is
+// spinward, down the river's run.
+struct RippleLayer { double size, vx, vy; };
+constexpr RippleLayer k_ripples[4] = {
+    {25100.0 / 10000.0, 0.24, 0.13},   // 2.5 m
+    {25100.0 / 3640.0, -0.20, 0.36},   // 6.9 m
+    {25100.0 / 1210.0, 0.58, -0.40},   // 21 m
+    {25100.0 / 400.0, 0.90, 0.35},     // 63 m
+};
+
+// The plate: ~12 m a texel.
+constexpr uint16_t k_plate_w = 2048;
+constexpr uint16_t k_plate_h = 2612;
 
 #pragma pack(push, 1)
 struct CapVertex
@@ -147,7 +167,10 @@ bool WorldRenderer::create(const world::WorldData& w)
     m_terrain_prog  = load_program("vs_terrain.sc", "fs_world.sc");
     m_building_prog = load_program("vs_building.sc", "fs_building.sc");
     m_cap_prog      = load_program("vs_endcap.sc", "fs_endcap.sc");
-    if (!bgfx::isValid(m_terrain_prog) || !bgfx::isValid(m_building_prog) || !bgfx::isValid(m_cap_prog)) {
+    m_plate_prog          = load_program("vs_plate.sc", "fs_plate.sc");
+    m_plate_building_prog = load_program("vs_plate_building.sc", "fs_plate.sc");
+    if (!bgfx::isValid(m_terrain_prog) || !bgfx::isValid(m_building_prog) || !bgfx::isValid(m_cap_prog)
+        || !bgfx::isValid(m_plate_prog) || !bgfx::isValid(m_plate_building_prog)) {
         destroy();
         return false;
     }
@@ -164,11 +187,31 @@ bool WorldRenderer::create(const world::WorldData& w)
     s_cloud_shadow = bgfx::createUniform("s_cloudShadow", bgfx::UniformType::Sampler);
     u_ring         = bgfx::createUniform("u_ring",        bgfx::UniformType::Vec4);
     u_facade       = bgfx::createUniform("u_facade",      bgfx::UniformType::Vec4);
-    u_facade_color = bgfx::createUniform("u_facadeColor", bgfx::UniformType::Vec4);
+    u_facades      = bgfx::createUniform("u_facades",     bgfx::UniformType::Vec4, world::k_max_facades);
+    u_facade_trim  = bgfx::createUniform("u_facadeTrim",  bgfx::UniformType::Vec4, world::k_max_facades);
     u_palette      = bgfx::createUniform("u_palette",     bgfx::UniformType::Vec4, world::k_mat_count);
     u_light_color  = bgfx::createUniform("u_lightColor",  bgfx::UniformType::Vec4);
     u_column       = bgfx::createUniform("u_column",      bgfx::UniformType::Vec4);
     u_cap          = bgfx::createUniform("u_cap",         bgfx::UniformType::Vec4);
+    u_plate        = bgfx::createUniform("u_plate",       bgfx::UniformType::Vec4);
+    u_ground       = bgfx::createUniform("u_ground",      bgfx::UniformType::Vec4, 2);
+    u_water        = bgfx::createUniform("u_water",       bgfx::UniformType::Vec4, 4);
+    s_grass        = bgfx::createUniform("s_grass",       bgfx::UniformType::Sampler);
+    s_ripples      = bgfx::createUniform("s_ripples",     bgfx::UniformType::Sampler);
+    s_plate        = bgfx::createUniform("s_plate",       bgfx::UniformType::Sampler);
+    m_grass        = create_grass_texture();
+    m_ripples      = create_ripple_texture();
+    {
+        // Repeats around, clamps along the axis. The mips blur the reflection.
+        bgfx::Attachment at[2];
+        at[0].init(bgfx::createTexture2D(k_plate_w, k_plate_h, true, 1, bgfx::TextureFormat::RGBA8,
+                                         BGFX_TEXTURE_RT | BGFX_SAMPLER_V_CLAMP));
+        at[1].init(bgfx::createTexture2D(k_plate_w, k_plate_h, false, 1, bgfx::TextureFormat::D16,
+                                         BGFX_TEXTURE_RT_WRITE_ONLY),
+                   bgfx::Access::Write, 0, 1, 0, BGFX_ATTACHMENT_NONE);
+        m_plate = bgfx::createFrameBuffer(2, at, true);
+        m_plate_state = Plate::none;
+    }
     {
         const uint8_t zero = 0;
         m_no_shadow = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::R8, 0, bgfx::copy(&zero, 1));
@@ -201,7 +244,17 @@ bool WorldRenderer::create(const world::WorldData& w)
     }
     m_interior_max = pi.interior_max_distance;
     m_facade       = {pi.bay, pi.window_w, pi.window_h, pi.window_sill};
-    m_facade_color = {m.building_rgb[0], m.building_rgb[1], m.building_rgb[2], pi.recess};
+    m_recess       = pi.recess;
+    // Without facades in the manifest there is one: the building material, with the
+    // models' own trim.
+    m_facades.fill({m.building_rgb[0], m.building_rgb[1], m.building_rgb[2], world::k_finish_regolith});
+    m_facade_trim.fill({w.material_rgb[world::k_mat_trim][0], w.material_rgb[world::k_mat_trim][1],
+                        w.material_rgb[world::k_mat_trim][2], 0});
+    for (size_t k = 0; k < std::min(m.facades.size(), m_facades.size()); ++k) {
+        const world::Facade& f = m.facades[k];
+        m_facades[k]     = {f.rgb[0], f.rgb[1], f.rgb[2], static_cast<float>(f.finish)};
+        m_facade_trim[k] = {f.trim[0], f.trim[1], f.trim[2], 0};
+    }
     for (size_t k = 0; k < m_palette.size(); ++k)
         m_palette[k] = {w.material_rgb[k][0], w.material_rgb[k][1], w.material_rgb[k][2], 0};
     // The near ring must reach past every band but the last (plus hysteresis);
@@ -274,7 +327,7 @@ bool WorldRenderer::create(const world::WorldData& w)
         const float x = static_cast<float>(m_map_w * k / k_column_segments);
         for (const float y : {static_cast<float>(-m_column_reach), static_cast<float>(m_map_h + m_column_reach)}) {
             cv.push_back({{x, y, z}, {0.0f, 0.0f, -1.0f},
-                          {k_column_rgb[0], k_column_rgb[1], k_column_rgb[2], 255}});
+                          {k_column_rgb[0], k_column_rgb[1], k_column_rgb[2], world::k_surface_plain}});
         }
         if (k > 0) {
             const uint32_t b = static_cast<uint32_t>(2 * (k - 1));
@@ -344,7 +397,20 @@ void WorldRenderer::destroy()
     destroy_handle(s_cloud_shadow);
     destroy_handle(u_ring);
     destroy_handle(u_facade);
-    destroy_handle(u_facade_color);
+    destroy_handle(u_facades);
+    destroy_handle(u_facade_trim);
+    destroy_handle(m_plate_prog);
+    destroy_handle(m_plate_building_prog);
+    destroy_handle(u_plate);
+    destroy_handle(u_ground);
+    destroy_handle(u_water);
+    destroy_handle(s_grass);
+    destroy_handle(s_ripples);
+    destroy_handle(s_plate);
+    destroy_handle(m_grass);
+    destroy_handle(m_ripples);
+    destroy_handle(m_plate);   // and its textures
+    m_plate_state = Plate::none;
     destroy_handle(u_palette);
     destroy_handle(m_no_shadow);
     m_tree_shadow.destroy();
@@ -356,11 +422,12 @@ void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const 
 {
     // Far draws skip the near ring's chunks; near draws carry only those chunks.
     const float ring[4]     = {static_cast<float>(m_ring), near ? 0.0f : 1.0f, 0, 0};
-    const float material[4] = {0, mode, 0, 0};
+    const float material[4] = {0, mode, m_recess, 0};
     bgfx::setUniform(u_ring, ring);
     bgfx::setUniform(u_material, material);
     bgfx::setUniform(u_facade, m_facade.data());
-    bgfx::setUniform(u_facade_color, m_facade_color.data());
+    bgfx::setUniform(u_facades, m_facades.data(), world::k_max_facades);
+    bgfx::setUniform(u_facade_trim, m_facade_trim.data(), world::k_max_facades);
     bgfx::setUniform(u_palette, m_palette.data(), world::k_mat_count);
     bgfx::setVertexBuffer(0, mesh.vb);
     bgfx::setIndexBuffer(mesh.ib);
@@ -368,6 +435,51 @@ void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const 
     else      bgfx::setInstanceDataBuffer(far, 0, far_count);
     bgfx::setState(state);
     bgfx::submit(view, m_building_prog);
+}
+
+void WorldRenderer::update_plate(bgfx::ViewId view)
+{
+    if (m_plate_state != Plate::none) {
+        m_plate_state = Plate::ready;
+        return;
+    }
+    if (!bgfx::isValid(m_plate)) return;
+    m_plate_state = Plate::drawn;
+
+    // The highest surface wins: depth rises with altitude, whatever the backend's range.
+    constexpr uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z
+                             | BGFX_STATE_DEPTH_TEST_GREATER;
+    bgfx::setViewName(view, "plate");
+    bgfx::setViewFrameBuffer(view, m_plate);
+    bgfx::setViewRect(view, 0, 0, k_plate_w, k_plate_h);
+    bgfx::setViewClear(view, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x6B7066ff, 0.0f, 0);
+    // v = y / map_h must read back the row it was drawn to, whichever end the backend
+    // counts a render target's rows from.
+    const float plate[4] = {static_cast<float>(1.0 / m_map_w), static_cast<float>(1.0 / m_map_h),
+                            bgfx::getCaps()->originBottomLeft ? 1.0f : -1.0f, 0};
+    const float grid[4]  = {static_cast<float>(m_chunk_x), static_cast<float>(m_chunk_y), 0, 0};
+    for (const Group& g : m_groups) {
+        const float offset[4] = {static_cast<float>(g.centre_x), static_cast<float>(g.centre_y), 0, 0};
+        bgfx::setUniform(u_plate, plate);
+        bgfx::setUniform(u_offset, offset);
+        bgfx::setVertexBuffer(0, g.vb);
+        bgfx::setIndexBuffer(g.ib);
+        bgfx::setState(state);
+        bgfx::submit(view, m_plate_prog);
+    }
+    for (const BuildingType& t : m_types) {
+        if (!t.count) continue;
+        const Mesh& mesh = t.lods.back()[world::k_part_exterior];
+        bgfx::setUniform(u_plate, plate);
+        bgfx::setUniform(u_grid, grid);
+        bgfx::setUniform(u_facades, m_facades.data(), world::k_max_facades);
+        bgfx::setUniform(u_palette, m_palette.data(), world::k_mat_count);
+        bgfx::setVertexBuffer(0, mesh.vb);
+        bgfx::setIndexBuffer(mesh.ib);
+        bgfx::setInstanceDataBuffer(t.instances, 0, t.count);
+        bgfx::setState(state);
+        bgfx::submit(view, m_plate_building_prog);
+    }
 }
 
 void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reversed_z)
@@ -411,6 +523,42 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
     light.glow(glow);
     const float emissive[4] = {1, glow[0], glow[1], glow[2]};
 
+    // Where the camera is on the ground's patterns, split into whole cells and the rest
+    // in double, so the shaders only ever add small floats to it.
+    float ground[2][4], water[4][4];
+    {
+        // grass.sh's honeycomb: map metres skewed so its patches sit at whole numbers.
+        const double qx = (cam.x - cam.y * 0.57735026918962576) / k_grass_cell;
+        const double qy = cam.y * 1.1547005383792515 / k_grass_cell;
+        const double around = std::round(m_map_w / k_grass_cell);
+        const double cx = std::floor(qx), cy = std::floor(qy);
+        ground[0][0] = static_cast<float>(cx - around * std::floor(cx / around));
+        ground[0][1] = static_cast<float>(cy);
+        ground[0][2] = static_cast<float>(qx - cx);
+        ground[0][3] = static_cast<float>(qy - cy);
+        ground[1][0] = static_cast<float>(cam.x);
+        ground[1][1] = static_cast<float>(cam.y);
+        ground[1][2] = static_cast<float>(m_map_w);
+        ground[1][3] = static_cast<float>(m_map_h);
+        for (int k = 0; k < 4; ++k) {
+            const RippleLayer& r = k_ripples[k];
+            const double u = (cam.x - r.vx * time) / r.size, v = (cam.y - r.vy * time) / r.size;
+            water[k / 2][2 * (k % 2)]     = static_cast<float>(u - std::floor(u));
+            water[k / 2][2 * (k % 2) + 1] = static_cast<float>(v - std::floor(v));
+            water[2][k] = static_cast<float>(1.0 / r.size);
+        }
+        water[3][0] = static_cast<float>(k_column_radius);
+        water[3][1] = m_plate_state == Plate::ready ? static_cast<float>(m_map_w / k_plate_w) : 0.0f;
+        water[3][2] = water[3][3] = 0;
+    }
+    auto bind_surfaces = [&] {
+        bgfx::setUniform(u_ground, ground, 2);
+        bgfx::setUniform(u_water, water, 4);
+        bgfx::setTexture(3, s_grass, m_grass);
+        bgfx::setTexture(4, s_ripples, m_ripples);
+        bgfx::setTexture(5, s_plate, m_plate_state == Plate::ready ? bgfx::getTexture(m_plate) : m_no_shadow);
+    };
+
     // -- Terrain groups ------------------------------------------------------
     for (const Group& g : m_groups) {
         const float offset[4] = {static_cast<float>(world::wrap_dx(g.centre_x - cam.x)),
@@ -419,6 +567,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
         bgfx::setUniform(u_fog, fog_u, 2);
         bgfx::setUniform(u_fog_color, fog_color);
         bind_shadow();
+        bind_surfaces();
         bgfx::setUniform(u_material, lit);
         bgfx::setUniform(u_offset, offset);
         bgfx::setVertexBuffer(0, g.vb);
@@ -435,6 +584,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
         bgfx::setUniform(u_fog, fog_u, 2);
         bgfx::setUniform(u_fog_color, fog_color);
         bind_shadow();
+        bind_surfaces();
         bgfx::setUniform(u_material, emissive);
         bgfx::setUniform(u_offset, offset);
         bgfx::setVertexBuffer(0, m_column_vb);

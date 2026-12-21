@@ -59,6 +59,19 @@ void emit_fan(const std::vector<Vertex>& poly, float ox, float oy, std::vector<V
     }
 }
 
+// Replaces each vertex's alpha with its TerrainSurface, by the palette colours the
+// exporter wrote. The hills' grass is tinted per vertex, so hills.py marks it instead.
+void tag_surfaces(const Manifest& m, std::vector<Vertex>& vertices)
+{
+    constexpr uint8_t k_hill_alpha = 254;   // HILL_ALPHA in tools/hills.py
+    for (Vertex& v : vertices) {
+        const bool hill = v.rgba[3] == k_hill_alpha;
+        v.rgba[3] = hill || std::equal(m.park_rgb, m.park_rgb + 3, v.rgba) ? k_surface_grass
+                  : std::equal(m.water_rgb, m.water_rgb + 3, v.rgba)       ? k_surface_water
+                                                                            : k_surface_plain;
+    }
+}
+
 // Deterministic [0, 1) from a building's chunk and slot, for per-instance tint.
 float hash01(uint32_t a, uint32_t b, uint32_t c)
 {
@@ -212,6 +225,7 @@ std::optional<WorldData> load_world(const std::string& dir)
                     failed = true;
                     return;
                 }
+                tag_surfaces(m, chunk->vertices);
                 const double cx = (e->i + 0.5) * m.chunk_x;
                 const double cy = (e->j + 0.5) * m.chunk_y;
                 cut_circumferential(*chunk, cut_origin, step,

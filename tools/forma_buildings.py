@@ -454,7 +454,7 @@ class Model:
             poly = self.to_local([band_out[j], band_out[(j + 1) % 4], band_in[(j + 1) % 4], band_in[j]],
                                  a, heading)
             u = self.unit(f"arcade{j}", "trim", f"extrude2d({plist(poly)}, 0, {f(H - ROOF_DROP)})")
-            n = max(2, int(round(L / pt.PILLAR_PITCH)))
+            n = pt.arcade_bays(j, L)
             pitch = L / n
             # On a tapered courtyard the band's ends are mitred at a slant; keep the end
             # arches off the mitre face, or the cut leaves a sliver of it.

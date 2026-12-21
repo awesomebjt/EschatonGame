@@ -52751,5 +52751,68 @@
     "count": 107114
    }
   ]
- }
+ },
+ "building_inset": 1.25,
+ "facades": [
+  {
+   "name": "regolith",
+   "finish": "regolith",
+   "share": 0.3,
+   "color": [
+    0.87,
+    0.81,
+    0.68
+   ],
+   "trim": [
+    0.88,
+    0.84,
+    0.75
+   ]
+  },
+  {
+   "name": "plaster",
+   "finish": "plaster",
+   "share": 0.27,
+   "color": [
+    1.34,
+    1.32,
+    1.26
+   ],
+   "trim": [
+    1.08,
+    1.06,
+    1.0
+   ]
+  },
+  {
+   "name": "brick",
+   "finish": "brick",
+   "share": 0.25,
+   "color": [
+    0.9,
+    0.39,
+    0.29
+   ],
+   "trim": [
+    1.02,
+    0.96,
+    0.84
+   ]
+  },
+  {
+   "name": "concrete",
+   "finish": "concrete",
+   "share": 0.18,
+   "color": [
+    0.83,
+    0.83,
+    0.82
+   ],
+   "trim": [
+    0.94,
+    0.94,
+    0.93
+   ]
+  }
+ ]
 }

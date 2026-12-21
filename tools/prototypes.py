@@ -221,6 +221,31 @@ def arch_outline(uc, v_spring, half_w, radius, segments):
 # --------------------------------------------------------------------------- #
 # The plan
 # --------------------------------------------------------------------------- #
+def arcade_bays(wall_index, length):
+    """How many bays a courtyard side's arcade has. Odd on the street side (0), because
+    the carriage passage comes out at its middle: an even count stands a pillar there."""
+    n = max(2, int(round(length / PILLAR_PITCH)))
+    if wall_index == 0 and n % 2 == 0:
+        n += 1 if length / PILLAR_PITCH > n else -1
+    return n
+
+
+def built_footprint(btype):
+    """The walls' outline inside a type's plot, in prototype local space (origin at the
+    middle of the plot's street edge). The generator packs plots edge to edge, so the
+    walls stand pc.BUILDING_INSET inside the sides and back; the street front stays on
+    the building line. A front too narrow for that keeps room for its door."""
+    plot = [(x - btype.F / 2.0, y) for x, y in btype.local]
+    need = DOOR_W + 2 * MIN_PIER + 0.02
+    side = pc.BUILDING_INSET
+    built = pc.inset_quad(plot, (0.0, side, pc.BUILDING_INSET, side))
+    front = math.dist(built[0], built[1])
+    if front < need:                       # linear in the side inset: solve for it
+        side *= (btype.F - need) / (btype.F - front)
+        built = pc.inset_quad(plot, (0.0, side, pc.BUILDING_INSET, side))
+    return built
+
+
 class BuildingPlan:
     """Everything the four LOD bands and the interior agree on."""
 
@@ -229,8 +254,7 @@ class BuildingPlan:
         self.name = btype.name
         self.height = float(btype.H)
         self.courtyard = bool(btype.courtyard)
-        # footprint in prototype local space: origin at the middle of the street edge
-        self.footprint = [(x - btype.F / 2.0, y) for x, y in btype.local]
+        self.footprint = built_footprint(btype)
         self.inner = None
         if self.courtyard:
             inner = pc.inset_quad(self.footprint, pc.COURTYARD_WALL)
@@ -315,7 +339,7 @@ class BuildingPlan:
         out = []
         for wall in self._walls(self.inner, outward=False):
             L = wall["length"]
-            n = max(2, int(round(L / PILLAR_PITCH)))
+            n = arcade_bays(wall["index"], L)
             for k in range(n + 1):
                 u = L * k / n
                 p = (wall["a"][0] + (wall["b"][0] - wall["a"][0]) * (u / L),

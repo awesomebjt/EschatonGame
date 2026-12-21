@@ -43,6 +43,10 @@ Nothing known. Add it here when you find it.
   dome or plaza under them. A building within a light's halo reach in front of it (30 m
   for a near dome, growing with distance) doesn't hide it.
 - [ ] No building shadows (box proxies are planned).
+- [ ] The river doesn't reflect the buildings and trees on its banks: it reads a plan view
+  of the floor (`docs/decisions/0008-surfaces-and-facades.md`).
+- [ ] Pavements, roads and river banks are still flat colours beside the textured grass,
+  water and walls.
 - [ ] The far side is in plain view now that the air is clear, but only checked in still
   frames: its 1-pixel streets and 6–10-pixel buildings may shimmer in motion. The cost
   of the whole-cylinder view on GTX 1060-class hardware is also unmeasured (draw counts
@@ -52,7 +56,8 @@ Nothing known. Add it here when you find it.
 
 ### World and physics
 
-- [ ] The river is a flat, solid surface: no channel, no swimming, no flow.
+- [ ] The river ripples and reflects the far side, but it is a flat, solid surface: no
+  channel, no swimming, no flow.
 - [ ] Roundabout platforms (1.5 m) are unreachable: above the 0.35 m step and the
   ~1.25 m jump. `physics_check` doesn't cover bridge ramps or platforms
   (`WorldData::monuments` now gives their positions).
@@ -88,7 +93,7 @@ Designed in `CLAUDE.md` but missing:
   entities), NPCs and AI, and a nav mesh from the street graph.
 - [ ] **Generator passes**: lakes, industrial and science districts, agriculture and
   forest zones, density variation. Also move the generator config into a TOML seed file.
-- [ ] **Vegetation and water**: grass and ground cover, and water rendering. Also choose a
+- [ ] **Vegetation**: ground cover as geometry (the grass is a texture). Also choose a
   compression format for the backdrop textures.
 
 ## Housekeeping

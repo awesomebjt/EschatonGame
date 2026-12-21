@@ -177,6 +177,10 @@ public:
     bool create(const world::WorldData& world);
     void destroy();
 
+    // Draws the plate, the plan of the whole floor the river reflects, the first time
+    // it is called; `view` must come after the world's, and is only used that once.
+    void update_plate(bgfx::ViewId view);
+
     // Submits the whole cylinder to `view`. The caller sets the view transform
     // with the eye at the origin; `reversed_z` selects the depth test.
     void submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z);
@@ -188,6 +192,7 @@ public:
     LightParams        light;
     CloudShadowBinding cloud_shadow;
     TreeShadowBinding  tree_shadow;   // from TreeRenderer::shadow(); default: no trees
+    double             time = 0;      // seconds; moves the river's ripples
 
 private:
     struct Group
@@ -230,8 +235,11 @@ private:
     std::vector<bool>                 m_lod_openings;
     float                             m_interior_max = 0;
     int                               m_ring = 0;       // near ring radius, in chunks
-    std::array<float, 4>              m_facade{}, m_facade_color{};
-    // Colour per BuildingMaterial (xyz); the facade's comes from m_facade_color.
+    std::array<float, 4>              m_facade{};
+    float                             m_recess = 0;     // depth of the window openings
+    // Per facade (world::Facade): colour and finish, and its trim's colour.
+    std::array<std::array<float, 4>, world::k_max_facades> m_facades{}, m_facade_trim{};
+    // Colour per BuildingMaterial (xyz), for those that don't vary by facade.
     std::array<std::array<float, 4>, world::k_mat_count> m_palette{};
     // Per-frame scratch, kept to avoid reallocating: [type][lod], and [type]. Door
     // panes are bucketed apart: only instances whose interior isn't drawn get them.
@@ -245,7 +253,22 @@ private:
     std::array<bgfx::VertexBufferHandle, 2> m_cap_vb{{BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE}};
     std::array<bgfx::IndexBufferHandle, 2>  m_cap_ib{{BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE}};
 
+    // Surface textures (surface_textures.h) and the plate: a plan of the floor, drawn
+    // once. It can be sampled the frame after, when its view has run.
+    bgfx::TextureHandle     m_grass   = BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle     m_ripples = BGFX_INVALID_HANDLE;
+    bgfx::FrameBufferHandle m_plate   = BGFX_INVALID_HANDLE;   // colour (with mips) and depth
+    enum class Plate { none, drawn, ready } m_plate_state = Plate::none;
+
     TreeShadowUniforms  m_tree_shadow;
+    bgfx::ProgramHandle m_plate_prog          = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_plate_building_prog = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_plate         = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_ground        = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_water         = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle s_grass         = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle s_ripples       = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle s_plate         = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_terrain_prog  = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_building_prog = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_cap_prog      = BGFX_INVALID_HANDLE;
@@ -254,7 +277,8 @@ private:
     bgfx::UniformHandle u_cap           = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_ring          = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_facade        = BGFX_INVALID_HANDLE;
-    bgfx::UniformHandle u_facade_color  = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_facades       = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_facade_trim   = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_palette       = BGFX_INVALID_HANDLE;
 
     bgfx::UniformHandle u_cylinder  = BGFX_INVALID_HANDLE;

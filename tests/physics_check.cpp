@@ -148,9 +148,9 @@ int main(int argc, char** argv)
         for (size_t t = 0; t < w->prototypes.size(); ++t)
             for (const auto& v : w->prototypes[t].collision.vertices) depth[t] = std::max(depth[t], v.pos[1]);
 
-        auto pick = [&](bool courtyard) -> std::pair<size_t, const world::BuildingInstance*> {
+        auto pick_solid = [&]() -> std::pair<size_t, const world::BuildingInstance*> {
             for (size_t t = 0; t < w->buildings.size(); ++t)
-                if (m.building_types[t].courtyard == courtyard && !w->buildings[t].empty())
+                if (!m.building_types[t].courtyard && !w->buildings[t].empty())
                     return {t, &w->buildings[t][w->buildings[t].size() / 2]};
             return {0, nullptr};
         };
@@ -158,7 +158,7 @@ int main(int argc, char** argv)
         // Facing a solid building's front from 3 m out, walk into it for 3 s. Aim at
         // the first window bay (2.5 m off centre): windows are glazed, so solid, while
         // the centre of the street wall is the door.
-        if (auto [type, b] = pick(false); b) {
+        if (auto [type, b] = pick_solid(); b) {
             Sim sim(cw, m);
             double x, y;
             building_to_map(m, *b, 2.5, -3, x, y);
@@ -174,7 +174,7 @@ int main(int argc, char** argv)
         }
 
         // The street door (1.6 m wide at x = 0): walk in and keep going for 3 s.
-        if (auto [type, b] = pick(false); b) {
+        if (auto [type, b] = pick_solid(); b) {
             Sim sim(cw, m);
             double x, y;
             building_to_map(m, *b, 0, -3, x, y);
@@ -191,8 +191,11 @@ int main(int argc, char** argv)
                   "walks in through a door", buf);
         }
 
-        // Same toward a courtyard building's passage (2 m wide at x = 0).
-        if (auto [type, b] = pick(true); b) {
+        // Same toward every courtyard type's passage (2 m wide at x = 0): the arcade behind
+        // it must not stand a pillar in the way.
+        for (size_t type = 0; type < w->buildings.size(); ++type) {
+            if (!m.building_types[type].courtyard || w->buildings[type].empty()) continue;
+            const world::BuildingInstance* b = &w->buildings[type][w->buildings[type].size() / 2];
             Sim sim(cw, m);
             double x, y;
             building_to_map(m, *b, 0, -3, x, y);

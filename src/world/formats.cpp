@@ -99,6 +99,9 @@ std::optional<Manifest> load_manifest(const std::string& path)
         t.name      = types[i]["name"].as_string();
         t.height    = static_cast<float>(types[i]["height"].as_double());
         t.courtyard = types[i]["courtyard"].as_bool();
+        const json::Value& plot = types[i]["footprint"];
+        for (size_t k = 0; k < 4 && plot.size() == 4; ++k)
+            for (size_t c = 0; c < 2; ++c) t.plot[k][c] = static_cast<float>(plot[k][c].as_double());
         m.building_types.push_back(std::move(t));
     }
 
@@ -109,6 +112,35 @@ std::optional<Manifest> load_manifest(const std::string& path)
         return std::nullopt;
     }
     for (size_t k = 0; k < 3; ++k) m.building_rgb[k] = static_cast<float>(rgb[k].as_double());
+
+    // Park and water as the exporter wrote them into the vertices (MAT_PARK, MAT_WATER).
+    const json::Value& park  = (*doc)["materials"]["1"];
+    const json::Value& water = (*doc)["materials"]["4"];
+    for (size_t k = 0; k < 3 && park.size() == 3 && water.size() == 3; ++k) {
+        m.park_rgb[k]  = static_cast<uint8_t>(park[k].as_double() * 255.0 + 0.5);
+        m.water_rgb[k] = static_cast<uint8_t>(water[k].as_double() * 255.0 + 0.5);
+    }
+
+    const json::Value& facades = (*doc)["facades"];
+    for (size_t i = 0; i < facades.size() && i < k_max_facades; ++i) {
+        const json::Value& e = facades[i];
+        Facade f;
+        f.name  = e["name"].as_string();
+        f.share = static_cast<float>(e["share"].as_double());
+        const std::string finish = e["finish"].as_string();
+        f.finish = finish == "plaster" ? k_finish_plaster
+                 : finish == "concrete" ? k_finish_concrete
+                 : finish == "brick" ? k_finish_brick : k_finish_regolith;
+        if (e["color"].size() != 3 || e["trim"].size() != 3 || !(f.share >= 0)) {
+            std::fprintf(stderr, "world: manifest facade %zu is malformed\n", i);
+            return std::nullopt;
+        }
+        for (size_t k = 0; k < 3; ++k) {
+            f.rgb[k]  = static_cast<float>(e["color"][k].as_double());
+            f.trim[k] = static_cast<float>(e["trim"][k].as_double());
+        }
+        m.facades.push_back(std::move(f));
+    }
 
     const json::Value& chunks = (*doc)["chunks"];
     m.chunks.reserve(chunks.size());

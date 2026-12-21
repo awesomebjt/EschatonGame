@@ -23,19 +23,21 @@ float air_density(vec2 e)
     return exp(-u_fog[0].w * (1.0 - dot(e, e)));
 }
 
-// Metres of floor-density air from the eye to p (render space: +y toward the axis,
-// which is at (0, R - alt)). Simpson's rule over the eye, the midpoint and p: the
-// density's exponent is quadratic along the ray and changes by at most ~1 across
-// the habitat, so three samples are within half a percent.
+// Metres of floor-density air along a straight line of length len whose ends are at e0
+// and e1 in the cross-section (as air_density takes them). Simpson's rule over the ends
+// and the midpoint: the density's exponent is quadratic along the ray and changes by at
+// most ~1 across the habitat, so three samples are within half a percent.
+float air_segment(vec2 e0, vec2 e1, float len)
+{
+    return len * (air_density(e0) + 4.0 * air_density(0.5 * (e0 + e1)) + air_density(e1)) * (1.0 / 6.0);
+}
+
+// The same from the eye to p (render space: +y toward the axis, which is at (0, R - alt)).
 float air_path(vec3 p)
 {
     float inv_r = 1.0 / u_cylinder.x;
-    float rc    = 1.0 - u_cylinder.y * inv_r;   // the eye's distance from the axis
-    vec2  q     = p.xy * inv_r;
-    float d0    = air_density(vec2(0.0, rc));
-    float d1    = air_density(vec2(0.5 * q.x, rc - 0.5 * q.y));
-    float d2    = air_density(vec2(q.x, rc - q.y));
-    return length(p) * (d0 + 4.0 * d1 + d2) * (1.0 / 6.0);
+    vec2  eye   = vec2(0.0, 1.0 - u_cylinder.y * inv_r);   // the axis seen from the eye
+    return air_segment(eye, eye - p.xy * inv_r, length(p));
 }
 
 // Optical depth, per colour, from the eye to p: clear air plus the night's mist.

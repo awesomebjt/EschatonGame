@@ -8,9 +8,9 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 // Building surfaces. UVs are metric (u along the wall, v up from the base) and
 // every wall is phased so its bay centres sit at u = bay/2 (mod bay), which is
 // what lets the windows redrawn on coarse LODs land on the real openings.
-uniform vec4 u_material;      // y: mode, see world_renderer.cpp (masonry, parallax, flat, glazing, interior)
+uniform vec4 u_material;      // y: mode, see world_renderer.cpp (masonry, parallax, flat, glazing, interior),
+                              // z: opening recess depth
 uniform vec4 u_facade;        // x: bay, y: window width, z: window height incl. arch, w: sill
-uniform vec4 u_facadeColor;   // rgb: building material, w: opening recess depth
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off)
 SAMPLER2D(s_cloudShadow, 0);
 
@@ -80,6 +80,61 @@ vec3 masonry(vec3 base, vec2 uv, float aa)
     return base * mix(1.0, tone * (1.0 - 0.14 * mortar), fade);
 }
 
+// Red brick: the same bond, larger bricks of varied firing in pale mortar. Fades to
+// what the two average, so the wall keeps its colour with distance.
+vec3 red_brick(vec3 base, vec2 uv, float aa)
+{
+    vec3  mortar_rgb = vec3(0.66, 0.60, 0.53);
+    float course = floor(uv.y / 0.08);
+    float shift  = mod(course, 2.0) * 0.12;
+    float bu     = mod(uv.x + shift, 0.24);
+    float bv     = mod(uv.y, 0.08);
+    float edge   = min(min(bu, 0.24 - bu), min(bv, 0.08 - bv));
+    float mortar = 1.0 - smoothstep(0.005 - aa, 0.005 + aa, edge);
+    float fade   = 1.0 - smoothstep(0.006, 0.03, aa);
+    float fired  = hash12(vec2(floor((uv.x + shift) / 0.24), course));
+    vec3  brick  = base * (0.80 + 0.40 * fired);
+    return mix(mix(base, mortar_rgb, 0.16), mix(brick, mortar_rgb, 0.85 * mortar), fade);
+}
+
+// Lime plaster: smooth, faintly trowelled, with a little rain staining under it all.
+vec3 plaster(vec3 base, vec2 uv, float aa)
+{
+    // Turned off the wall's own axes, and two sizes, so the noise's squares don't show.
+    vec2  q      = vec2(0.80 * uv.x + 0.60 * uv.y, 0.80 * uv.y - 0.60 * uv.x);
+    float trowel = (0.6 * tree_noise(q * 1.7) + 0.4 * tree_noise(q.yx * 4.3 + 11.0) - 0.5)
+                 * (1.0 - smoothstep(0.05, 0.18, aa));
+    float grain  = (tree_noise(uv * 31.0) - 0.5) * (1.0 - smoothstep(0.006, 0.02, aa));
+    float stain  = (tree_noise(uv * vec2(0.9, 0.11) + 40.0) - 0.5) * (1.0 - smoothstep(0.2, 0.6, aa));
+    return base * (1.0 + 0.05 * trowel + 0.06 * grain + 0.05 * stain);
+}
+
+// Cast concrete: panels a bay wide and half a storey high with open joints, the bolt
+// holes of the shuttering, and blotchy curing.
+vec3 concrete(vec3 base, vec2 uv, float aa)
+{
+    vec2  size  = vec2(u_facade.x, 0.5 * u_facade.x);
+    vec2  id    = floor(uv / size);
+    vec2  p     = uv - id * size;
+    vec2  e     = min(p, size - p);
+    float joint = (1.0 - smoothstep(0.012 - aa, 0.012 + aa, min(e.x, e.y))) * (1.0 - smoothstep(0.02, 0.12, aa));
+    float hole  = (1.0 - smoothstep(0.022 - aa, 0.022 + aa, length(e - vec2(0.6, 0.6))))
+                * (1.0 - smoothstep(0.01, 0.04, aa));
+    float tone  = (hash12(id) - 0.5) * (1.0 - smoothstep(0.3, 0.9, aa));
+    float blot  = (tree_noise(uv * 1.7) - 0.5) * (1.0 - smoothstep(0.1, 0.35, aa));
+    float grain = (tree_noise(uv * 45.0) - 0.5) * (1.0 - smoothstep(0.004, 0.015, aa));
+    return base * (1.0 + 0.08 * tone + 0.12 * blot + 0.10 * grain) * (1.0 - 0.38 * joint) * (1.0 - 0.45 * hole);
+}
+
+// A wall in its block's finish: `mat` is minus a world::FacadeFinish.
+vec3 wall_finish(vec3 base, vec2 uv, float aa, float mat)
+{
+    if (mat > -0.5) return masonry(base, uv, aa);
+    if (mat > -1.5) return plaster(base, uv, aa);
+    if (mat > -2.5) return concrete(base, uv, aa);
+    return red_brick(base, uv, aa);
+}
+
 // The room behind a window, ray-cast as a box one bay wide, a storey high
 // (less the slab) and `depth` deep. Lit from the window, so it darkens inward.
 vec3 room(vec2 uv, vec3 dir, float seed)
@@ -118,7 +173,7 @@ void main()
     vec3  n    = normalize(v_normal);
     vec3  up   = normalize(v_up);
     vec3  t    = normalize(v_tangent.xyz);
-    float mat  = v_tangent.w;   // world::BuildingMaterial; 0 on every prototypes.bin mesh
+    float mat  = v_tangent.w;   // world::BuildingMaterial, or for walls minus their finish
     vec2  uv   = v_texcoord0;
     float mode = u_material.y;
     vec3  view = normalize(v_relPos);   // camera to fragment
@@ -148,7 +203,7 @@ void main()
         else                col = base;   // iron, painted casements
         col *= light;
     } else {
-        col = masonry(base, uv, aa);
+        col = wall_finish(base, uv, aa, mat);
         // Walls only: roofs and slabs carry plan uvs, not facade uvs.
         bool wall = abs(dot(n, up)) < 0.5;
         if (mode > 0.5 && wall) {
@@ -157,7 +212,7 @@ void main()
                 // Parallax: a fragment inside an opening sees glass if its ray is
                 // still inside the opening at the recess depth, otherwise the reveal.
                 float vn   = max(-dot(view, n), 0.05);
-                vec2  off  = vec2(dot(view, t), dot(view, up)) * (u_facadeColor.w / vn);
+                vec2  off  = vec2(dot(view, t), dot(view, up)) * (u_material.z / vn);
                 float back = window_mask(uv + off, aa);
                 col = mix(col, mix(col * 0.62, glass, back), hole);
             } else {
