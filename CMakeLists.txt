@@ -38,6 +38,68 @@ set(FETCHCONTENT_QUIET OFF)
 # Ignored by other compilers.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")   # Show download progress during first configure
 
+# --- ENet (UDP networking for multiplayer) ----------------------------------
+# Reliable and unreliable channels over UDP, connection management, no
+# dependencies. Its CMakeLists only sets include dirs for itself, so add them.
+FetchContent_Declare(
+    enet
+    GIT_REPOSITORY https://github.com/lsalzman/enet.git
+    GIT_TAG        v1.3.18
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(enet)
+target_include_directories(enet INTERFACE ${enet_SOURCE_DIR}/include)
+if(WIN32)
+    target_link_libraries(enet INTERFACE ws2_32 winmm)
+    # enet.h pulls in <windows.h>, whose min/max macros break std::min/std::max.
+    target_compile_definitions(enet INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+
+# ---------------------------------------------------------------------------
+# eschaton_server: the multiplayer server alone (same as `eschaton --server`),
+# without SDL, bgfx, mruby or the world, so it runs on a bare headless machine.
+# ---------------------------------------------------------------------------
+add_executable(eschaton_server
+    src/server_main.cpp
+    src/net/dedicated.cpp
+    src/net/protocol.cpp
+    src/net/server.cpp
+)
+target_include_directories(eschaton_server PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(eschaton_server PRIVATE enet)
+target_compile_options(eschaton_server PRIVATE
+    $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -Wpedantic>
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive- /utf-8>
+)
+# Bundle the C++ runtime where the toolchain can (it needs libstdc++.a; Fedora
+# ships it separately as libstdc++-static), leaving only glibc as a dependency.
+if(NOT MSVC)
+    include(CheckLinkerFlag)
+    check_linker_flag(CXX "-static-libstdc++" HAVE_STATIC_LIBSTDCXX)
+    if(HAVE_STATIC_LIBSTDCXX)
+        target_link_options(eschaton_server PRIVATE -static-libstdc++ -static-libgcc)
+    endif()
+endif()
+
+find_package(Threads REQUIRED)
+
+# Headless multiplayer checks: an in-process server and bot clients over loopback.
+add_executable(net_check EXCLUDE_FROM_ALL
+    tests/net_check.cpp
+    src/net/client.cpp
+    src/net/protocol.cpp
+    src/net/server.cpp
+)
+target_include_directories(net_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(net_check PRIVATE Threads::Threads enet)
+
+# -DESCHATON_SERVER_ONLY=ON stops here: the server and its checks, in seconds and with nothing
+# to install. cmake/build_server_rocky9.sh uses it.
+option(ESCHATON_SERVER_ONLY "Configure only the multiplayer server and net_check" OFF)
+if(ESCHATON_SERVER_ONLY)
+    return()
+endif()
+
 # --- EnTT (header-only ECS) -------------------------------------------------
 FetchContent_Declare(
     entt
@@ -106,23 +168,6 @@ endif()
 set(BGFX_SHADER_INCLUDE_PATH "${_bgfx_dir}/src"
     CACHE STRING "bgfx shader include directory" FORCE)
 message(STATUS "bgfx shader headers: ${BGFX_SHADER_INCLUDE_PATH}")
-
-# --- ENet (UDP networking for multiplayer) ----------------------------------
-# Reliable and unreliable channels over UDP, connection management, no
-# dependencies. Its CMakeLists only sets include dirs for itself, so add them.
-FetchContent_Declare(
-    enet
-    GIT_REPOSITORY https://github.com/lsalzman/enet.git
-    GIT_TAG        v1.3.18
-    GIT_SHALLOW    TRUE
-)
-FetchContent_MakeAvailable(enet)
-target_include_directories(enet INTERFACE ${enet_SOURCE_DIR}/include)
-if(WIN32)
-    target_link_libraries(enet INTERFACE ws2_32 winmm)
-    # enet.h pulls in <windows.h>, whose min/max macros break std::min/std::max.
-    target_compile_definitions(enet INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN)
-endif()
 
 # --- cgltf (glTF / glb reader) ---------------------------------------------
 # Single header; the implementation is compiled in src/world/building_models.cpp.
@@ -330,8 +375,6 @@ target_compile_options(eschaton PRIVATE
     >
 )
 
-find_package(Threads REQUIRED)
-
 target_link_libraries(eschaton PRIVATE
     Threads::Threads
     EnTT::EnTT
@@ -347,32 +390,6 @@ target_include_directories(eschaton PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${cgltf_SOURCE_DIR}
 )
-
-# ---------------------------------------------------------------------------
-# eschaton_server: the multiplayer server alone (same as `eschaton --server`),
-# without SDL, bgfx, mruby or the world, so it runs on a bare headless machine.
-# ---------------------------------------------------------------------------
-add_executable(eschaton_server
-    src/server_main.cpp
-    src/net/dedicated.cpp
-    src/net/protocol.cpp
-    src/net/server.cpp
-)
-target_include_directories(eschaton_server PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(eschaton_server PRIVATE enet)
-target_compile_options(eschaton_server PRIVATE
-    $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -Wpedantic>
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive- /utf-8>
-)
-# Bundle the C++ runtime where the toolchain can (it needs libstdc++.a; Fedora
-# ships it separately as libstdc++-static), leaving only glibc as a dependency.
-if(NOT MSVC)
-    include(CheckLinkerFlag)
-    check_linker_flag(CXX "-static-libstdc++" HAVE_STATIC_LIBSTDCXX)
-    if(HAVE_STATIC_LIBSTDCXX)
-        target_link_options(eschaton_server PRIVATE -static-libstdc++ -static-libgcc)
-    endif()
-endif()
 
 # ---------------------------------------------------------------------------
 # Headless physics checks against the exported world (no window or GPU)
@@ -394,16 +411,6 @@ target_compile_definitions(physics_check PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/
 target_include_directories(physics_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
 # bgfx only for headers (CameraPos lives beside the renderer).
 target_link_libraries(physics_check PRIVATE Threads::Threads EnTT::EnTT bgfx)
-
-# Headless multiplayer checks: an in-process server and bot clients over loopback.
-add_executable(net_check EXCLUDE_FROM_ALL
-    tests/net_check.cpp
-    src/net/client.cpp
-    src/net/protocol.cpp
-    src/net/server.cpp
-)
-target_include_directories(net_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(net_check PRIVATE Threads::Threads enet)
 
 add_executable(clouds_check EXCLUDE_FROM_ALL tests/clouds_check.cpp src/world/clouds.cpp)
 target_include_directories(clouds_check PRIVATE ${CMAKE_SOURCE_DIR}/src)

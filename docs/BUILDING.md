@@ -56,6 +56,24 @@ cmake --build build-sniper -j4 --target dist
 objdump -T build-sniper/eschaton | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1   # expect <= 2.31
 ```
 
+## The server alone, for Rocky Linux 9
+
+```bash
+cmake/build_server_rocky9.sh        # build/server-rocky9/eschaton-server-rocky9.zip, ~25 s
+```
+
+From any Fedora toolbox with clang and cmake; it installs nothing. It compiles against the
+headers and libraries of Rocky 9.0 (downloaded from Rocky's archive and checked against its
+signing key), runs `net_check` on them, and packs the server with a README. The result needs only
+glibc 2.34 or newer, so it runs on every release of Rocky, Alma and RHEL 9, and on newer
+distributions.
+
+Rebuild it whenever `k_protocol_version` (`src/net/protocol.h`) changes: server and games refuse
+one another otherwise, with "protocol version mismatch".
+
+On any other system, `cmake -S . -B build-server -DESCHATON_SERVER_ONLY=ON` configures just the
+server and `net_check`, without SDL, bgfx or mruby.
+
 ## Windows (MSVC)
 
 Not yet built on Windows; the project-side changes are in place, and the game's
@@ -100,9 +118,10 @@ Linux builds are unchanged):
   an invite code, new on every start, and listens on **UDP 47210** (`--port n`).
   `eschaton_server` is the one for a headless machine: ~0.4 MB, no window, world
   or shaders, and nothing beyond the C and C++ runtimes (no X11, GL or Wayland
-  libraries, which the game binary needs even with `--server`). Built in the
-  Fedora 44 toolbox it needs glibc 2.34 or newer (Amazon Linux 2023, Ubuntu 22.04,
-  Debian 12, RHEL 9). It uses about 5 MB of RAM and ~2% of one core; four players
+  libraries, which the game binary needs even with `--server`). Don't copy one built in the
+  Fedora toolbox to an older system: with `libstdc++-static` installed it needs glibc 2.38,
+  and without it the system's own libstdc++. Use the script above. It uses about 2 MB of RAM and
+  under 2% of one core; four players
   move about 11 KB/s in and 32 KB/s out, so the smallest instance is plenty and
   the region (latency to the players) matters more than the size.
   Open that port on the server: `firewall-cmd --add-port=47210/udp` on Fedora,
