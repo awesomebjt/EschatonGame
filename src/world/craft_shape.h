@@ -1,0 +1,40 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace world {
+
+constexpr int k_craft_lods    = 4;
+constexpr int k_craft_accents = 3;
+
+// What there is to know of a passenger craft besides its looks (tools/craft.py), from
+// assets/models/craft/index.json. Physics and the timetable use only this. Craft-local metres: x to its
+// right, y forward (its nose), z up from its feet, the origin between them in its middle; laid out as map
+// space is, so a rider walks in them as anyone does on the map. The materials are the trains'
+// (world/train_shape.h), and fs_train draws it.
+struct CraftShape
+{
+    float length = 0, span = 0, height = 0;
+    float middle = 0;                       // the middle of its height, which its routes are of
+    float floor = 0, ceiling = 0;           // the cabin's
+    std::array<float, 6> cabin{};           // x0, y0, z0, x1, y1, z1: where a rider's feet are aboard
+    std::array<float, 3> aisle{};           // where Craft.board puts one
+    // The door is its front, a ramp hinged at the sill, about x through (y, z) = hinge: shut at 0, down at
+    // `open` radians (its far end on the ground), `time` s either way. `door` is its box shut.
+    float hinge[2] = {0, 0}, open = 0, door_time = 0;
+    std::array<float, 6> door{};
+    std::vector<std::array<float, 6>> hull;     // what one outside walks into; the doorway left open
+    std::vector<std::array<float, 6>> boxes;    // and one inside
+    std::array<float, k_craft_lods - 1> lod_bands{};
+    std::vector<std::array<float, 3>>   colors;     // by world::TrainMaterial
+    std::array<std::array<float, 3>, k_craft_accents> accents{};   // one to a pad
+    std::array<std::string, k_craft_lods> body, door_glbs;
+};
+
+// Empty, with a message, without a usable index: no craft fly then.
+std::optional<CraftShape> load_craft_shape(const std::string& dir);
+
+} // namespace world

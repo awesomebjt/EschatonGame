@@ -25,7 +25,9 @@ float lerp_angle(float a, float b, float t)
 PlayerState lerp_state(const PlayerState& a, const PlayerState& b, float t)
 {
     PlayerState s = t < 0.5f ? a : b;   // flags and action from the nearer sample
-    if (a.train != b.train) return s;   // getting on or off: the positions don't compare
+    if (a.train != b.train || a.hub != b.hub || a.craft != b.craft) return s;   // getting on or off: the positions don't compare
+    // Round a drum's seam (x wraps at its floor's circumference, which only the hubs know): the nearer.
+    if (a.hub >= 0 && std::fabs(b.x - a.x) > 50.0) return s;
     s.x     = a.x + world::wrap_dx(b.x - a.x) * t;
     s.y     = a.y + (b.y - a.y) * t;
     s.alt   = a.alt + (b.alt - a.alt) * t;
@@ -68,9 +70,6 @@ bool Client::connect(const std::string& host, uint16_t port, const Invite& invit
         m_last_tick     = 0;
         m_snapshots     = 0;
         m_local_version = 0;
-        m_calls_in.clear();
-        m_calls_out.clear();
-        m_fresh = false;
     }
     m_stop   = false;
     m_thread = std::thread(&Client::run, this);
@@ -156,11 +155,6 @@ void Client::run()
             }
         }
 
-        if (m_status == Status::InSession) {
-            for (const CallMsg& c : m_calls_out) detail::send(m_peer, k_channel_control, encode_call(c), true);
-            m_calls_out.clear();
-        }
-
         // Only fresh states go out: while the game is stalled the others see this
         // player hold still (ENet's own pings keep the link up), not replay a frame.
         const double t = clock();
@@ -184,13 +178,6 @@ void Client::on_receive(const uint8_t* data, size_t size, double now)
         if (!r.done() || c >= k_max_players) return;
         m_color  = static_cast<PlayerColor>(c);
         m_status = Status::InSession;
-        m_calls_in.clear();
-        m_fresh  = true;
-        return;
-    }
-    if (type == MsgType::Call) {
-        const CallMsg call = r.call();
-        if (r.done() && call_plausible(call) && m_status == Status::InSession) m_calls_in.push_back(call);
         return;
     }
     if (type != MsgType::Snapshot || m_status != Status::InSession) return;
@@ -283,7 +270,7 @@ std::optional<PlayerState> Client::remote(PlayerColor c, double caller_now) cons
         const double dt = std::min(t - newest.time, k_max_extrapolate);
         PlayerState  s  = newest.state;
         s.x += s.vel[0] * dt;
-        if (s.train < 0) s.x = world::wrap_x(s.x);
+        if (s.train < 0 && s.hub < 0 && s.craft < 0) s.x = world::wrap_x(s.x);
         s.y  += s.vel[1] * dt;
         s.alt = std::max(s.alt + s.vel[2] * dt, s.alt - 0.5);
         return s;
@@ -295,28 +282,13 @@ std::optional<PlayerState> Client::remote(PlayerColor c, double caller_now) cons
             const double span = b.time - a.time;
             const float  u    = span > 1e-6 ? static_cast<float>((t - a.time) / span) : 1.0f;
             PlayerState  s    = lerp_state(a.state, b.state, u);
-            if (s.train < 0) s.x = world::wrap_x(s.x);
+            if (s.train < 0 && s.hub < 0 && s.craft < 0) s.x = world::wrap_x(s.x);
             return s;
         }
     }
     return at(first).state;   // older than the history: hold the oldest
 }
 
-void Client::send_call(const CallMsg& c)
-{
-    std::lock_guard lock(m_mutex);
-    if (m_status == Status::InSession) m_calls_out.push_back(c);
-}
-
-bool Client::take_calls(std::vector<CallMsg>& out)
-{
-    std::lock_guard lock(m_mutex);
-    out.swap(m_calls_in);
-    m_calls_in.clear();
-    const bool fresh = m_fresh;
-    m_fresh = false;
-    return fresh;
-}
 
 std::string Client::describe() const
 {

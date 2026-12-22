@@ -57,7 +57,7 @@ The game world consists of two O'Neill cylinders. Only one cylinder is loaded in
 
 > **Reconciliation note.** Earlier drafts specified a 4,000 m radius, implying a 25,132.7 m circumference. The generator uses a circumference of **25,100 m** because it factors cleanly into 50 chunk columns of 502 m, which the seamless wrap depends on. The resulting radius is 3,994.8 m — 5.2 m under the nominal 4 km, which changes ω by 0.05% and is invisible in play. **25,100 m is now canonical.** Do not reintroduce 25,132.7 anywhere; the wrap arithmetic depends on the exact figure.
 
-The cylinders are **fully enclosed** — there is no sky, no windows. Each end is closed by a **concave hemispherical cap** (rough whitish metal plating), and a **slate mountain range** runs around the circumference at each end: from its foot 500 m in front of the end it climbs steeply to ~850 m peaks within about 1 km of the green strip, then falls away to pass under the cap ~1 km beyond the end, leaving an empty bowl behind it lined only by the cap. The interior is lit by a **central luminous column** suspended along the rotational axis, running pole to pole. This column provides the day/night cycle and all ambient light; its colour (`LightParams`, `u_lightColor`) tints everything, the haze included, and shows most in the caps' metal. Four light modes set it (`src/render/light_modes.*`): white day, warm dimmer dawn and dusk, and a dim, cool silver night with the colour partly drained, as moonlight looks to the eye. At night a dark mist takes the far side overhead nearly to black, and a light on every monument and on each of the 400-odd tallest skyscrapers turns the far side into a star field, the 18 domes brightest (`docs/decisions/0006-night-sky.md`). The console switches or fades between them (`Light.mode`, `Light.dusk(30)`); no clock drives them yet.
+The cylinders are **fully enclosed** — there is no sky, no windows. Each end is closed by a **concave hemispherical cap** (rough whitish metal plating), and a **slate mountain range** runs around the circumference at each end: from its foot 500 m in front of the end it climbs steeply to ~850 m peaks within about 1 km of the green strip, then falls away to pass under the cap ~1 km beyond the end, leaving an empty bowl behind it lined only by the cap. The interior is lit by a **central luminous column** suspended along the rotational axis, stopping 500 m short of each cap's apex in a dark metal cap held by three trusses from the hub where a hatch opens (see "Hubs"). This column provides the day/night cycle and all ambient light; its colour (`LightParams`, `u_lightColor`) tints everything, the haze included, and shows most in the caps' metal. Four light modes set it (`src/render/light_modes.*`): white day, warm dimmer dawn and dusk, and a dim, cool silver night with the colour partly drained, as moonlight looks to the eye. At night a dark mist takes the far side overhead nearly to black, and a light on every monument and on each of the 400-odd tallest skyscrapers turns the far side into a star field, the 18 domes brightest (`docs/decisions/0006-night-sky.md`). The console switches or fades between them (`Light.mode`, `Light.dusk(30)`); no clock drives them yet.
 
 The "floor" is the **inner wall** of the cylinder. Gravity points radially outward from the axis of rotation. The player walks on the concave interior surface. Looking up, the landscape curves away and eventually arcs overhead.
 
@@ -66,7 +66,7 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 - **Urban zones** — Haussmann-style city: boulevards between monumental roundabouts, minor street grids, continuous block frontage
 - **Skyscraper strips** — three, 2 km wide and ~22 km long, a third of the circumference apart: a Manhattan grid of 60–400 m Art Deco towers, their heights in a noisy wave (see "Skyscraper Strips and Maglev" under World Generation)
 - **Maglev lines** — straight viaducts down each strip and round the cylinder, with trains one can ride and a station at each of the 18 crossings (see "Trains and Stations")
-- **Scaffolds** — at the three stations at the north end (+y), a mast with a freight elevator to 100 m from the light column, and from its top an arm 8.9 km long over the mountains, with a tram, to an 8 m hatch in the end cap
+- **Hubs** — at each cap's apex, round a 10 m hatch on the axis, a cylinder 100 m across and 180 m long: a weightless docking bay, a steel wall, and the Control Can, a furnished drum spinning for 0.5 g where the player starts, with a hangar at its end, turning in the open, for six passenger craft that drop out of it through trap doors, fly down to pads at the three north end stations and come back in along the axis, on a timetable (see "Hubs" and "Passenger Craft")
 - **Factories and forest** — a straight belt from strip to strip along every lateral maglev line: 2 km of corrugated steel sheds against each strip, unbroken forest between them (see "Factories and the Forests Between")
 - **Green zones** — 7.5% of city superblocks are parkland mid-map, rising to all of them toward each end (from 3 km out to the forest strip), plus a 500 m forest strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~4.52M trees), the four largest expanses, the end strips and the ground between the factories as dense forest, and the broad expanses rolling in hills up to 20 m (see "Trees" and "Hills" under World Generation)
 - **Mountains** — a ring range at each end, under the end cap (see "Mountains and End Caps" below)
@@ -166,14 +166,16 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 
 - **Terrain** — the exporter's own triangles, before the render-side curvature cuts. They already include roads (sunk 12 cm below the pavement behind vertical curbs, an easy step at 0.35 m step height), roundabout platforms (1.5 m), the river's banks (27°, climbable), bridge roadways (ramping to 6 m over 80 m), the baked monuments and the hills (slopes under 14°).
 - **Buildings** — each instance tested against its type's collision shell (`prototypes_collision.bin`, 74–556 triangles) rather than a footprint box or the detail render mesh: 12 cm wall slabs open at every street door (1.6 × 3 m), the 2 m × 3 m carriage passage and between the courtyard pillars, so the player can walk into ground floors and courtyards. Windows are solid (glazed); upper floors are unreachable (no stairs).
-- **Bridges, maglev lines, stations and scaffolds** — the stonework and steel (parapets, spandrels, pillars, abutments; guideway, platforms, ramps, stairs, cages) collides as boxes per module type, from the manifest's `bridges`, `maglev`, `stations` and `scaffold` blocks. Parapets stop a walk but not a jump. The scaffolds are rigid (`src/world/rigid.h`), not laid on the cylinder.
+- **Bridges, maglev lines and stations** — the stonework and steel (parapets, spandrels, pillars, abutments; guideway, platforms, ramps, stairs) collides as boxes per module type, from the manifest's `bridges`, `maglev` and `stations` blocks. Parapets stop a walk but not a jump.
 - **Water** — the river lies 3 m down between its banks as a flat **solid** surface for now, so one can walk on it. Swimming comes with the water work.
 - **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide. Planting keeps 0.8 m of air between trunk colliders, more than the capsule's 0.6 m, so the player can't wedge between two.
 - **Factories** — walls, machines and roofs; the halls are open at the doors that are
-- **Trains, elevators and trams** — not in the static world: `game::TrainSystem` supplies the boxes of those near the player, and the gates at the elevators' and trams' landings; the player is simulated in the frame of one they are aboard (see "Trains and Stations")
+- **Trains** — not in the static world: `game::TrainSystem` supplies the boxes of those near the player; the player is simulated in the frame of one they are aboard (see "Trains and Stations")
+- **Hubs** — the Control Cans' floors, walls, glass ceiling, the gates' glass wall and the furniture collide as boxes on a flat map of the drum's own floor (`physics::DrumCollision`, from `interior.json`); the player walks there with the same controller, at the drum's 0.5 g (see "Hubs"). In the north hub the trap doors' leaves and the gates move with the craft, so `game::CraftSystem` supplies them; the south's are static and shut
+- **Craft** — not in the static world either: `game::CraftSystem` supplies the hulls of those near the player (21 boxes each); a rider collides with the cabin's inside in its own frame (see "Passenger Craft")
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
-The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `mast`, `arm`, `cage`, `back`) after it to run only that, so that they can go side by side.
+The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `hubs`, `craft`) after it to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
 
 ---
 
@@ -234,9 +236,13 @@ Building prototypes come from `tools/prototypes.py` (format v2: exterior, glazin
 
 LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hysteresis), and LOD3 for everything else, drawn as one whole-cylinder instanced draw per type. Per-chunk LOD was right when LOD0 was 12 triangles; at 15–23k it isn't. Building shadows (box proxies, not the thin-walled shell) are not implemented yet.
 
-**Bridges** use the same four bands. Their stonework is five Forma-modelled modules (`tools/forma_bridges.py`, `assets/models/bridges/`; span 4,092 / 1,148 / 244 / 124 triangles), ~7,100 instances from `bridges.bin`, each with its own LOD (±10% hysteresis) anywhere on the cylinder, culled and drawn in at most 20 draws (`src/render/bridge_renderer.*`). The maglev lines are ~13,000 more modules drawn the same way (`tools/forma_maglev.py`, `assets/models/maglev/`, `maglev.bin`), and the stations and scaffolds ~5,000 more (`tools/forma_stations.py`); a scaffold module beyond 700 m is a blended ribbon, or it would break into dashes.
+**Bridges** use the same four bands. Their stonework is five Forma-modelled modules (`tools/forma_bridges.py`, `assets/models/bridges/`; span 4,092 / 1,148 / 244 / 124 triangles), ~7,100 instances from `bridges.bin`, each with its own LOD (±10% hysteresis) anywhere on the cylinder, culled and drawn in at most 20 draws (`src/render/bridge_renderer.*`). The maglev lines are ~13,000 more modules drawn the same way (`tools/forma_maglev.py`, `assets/models/maglev/`, `maglev.bin`), and the stations ~2,500 more (`tools/forma_stations.py`).
 
-**Trains** are 180 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), and the north end's 3 elevators and 3 trams (a cab and a flatbed), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
+**Trains** are 180 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
+
+**Craft** are six, four LODs each (10.4k triangles with the cabin, to 900; bands 70 / 300 / 1,300 m), drawn like the trains, each nose door turned about its hinge (`src/render/craft_renderer.*`). The bays' trap-door leaves, harnesses and gates are drawn by the hub renderer, two LODs each.
+
+**Hubs** are three parts, the shell, the turning drum and the spar (the column's cap and trusses), four LODs each (6.9k, 27.4k and 46.1k triangles at LOD0, to 576, 692 and 204; bands 300 / 1,500 / 6,000 m), placed rigidly from the hub's frame, plus the drum's furniture baked into one mesh a hub (1,936 props in the north drum, drawn at LOD0 only): at most 16 draws for both (`src/render/hub_renderer.*`).
 
 **Trees** have four LODs too (Forma models, `assets/models/trees/`): LOD0 ~6k triangles to 40 m, LOD1 ~1.5k to 120 m, LOD2 ~200–450 to 400 m, LOD3 ~50–110 beyond. They are picked on the CPU every frame (frustum culled; per-tree LOD near; distant forests thinned past 900 m with crowns spread to cover) and drawn from transient instance buffers, ~20 draws. Crowns **shade straight down** (and so do bridge decks, near the camera): a 2 km window of crown shade and underside height around the camera, plus a coarse whole-floor map, sampled by terrain, buildings and trees. Details: `src/render/CLAUDE.md`, `docs/decisions/0004-trees.md`.
 
@@ -337,9 +343,11 @@ Generation order, each pass constraining the next:
 | Forests between them | 18, one per gap between strips at each lateral line: 2,357 × 1,308 m inside the avenues; no road, street or building in them |
 | Maglev | stations every 4.4 km (y = 5,000 … 27,000), plots 224 × 178 m; lines at 22 m along the strips (three tracks), 17 m round the cylinder (two); ~33 m spans |
 | Stations | platforms 0.45 m over the running surface, 6 m wide, 135 m long; ramps 1 in 13 between the two levels |
-| Scaffolds | north end (+y) only; mast top at 3,864.8 m, 100 m short of the light column; deck at 3,855.0 m; hatch 8 m across, its middle 4.3 m over the deck, for a capsule 7.6 m across on a 0.5 m cradle |
+| Light column | 30 m radius, on the axis; stops 500 m short of each apex (the manifest's `hubs.column`) in a dark cap 32 m across and 20 m deep, held by three trusses 120° apart from the hub's bearing ring (`hub_shapes.CAP_*`, `TRUSS_*`) |
+| Hubs | one at each apex, 100 m across, 180 m long: hatch 10 m across; a fixed shell to 150 m, with a collar 60 m out at its end; docking bay the first 80 m; steel wall 0.5 m; drum (the Control Can) z 80–180, floor radius 48 m, 0.32 rad/s for 0.5 g, hangar its last 30 m, past the shell's end, with six bays (trap doors 19 × 18 m) behind the gates' glass 6 m from the bulkhead, glass end with a 24 m opening, ceiling 8 m over the floor except over the bays; craft up to 15 × 11 × 5 m; nothing but the avenue within 12 m of the axis (`tools/hub_shapes.py`) |
+| Craft | 6, one to a bay of the north hub, two to each north end pad; 15 × 11 m, 4.5 m tall; a day of 651 s, 28 of the drum's turns: drop 2 s, out 187, pad 60, back 212, along the axis 30, docking 70, bay 90; riders feel at most 1.35 g, are never pulled off the floor by more than 0.15 g; ≥ 35 m over buildings, ≥ 12 m from the trusses, 6 m inside the ring (`tools/craft.py`, `tools/craft_routes.py`) |
 | Trains | 45 of 101.5 m; 10 s stops; 1.3 m/s², 0.8 m/s³; 138 km/h round the cylinder (0.65–1.42 of normal weight; the limits are 0.6–1.5), locals 236 km/h, expresses 500 |
-| Elevator, tram | one of each to a mast, coming only when called; elevator 13 m square, 72 km/h, 0.25 m/s², 4 min 45 s up; tram a cab and a 15 m flatbed (24.6 m), 216 km/h, 1 m/s², 3 min 36 s along |
+| Landing pads | at the three north end stations, in the concourse's wide end: 19 m across, 77.75 m from the crossing |
 | Building walls | 1.25 m inside the plot at the sides and back (`BUILDING_INSET`), on the building line at the front; ~2.5 m between neighbours |
 | Facades | 4 finishes, one per block (plots within 8 m): regolith 30%, plaster 27%, brick 25%, concrete 18%; four steel ones for factories, one per shed (`FACADES`) |
 | Courtyards | any side over 60 m; 10 m wings; 2 m × 3 m street passage |
@@ -379,7 +387,7 @@ Heights come from `skyline()`: a cosine along the strip cresting at each station
 
 `plan_lines` lays the maglev out as rows of modules, like the bridges: a line over the mall down each strip, and one round the cylinder through each row of stations, through the factories and forests between the strips. The old city never comes near a lateral line. Pillars keep out of roads and the river's banks (`place_pillars`, dynamic programming over each line), with an arched long span where a plain one can't reach. Hills and trees keep off the lines and plots (`maglev.clear`). Rationale: `docs/decisions/0010-skyscraper-strips-and-maglev.md`.
 
-`tools/station_shapes.py` (`plan`) then places the stations and scaffolds (the scaffolds at the north end only, `NORTH`), and has every dimension that their models (`forma_stations.py`), collision and cars (`lifts.py`, `trains.py`) share. Change it there, rerun those, then `export_chunks.py --maglev`.
+`tools/station_shapes.py` (`plan`) then places the stations (the pads at the north end only, `NORTH`), and has every dimension that their models (`forma_stations.py`), collision and the trains (`trains.py`) share. Change it there, rerun those, then `export_chunks.py --maglev`.
 
 ### Factories and the Forests Between
 
@@ -389,9 +397,17 @@ Heights come from `skyline()`: a cosine along the strip cresting at each station
 
 45 trains, all on one timetable (`TrainService` in `src/game/trains.h`; the beat is a local's run and stop, 129 s). Each track round the cylinder has as many trains as stops, three, evenly spaced and moving in unison, in both directions for ever. Each strip has three tracks: an express in the middle, end to end without a stop, and a local on either side that turns back at the ends and stops at every crossing, one 45 s after the round trains there and the other 45 s before. Speeds follow from what passengers put up with and from keeping in step.
 
-At a station the two lines cross 5 m apart, with platforms outside their tracks level with the trains' floors; in each corner a ramp of 1 in 13 joins the two that meet there, so one can change trains without a step. Stairs lead down to the street. At the end stations everything opens onto a concourse. At the north end (+y) a freight elevator climbs the mast from it to the arm, and a tram (or a walk of 8.9 km) leads along the arm to the hatch in the end cap; both are big enough for a cargo capsule that would fit a Starship (the elevator's car 13 m square, the tram's flatbed 15 m long with three cradles; a crane over the head of the mast, not yet working, moves one between them). Neither moves until it is called: a button by each landing's gate calls it there, one inside sends it to the other end (E, while looking at it). Gates at the landings open only when a car stands there.
+At a station the two lines cross 5 m apart, with platforms outside their tracks level with the trains' floors; in each corner a ramp of 1 in 13 joins the two that meet there, so one can change trains without a step. Stairs lead down to the street. At the end stations everything opens onto a concourse; at the north end (+y) its wide end is a landing pad for the passenger craft from the north hub (see "Passenger Craft").
 
-`src/game/trains.*` gives each vehicle's place as a pure function of time, the server's in a session; the elevators and trams are vehicles like the trains (`Service`), whose place is a function of time and the trips they were called for (`game::Call`; in a session the server checks each and relays it to everyone, `MsgType::Call`). A player aboard is simulated in its frame (`ecs::Passenger`) and is sent as an offset within it. The console's `Trains.board` puts one aboard. Models, collision boxes and sliding doors come from `tools/trains.py` and `tools/lifts.py`. Rationale: `docs/decisions/0011-factories-and-trains.md`, `docs/decisions/0012-stations-timetable-and-scaffolds.md`, `docs/decisions/0013-north-end-cargo-scaffold.md`.
+`src/game/trains.*` gives each train's place as a pure function of time, the server's in a session. A player aboard is simulated in its frame (`ecs::Passenger`) and is sent as an offset within it. The console's `Trains.board` puts one aboard. Models, collision boxes and sliding doors come from `tools/trains.py`. Rationale: `docs/decisions/0011-factories-and-trains.md`, `docs/decisions/0012-stations-timetable-and-scaffolds.md`.
+
+### Hubs
+
+At each cap's apex a hatch 10 m across opens into a hub: a cylinder 100 m across running 180 m into the world, its first 150 m a fixed shell turning with the habitat. Its first 80 m is a docking bay, weightless in practice; at the north end it will hold containers the size of a Starship's payload in harnesses, three articulated arms round the hatch, a landing zone just inside it and an avenue on the axis to the steel wall (the containers will leave by a rail still to be designed, never through the drum). A 0.5 m steel wall with a hatch like the outer one closes the bay. Beyond it the **Control Can**, a drum spinning inside the shell for 0.5 g on its floor (radius 48 m, 3.05 rpm), holds offices, two lounges, a café and a control room with portholes into the bay, under a glass ceiling on steel ribs 8 m up that keeps anyone from jumping or climbing toward the axis; its last 30 m, behind a bulkhead with six doorways, is the hangar, past the shell's end, so it turns in the open (once every 23 s against everything round it). Through each doorway passengers wait at the gates, behind a glass wall; beyond it a bay where a craft hangs from a harness beam over a trap door in the floor, drops out through it and flies down to a station's pad, and comes back in along the axis through a 24 m opening in the glass end (see "Passenger Craft"); the gate in the glass opens while its craft boards. **The player starts** in the north drum's reception lounge, facing a doorway to the gates. The south hub is the same, unlit and empty. The light column ends 500 m short of the apex in a dark metal cap, held by three trusses with thick conduits along them from a collar round the shell's end. Dimensions: `tools/hub_shapes.py`, in the manifest's `hubs` block; the furniture's layout: `tools/hub_interior.py`, in `assets/models/hub/interior.json`. A hub has its own Cartesian frame centred on the apex, since map space is polar and useless near the axis; a drum's floor is walked as a flat map of its own (`world::DrumMap`, `game::HubSystem`: x round the floor, wrapping at 301.6 m), whose axes are the habitat map's, so the player controller, camera and network work there unchanged. The docking bay can't be entered yet (its hatch is shut) and is empty. The console's `Hub.go(:north)` returns to the start; `Hub.go(:north, z)` flies to z m in, noclip; `Hub.stand(:north, x, depth)` stands anywhere on a drum's floor; `Hub.look_at(:north, x, y, z)` looks at a point of the hub's frame. Rationale and phases: `docs/decisions/0015-hubs-at-the-apexes.md`.
+
+### Passenger Craft
+
+Six craft, one to each bay of the north hub, carry passengers between its hangar and the three north end stations' pads, two to a pad, for ever, on a timetable that is a pure function of the clock as the trains' is (`game::CraftSystem`, `src/game/craft.*`). A craft is a bus-sized fuselage with four flat wings, three ducted fans through each, on four short legs; its door is its nose, a ramp hinged at the sill (`tools/craft.py`, `assets/models/craft/`). Its day lasts a whole number of the drum's turns, so its bay comes round to the release at the same moment of every cycle: the harness lifts it off its trap door, the leaves slide open under it, and it falls free for 2 s, straight on as seen from outside; its fans take it out over the mountains, down the strip's mall and onto its pad, nose to the concourse; a minute there, ramp down; back over the mountains, up between two of the column's trusses to the axis 320 m in, and along the axis through the glass end's opening, rolling to match the drum; then, in the drum's frame, aside, out under its bay's harness beam, clamped, and lowered onto its doors, where it waits with its gate open. The routes are planned offline for what riders feel (`tools/craft_routes.py`, the manifest's `hubs.flights`); the engine adds the drop, the docking and the attitude (its up follows the specific force, so riders are pressed into the floor; near the axis, where that is small, they may float a little). A rider is simulated in the cabin (`ecs::InCraft`), the floor's specific force their weight: one walks aboard up the ramp in a bay or on a pad, and off it onto the drum's floor or the pad; anyone outside a craft's hull when it moves off is left behind. The trap doors, harnesses and gates move with their craft's time (`CraftSystem::bay`). The south hub has none; its gates and doors stay shut. The console's `Craft.board(i)` puts the player aboard; `Craft.show(i, :pad, 10)` sets the clock to 10 s into craft i's stay on its pad (`Craft::ORDER` has the phases). Rationale: `docs/decisions/0015-hubs-at-the-apexes.md` → "How the craft fly (phase 5)".
 
 ### Not Yet Generated
 
@@ -458,13 +474,24 @@ python3 forma_bridges.py
 # the maglev lines' guideway (likewise, writes assets/models/maglev/)
 python3 forma_maglev.py
 
-# the stations and the scaffolds (likewise, writes assets/models/stations/ and scaffold/)
+# the stations (likewise, writes assets/models/stations/)
 python3 forma_stations.py
 
-# the trains, and the elevator and tram cars (under a second, no forma needed)
-python3 trains.py && python3 lifts.py
+# the hubs' shells, drums, spars and the drums' furniture (likewise, ~1 min at --jobs 6; writes
+# assets/models/hub/, interior.json included: the layout alone is tools/hub_interior.py)
+python3 forma_hub.py
 
-# the maglev lines, stations and scaffolds alone on an existing export (~20 s; the chunks don't change)
+# the trains (under a second, no forma needed)
+python3 trains.py
+
+# the passenger craft (needs the `forma` CLI; seconds, writes assets/models/craft/)
+python3 craft.py
+
+# the craft's routes, printed with what riders feel on them (export_chunks.py --maglev writes them into
+# the manifest's hubs block)
+python3 craft_routes.py
+
+# the maglev lines and stations alone on an existing export (~20 s; the chunks don't change)
 python3 export_chunks.py --maglev --out assets/world/
 
 # everything, tile by tile (~8 min on the default 4 workers, ~600 MB); raises the hills, replants the trees
@@ -504,7 +531,7 @@ Run from `tools/CityGenerator/`. Tiles are generated separately and can place di
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin` and `scaffold.bin` likewise; and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin` and `stations.bin` likewise; and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -613,7 +640,7 @@ enum class Action {
 
 Input bindings are stored in a configuration file and are remappable at runtime. Support keyboard+mouse and gamepad from the start.
 
-Not built yet: the keys are read directly in `main.cpp`. **E** is the interact key (for now it presses the elevators' and trams' buttons, `TrainSystem::aimed`), **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
+Not built yet: the keys are read directly in `main.cpp`. **E** is the interact key (nothing answers it yet: `g_target` in `main.cpp` is where the hubs' doors will offer themselves), **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
 
 ---
 
@@ -674,7 +701,9 @@ eschaton/
 │       └── cylinder_0/          # manifest.json, prototypes.bin, chunk_*.bin
 ├── tests/
 │   ├── physics_check.cpp        # headless player/collision scenarios (target physics_check)
-│   ├── maglev_check.cpp         # its trains, stations, elevators and trams
+│   ├── maglev_check.cpp         # its trains and stations
+│   ├── hub_check.cpp            # the hubs' frame and their drums
+│   ├── craft_check.cpp          # the passenger craft, their flights and riders
 │   └── clouds_check.cpp         # cloud coverage and shadow strength (target clouds_check)
 ├── tools/
 │   └── CityGenerator/            # paris_city.py, export_chunks.py, render_map.py,
@@ -746,8 +775,8 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`
 - **How the factories and forests between the strips are laid out, and what limits the trains' speed**: `docs/decisions/0011-factories-and-trains.md`
-- **How the stations, the timetable and the scaffolds to the end caps work**: `docs/decisions/0012-stations-timetable-and-scaffolds.md`
-- **Why the scaffold is at the north end only, sized for cargo, with cars that come when called**: `docs/decisions/0013-north-end-cargo-scaffold.md`
+- **How the stations and the timetable work**: `docs/decisions/0012-stations-timetable-and-scaffolds.md` (its scaffolds, and 0013's, are gone)
+- **The hubs at the apexes, the Control Can and the passenger craft**: `docs/decisions/0015-hubs-at-the-apexes.md`
 - **How the tablet's map is baked**: `docs/decisions/0014-tablet-minimap.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius
 - **bgfx documentation**: https://bkaradzic.github.io/bgfx/

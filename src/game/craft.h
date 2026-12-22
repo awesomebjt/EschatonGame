@@ -1,0 +1,200 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "physics/character.h"
+#include "physics/collision_world.h"
+#include "world/craft_shape.h"
+#include "world/formats.h"
+#include "world/hub.h"
+
+namespace game {
+
+class HubSystem;
+struct DrumPlace;
+
+// Where a craft is in its day (docs/decisions/0015-hubs-at-the-apexes.md, phase 5): in its bay, falling
+// out through the trap door, flying out to its pad, standing on it, flying back to the axis, coming in
+// along it, and being put down in its bay again.
+enum class CraftPhase : uint8_t { Bay, Drop, Out, Pad, Back, Axis, Dock };
+
+// A craft at a moment, in the north hub's frame (world/hub.h), which turns with the habitat: its origin
+// (between its feet), its axes, and the origin's motion. right = up × fwd, a mirror, as map space's axes
+// are of the true ones: craft-local (x, y, z) is o + x·right + y·fwd + z·up.
+struct CraftPose
+{
+    double o[3]{}, right[3]{}, fwd[3]{}, up[3]{};
+    double v[3]{}, a[3]{};          // the origin's, in the hub's frame
+    double w[3]{}, dw[3]{};         // its angular velocity in the hub's frame, and that's rate
+    float  door = 0;                // 0 shut, 1 down
+    CraftPhase phase = CraftPhase::Bay;
+    bool   docked = false;          // standing in its bay (or lifted by the harness): the drum carries it
+    bool   landed = false;          // standing on its pad
+};
+
+// A bay's moving parts (tools/forma_hub.py: leaf_a, leaf_b, harness, gate_a, gate_b).
+struct BayState
+{
+    float leaves = 0;               // the trap door: 0 shut, 1 open (each leaf slid hangar.leaf_slide round)
+    float gate   = 0;               // the gate's glass leaves: 0 shut, 1 open
+    float beam   = 0;               // m along the bay's radius from where the harness holds a craft at rest; < 0 in
+};
+
+// Where a rider is in a craft: cabin metres (world::CraftShape's craft-local axes).
+struct CraftPlace
+{
+    int    craft = -1;
+    double x = 0, y = 0, z = 0;
+};
+
+// A craft's cabin as somewhere to walk: its boxes, and the door at its angle. Craft-local metres, which
+// are laid out as map space is (x right, y forward, z up), so the character controller walks in them as
+// it does on the map.
+class CabinWorld final : public physics::StaticWorld
+{
+public:
+    CabinWorld(const world::CraftShape& shape, float door) : m_shape(shape), m_door(door) {}
+    void gather(double ox, double oy, double oz, float half, std::vector<physics::Tri>& out) const override;
+
+private:
+    const world::CraftShape& m_shape;
+    float                    m_door;
+};
+
+// The passenger craft (docs/decisions/0015-hubs-at-the-apexes.md): six, one to a bay of the north hub's
+// hangar, each flying to one of the three pads at the north end stations and back, for ever, on a
+// timetable that, as the trains', is a pure function of the clock (the server's in a session).
+//
+// The routes are the manifest's (tools/craft_routes.py): out of the drop and down to the first pad, off
+// it and back to the axis, and along the axis into the hangar, turned about the hub's axis for the other
+// pads. What the routes leave out is worked out here at load:
+//   - the timetable: a cycle of a whole number of the drum's turns on the habitat, so that every bay
+//     comes round to where its craft must fall from at the same moment of every cycle; the craft's
+//     releases spread through it;
+//   - the drop: a craft falls free, as anything let go of in a spinning drum does, straight on as seen
+//     from outside, turning with the drum still;
+//   - its attitude in flight: its up follows the specific force (what its fans give, per kg), so that a
+//     rider is pressed into the floor, tilted toward the habitat's up near the axis where that is small;
+//     its nose along its way. A critically damped follower, run at load and sampled;
+//   - the docking: in the drum's frame, out beside its bay's harness beam, under it, taken by the clamps
+//     and lowered onto its trap door;
+//   - the bays' doors, gates and harnesses, from their craft's time.
+//
+// A rider is simulated in the cabin (ecs::InCraft), its floor's specific force their weight.
+class CraftSystem
+{
+public:
+    bool   create(const world::Manifest& m, const world::CraftShape& shape, const HubSystem& hubs);
+    bool   enabled() const { return !m_craft.empty(); }
+    size_t count() const { return m_craft.size(); }
+    int    hub() const { return m_hub; }            // its index among the manifest's hub ends (HubSystem's)
+    double cycle() const { return m_cycle; }
+    double clock = 0;                               // main.cpp keeps it at TrainSystem::clock
+
+    const world::CraftShape& shape() const { return m_shape; }
+    const world::HubFrame&   frame() const { return m_frame; }
+    int                      pad(int craft) const { return m_craft[static_cast<size_t>(craft)].pad; }
+    double                   release(int craft) const { return m_craft[static_cast<size_t>(craft)].release; }
+
+    double     leg(CraftPhase p) const;              // its length, s: the same for every craft
+    CraftPose  pose(int craft, double t) const;
+    CraftPhase phase(int craft, double t, double* left = nullptr) const;   // and the seconds left in it
+    BayState   bay(int bay, double t) const;         // bay k is craft k's
+
+    // A craft-local point, and a direction, in the hub's frame; its velocity there, in the hub's frame.
+    static world::HubPoint to_hub(const CraftPose& p, const double c[3]);
+    static void            dir_to_hub(const CraftPose& p, const double d[3], double out[3]);
+    static void            velocity_at(const CraftPose& p, const double c[3], const float v[3], double out[3]);
+
+    // A rider's place in the habitat's map, and their velocity along its axes there, at time t.
+    void rider_to_map(const CraftPlace& r, double t, double& x, double& y, double& alt) const;
+    void rider_velocity_to_map(const CraftPlace& r, const float v[3], double t, float out[3]) const;
+
+    // What a rider at cabin point c feels, the cabin being their frame: the specific force there (its
+    // inertial acceleration) and the craft's spin seen from outside, both in cabin axes, the spin with
+    // its sign turned for the mirror (physics::Carrier).
+    physics::Carrier carrier(int craft, const double c[3], double t) const;
+
+    // Whether a rider whose feet are at cabin point c is aboard; with `slack` m more room, for one
+    // already aboard, so that the doorway isn't a flicker.
+    bool holds(const double c[3], double slack = 0) const;
+
+    // A docked craft's cabin and its drum's map; a landed craft's and the habitat's map. For walking in
+    // and out of the door.
+    void cabin_to_drum(int craft, const double c[3], double& x, double& y, double& alt) const;
+    void drum_to_cabin(int craft, double x, double y, double alt, double c[3]) const;
+    void cabin_to_map(int craft, const double c[3], double& x, double& y, double& alt) const;
+    void map_to_cabin(int craft, double x, double y, double alt, double c[3]) const;
+    // Axes of the cabin in the drum's or the habitat's map at the craft (±1: they are the map's, turned).
+    double along_drum() const { return m_drum_sign; }
+    double along_map() const { return m_pad_sign; }
+
+    // For a walker in the drum (its map, `hub()`): every triangle of the bays' moving parts and the
+    // craft standing in them within `reach` of (x, y, alt), relative to it in local metres; and the
+    // craft whose cabin holds them, if any does and it is docked.
+    void gather_drum(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out) const;
+    std::optional<CraftPlace> board_drum(double x, double y, double alt, double t) const;
+    // Likewise for a walker in the habitat, near a craft on its pad.
+    void gather_map(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out) const;
+    std::optional<CraftPlace> board_map(double x, double y, double alt, double t) const;
+
+    // The view's axes for a rider: their look (yaw, pitch in cabin axes) and the cabin's up, along the
+    // habitat's map axes at map x. (In the habitat's map the view goes by yaw and pitch alone.)
+    void view_axes(int craft, float yaw, float pitch, double map_x, double t, double forward[3], double up[3]) const;
+    // A look along local map axes at map x, as yaw and pitch in the cabin's axes; and back.
+    void look_in_cabin(int craft, const double dir[3], double map_x, double t, float& yaw, float& pitch) const;
+    void look_from_cabin(int craft, float yaw, float pitch, double map_x, double t, double dir[3]) const;
+
+private:
+    struct Sample
+    {
+        double q[4];                        // the attitude (a proper rotation: fwd × up, fwd, up)
+        double w[3], dw[3];
+    };
+    struct Track                            // samples evenly spaced over a leg, its ends exact
+    {
+        std::vector<Sample> s;
+        double step = 0.1;
+    };
+    struct Craft
+    {
+        int    pad = 0;
+        double release = 0;                 // its first release after 0, mod the cycle
+        double turn = 0;                    // its pad's angle on the first pad's, about the hub's z
+        Track  out, back;                   // the attitude, out from the drop's end, back from the pad
+    };
+
+    double local(int craft, double t) const;     // time since its release, in [0, cycle)
+    void   drum_locked(int bay, double t, double rho_feet, double across, double z, double drho, double dacross,
+                       double ddrho, double ddacross, CraftPose& out) const;
+    void   route_at(const std::vector<world::CraftKnot>& route, double turn, double t, double p[3], double v[3],
+                    double a[3]) const;
+    void   attitude_at(const Track& s, double t, CraftPose& out) const;
+    void   from_middle(const double p[3], const double v[3], const double a[3], CraftPose& out) const;
+    void   target(int craft, int leg, double t, const double p[3], const double v[3], const double a[3],
+                  double fwd[3], double up[3]) const;
+    Track  follow(int craft, int leg, double t0, double t1, const double q0[4], const double w0[3]) const;
+    double bay_angle(int bay, double t) const;     // its hub angle
+    double drum_x(int bay) const;                  // its middle line in the drum's map
+
+    world::CraftShape  m_shape;
+    world::HubFrame    m_frame;
+    world::HubFlights  m_routes;
+    world::HubHangar   m_hangar;
+    world::DrumMap     m_drum;
+    std::vector<world::LandingPad> m_pads;
+    std::vector<Craft> m_craft;
+    int    m_hub = -1;
+    int    m_inward = -1;
+    double m_omega = 0, m_spin = 0, m_rel = 0;     // the habitat's, the drum's, the drum's on the habitat
+    double m_turn = 0;                             // the drum's turn on the habitat, s
+    double m_cycle = 0;
+    // The legs' lengths, s.
+    double m_out = 0, m_pad_dwell = 0, m_back = 0, m_axis = 0, m_dock = 0, m_bay = 0;
+    double m_drum_sign = 1, m_pad_sign = 1;
+};
+
+} // namespace game

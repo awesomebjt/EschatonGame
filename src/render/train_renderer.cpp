@@ -135,20 +135,17 @@ void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         const double across = s.axial ? dx : dy, h = cam.alt - s.alt - 1.3;
         const double d      = std::sqrt(over * over + across * across + h * h);
         const double direct = std::sqrt(double{p[0]} * p[0] + double{p[1]} * p[1] + double{p[2]} * p[2]);
-        const float  dist   = static_cast<float>(s.rigid || direct > 400.0 ? direct : d);
+        const float  dist   = static_cast<float>(direct > 400.0 ? direct : d);
         while (lod > 0 && dist < kind.bands[lod - 1u] * (1 - k_lod_hysteresis)) --lod;
         while (lod < edges && dist > kind.bands[lod] * (1 + k_lod_hysteresis)) ++lod;
         if (!sphere_visible(planes, p, car.half + 3.0f)) return;
 
-        const int   turn   = (s.axial ? 1 : 0) + (turned ? 2 : 0) + (s.rigid ? 8 : 0);
+        const int   turn   = (s.axial ? 1 : 0) + (turned ? 2 : 0);
         const int   left   = turned ? 1 : 0;
         const float leads  = (turned ? -1.0f : 1.0f) * static_cast<float>(s.heading);
         const float accent = s.service == game::Service::Local ? 1.0f : s.service == game::Service::Express ? 2.0f : 0.0f;
-        const double at_x  = s.rigid ? world::wrap_dx(s.anchor - cam.x) : dx;
-        car.lods[lod].bucket.push_back({{static_cast<float>(at_x), static_cast<float>(dy),
-                                         static_cast<float>(s.rigid ? s.up : s.alt), static_cast<float>(turn),
-                                         s.open[left], s.open[1 - left],
-                                         s.rigid ? static_cast<float>(s.across) : accent, leads}});
+        car.lods[lod].bucket.push_back({{static_cast<float>(dx), static_cast<float>(dy), static_cast<float>(s.alt),
+                                         static_cast<float>(turn), s.open[left], s.open[1 - left], accent, leads}});
     };
     for (int t = 0; t < static_cast<int>(trains.count()); ++t) {
         if (trains.kind(t) >= m_kinds.size()) continue;
@@ -156,11 +153,6 @@ void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         const world::TrainShape& shape = trains.shape(t);
         const game::TrainState   s     = trains.state(t, trains.clock);
         for (const world::TrainPlace& at : shape.train) put(kind, at.car, s, at.x, at.turned);
-        for (size_t g = 0; g < trains.gates(t); ++g) {
-            const game::TrainState landing = trains.at_gate(t, g, trains.clock);
-            for (int side = 0; side < 2; ++side)
-                if (trains.has_gate(t, g, side)) put(kind, shape.gate, landing, shape.gate_at, side == 1);
-        }
     }
 
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};

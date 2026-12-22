@@ -245,9 +245,9 @@ struct TreeFile
     std::vector<TreeRecord> trees;
 };
 
-// The manifest's bridges block, or its maglev, stations or scaffold block: where the modules are
-// listed, and what of each the player collides with. The models are matched by name
-// (assets/models/{bridges,maglev,stations,scaffold}/index.json).
+// The manifest's bridges block, or its maglev or stations block: where the modules are listed, and
+// what of each the player collides with. The models are matched by name
+// (assets/models/{bridges,maglev,stations}/index.json).
 struct BridgeType
 {
     std::string                       name;
@@ -261,10 +261,6 @@ struct BridgeManifest
 {
     std::string             file;              // relative to the world directory
     float                   width = 0;         // of the roadway or the deck, metres
-    // Straight things, not laid on the cylinder: at each module's origin local axes are true metres
-    // along the tangent, the axis and up. It matters beside the axis, where a metre round the
-    // cylinder is thirty on the map.
-    bool                    rigid = false;
     std::vector<BridgeType> types;
 };
 
@@ -293,20 +289,88 @@ struct StationPlot
     float  half_x = 0, half_y = 0;
 };
 
-// The scaffold at the north end of a strip (tools/station_shapes.py): a mast round a freight
-// elevator, and from its top an arm with a tram, out to the hatch in the end cap. It is one rigid
-// thing: `across` is true metres toward +x from the plane through the axis at map x, altitudes are
-// up along that plane.
-struct Mast
+// The hubs at the apex of each end cap (tools/hub_shapes.py has the picture; world/hub.h the
+// frame): true metres, z along the axis from the apex inward.
+struct HubEnd
 {
-    struct Elevator { double across = 0, y = 0, z0 = 0, z1 = 0; };  // its datum at the foot and at the top
-    struct Tram     { double across = 0, z = 0, y0 = 0, y1 = 0; };  // its middle at the mast and at the cap
-    double                x = 0, y = 0;     // the mast's middle
-    int                   outward = 1;      // which way the arm runs along the axis
-    double                floor = 0;        // of the arm
-    double                hatch_y = 0, hatch_z = 0;
-    std::vector<Elevator> elevators;
-    std::vector<Tram>     trams;
+    std::string name;
+    int         inward = 1;             // which way z runs along the map: +1 toward +y (the south hub)
+    double      apex_y = 0;             // map y of the apex, on the axis
+    float       hatch_rgb[3] = {1, 1, 1};
+    bool        cargo = false;          // the docking gear: the north hub's
+};
+
+// The three trusses that hold the light column's cap, in a hub's frame: the first at `at` degrees about
+// z (from x toward y), the rest evenly round; each a straight girder from its foot on the collar round
+// the shell's end to its head on the cap, (radius, z) of their middles; `reach` is how far its conduits
+// stand off its middle line.
+struct HubTrusses
+{
+    int   count = 0;
+    float at = 0;
+    float foot[2] = {0, 0}, head[2] = {0, 0};
+    float reach = 0;
+};
+
+// The hangar at the drum's end, where the craft are kept: its bays, one to a doorway in the bulkhead,
+// the first at the drum's angle 0 (world::DrumMap x = 0), the rest evenly round the way x runs. Radii
+// from the axis, z in from the apex (tools/hub_shapes.py).
+struct HubHangar
+{
+    int   bays = 0;
+    float middle = 0;                           // z of a craft's middle in its bay
+    float trap_z[2] = {0, 0}, trap_half = 0;    // the trap door: along z; round the floor each side
+    float leaf[2] = {0, 0}, leaf_slide = 0;     // its leaves' radii, and how far they slide to open
+    float gate_z = 0, gate_w = 0, gate_h = 0, gate_leaf = 0;
+    float end = 0;                              // the inside of the glass end
+    float beam[2] = {0, 0};                     // the harness beam's radii, holding a craft at rest
+    float travel[2] = {0, 0};                   // how far it moves on its rails from there
+    float harness = 0;                          // its spreader's radius then
+    float craft[3] = {0, 0, 0};                 // the largest craft: long, across, high
+    float lugs = 0;                             // a craft's lugs over its feet, where the harness takes it
+    float rest = 0;                             // the radius of a craft's feet on its doors
+};
+
+// A point of a craft's route: time from the route's start, then the position, velocity and
+// acceleration of its middle in the north hub's frame.
+struct CraftKnot
+{
+    double t = 0;
+    double p[3] = {0, 0, 0}, v[3] = {0, 0, 0}, a[3] = {0, 0, 0};
+};
+
+// The craft's routes (tools/craft_routes.py), for the first pad: turned about the hub's z for the
+// others, which lie alike between the trusses. `release` is the hub angle of a bay as it lets its craft
+// go, from the first pad's (`pad_phi`); `drop` the seconds it falls free, `lift` how far the harness
+// lifts it off its doors first; `queue` the z on the axis where it stops on the way in.
+struct HubFlights
+{
+    double pad_phi = 0, drop = 0, lift = 0, release = 0, queue = 0;
+    std::vector<CraftKnot> out, back, axis;
+};
+
+struct HubManifest
+{
+    float hatch_radius = 0;
+    float shell_radius = 0, shell_length = 0, shell_thickness = 0;
+    float bay = 0, wall = 0;            // the apex to the steel wall; its thickness
+    float drum_radius = 0, floor_radius = 0;
+    float spin = 0;                     // the drum's, rad/s, the same way as the habitat's
+    float drum_z0 = 0, drum_z1 = 0, bulkhead = 0;
+    float opening = 0, axis_clear = 0;
+    float container_radius = 0, container_length = 0;
+    HubTrusses trusses;                 // count 0 in worlds from before them
+    float      cap_radius = 0, cap_z[2] = {0, 0};   // the column's dark cap
+    HubHangar  hangar;                  // bays 0 in worlds from before the craft
+    std::optional<HubFlights> flights;
+    std::vector<HubEnd> ends;
+};
+
+// A landing pad for the craft, at the north end of each strip: where a craft's feet stand on it.
+struct LandingPad
+{
+    double x = 0, y = 0;
+    float  alt = 0, radius = 0;
 };
 
 struct ChunkEntry
@@ -338,8 +402,11 @@ struct Manifest
     std::vector<StationPlot>      stations;  // strip by strip, from y = 0
     std::vector<MaglevLine>       lines;     // where the trains run (game/trains.h)
     std::optional<BridgeManifest> platforms;     // the stations' own modules
-    std::optional<BridgeManifest> scaffold;      // the masts' and arms'
-    std::vector<Mast>             masts;         // ... and what runs in them
+    std::optional<HubManifest>    hubs;          // absent in worlds from before them
+    std::vector<LandingPad>       pads;          // strip by strip
+    // The light column: its radius, and how far short of each apex it stops (0 in worlds from before
+    // the hubs, where it ran to the poles).
+    float                         column_radius = 30, column_gap = 0;
     // Each monument size's top above the floor (S, M, L): platform plus monument, the
     // dome's apex for L. From the manifest's monuments block; 0 if it has none.
     float                     monument_top[3] = {0, 0, 0};

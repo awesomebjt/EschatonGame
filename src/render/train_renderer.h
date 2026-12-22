@@ -21,8 +21,7 @@ struct TrainStats
     uint64_t triangles = 0;
 };
 
-// The maglev's trains, the elevators, the trams and their landings' gates, wherever TrainSystem's clock
-// says they are. A few hundred cars, each with its own LOD, culled and sorted into (car, LOD) buckets
+// The maglev's trains, wherever TrainSystem's clock says they are. A few hundred cars, each with its own LOD, culled and sorted into (car, LOD) buckets
 // every frame. Near ones are drawn in two
 // passes: everything solid, the inside included, then their windows, blended over it.
 class TrainRenderer
@@ -64,7 +63,7 @@ private:
 
     std::vector<Kind>    m_kinds;
     std::vector<Car>     m_cars;       // every kind's
-    std::vector<uint8_t> m_lod;        // of every car of every train and every gate, for hysteresis
+    std::vector<uint8_t> m_lod;        // of every car of every train, for hysteresis
     double m_radius = 0, m_map_w = 0, m_map_h = 0;
     TrainStats m_stats;
 

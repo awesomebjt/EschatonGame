@@ -52,7 +52,28 @@ struct Carrier
 {
     float v[3] = {0, 0, 0};   // its velocity and acceleration along (spinward, axial, up), local m/s
     float a[3] = {0, 0, 0};
+    // Its spin, where the step's frame turns with it (a craft's cabin, game/craft.h): the body's
+    // Coriolis there is −2 w × v. Given in the step's axes as they are written, so for axes that are a
+    // mirror (the map's, the cabin's) it is the true spin turned round.
+    float w[3] = {0, 0, 0};
     bool  inside = false;     // the air around the body goes along with it
+};
+
+// Where the map a character moves in wraps, and what bounds it besides what it collides with: in the
+// habitat the hull (beyond each end the cap is a wall) and the light column overhead, which stops short
+// of the hubs; in a hub's drum (world::DrumMap) or a craft's cabin nothing but its walls, which are in its
+// StaticWorld.
+struct MapBounds
+{
+    double wrap    = 0;       // x wraps at this; 0: it doesn't
+    double map_h   = 0;       // the habitat's length, for its hull
+    bool   habitat = true;
+    double column_gap = 0;    // how far short of each apex the light column stops (world::flight_ceiling)
+
+    static MapBounds of_habitat(double map_h, double column_gap = 0);
+    static MapBounds of_drum(double wrap) { return {wrap, 0.0, false, 0.0}; }
+    // A craft's cabin (game/craft.h): no wrap, nothing but its walls.
+    static MapBounds of_cabin() { return {0.0, 0.0, false, 0.0}; }
 };
 
 // One fixed step of a kinematic capsule: input acceleration, rotating-frame
@@ -62,8 +83,19 @@ struct Carrier
 // which the world doesn't hold.
 void step_character(CharacterBody& body, const MoveIntent& intent, const CapsuleShape& shape,
                     const CharacterParams& params, const RotatingFrame& frame,
-                    const CollisionWorld& world, double map_h, double dt, std::vector<Tri>& scratch,
+                    const StaticWorld& world, const MapBounds& bounds, double dt, std::vector<Tri>& scratch,
                     const std::vector<Tri>* moving = nullptr, const Carrier* carrier = nullptr);
+
+// In the habitat.
+inline void step_character(CharacterBody& body, const MoveIntent& intent, const CapsuleShape& shape,
+                           const CharacterParams& params, const RotatingFrame& frame,
+                           const CollisionWorld& world, double map_h, double dt, std::vector<Tri>& scratch,
+                           const std::vector<Tri>* moving = nullptr, const Carrier* carrier = nullptr,
+                           double column_gap = 0)
+{
+    step_character(body, intent, shape, params, frame, world, MapBounds::of_habitat(map_h, column_gap), dt, scratch,
+                   moving, carrier);
+}
 
 // How far around the body a step can touch anything, for gathering `moving`.
 float step_reach(const CharacterBody& body, const CapsuleShape& shape, const CharacterParams& params, double dt);

@@ -256,6 +256,7 @@ private:
     bgfx::VertexBufferHandle  m_column_vb = BGFX_INVALID_HANDLE;
     bgfx::IndexBufferHandle   m_column_ib = BGFX_INVALID_HANDLE;
     double                    m_column_reach = 0;   // the column runs from -reach to map_h + reach
+    double                    m_column_radius = 30;
     // End caps: [0] beyond y = 0, [1] beyond y = map_h.
     std::array<bgfx::VertexBufferHandle, 2> m_cap_vb{{BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE}};
     std::array<bgfx::IndexBufferHandle, 2>  m_cap_ib{{BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE}};

@@ -1,0 +1,203 @@
+"""
+hub_shapes.py  --  the hubs at the apex of each end cap: where everything stands, how big it is,
+and the numbers the engine reads from the manifest's `hubs` block.
+
+forma_hub.py models what is named here; export_chunks.py writes block() into the manifest.
+
+At the apex of each cap, on the axis, is a hatch 10 m across, the way in from space. Round it a hub
+100 m across runs 180 m in along the axis. From the apex:
+
+    the docking bay   80 m, inside a fixed shell turning with the habitat. Weightless: 50 m from the
+                      axis the habitat's spin gives 1/80 g. Cargo containers come in through the
+                      hatch and land just inside it; at the north end three long arms round the
+                      hatch handle them and hold docking craft, and harnesses on the shell's wall
+                      hold containers waiting. An avenue on the axis runs from the landing zone to
+                      the steel wall; nothing else comes within AXIS_CLEAR of the axis. The
+                      containers leave by a rail still to be designed, and never pass the wall.
+    the drum          the rest, 100 m long, spinning on its own for half a g at its floor. Its near
+                      end is the steel wall, 0.5 m thick, with a hatch like the outer one in its
+                      middle. In it:
+        the Control Can   70 m inside the shell: offices, a passenger lounge with benches, vending
+                          machines and a cafe, and the control room against the steel wall, whose
+                          portholes look into the bay
+        the hangar        the last 30 m, behind a bulkhead with doorways, past the shell's end: it
+                          turns in the open. Passengers wait at the gates, behind glass; beyond it,
+                          before each doorway, a bay where a craft hangs in a harness from a beam
+                          over a trap door in the floor. The craft drop out through the floor, and
+                          come back in through the opening on the axis in the glass end, where the
+                          beam takes them and lowers them to their bay.
+
+The light column stops COLUMN_GAP short of each apex, in a dark cap held by three trusses from a
+collar at the shell's end: from the hangar's glass the habitat's whole floor shows round it.
+
+Hub-local axes, in true metres: z along the axis from the apex into the habitat, x and y across it,
+right-handed. world/hub.h turns them into map and render space; the drum turns about z.
+"""
+
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paris_city as pc  # noqa: E402
+
+R = pc.CYL_RADIUS
+G = 9.81
+
+COLUMN_R = 30.0                     # the light column
+COLUMN_GAP = 500.0                  # it ends this far short of each apex
+
+HATCH_R = 5.0                       # 10 m across, at the apex and in the steel wall
+HUB_L = 180.0                       # the hub's length, in from the apex to the hangar's glass end
+SHELL_R = 50.0                      # the fixed shell: 100 m across
+SHELL_T = 1.0                       # its thickness
+
+BAY_L = 80.0                        # the apex to the steel wall
+WALL_T = 0.5                        # the steel wall
+
+DRUM_R = SHELL_R - SHELL_T - 0.5    # the drum's outside, clear of the shell
+FLOOR_R = DRUM_R - 0.5              # its floor: 48 m from the axis
+GRAVITY = 0.5                       # at the floor, in g
+SPIN = math.sqrt(GRAVITY * G / FLOOR_R)     # rad/s, spinward like the habitat: 3.05 rpm
+DRUM_Z = (BAY_L, HUB_L)             # the steel wall's bay side to the hangar's glass
+
+HANGAR_L = 30.0
+BULKHEAD_Z = HUB_L - HANGAR_L       # between the Control Can and the hangar
+SHELL_L = BULKHEAD_Z                # the shell ends where the hangar begins: the craft drop out of its floor
+OPENING_R = 12.0                    # the craft's way out, in the middle of the glass
+AXIS_CLEAR = 12.0                   # nothing but the avenue nearer the axis than this
+
+CONTAINER_R, CONTAINER_L = 4.0, 17.0        # a payload container, of the size a Starship carries
+LANDING_Z = (6.0, 30.0)             # where one lands, just inside the hatch
+
+# --------------------------------------------------------------------------- #
+# The parts, as forma_hub.py models them and the hubs' collision will have them
+# --------------------------------------------------------------------------- #
+HULL_IN = SHELL_R - 0.4             # the hull plate's inside; the bay's lining is inside that
+APEX_T = 0.6                        # the apex wall, in from the apex
+HATCH_RIM = (HATCH_R, HATCH_R + 1.0, 0.4)   # the painted rim round a hatch: inner, outer radius, proud
+RIB_PITCH = 20.0                    # hoops round the hull's outside
+BEARING_Z = (SHELL_L - 0.5, SHELL_L + 0.3)  # the ring closing the gap between shell and drum at the shell's end
+COLLAR = (SHELL_R - 0.05, 60.0, SHELL_L - 2.0, BEARING_Z[1])   # (r0, r1, z0, z1): a flange round the shell's
+                                                               # end that the trusses stand on
+
+STEEL_Z = (BAY_L, BAY_L + WALL_T)   # the steel wall, the drum's near end
+PORTHOLES = 9                       # a row in the steel wall, along the control room
+PORTHOLE_R = 0.6
+PORTHOLE_AT = FLOOR_R - 1.6         # their middles from the axis: at eye height over the floor
+PORTHOLE_ARC = 40.0                 # degrees the row spans, centred on the drum's +x
+
+BULKHEAD_T = 0.3
+BULKHEAD_SOLID = FLOOR_R - 8.0      # the bulkhead is steel from the floor up to here (two storeys),
+                                    # glass from here in to the avenue's port
+DOORS = 6                           # doorways in its foot, evenly round, one on the drum's +x
+DOOR_W, DOOR_H = 3.2, 3.0
+END_Z = HUB_L - 0.1                 # the hangar's glass, round the opening
+GLASS_T = 0.05
+MULLIONS = 24                       # radial bars in each glass disc
+
+RAIL = 1.2                          # the avenue's beam on the axis, square
+RAIL_Z = (LANDING_Z[0], STEEL_Z[0] - 0.1)
+
+# The drum's glass ceiling, over the whole floor, Control Can and hangar: nobody climbs or jumps
+# toward the axis (in half a g a jump goes 2.5 m). It meets the bulkhead's steel, so the glass above
+# that is above it, and one sees through both to the habitat.
+CEILING = FLOOR_R - BULKHEAD_SOLID  # 8 m over the floor
+CEILING_R = BULKHEAD_SOLID
+CEILING_RIBS = 48                   # steel round it, one every 6.3 m of the floor
+CEILING_HOOP = 5.0                  # and hoops along it, this far apart
+
+# The light column's end: a cap of dark metal over its last metres, held by three trusses, each
+# with its conduits, from the shell's fixed ring at the inner end (the drum turns inside it).
+CAP_R = COLUMN_R + 2.0
+CAP_Z = (COLUMN_GAP - 0.4, COLUMN_GAP + 20.0)   # its face, toward the hub; where the light begins
+TRUSSES = 3
+TRUSS_AT = 90.0                     # degrees round the hub to the first; the others 120° on
+TRUSS_FOOT = (COLLAR[1] - 2.0, COLLAR[3] + 0.4)     # (radius, z) of its middle line: on the collar, ~5 m
+TRUSS_HEAD = (CAP_R - 5.0, CAP_Z[0] - 0.4)          # clear of the hangar turning under it; on the cap's face
+TRUSS_SIDE = 3.0                    # a triangular truss, this wide a face
+TRUSS_BAY = 4.0
+CHORD_R, BRACE_R = 0.22, 0.10
+CONDUITS = (-2.9, 2.9)              # a conduit either side of each truss, this far off its line
+CONDUIT_R = 0.55
+CLAMP_EVERY = 5                     # bays between the clamps that hold the conduits to the truss
+
+# The hangar's bays, one before each doorway, for the passenger craft: a fuselage the size of a
+# bus and four flat wings, two forward and two aft, studded with ducted fans. CRAFT is the envelope
+# the bays are built for (length, tip to tip, height on its gear); it fits the stations' 19 m pads.
+# Released, a craft leaves the floor at the drum's speed, 13 m/s spinward of the habitat's air, and
+# falls behind its door as it drops (Coriolis): about 2.5 m by the time it is through. The door is
+# as wide either side, since the drum turns opposite ways in the two hubs' frames, which share it.
+# Clear of the floor it sweeps 25-40 degrees round before it is past the trusses, so it is let go
+# only when none is within 45 degrees ahead: never more than a 3 s wait.
+CRAFT = (15.0, 11.0, 5.0)
+CRAFT_LUGS = 4.5                    # the top of the lugs on a craft's back, over its feet: the harness's
+                                    # clamps take it by them (tools/craft.py builds to this)
+CLAMP_AT = (0.6, 4.0)               # the lugs, across the craft and along it from its middle
+GATE_Z = BULKHEAD_Z + 6.0           # the gates' glass wall, floor to ceiling: passengers wait behind it
+BAY_MID = 168.0                     # the middle of a craft in its bay, in from the apex
+TRAPDOOR_Z = (BAY_MID - 9.0, BAY_MID + 9.0)
+TRAPDOOR_HALF = CRAFT[1] / 2 + 4.0  # round the floor either side of the bay's middle line
+# A trap door is two leaves meeting on the bay's middle line, which slide apart round the floor inside
+# its thickness, their face 3 cm under the floor's: into it, as a pocket door goes into a wall.
+LEAF_R = (FLOOR_R + 0.03, DRUM_R - 0.05)
+LEAF_SLIDE = TRAPDOOR_HALF + 0.2    # how far each slides round to open
+REST_R = LEAF_R[0]                  # a craft's feet, standing on its trap door
+GATE_W = 2.4                        # the gate's doorway in the glass, closed but while its craft boards
+GATE_H = 2.6
+GATE_LEAF = 0.03                    # half the thickness of the two glass leaves that slide apart in it
+BEAM_R = (38.0, 39.0)               # the harness beam over a bay, holding a craft on its doors: radial extent
+BEAM_HALF = 0.4                     # half its width round
+BEAM_Z = (BULKHEAD_Z + BULKHEAD_T / 2 + 0.45, END_Z - GLASS_T / 2 - 0.45)
+RAIL_R = {"bulk": (14.0, BULKHEAD_SOLID - 0.3), "end": (OPENING_R + 1.0, FLOOR_R - 0.6)}   # its rails
+CLAMP = 0.9                         # a clamp's reach below the spreader
+HARNESS_R = REST_R - CRAFT_LUGS - CLAMP - 0.2   # the spreader's middle: its clamps on the lugs of a craft at rest
+# The beam, its harness with it, rides the rails between these offsets from where it holds a craft at
+# rest: in to take one from the axis, out to put it down.
+BEAM_TRAVEL = (RAIL_R["bulk"][0] + 0.4 - BEAM_R[0], RAIL_R["bulk"][1] - 0.35 - BEAM_R[1])
+
+ENDS = [
+    # name, which end of the map, the outer hatch's colour, whether it has the cargo gear
+    dict(name="north", inward=-1, hatch=[0.90, 0.90, 0.88], cargo=True),
+    dict(name="south", inward=1, hatch=[0.06, 0.06, 0.07], cargo=False),
+]
+
+
+def apex_y(end):
+    """Map y of an end's apex: R beyond its end of the cylinder."""
+    return pc.MAP_H + R if end["inward"] < 0 else -R
+
+
+def block():
+    """The manifest's `hubs` block."""
+    return dict(
+        column=dict(radius=COLUMN_R, gap=COLUMN_GAP),
+        hatch_radius=HATCH_R,
+        shell=dict(radius=SHELL_R, length=SHELL_L, thickness=SHELL_T),
+        bay=BAY_L, wall=WALL_T,
+        drum=dict(radius=DRUM_R, floor=FLOOR_R, spin=round(SPIN, 6), z=list(DRUM_Z), bulkhead=BULKHEAD_Z),
+        opening=OPENING_R, axis_clear=AXIS_CLEAR,
+        container=dict(radius=CONTAINER_R, length=CONTAINER_L),
+        trusses=dict(count=TRUSSES, at=TRUSS_AT, foot=list(TRUSS_FOOT), head=list(TRUSS_HEAD),
+                     reach=round(CONDUITS[1] + CONDUIT_R, 4)),
+        cap=dict(radius=CAP_R, z=list(CAP_Z)),
+        hangar=dict(bays=DOORS, middle=BAY_MID, trapdoor=dict(z=list(TRAPDOOR_Z), half=TRAPDOOR_HALF,
+                                                             leaf=list(LEAF_R), slide=LEAF_SLIDE),
+                    gate=dict(z=GATE_Z, width=GATE_W, height=GATE_H, leaf=GATE_LEAF),
+                    end=END_Z - GLASS_T / 2, beam=list(BEAM_R), travel=[round(v, 4) for v in BEAM_TRAVEL],
+                    harness=round(HARNESS_R, 4), craft=list(CRAFT), lugs=CRAFT_LUGS, rest=REST_R),
+        ends=[dict(e, apex_y=round(apex_y(e), 4)) for e in ENDS])
+
+
+if __name__ == "__main__":
+    rpm = SPIN * 60 / (2 * math.pi)
+    rel = SPIN - math.sqrt(G / R)
+    v = 4.0
+    with_, against = ((SPIN * FLOOR_R + s * v) ** 2 / FLOOR_R / G for s in (1, -1))
+    print(f"drum: floor {FLOOR_R:.1f} m out, {SPIN:.4f} rad/s ({rpm:.2f} rpm), gains a turn on the habitat every "
+          f"{2 * math.pi / rel:.1f} s; walking at {v:.0f} m/s one weighs {with_:.2f} g with the spin, {against:.2f} g against")
+    for e in ENDS:
+        print(f"{e['name']}: apex at y = {apex_y(e):.1f}; the column ends {COLUMN_GAP - HUB_L:.0f} m beyond the hangar's glass")
+    rho = TRUSS_FOOT[0] + (TRUSS_HEAD[0] - TRUSS_FOOT[0]) * (HUB_L - TRUSS_FOOT[1]) / (TRUSS_HEAD[1] - TRUSS_FOOT[1])
+    print(f"trusses {rho - DRUM_R:.1f} m clear of the hangar's skin at its end, less their {TRUSS_SIDE / math.sqrt(3):.1f} m; "
+          f"trap doors {2 * TRAPDOOR_HALF:.0f} x {TRAPDOOR_Z[1] - TRAPDOOR_Z[0]:.0f} m for a craft {CRAFT[0]:.0f} x {CRAFT[1]:.0f} m")

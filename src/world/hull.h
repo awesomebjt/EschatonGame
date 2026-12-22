@@ -45,4 +45,13 @@ inline double cap_altitude(double u, double radius)
     return radius - std::sqrt(radius * radius - u * u);
 }
 
+// How high free flight may go at map y: 100 m short of the axis, clear of the light column,
+// while it runs overhead; beyond its ends, which stop `column_gap` short of each apex, nearly to
+// the axis, into the hubs. Not to it: map space is polar, and there every direction is up.
+inline double flight_ceiling(double y, double radius, double map_h, double column_gap)
+{
+    const double u = y < 0.0 ? -y : y - map_h;     // metres beyond the nearer end
+    return u > radius - column_gap ? radius - 0.5 : radius - 100.0;
+}
+
 } // namespace world

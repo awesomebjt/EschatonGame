@@ -20,7 +20,6 @@ assets/world/
 ├── bridges.bin              every stone module of every bridge (tools/export_chunks.py)
 ├── maglev.bin               every module of the maglev lines, in the same format
 ├── stations.bin             ... of their stations
-├── scaffold.bin             ... of the masts and arms at the north end's stations, which are rigid
 ├── trees.bin                every park and forest tree (tools/place_trees.py)
 └── minimap/                 the tablet's map, PNG tiles of all of the above (tools/minimap_bake.cpp)
 
@@ -30,14 +29,21 @@ assets/models/bridges/
 
 assets/models/maglev/        the maglev lines' modules, laid out likewise (tools/forma_maglev.py)
 assets/models/stations/      the stations' (tools/forma_stations.py)
-assets/models/scaffold/      the masts' and arms' (tools/forma_stations.py)
+
+assets/models/hub/
+├── index.json               part → glb per LOD, LOD bands, materials (colours) in order, props
+├── interior.json            the drums' furniture, walls and start (tools/hub_interior.py)
+├── 00_shell/, 01_drum/, 02_spar/   lod0…3.glb, the hubs' three parts (tools/forma_hub.py)
+├── 03_leaf_a/ … 07_gate_b/  lod0…1.glb, a bay's moving parts: trap-door leaves, harness, gate leaves
+└── props/                   one glb per piece of furniture
+
+assets/models/craft/
+├── index.json               size, cabin, door and hinge, hull and cabin boxes, materials, LOD bands
+└── 00_body/, 01_door/       lod0…3.glb, the passenger craft and its nose door (tools/craft.py)
 
 assets/models/trains/
 ├── index.json               cars, their collision boxes and doors, how a train is made up
 └── nose_lod0…3.glb, mid_lod0…3.glb   the two kinds of car (tools/trains.py)
-
-assets/models/elevator/, tram/  the same for the masts' elevators and the arms' trams, with the
-                             gates of their landings and their call buttons (tools/lifts.py)
 
 assets/models/trees/
 ├── index.json               species → glb per LOD, LOD bands, triangle counts
@@ -281,32 +287,101 @@ The manifest's `maglev` block has `file`, `modules`, `width`, `types` as the bri
   224 × 178 m of lawn with a paved rim and a street all round it.
 - `clear`: rectangles `[x0, y0, x1, y1]` (`x1` may pass the map's width) under the lines and
   on the plots, where `hills.py` raises nothing and `place_trees.py` plants nothing.
+- `pads`: the landing pads in the north end stations' concourses, where the passenger craft land
+  (`station_shapes.pads`): `x`, `y`, `alt` (the pad's top) and `radius`.
 
 A module's `shade`, beside its `collision`, lists the rectangles that keep the light off what is
 below: `[x0, y0, x1, y1, z0, z1]`, the underside's height at either end of x.
 
-### Stations and scaffolds
+### Stations
 
-`station_shapes.plan` places them, in two more files of the same format, each with a manifest block
-(`file`, `modules`, `types`). `export_chunks.py --maglev` rewrites the lines and both of these in an
+`station_shapes.plan` places them, in one more file of the same format, with a manifest block
+(`file`, `modules`, `types`). `export_chunks.py --maglev` rewrites the lines and this in an
 existing world.
 
 - `stations`: platforms by the bay, roofs, legs, stairs, ramps, and the end stations' island
-  platforms and concourse. They are laid on the cylinder vertex by vertex, as the lines are.
-- `scaffold` has `rigid: true`: its modules are straight, in true metres. A module-local point goes
-  to X = x along +x of the map and Z up, both in the plane through the module's own map x, and
-  only then onto the cylinder (`src/world/rigid.h`). Its rows of chunks run past the ends of the
-  map: −8 to 71. Module-local x is outward along the axis there, y across it.
-- `scaffold.masts` lists the masts, all at the north end (+y, the strips' last stations): `x`, `y`,
-  `outward` (+1), `floor` (the deck) and `top`, the `hatch` (`y`, `z` of its middle, `width` 8 m),
-  and the tracks of its cars. An elevator has `across` (metres off the mast's plane), `y` and `z`
-  (the foot, the top); a tram has `across`, `z` and `y` (by the mast, by the hatch). The first of
-  each is a car's stop 0, where it stands at first.
-
+  platforms and concourse (`hall`; `hall_pad` at the north end, the same with a landing pad in
+  its wide end). They are laid on the cylinder vertex by vertex, as the lines are, so anything
+  wide across the circumference is cut into strips, or its middle bows above the curve (3 cm over
+  the concourse's 31 m).
 Their `index.json` is a bridge index with the colours `iron`, `frame` (painted edges and rails) and
-`floor` (paving: material `roof`). The scaffold's also has `lattice`: for each long module the ends of
-its middle line (`a`, `b`), its `size` across, and how much of that is steel (`solid`), from which
-the renderer draws the ribbon that stands for a far one.
+`floor` (paving: material `roof`).
+
+### Hubs
+
+The manifest's `hubs` block carries the dimensions of the hubs at the apexes (`tools/hub_shapes.py`;
+`docs/decisions/0015-hubs-at-the-apexes.md`), in metres, z along the axis inward from the apex:
+
+- `column`: the light column's `radius` and the `gap` it stops short of each apex by.
+- `hatch_radius`; `shell` (`radius`, `length`, `thickness`): the fixed shell, which ends where the
+  hangar begins, so the hub's whole length is `drum.z[1]`; `bay`, the docking bay's length, where the
+  steel `wall` (its thickness) stands.
+- `drum`, the Control Can: its `radius` and `floor` (the walking surface's radius), `spin` (rad/s, inertial,
+  the same way as the habitat's: relative to the shell it turns at `spin` − ω), `z` (its two ends) and `bulkhead` (where the hangar begins).
+- `opening`, the radius of the hole in the hangar's glass end; `axis_clear`, the radius kept clear
+  round the axis; `container` (`radius`, `length`), the cargo containers'.
+- `trusses`, holding the column's cap: `count`, `at` (the first one's angle about z, degrees, 120°
+  apart), `foot` and `head` (`[radius, z]` at the collar and at the cap) and `reach` (from a truss's
+  line to the farthest of it, conduits included). `cap`: the column's dark cap, `radius` and `z`.
+- `hangar`: `bays` and their `middle` (z); `trapdoor` (`z`, `half` its half-width round the floor,
+  `leaf` the leaves' inner and outer radii, `slide` how far each slides open); the gates' `gate` (`z`,
+  `width`, `height`, `leaf` thickness); `end`, the glass end's inner face; the harness beam's radii
+  `beam`, its `travel` (radial, from where it holds a craft at rest) and `harness`, where its clamps
+  are; `craft`, the envelope a craft is built to; `lugs`, the clamps' height over a craft's feet; and
+  `rest`, the radius a docked craft's feet stand at.
+- `ends`, one per hub: `name`, `inward` (the sign of map y going into the habitat), `apex_y` (map y
+  of the apex), `hatch` (its colour) and `cargo` (whether its bay holds the containers and arms; the
+  hub with cargo also has the craft).
+- `flights` (`tools/craft_routes.py`): the craft's routes, in the north hub's frame, for the first
+  pad, turned about z for the others: `out` (from the drop's end to the pad), `back` (from the pad to
+  the axis) and `axis` (along it into the hangar), each a list of knots `[t, x, y, z, vx, vy, vz,
+  ax, ay, az]` of the craft's middle, the engine joining each two by the quintic that meets both;
+  `pad_phi` (the first pad's angle about z), `drop` (s of free fall), `lift` (m the harness lifts a
+  craft off its doors before they open), `release` (the bay's angle past `pad_phi` when it lets go)
+  and `queue` (z on the axis where a craft starts in).
+
+`tools/forma_hub.py` models both hubs from the same numbers as three parts in hub-local metres (x, y
+across the axis, z along it from the apex inward; glTF's (x, −z, y)): `shell`, fixed to the habitat,
+from the apex to the bulkhead (hull, hoops, apex wall and outer hatch, the bay's lining and lamps,
+the avenue's beam in the bay, the ring closing the gap at the shell's end and the collar round it);
+`drum`, which turns about z (the steel wall with its hatch and portholes, the floor, the bulkhead with
+its doorways and glass, the ceiling over the Control Can and the gates (a glass ring at radius 40 m on
+steel ribs), the gates' glass wall, and in the hangar its skin, the trap doors in its floor, the
+harness beams on their rails and the glass end round the opening); and `spar`, fixed to the habitat
+(the column's dark cap and the three trusses and their conduits from it to the collar). `index.json` is a bridge index (`modules`, `lod_bands`: 300, 1,500, 6,000 m) plus
+`materials`, in the order the engine expects (`world::HubMaterial`): hull, plate, deck, steel, frame,
+hatch (coloured per end from the manifest), lamp, dark, wood, fabric, paint, accent, screen, plant,
+glass. Glass is last, so the loader can put its triangles at the end of the index list for the
+blended pass. `props` lists the furniture, name → `props/<name>.glb`, one LOD each, in prop-local
+metres (x across, the front toward −y, z up from the floor).
+
+The bays' moving parts (`leaf_a`, `leaf_b`, `harness`, `gate_a`, `gate_b`) are in the same index,
+after the three, two LODs each, modelled in the drum's frame for the first bay: the engine turns them
+to each bay and moves them by the craft's timetable (the leaves round the floor, the harness along the
+radius, the gates apart).
+
+`tools/craft.py` writes `assets/models/craft/`: craft-local metres, x to its right, y forward, z up
+from its feet (laid out as map space is, so a rider is simulated in them as on the map; glTF's (x,
+−z, y)). `index.json` has the `length`, `span`, `height`, `middle`, `floor`, `ceiling`, the `cabin`
+and `aisle`; `door` (its `hinge` `[y, z]`, `open` angle in degrees, `time` and its `box` shut);
+`hull`, the boxes others collide with outside, and `boxes`, what a rider collides with inside
+(`[x0, y0, z0, x1, y1, z1]`); `lod_bands` (70, 300, 1,300 m); `materials` in the order of the
+engine's and `accents`, one stripe colour a pad; and `parts` (`body`, `door`), glbs per LOD.
+
+`interior.json` (version 1) is the drums' layout, which the engine bakes into one mesh a hub and
+collides with (`world::load_hub_interior`). It is in **drum-map** metres (`world::DrumMap`): x round
+the floor in the spin direction from the first doorway's middle line, wrapping at `wrap` (2π ×
+`floor_radius`), y as the habitat's map y less the apex's (negative at the north end), alt up from the
+floor toward the axis.
+
+- `floor_radius`, `wrap`, `ceiling` (its height over the floor), `depth` (the walkable span's two
+  ends, metres in from the apex), `light_from` (where the column's light starts: the cap's far face).
+- `props`: `name`, `boxes` (collision, `[x0, x1, y0, y1, z0, z1]` prop-local) and `curve` (bent round
+  the floor vertex by vertex, for paint; otherwise placed rigid. None is, for now).
+- `ends`, one per hub by name: `lit`, `walls` (boxes in drum-map metres: floor, ceiling over the
+  Control Can and the gates, steel wall, bulkhead between the doorways, the gates' glass wall, glass
+  end), `props` (`[name, x, y, heading]`; heading 0 faces −y)
+  and `spawn` (`[x, y, yaw]`, the north end's only).
 
 ## Trains
 
@@ -319,12 +394,7 @@ Car-local metres: x along the car, y to the left of it, z up from the running su
 distance from its line's middle); `cars`, each with a `length`, collision `boxes`
 `[x0, y0, z0, x1, y1, z1]`, `doors` and `lods` (the glbs); `train`, the cars of a train from back to
 front, with `turned` for one that faces the other way; `materials` in the order of `world::TrainMaterial`; and
-`accents`, the stripe's colour on the lateral lines, on the locals and on the expresses. An elevator's
-or tram's has `gate` too, which of its `cars` is the gate at their landings, and `gate_at`, where
-along the train that stands (beside the tram's cab, whose doors it opens onto). Their cars and gates
-list `buttons`, car-local `[x, y, z]`: a gate's calls the car to that landing, a car's sends it to
-the other end. A gate is authored for the landing on the car's left; the one on its right is turned
-about its own middle.
+`accents`, the stripe's colour on the lateral lines, on the locals and on the expresses.
 
 The glbs are Y-up like the rest. TEXCOORD_0 is metric; TEXCOORD_1 is how far the vertex moves
 when its door is open and on which side of the car that is: ±1 for the leaves, which move along
@@ -405,6 +475,6 @@ and draws it from straight above into `world/minimap/`: ~30 s on a quarter of th
 What is drawn, the highest surface winning, 2 × 2 samples a pixel: the terrain in its vertex colours
 (water and the river's banks in fixed ones), slopes lit from the north-west; buildings' LOD3 exteriors
 in their facade's colour, darker for towers, with a shadow to the south-east of up to 7 m; tree
-crowns as discs in their species' colour; the tops of the bridges', maglev's, stations' and scaffold's
+crowns as discs in their species' colour; the tops of the bridges', maglev's and stations'
 collision boxes; past the mountains the caps' plate, and beyond the poles nothing. Not the trains,
 the clouds or the light column. Rationale: `docs/decisions/0014-tablet-minimap.md`.

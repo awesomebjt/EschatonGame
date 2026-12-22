@@ -827,8 +827,8 @@
    "lods": [
     {
      "glb": "12_hall/lod0.glb",
-     "triangles": 600,
-     "vertices": 1176,
+     "triangles": 732,
+     "vertices": 1352,
      "min": [
       -17.05,
       -15.84,
@@ -842,8 +842,8 @@
     },
     {
      "glb": "12_hall/lod1.glb",
-     "triangles": 600,
-     "vertices": 1176,
+     "triangles": 732,
+     "vertices": 1352,
      "min": [
       -17.05,
       -15.84,
@@ -857,8 +857,8 @@
     },
     {
      "glb": "12_hall/lod2.glb",
-     "triangles": 420,
-     "vertices": 828,
+     "triangles": 552,
+     "vertices": 1004,
      "min": [
       -17.0,
       -15.78,
@@ -872,8 +872,8 @@
     },
     {
      "glb": "12_hall/lod3.glb",
-     "triangles": 192,
-     "vertices": 372,
+     "triangles": 324,
+     "vertices": 548,
      "min": [
       -17.0,
       -15.78,
@@ -889,12 +889,12 @@
   },
   {
    "index": 13,
-   "name": "hall_mast",
+   "name": "hall_pad",
    "lods": [
     {
-     "glb": "13_hall_mast/lod0.glb",
-     "triangles": 684,
-     "vertices": 1320,
+     "glb": "13_hall_pad/lod0.glb",
+     "triangles": 1676,
+     "vertices": 2864,
      "min": [
       -17.05,
       -15.84,
@@ -903,13 +903,13 @@
      "max": [
       17.06,
       15.84,
-      3.462
+      1.562
      ]
     },
     {
-     "glb": "13_hall_mast/lod1.glb",
-     "triangles": 684,
-     "vertices": 1320,
+     "glb": "13_hall_pad/lod1.glb",
+     "triangles": 1484,
+     "vertices": 2576,
      "min": [
       -17.05,
       -15.84,
@@ -918,13 +918,13 @@
      "max": [
       17.06,
       15.84,
-      3.462
+      1.562
      ]
     },
     {
-     "glb": "13_hall_mast/lod2.glb",
-     "triangles": 444,
-     "vertices": 852,
+     "glb": "13_hall_pad/lod2.glb",
+     "triangles": 932,
+     "vertices": 1580,
      "min": [
       -17.0,
       -15.78,
@@ -933,13 +933,13 @@
      "max": [
       17.0,
       15.78,
-      3.45
+      1.55
      ]
     },
     {
-     "glb": "13_hall_mast/lod3.glb",
-     "triangles": 264,
-     "vertices": 492,
+     "glb": "13_hall_pad/lod3.glb",
+     "triangles": 608,
+     "vertices": 980,
      "min": [
       -17.0,
       -15.78,
@@ -948,7 +948,7 @@
      "max": [
       17.0,
       15.78,
-      3.45
+      1.55
      ]
     }
    ]

@@ -69,7 +69,10 @@ lifetime/threading rules.
 - **`--shot file.png [--pos x y alt] [--view yaw pitch] [--noclip] [--console ruby]... [--exec ruby]...`** renders one frame and exits,
   for visual checks without driving the menu; the mouse is ignored. `--exec` runs a
   console line without showing the console. PNGs come from the bgfx callback in
-  `main.cpp`.
+  `main.cpp`. The startup lines all run in one frame, before the shot waits for the tree shadows to
+  settle: game time runs meanwhile (about 0.35 s; the shot prints the clock it was taken at), so to
+  catch a moving train or craft, set `Trains.clock` that much early. Their output goes to the
+  console, not stdout: use `--console` to see it in the picture.
 - **Clouds are sorted sphere-impostor puffs** (`cloud_renderer.*`, `vs_cloud`/`fs_cloud`):
   ~370 cumulus × ~14 puffs from `world/clouds.*` (seeded, wraps in x and y). Each frame
   the CPU builds camera-relative instances for all ~5k puffs (no distance cull; each cloud
@@ -118,7 +121,8 @@ lifetime/threading rules.
     nearest the reflected ray (`u_column`), with the lobe widened by the tube's angular
     radius.
   - All of it scaled by `u_lightColor`.
-  The light column now runs pole to pole (±sqrt(R² − 30²) past the ends).
+  The light column stops `Manifest::column_gap` (500 m) short of each apex, closed by a flat disc;
+  without a gap it runs on until it meets the cap. Its radius is the manifest's too.
 - **Light colour** (`LightParams`, `u_lightColor`): the column's light, colour times
   strength. Every lit shader multiplies by it (`fs_building`, `fs_world`, `fs_tree`,
   `fs_avatar`, `fs_cloud`, `fs_endcap`), and the haze colour sent to shaders and the
@@ -228,16 +232,11 @@ lifetime/threading rules.
   - It is drawn as the buildings' trim (ashlar), and the lines' rails as iron. The colours are
     `u_stone[4]` (stone, paving, iron, paint), from the models' `index.json`: past 0.9 because walls
     only get ~0.4–0.6 of the light. Paving faces the light and has to be darker, or it dazzles.
-  - `g_stations` and `g_scaffold` are two more. A **rigid** set (`u_grid.w` = 1, the scaffolds) isn't
-    bent: x is laid off along the tangent at the module's own place, since a metre round the
-    cylinder is thirty on the map up there. Its trim is plate, without joints.
-  - **Far lattice** (`vs_lattice`/`fs_lattice`): past the last LOD band (700 m) the long modules of
-    a rigid set are camera-facing ribbons, at least a pixel wide, blended by how much of the
-    outline is steel (the index's `lattice`). As geometry they broke into dashes.
+  - `g_stations` is one more.
   - Module types list what they shade (`shade`), and `shade_covers` puts those near the camera in the
     trees' shade window with the bridge decks. The clouds' shadow fades out from 1,400 to 1,700 m up
-    (`fs_building`, `fs_train`), or the scaffolds would be dappled by clouds far below them.
-- **Trains** (`train_renderer.*`, `vs_train`/`fs_train`): 180 cars, and the elevators and trams, wherever `TrainSystem` says they
+    (`fs_building`, `fs_train`), or anything high up would be dappled by clouds far below it.
+- **Trains** (`train_renderer.*`, `vs_train`/`fs_train`): 180 cars, wherever `TrainSystem` says they
   are at its clock, with the bridges' scheme of a LOD each and a bucket per (car, LOD). Bands
   are 70 / 300 / 1,300 m, from `index.json`.
   - Near LODs have two draws: everything solid, the inside included, then the glass (last in the
@@ -246,13 +245,54 @@ lifetime/threading rules.
     doesn't shiver. `vs_train` lays every vertex on the cylinder, as `vs_bridge` does the
     guideway: a rigid 26 m car would dip 2 cm into it.
   - Doors are vertices that move by `a_tangent.x` × how far that side is open.
-  - Elevators and trams are rigid, like the scaffolds (`turn` + 8 in the instance, and `i_data1.z` their
-    distance off the mast's plane). The gates at their landings are cars too, one per landing and
-    side, at `TrainShape::gate_at` along the car (by the tram's cab) and turned about their own
-    middle on the right, open as far as `TrainSystem::at_gate` says.
   - The stripe is `u_accent[3]`: round the cylinder, local, express.
   - The inside (materials 5–9) is lit by the car's own lamps, mostly regardless of
     `u_lightColor`, so windows glow at night with nothing drawn for it.
+- **Hubs** (`hub_renderer.*`, `vs_hub`/`fs_hub`): both ends' shells, drums and spars (the column's
+  cap and trusses), from `assets/models/hub/` (`world::load_hub_models`), and the drums' furniture.
+  Each part is one rigid draw (`bgfx::setTransform`) from its hub's frame to render space:
+  `world::hub_basis` in double on the CPU, the drum turned by `world::drum_angle` at
+  `TrainSystem::clock`. One LOD a hub by the distance to its shell (bands from `index.json`, ±10%
+  hysteresis), frustum-culled as a sphere; the spar, 300 m long, has its own LOD and sphere. Solid,
+  then glass (last in the index buffer) blended without depth, as the trains' windows. At most 16
+  draws.
+  - **The furniture** is one mesh a hub, baked at load (`world::bake_hub_interior`) from the props'
+    glbs and `interior.json` into the drum's frame, drawn with the drum's transform at LOD0 only. The
+    drum map is a mirror of the hub frame, so the bake flips each triangle's winding.
+  - **Cull is CCW**, the other way from everything laid out in map space: a hub's frame maps to
+    render space without a mirror.
+  - **Lighting** (`fs_hub`) is done in the part's own frame (`v_tangent.xyz` the position,
+    `v_up` the normal), where the column is the z axis from `column_gap` on; rotation about z
+    changes nothing, so the drum needs no angle in the shader. Outside: the column as a Lambertian
+    tube from the far face of its dark cap (`column_at`, normalised to the floor's light; the cap's
+    face gives no light), plus 0.5–0.6 of ambient for the lit floor and caps all round, more than
+    `column_light`'s because the cap beside it is lit as floor and a darker hub reads as a hole.
+    Inside (within the hull, short of the glass end, and past the shell's end within the drum's
+    floor, since the hangar's skin is outside): the hub's own panels, untinted, the same by day
+    and night, times `u_hubEnd.x` (1 in a lit hub, 0.04 in the south one), plus what comes through
+    the glass in the hangar (0.7) and the Control Can (0.3): the column, and a little of the lit
+    habitat filling the end. Plates and seams fade before they near a pixel; hazard stripes on the
+    hatches' rims and round the trap doors.
+  - **Materials** (`world::HubMaterial`, the vertex's `tan[3]`): the shell's and drum's metals, then
+    dark (the cap and trusses, with a faint sheen), wood, fabric, paint, accent and plant for the
+    furniture, screen (glowing blue with lines of text drawn from the uv, `screen_text`), glass.
+    Lamps and screens dim with `u_hubEnd.x`.
+  - `line` is a reserved word in HLSL: shaderc fails on it with only "';' expected".
+  - **The bays' moving parts** (`HubBayPart`: two trap-door leaves, the harness, two gate leaves,
+    two LODs, the hub's LOD clamped to 1) are modelled once, in bay 0, and drawn six times a hub,
+    each turned by the drum's angle plus the bay's and moved by `game::CraftSystem::bay` at the
+    clock: the leaves turned round the floor, the harness along the bay's radius, the gates apart.
+    Gates are drawn only at the hub's LOD0 and LOD1. A hub without craft has them shut, the harness
+    parked at the top of its travel.
+- **Craft** (`craft_renderer.*`, `vs_craft` with `fs_train`): six, wherever
+  `game::CraftSystem::pose` says at its clock, one rigid draw each (`u_model[0]`, built from the pose
+  through `world::hub_basis`), a LOD each with ±10% hysteresis (bands 70 / 300 / 1,300 m from
+  `index.json`), sphere-culled; solid, then glass blended, as the trains. The nose door is a part of
+  its own, turned about its hinge by how far it is open. Craft-local axes are a mirror, as map
+  space's are, so the craft cull CW like the trains and buildings, not CCW like the hubs. `vs_craft`
+  takes up from the render position toward the axis, for the haze and light; `u_craft` carries its
+  map offset from the camera, for the cloud and tree shadows on it, and its accent (one stripe
+  colour a pad). The headlamps are white in front and red behind.
 - **The tablet** (`tablet_renderer.*`, `vs_held`/`fs_held`): boxes in eye space, the view matrix the
   identity and a projection of its own (near 2 cm), in view 3 with the depth cleared, so nothing in
   the world can cut into it. Lit from the axis (`u_held`, render space's +Y in eye space) with a

@@ -32,9 +32,8 @@ const bgfx::Memory* copy_vector(const std::vector<T>& v)
 } // namespace
 
 bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<world::BridgeInstance>> modules,
-                            const world::BridgeModels& models, bool rigid)
+                            const world::BridgeModels& models)
 {
-    m_rigid   = rigid;
     m_radius  = m.radius;
     m_map_w   = m.map_w;
     m_map_h   = m.map_h;
@@ -88,25 +87,12 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
             out.lods[l].ib        = bgfx::createIndexBuffer(copy_vector(p.indices), BGFX_BUFFER_INDEX32);
             out.lods[l].triangles = static_cast<uint32_t>(p.indices.size() / 3);
         }
-        out.lattice = models.types[t].lattice;
         out.mid    = 0.5f * (z0 + z1);
         // The sloping ends of a ramp reach a little further: 12% of half a span.
         out.radius = std::sqrt(1.02f * r2 + 0.25f * (z1 - z0) * (z1 - z0)) + 1.0f;
         out.instances = std::move(modules[t]);
         out.lod.assign(out.instances.size(), world::k_bridge_lods - 1);
         m_types.push_back(std::move(out));
-    }
-    if (std::any_of(m_types.begin(), m_types.end(), [](const Type& t) { return t.lattice.has_value(); })) {
-        m_ribbon_prog = load_program("vs_lattice.sc", "fs_lattice.sc");
-        u_lattice     = bgfx::createUniform("u_lattice", bgfx::UniformType::Vec4, 3);
-        // x: which end of the line, y: which side of it.
-        std::vector<world::BuildVertex> quad(4);
-        for (size_t k = 0; k < 4; ++k) {
-            quad[k].pos[0] = k & 1 ? 1.0f : 0.0f;
-            quad[k].pos[1] = k & 2 ? 1.0f : -1.0f;
-        }
-        m_ribbon_vb = bgfx::createVertexBuffer(copy_vector(quad), layout);
-        m_ribbon_ib = bgfx::createIndexBuffer(copy_vector(std::vector<uint16_t>{0, 1, 2, 2, 1, 3}));
     }
     return true;
 }
@@ -151,10 +137,6 @@ void BridgeRenderer::destroy()
         }
     m_types.clear();
     destroy_handle(m_prog);
-    destroy_handle(m_ribbon_prog);
-    destroy_handle(m_ribbon_vb);
-    destroy_handle(m_ribbon_ib);
-    destroy_handle(u_lattice);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_cam_chunk, &u_grid, &u_material, &u_fog, &u_fog_color,
                                    &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow, &u_light_color, &u_stone})
         destroy_handle(*h);
@@ -211,7 +193,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
     const float cloud_k[4]   = {has_cloud ? cloud.strength : 0.0f, static_cast<float>(cam.y),
                                 static_cast<float>(m_map_h), 0};
     const float grid[4]      = {static_cast<float>(m_chunk_x), static_cast<float>(m_chunk_y),
-                                static_cast<float>(m_columns), m_rigid ? 1.0f : 0.0f};
+                                static_cast<float>(m_columns), 0.0f};
     const float material[4]  = {0, 0, 0, 0};   // fs_building's masonry mode
     const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_MSAA
                          | BGFX_STATE_CULL_CW
@@ -226,7 +208,6 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             bgfx::InstanceDataBuffer idb;
             bgfx::allocInstanceDataBuffer(&idb, n, stride);
             std::memcpy(idb.data, list.data(), static_cast<size_t>(n) * stride);
-            const bool ribbon = l + 1 == world::k_bridge_lods && t.lattice && bgfx::isValid(m_ribbon_prog);
             bgfx::setUniform(u_cylinder, cylinder);
             bgfx::setUniform(u_cam_chunk, cam_chunk);
             bgfx::setUniform(u_grid, grid);
@@ -239,21 +220,13 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             bgfx::setUniform(u_cloud_shadow, cloud_k);
             bgfx::setTexture(0, s_cloud_shadow, has_cloud ? cloud.texture : m_no_cloud);
             m_shade.bind(shade, cam, shadow_uv, m_map_w, m_map_h);
-            if (ribbon) {
-                const world::Lattice& f = *t.lattice;
-                const float k[12] = {f.a[0], f.a[1], f.a[2], 0, f.b[0], f.b[1], f.b[2], 0,
-                                     f.size[0], f.size[1], f.solid[0], f.solid[1]};
-                bgfx::setUniform(u_lattice, k, 3);
-            }
-            bgfx::setVertexBuffer(0, ribbon ? m_ribbon_vb : t.lods[l].vb);
-            bgfx::setIndexBuffer(ribbon ? m_ribbon_ib : t.lods[l].ib);
+            bgfx::setVertexBuffer(0, t.lods[l].vb);
+            bgfx::setIndexBuffer(t.lods[l].ib);
             bgfx::setInstanceDataBuffer(&idb);
-            // Depth is written, though the ribbon is half air: the clouds are drawn later, and one
-            // behind a mast would paint it out.
-            bgfx::setState(ribbon ? (state & ~BGFX_STATE_CULL_MASK & ~BGFX_STATE_WRITE_A) | BGFX_STATE_BLEND_ALPHA : state);
-            bgfx::submit(view, ribbon ? m_ribbon_prog : m_prog);
+            bgfx::setState(state);
+            bgfx::submit(view, m_prog);
             m_stats.drawn[l]  += n;
-            m_stats.triangles += uint64_t{ribbon ? 2u : t.lods[l].triangles} * n;
+            m_stats.triangles += uint64_t{t.lods[l].triangles} * n;
             ++m_stats.draws;
         }
     }

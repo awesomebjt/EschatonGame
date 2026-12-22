@@ -4,9 +4,10 @@
 
 #include <entt/entity/fwd.hpp>
 
-namespace game { class TrainSystem; }
+namespace game { class TrainSystem; class HubSystem; class CraftSystem; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
+namespace world { struct HubManifest; }
 namespace render { struct CameraPos; class CloudRenderer; class LightControl; class MonumentLights; class TrainRenderer; class TreeRenderer; class WorldRenderer; }
 
 namespace debug {
@@ -49,12 +50,19 @@ struct DebugHost
 
     bool*                           telemetry = nullptr;   // the lines of numbers at the top (F3)
     bool*                           tablet    = nullptr;   // held up (TAB)
-    // Calls an elevator or a tram to a stop as its button there would: applied at once, or sent to
-    // the server in a session. False if that does nothing (it is there, or on its way).
-    bool                          (*call)(int train, int stop) = nullptr;
+
+    // Set once the world loads, like radius.
+    double                          column_gap = 0;        // how far short of each apex the light column stops
+    const world::HubManifest*       hubs      = nullptr;   // the hubs at the apexes, if the world has them
+    const game::HubSystem*          hub_walk  = nullptr;   // their drums, if their interiors loaded
+    const game::CraftSystem*        craft     = nullptr;   // the passenger craft, if they loaded
+    // The drums' and the craft's copies of the trains' clock, which main.cpp refreshes once a frame:
+    // set with it, so that what is asked or placed after a change of clock in the same frame agrees.
+    double*                         hub_clock   = nullptr;
+    double*                         craft_clock = nullptr;
 };
 
-// Defines Camera, Player, Fog, Light, Clouds, Trees, Trains, Players, Hud and the top-level helpers (me, teleport,
+// Defines Camera, Player, Fog, Light, Clouds, Trees, Trains, Hub, Craft, Players, Hud and the top-level helpers (me, teleport,
 // look, screenshot, quit, help, clear) in the console's VM.
 void install_bindings(Console& console, DebugHost& host);
 

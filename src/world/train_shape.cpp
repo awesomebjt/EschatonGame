@@ -26,7 +26,7 @@ std::optional<TrainShape> load_train_shape(const std::string& dir)
     text << in.rdbuf();
     const auto doc = json::parse(text.str());
     auto bad = [&](const char* what) {
-        std::fprintf(stderr, "trains: %s: %s; regenerate with tools/trains.py or lifts.py\n", path.c_str(), what);
+        std::fprintf(stderr, "trains: %s: %s; regenerate with tools/trains.py\n", path.c_str(), what);
         return std::nullopt;
     };
     if (!doc || (*doc)["version"].as_int() != 1) return bad("not a version-1 train index");
@@ -73,11 +73,6 @@ std::optional<TrainShape> load_train_shape(const std::string& dir)
             c.doors.push_back({number(doors[n]["x"]), number(doors[n]["half"]), side * number(doors[n]["y"]),
                                number(doors[n]["z0"]), number(doors[n]["z1"])});
         }
-        const json::Value& buttons = cars[k]["buttons"];
-        for (size_t n = 0; n < buttons.size(); ++n) {
-            if (buttons[n].size() != 3) return bad("a button isn't three numbers");
-            c.buttons.push_back({number(buttons[n][0]), number(buttons[n][1]), number(buttons[n][2])});
-        }
         const json::Value& lods = cars[k]["lods"];
         if (lods.size() != c.glbs.size()) return bad("a car lacks a LOD");
         for (size_t l = 0; l < lods.size(); ++l) c.glbs[l] = lods[l]["glb"].as_string();
@@ -93,12 +88,6 @@ std::optional<TrainShape> load_train_shape(const std::string& dir)
         p.turned = train[k]["turned"].as_bool();
         if (p.car < 0) return bad("the train has a car that isn't there");
         s.train.push_back(p);
-    }
-    if (const std::string& gate = (*doc)["gate"].as_string(); !gate.empty()) {
-        for (size_t c = 0; c < s.cars.size(); ++c)
-            if (s.cars[c].name == gate) s.gate = static_cast<int>(c);
-        if (s.gate < 0) return bad("its gate isn't among the cars");
-        s.gate_at = static_cast<float>((*doc)["gate_at"].as_double());
     }
     if (s.train.empty() || !(s.length > 0) || !(s.half_width > 0)) return bad("incomplete");
     return s;

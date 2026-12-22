@@ -138,52 +138,47 @@ void check_codec()
     check(!net::state_plausible(rider), "a passenger kilometres from their train is implausible");
     rider.x   = 0;
     rider.alt = 3858;      // as it was before a passenger's height was relative too
-    check(!net::state_plausible(rider), "a passenger kilometres above their elevator is implausible");
+    check(!net::state_plausible(rider), "a passenger kilometres above their train is implausible");
+    net::PlayerState walker = s;
+    walker.hub = 0;
+    walker.x   = 250.5;
+    walker.y   = -120.25;
+    walker.alt = 0.02;
+    const std::vector<uint8_t> in_drum = net::encode_state(44, walker);
+    net::Reader                hr(in_drum.data(), in_drum.size());
+    hr.u8();
+    hr.u32();
+    const net::PlayerState back_in = hr.state();
+    check(hr.done() && back_in.hub == 0 && back_in.train == -1 && back_in.x == walker.x && back_in.y == walker.y
+              && back_in.alt == walker.alt && d.hub == -1 && net::state_plausible(back_in),
+          "a walker in a hub's drum round-trips");
+    walker.train = 3;
+    check(!net::state_plausible(walker), "in a drum and a train at once is implausible");
+    walker.train = -1;
+    walker.x     = 12000;
+    check(!net::state_plausible(walker), "a place in a drum kilometres round is implausible");
+    net::PlayerState flier = s;
+    flier.craft = 5;
+    flier.x     = 0.4;
+    flier.y     = -3.75;
+    flier.alt   = 1.2;
+    flier.yaw   = 2.5f;
+    const std::vector<uint8_t> in_craft = net::encode_state(45, flier);
+    net::Reader                cr(in_craft.data(), in_craft.size());
+    cr.u8();
+    cr.u32();
+    const net::PlayerState back_flier = cr.state();
+    check(cr.done() && back_flier.craft == 5 && back_flier.hub == -1 && back_flier.train == -1 && back_flier.x == flier.x
+              && back_flier.y == flier.y && back_flier.alt == flier.alt && back_flier.yaw == flier.yaw && d.craft == -1
+              && net::state_plausible(back_flier),
+          "a craft's rider round-trips");
+    flier.hub = 0;
+    check(!net::state_plausible(flier), "in a craft and a drum at once is implausible");
+    flier.hub = -1;
+    flier.y   = 400;
+    check(!net::state_plausible(flier), "a place in a craft hundreds of metres along is implausible");
     s.x = std::nan("");
     check(!net::state_plausible(s), "NaN state is implausible");
-
-    net::CallMsg c;
-    c.train = 183;
-    c.from  = 1;
-    c.to    = 0;
-    c.t0    = 1234.5;
-    c.free  = 1290.25;
-    c.base  = true;
-    const std::vector<uint8_t> call = net::encode_call(c);
-    net::Reader cr(call.data(), call.size());
-    const bool call_type = cr.u8() == static_cast<uint8_t>(net::MsgType::Call);
-    const net::CallMsg cb = cr.call();
-    check(call_type && cr.done() && cb.train == c.train && cb.from == 1 && cb.to == 0 && cb.t0 == c.t0 && cb.free == c.free && cb.base,
-          "an elevator's or a tram's trip round-trips");
-    net::CallMsg bad = c;
-    bad.to = 1;
-    bool refused = !net::call_plausible(bad);
-    bad = c, bad.free = c.t0;
-    refused = refused && !net::call_plausible(bad);
-    bad = c, bad.t0 = std::nan("");
-    refused = refused && !net::call_plausible(bad);
-    bad = c, bad.train = net::k_max_called;
-    refused = refused && !net::call_plausible(bad);
-    check(net::call_plausible(c) && refused, "a trip nowhere, of no time, at no time or of no car is implausible");
-}
-
-// What the bots have heard of trips since the last time, and whether it began afresh.
-struct Heard
-{
-    std::vector<std::vector<net::CallMsg>> calls;
-    std::vector<int>                       fresh;
-};
-
-void listen(std::vector<Bot>& bots, Heard& h)
-{
-    h.calls.resize(bots.size());
-    h.fresh.resize(bots.size(), 0);
-    std::vector<net::CallMsg> got;
-    for (size_t k = 0; k < bots.size(); ++k) {
-        got.clear();
-        if (bots[k].client->take_calls(got)) h.fresh[k] = 1;
-        h.calls[k].insert(h.calls[k].end(), got.begin(), got.end());
-    }
 }
 
 } // namespace
@@ -334,62 +329,6 @@ int main(int argc, char** argv)
         check(known && apart < 0.03 && uneven < 0.01, "clients agree on the server's time");
     }
 
-    // Calling an elevator: the trip goes to everyone, the caller too; one that clashes with it is
-    // dropped; one that follows on goes; and a newcomer hears where the car's story stands.
-    {
-        Heard h;
-        pump(server, bots, 0.1, t0, [&](double) { listen(bots, h); });
-        for (auto& v : h.calls) v.clear();
-        const double st = *bots[0].client->server_time(now());
-        net::CallMsg up;
-        up.train = 190;
-        up.from  = 0;
-        up.to    = 1;
-        up.t0    = st + 0.3;
-        up.free  = up.t0 + 200.0;
-        bots[0].client->send_call(up);
-        net::CallMsg clash = up;        // sent before anyone heard the first: from the foot too
-        clash.t0 += 0.1;
-        clash.free += 0.1;
-        bots[1].client->send_call(clash);
-        pump(server, bots, 0.3, t0, [&](double) { listen(bots, h); });
-        // Whichever reached the server first; everyone hears that one alone.
-        const net::CallMsg won = h.calls[0].empty() ? up : h.calls[0][0];
-        bool all = won.t0 == up.t0 || won.t0 == clash.t0;
-        for (const auto& v : h.calls) all = all && v.size() == 1 && v[0].train == 190 && v[0].t0 == won.t0 && !v[0].base;
-        net::CallMsg down = won;
-        down.from = 1;
-        down.to   = 0;
-        down.t0   = won.free;
-        down.free = down.t0 + 200.0;
-        bots[2].client->send_call(down);
-        net::CallMsg early = down;      // before the first is done
-        early.t0 -= 50.0;
-        bots[3].client->send_call(early);
-        pump(server, bots, 0.3, t0, [&](double) { listen(bots, h); });
-        bool next = true;
-        for (const auto& v : h.calls) next = next && v.size() == 2 && v[1].t0 == down.t0 && v[1].from == 1;
-        if (!(all && next))
-            for (size_t k = 0; k < h.calls.size(); ++k) {
-                std::printf("      player %zu heard", k);
-                for (const net::CallMsg& c : h.calls[k]) std::printf("  %d: %d->%d at %.1f", c.train, c.from, c.to, c.t0 - st);
-                std::printf("\n");
-            }
-        check(all && next, "a call goes to every player once, and a clashing one to none");
-
-        // A newcomer, in place of one who leaves.
-        bots[3].client->disconnect();
-        pump(server, bots, 0.3, t0);
-        bots[3].client = std::make_unique<net::Client>();
-        bots[3].client->connect("127.0.0.1", k_port, invite);
-        Heard n;
-        pump(server, bots, 0.6, t0, [&](double) { listen(bots, n); });
-        const auto& got = n.calls[3];
-        check(bots[3].client->in_session() && n.fresh[3] && got.size() == 2 && got[0].base && got[0].t0 == won.t0
-                  && !got[1].base && got[1].t0 == down.t0,
-              "a player who joins hears the trips that stand, the first as the base");
-    }
-
     // A passenger's place is relative to the train: passed on as it is, not wrapped or blended
     // with where they stood before they got on.
     {
@@ -421,6 +360,37 @@ int main(int argc, char** argv)
         }
         for (size_t k = 1; k < bots.size(); ++k) bots[k] = std::move(others[k - 1]);
         check(rode && !between, "a player getting on a train is on it or off it, never in between");
+        pump(server, bots, 0.3, t0);
+    }
+
+    // A walker in a drum crossing its seam, where x goes from round 301.6 m to round 0: seen on one
+    // side or the other, never blended back through the whole drum.
+    {
+        Bot& mover = bots[0];
+        const net::PlayerColor who = *mover.client->color();
+        std::vector<Bot> others;
+        for (size_t k = 1; k < bots.size(); ++k) others.push_back(std::move(bots[k]));
+        constexpr double k_wrap = 2.0 * 3.14159265358979 * 48.0;
+        const double from = now();
+        bool through = false, before = false, after = false;
+        while (now() < from + 1.5) {
+            const double t = now();
+            net::PlayerState s;
+            s.flags  = net::k_flag_grounded;
+            s.hub    = 0;
+            s.x      = std::fmod(300.5 + 2.0 * (t - from), k_wrap);
+            s.y      = -120.0;
+            s.vel[0] = 2.0f;
+            mover.client->update(t, &s);
+            pump(server, others, 0.004, t0);
+            if (const auto st = others[0].client->remote(who, now()); st && st->hub == 0) {
+                through = through || (st->x > 6.0 && st->x < 295.0);
+                before  = before || st->x > 295.0;
+                after   = after || st->x < 6.0;
+            }
+        }
+        for (size_t k = 1; k < bots.size(); ++k) bots[k] = std::move(others[k - 1]);
+        check(before && after && !through, "a walker crossing a drum's seam is never drawn across the drum");
         pump(server, bots, 0.3, t0);
     }
 

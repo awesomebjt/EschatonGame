@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,6 +19,8 @@
 
 #include "debug/console.h"
 #include "ecs/components/physics.h"
+#include "game/craft.h"
+#include "game/hubs.h"
 #include "game/player.h"
 #include "game/trains.h"
 #include "net/client.h"
@@ -30,6 +33,8 @@
 #include "render/train_renderer.h"
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
+#include "world/formats.h"
+#include "world/hub.h"
 #include "world/hull.h"
 #include "world/wrap.h"
 
@@ -85,7 +90,9 @@ mrb_value cam_set_alt(mrb_state* mrb, mrb_value)
 {
     const mrb_float v = arg_float(mrb);
     // Same bounds as free-fly: eye height off the floor, short of the light column.
-    const double top = g_host->radius > 0 ? g_host->radius - 100.0 : 1e9;
+    const double top = g_host->radius > 0
+                     ? world::flight_ceiling(g_host->cam->y, g_host->radius, g_host->map_h, g_host->column_gap)
+                     : 1e9;
     if (v < 1.5 || v > top) mrb_raisef(mrb, E_RANGE_ERROR, "alt must be within 1.5..%f", top);
     g_host->cam->alt = v;
     return mrb_float_value(mrb, v);
@@ -129,7 +136,8 @@ void require_player(mrb_state* mrb)
 // player back there next frame, by when a train they are in has moved on.
 void follow_player()
 {
-    *g_host->cam = *g_host->cam_written = game::player_eye(*g_host->registry, *g_host->player, g_host->radius);
+    *g_host->cam = *g_host->cam_written =
+        game::player_eye(*g_host->registry, *g_host->player, g_host->radius, g_host->craft);
 }
 
 mrb_value vec3_value(mrb_state* mrb, double a, double b, double c)
@@ -575,6 +583,126 @@ mrb_value trees_counts(mrb_state* mrb, mrb_value)
     return mrb_ary_new_from_values(mrb, 6, v);
 }
 
+// -- Hubs ----------------------------------------------------------------------
+
+// The hub at end i, as world/hub.h has its frame; raises if there is none.
+world::HubFrame hub_frame(mrb_state* mrb, mrb_int i)
+{
+    const world::HubManifest* hubs = g_host->hubs;
+    if (!hubs || hubs->ends.empty()) mrb_raise(mrb, E_RUNTIME_ERROR, "this world has no hubs");
+    if (i < 0 || i >= static_cast<mrb_int>(hubs->ends.size())) mrb_raise(mrb, E_ARGUMENT_ERROR, "no such hub");
+    const world::HubEnd& e = hubs->ends[static_cast<size_t>(i)];
+    return {g_host->radius, e.apex_y, e.inward};
+}
+
+// Hub.__ends → [[name, inward], ...]
+mrb_value hub_ends(mrb_state* mrb, mrb_value)
+{
+    mrb_value out = mrb_ary_new(mrb);
+    if (g_host->hubs)
+        for (const world::HubEnd& e : g_host->hubs->ends) {
+            const mrb_value v[2] = {mrb_str_new_cstr(mrb, e.name.c_str()), mrb_int_value(mrb, e.inward)};
+            mrb_ary_push(mrb, out, mrb_ary_new_from_values(mrb, 2, v));
+        }
+    return out;
+}
+
+// Hub.__to_map(i, x, y, z) → [map x, y, alt]: a point in hub i's frame.
+mrb_value hub_to_map(mrb_state* mrb, mrb_value)
+{
+    mrb_int   i;
+    mrb_float x, y, z;
+    mrb_get_args(mrb, "ifff", &i, &x, &y, &z);
+    double mx, my, alt;
+    hub_frame(mrb, i).to_map({x, y, z}, mx, my, alt);
+    const mrb_value v[3] = {mrb_float_value(mrb, mx), mrb_float_value(mrb, my), mrb_float_value(mrb, alt)};
+    return mrb_ary_new_from_values(mrb, 3, v);
+}
+
+// Hub.__place(i, x, y, z): the camera to a point in hub i's frame, all at once, since the camera's
+// setters check each value against the others' old ones. Noclip is the caller's to set.
+mrb_value hub_place(mrb_state* mrb, mrb_value self)
+{
+    mrb_value p = hub_to_map(mrb, self);
+    g_host->cam->x   = world::wrap_x(mrb_float(mrb_ary_ref(mrb, p, 0)));
+    g_host->cam->y   = mrb_float(mrb_ary_ref(mrb, p, 1));
+    g_host->cam->alt = mrb_float(mrb_ary_ref(mrb, p, 2));
+    return p;
+}
+
+// Hub.__to_start(i[, x, depth]) → yaw in degrees: the camera to the eyes of one standing where a
+// walker starts in hub i's drum (its reception; the middle of its floor if it has none), looking the
+// way they would; or at (x round its floor, depth in from the apex), looking deeper in.
+mrb_value hub_to_start(mrb_state* mrb, mrb_value)
+{
+    mrb_int   i;
+    mrb_float sx = 0, sd = 0;
+    const mrb_int n = mrb_get_args(mrb, "i|ff", &i, &sx, &sd);
+    hub_frame(mrb, i);   // raises for no such hub
+    const game::HubSystem* hubs = g_host->hub_walk;
+    if (!hubs || !hubs->enabled()) mrb_raise(mrb, E_RUNTIME_ERROR, "the hubs' interiors didn't load; nowhere to stand");
+    game::DrumPlace at{static_cast<int>(i), 0.0, 0.0, 0.0};
+    double yaw = 0;
+    const auto start = hubs->spawn();
+    const int  inward = hubs->map(at.hub).inward;
+    if (n == 3) {
+        at.x = sx;
+        at.y = inward * sd;
+        yaw  = inward > 0 ? 0.0 : std::numbers::pi;
+    } else if (start && start->at.hub == at.hub) {
+        at  = start->at;
+        yaw = start->yaw;
+    } else {
+        at.x = 0.25 * hubs->wrap(at.hub);      // between two doorways
+        at.y = inward * 120.0;
+        yaw  = inward > 0 ? 0.0 : std::numbers::pi;
+    }
+    at.alt = 0.02;
+    double x, y, alt;
+    hubs->to_map(at, x, y, alt);
+    g_host->cam->x   = world::wrap_x(x);
+    g_host->cam->y   = y;
+    g_host->cam->alt = alt + game::k_eye_height;
+    return mrb_float_value(mrb, yaw * 180.0 / std::numbers::pi);
+}
+
+// Hub.__look_dir(i, x, y, z) → [yaw, pitch] in degrees: the look from the camera at (x, y, z) in hub i's frame.
+mrb_value hub_look_dir(mrb_state* mrb, mrb_value)
+{
+    mrb_int   i;
+    mrb_float x, y, z;
+    mrb_get_args(mrb, "ifff", &i, &x, &y, &z);
+    const world::HubFrame f = hub_frame(mrb, i);
+    const render::CameraPos& c = *g_host->cam;
+    const world::HubPoint at = f.from_map(c.x, c.y, c.alt);
+    double l[3];
+    f.dir_to_local({x - at.x, y - at.y, z - at.z}, c.x, l);
+    const double n = std::sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
+    if (n < 1e-9) mrb_raise(mrb, E_ARGUMENT_ERROR, "that is where the camera is");
+    const mrb_value v[2] = {mrb_float_value(mrb, std::atan2(l[0], l[1]) * 180.0 / std::numbers::pi),
+                            mrb_float_value(mrb, std::asin(l[2] / n) * 180.0 / std::numbers::pi)};
+    return mrb_ary_new_from_values(mrb, 2, v);
+}
+
+// Hub.__in_drum → whether one standing where the camera is would be in a drum's walkable space.
+mrb_value hub_in_drum(mrb_state* mrb, mrb_value)
+{
+    const game::HubSystem* hubs = g_host->hub_walk;
+    const render::CameraPos& c  = *g_host->cam;
+    return mrb_bool_value(hubs && hubs->find(c.x, c.y, c.alt - game::k_eye_height).has_value());
+}
+
+// Hub.__from_map(i, x, y, alt) → [x, y, z] in hub i's frame.
+mrb_value hub_from_map(mrb_state* mrb, mrb_value)
+{
+    mrb_int   i;
+    mrb_float x, y, alt;
+    mrb_get_args(mrb, "ifff", &i, &x, &y, &alt);
+    const world::HubPoint p = hub_frame(mrb, i).from_map(x, y, alt);
+    const mrb_value v[3] = {mrb_float_value(mrb, p.x), mrb_float_value(mrb, p.y), mrb_float_value(mrb, p.z)};
+    return mrb_ary_new_from_values(mrb, 3, v);
+}
+
 // -- Trains --------------------------------------------------------------------
 
 mrb_value trains_enabled(mrb_state*, mrb_value) { return mrb_bool_value(g_host->trains->enabled); }
@@ -600,6 +728,8 @@ mrb_value trains_set_clock(mrb_state* mrb, mrb_value)
     if (!(std::fabs(v) < 1e9)) mrb_raise(mrb, E_ARGUMENT_ERROR, "clock must be a number of seconds");
     if (g_host->net->in_session()) mrb_raise(mrb, E_RUNTIME_ERROR, "the server sets the trains' clock in a session");
     g_host->trains->clock = v;
+    if (g_host->hub_clock) *g_host->hub_clock = v;
+    if (g_host->craft_clock) *g_host->craft_clock = v;
     return mrb_float_value(mrb, v);
 }
 
@@ -647,18 +777,6 @@ mrb_value trains_board(mrb_state* mrb, mrb_value)
     return mrb_int_value(mrb, k);
 }
 
-// Trains.__call(i, stop): an elevator or a tram there, as its button would.
-mrb_value trains_call(mrb_state* mrb, mrb_value)
-{
-    mrb_int k, stop;
-    mrb_get_args(mrb, "ii", &k, &stop);
-    if (k < 0 || k >= static_cast<mrb_int>(g_host->trains->count()) || !g_host->trains->on_call(static_cast<int>(k)))
-        mrb_raise(mrb, E_ARGUMENT_ERROR, "not an elevator or a tram");
-    if (stop < 0 || stop >= static_cast<mrb_int>(g_host->trains->stops(static_cast<int>(k))))
-        mrb_raise(mrb, E_ARGUMENT_ERROR, "no such stop");
-    return mrb_bool_value(g_host->call && g_host->call(static_cast<int>(k), static_cast<int>(stop)));
-}
-
 // -- Hud ----------------------------------------------------------------------
 
 mrb_value hud_telemetry(mrb_state*, mrb_value) { return mrb_bool_value(*g_host->telemetry); }
@@ -687,6 +805,101 @@ mrb_value trains_ride(mrb_state* mrb, mrb_value)
     require_player(mrb);
     const game::Ride r = game::player_ride(*g_host->registry, *g_host->player);
     return r.train < 0 ? mrb_nil_value() : mrb_int_value(mrb, r.train);
+}
+
+// -- Craft --------------------------------------------------------------------
+
+bool craft_ready() { return g_host->craft && g_host->craft->enabled(); }
+
+mrb_value craft_count(mrb_state* mrb, mrb_value)
+{
+    return mrb_int_value(mrb, craft_ready() ? static_cast<mrb_int>(g_host->craft->count()) : 0);
+}
+
+mrb_value craft_cycle(mrb_state* mrb, mrb_value)
+{
+    return mrb_float_value(mrb, craft_ready() ? g_host->craft->cycle() : 0.0);
+}
+
+int arg_craft(mrb_state* mrb)
+{
+    mrb_int k;
+    mrb_get_args(mrb, "i", &k);
+    if (!craft_ready()) mrb_raise(mrb, E_RUNTIME_ERROR, "no craft in this world (assets/models/craft, the manifest's hubs.flights)");
+    if (k < 0 || k >= static_cast<mrb_int>(g_host->craft->count())) mrb_raise(mrb, E_ARGUMENT_ERROR, "no such craft");
+    return static_cast<int>(k);
+}
+
+// Craft.__state(i) → [phase (game::CraftPhase), seconds left in it, pad, map x, y, alt of its feet]
+mrb_value craft_state(mrb_state* mrb, mrb_value)
+{
+    const int k = arg_craft(mrb);
+    const game::CraftSystem& c = *g_host->craft;
+    double left = 0;
+    const game::CraftPhase ph = c.phase(k, c.clock, &left);
+    const game::CraftPose  p  = c.pose(k, c.clock);
+    double x, y, alt;
+    c.frame().to_map({p.o[0], p.o[1], p.o[2]}, x, y, alt);
+    const mrb_value v[6] = {mrb_int_value(mrb, static_cast<mrb_int>(ph)), mrb_float_value(mrb, left),
+                            mrb_int_value(mrb, c.pad(k)), mrb_float_value(mrb, x), mrb_float_value(mrb, y),
+                            mrb_float_value(mrb, alt)};
+    return mrb_ary_new_from_values(mrb, 6, v);
+}
+
+// Craft.__times(i) → [its release, then each phase's length from the drop to the bay], s.
+mrb_value craft_times(mrb_state* mrb, mrb_value)
+{
+    const int k = arg_craft(mrb);
+    const game::CraftSystem& c = *g_host->craft;
+    using P = game::CraftPhase;
+    const mrb_value v[8] = {mrb_float_value(mrb, c.release(k)),       mrb_float_value(mrb, c.leg(P::Drop)),
+                            mrb_float_value(mrb, c.leg(P::Out)),      mrb_float_value(mrb, c.leg(P::Pad)),
+                            mrb_float_value(mrb, c.leg(P::Back)),     mrb_float_value(mrb, c.leg(P::Axis)),
+                            mrb_float_value(mrb, c.leg(P::Dock)),     mrb_float_value(mrb, c.leg(P::Bay))};
+    return mrb_ary_new_from_values(mrb, 8, v);
+}
+
+// Craft.__hub(i) → [x, y, z]: its middle in the north hub's frame, now.
+mrb_value craft_hub(mrb_state* mrb, mrb_value)
+{
+    const int k = arg_craft(mrb);
+    const game::CraftSystem& c = *g_host->craft;
+    const game::CraftPose p = c.pose(k, c.clock);
+    const double mid[3] = {0.0, 0.0, c.shape().middle};
+    const world::HubPoint q = game::CraftSystem::to_hub(p, mid);
+    return vec3_value(mrb, q.x, q.y, q.z);
+}
+
+// Craft.__pose(i) → [o, right, fwd, up], each [x, y, z] in the north hub's frame, now.
+mrb_value craft_pose(mrb_state* mrb, mrb_value)
+{
+    const int k = arg_craft(mrb);
+    const game::CraftPose p = g_host->craft->pose(k, g_host->craft->clock);
+    const mrb_value v[4] = {vec3_value(mrb, p.o[0], p.o[1], p.o[2]), vec3_value(mrb, p.right[0], p.right[1], p.right[2]),
+                            vec3_value(mrb, p.fwd[0], p.fwd[1], p.fwd[2]), vec3_value(mrb, p.up[0], p.up[1], p.up[2])};
+    return mrb_ary_new_from_values(mrb, 4, v);
+}
+
+// Craft.__board(i): standing in its aisle, facing its nose.
+mrb_value craft_board(mrb_state* mrb, mrb_value)
+{
+    const int k = arg_craft(mrb);
+    require_player(mrb);
+    const world::CraftShape& s = g_host->craft->shape();
+    game::board_craft(*g_host->registry, *g_host->player, g_host->radius, *g_host->craft,
+                      {k, s.aisle[0], s.aisle[1], s.aisle[2]});
+    *g_host->noclip = false;
+    *g_host->yaw    = 0.0f;
+    *g_host->pitch  = 0.0f;
+    follow_player();
+    return mrb_int_value(mrb, k);
+}
+
+mrb_value craft_ride(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    const game::CraftPlace r = game::player_craft(*g_host->registry, *g_host->player);
+    return r.craft < 0 ? mrb_nil_value() : mrb_int_value(mrb, r.craft);
 }
 
 // Trains.drawn → cars last frame at LOD0, LOD1, LOD2, LOD3, and triangles.
@@ -783,7 +996,7 @@ mrb_value net_teleport_near(mrb_state* mrb, mrb_value)
         if (t.train >= 0) {        // aboard: the same floor, if that is still in the train
             const game::TrainState s = g_host->trains->state(t.train, g_host->trains->clock);
             if (!g_host->trains->holds(t.train, game::TrainSystem::to_local(s, cx, cy, t.alt), -double{cap.radius})) continue;
-            g_host->trains->gather(t.train, s, true, cx, cy, alt, 1.5f, tris);
+            g_host->trains->gather(t.train, s, cx, cy, alt, 1.5f, tris);
         } else {
             const auto hit = g_host->collision->raycast_down(cx, cy, t.alt + 1.0);
             if (!hit || std::fabs(hit->alt - t.alt) > 0.6) continue;   // a wall, a drop or a ledge
@@ -881,16 +1094,11 @@ module Trees
 end
 
 module Trains
-  KINDS = [:loop, :local, :express, :elevator, :tram]
+  KINDS = [:loop, :local, :express]
 
   def self.board(i = nearest)
     __board(i)
     state(i)
-  end
-
-  # An elevator or a tram to stop 0 (the foot, the mast) or 1 (the top, the hatch).
-  def self.call(i, stop)
-    __call(i, stop)
   end
 
   # Those of one of the KINDS.
@@ -898,11 +1106,9 @@ module Trains
 
   def self.state(i = ride || nearest)
     x, y, alt, axial, v, heading, stopped, left, stop, service = __state(i)
-    way = if KINDS[service] == :elevator then heading > 0 ? "up" : "down"
-          elsif axial then heading > 0 ? "up the axis" : "down the axis"
+    way = if axial then heading > 0 ? "up the axis" : "down the axis"
           else heading > 0 ? "spinward" : "anti-spinward" end
-    doing = if stopped && left < 0 then format("at stop %d, waiting to be called", stop)
-            elsif stopped then format("at stop %d, leaves in %.0f s", stop, left)
+    doing = if stopped then format("at stop %d, leaves in %.0f s", stop, left)
             else format("%.0f km/h, at stop %d in %.0f s", v.abs * 3.6, stop, left) end
     format("%s %d: x=%.1f y=%.1f alt=%.1f %s, %s", KINDS[service], i, x, y, alt, way, doing)
   end
@@ -911,6 +1117,96 @@ module Trains
     l0, l1, l2, l3, tris = drawn
     format("#<Trains %d, clock=%.1f, cars drawn %d / %d / %d / %d (%.0fk tris)%s%s>", count, clock, l0, l1, l2, l3,
            tris / 1000.0, ride ? format(", riding %d", ride) : "", enabled ? "" : " off")
+  end
+end
+
+module Craft
+  PHASES = [:bay, :drop, :out, :pad, :back, :axis, :dock]
+  ORDER  = [:drop, :out, :pad, :back, :axis, :dock, :bay]   # its day, from its release
+
+  # The clock at which craft i is `secs` into `phase` of its day; Craft.show(i, :pad, 10) sets it
+  # (offline, through Trains.clock: everything runs by it).
+  def self.time(i, phase, secs = 0)
+    release, *legs = __times(i)
+    k = ORDER.index(phase)
+    raise ArgumentError, "the phases are #{ORDER.inspect}" unless k
+    release + legs[0, k].inject(0.0) { |a, b| a + b } + secs
+  end
+
+  def self.show(i, phase, secs = 0)
+    Trains.clock = time(i, phase, secs)
+    state(i)
+  end
+
+  # Its middle in the north hub's frame, for Hub.look_at(:north, *Craft.where(i)).
+  def self.where(i = ride || 0) = __hub(i)
+
+  def self.board(i = 0)
+    __board(i)
+    state(i)
+  end
+
+  def self.state(i = ride || 0)
+    phase, left, pad, x, y, alt = __state(i)
+    format("craft %d, pad %d: %s for %.0f s more; x=%.1f y=%.1f alt=%.1f", i, pad, PHASES[phase], left, x, y, alt)
+  end
+
+  def self.inspect
+    return "#<Craft none in this world>" if count.zero?
+    format("#<Craft %d, a cycle of %.0f s: %s>", count, cycle, (0...count).map { |i| PHASES[__state(i)[0]] }.join(" "))
+  end
+end
+
+module Hub
+  def self.names() __ends.map { |name, _| name.to_sym } end
+
+  def self.index(where)
+    i = names.index(where.to_sym)
+    raise ArgumentError, "no hub #{where.inspect}; there are #{names.inspect}" unless i
+    i
+  end
+
+  # To a hub's drum: walking, one stands in its reception (the south's has none: the middle of its
+  # floor), looking at the hangar's doorway. With z, the camera to (x, y, z) in the hub's frame instead,
+  # z metres in from the apex along the axis and x and y across it, looking along the axis into the
+  # habitat; in noclip unless one would stand in the drum there, since only the drums are walkable.
+  def self.go(where = :north, z = nil, x = 0.0, y = -46.35)
+    i = index(where)
+    if z
+      __place(i, x.to_f, y.to_f, z.to_f)
+      Player.noclip = true unless __in_drum
+      look(__ends[i][1] > 0 ? 0 : 180, 0)
+    else
+      look(__to_start(i), 0)
+    end
+    where
+  end
+
+  # Standing in a hub's drum at x metres round its floor (spinward, from the first doorway's middle
+  # line) and `depth` metres in from the apex, looking deeper in.
+  def self.stand(where, x, depth)
+    look(__to_start(index(where), x.to_f, depth.to_f), 0)
+    where
+  end
+
+  # Looks from the camera at (x, y, z) in a hub's frame.
+  def self.look_at(where, x, y, z)
+    look(*__look_dir(index(where), x.to_f, y.to_f, z.to_f))
+    where
+  end
+
+  # The camera in the nearer hub's frame: [name, x, y, z].
+  def self.where
+    x, y, alt = Camera.pos
+    best = names.each_index.map { |i| [names[i], *__from_map(i, x, y, alt)] }.min_by { |_, hx, hy, hz| hz.abs }
+    best
+  end
+
+  def self.inspect
+    return "#<Hub none in this world>" if names.empty?
+    name, x, y, z = where
+    format("#<Hub %s; the camera %.1f m from the %s hub's axis, %.1f m in from its apex>", names.join(", "),
+           Math.sqrt(x * x + y * y), name, z)
   end
 end
 
@@ -1056,9 +1352,14 @@ def help
     Clouds                      .coverage .alt .lean .seed (regenerate), .shadow .enabled, .set_wind(x, y)
     Trees                       .enabled, .thin (m; distant forests thinned past it), .spread, .shadow
     Trains                      .count .enabled .nearest .ride .state(i) .drawn .clock (s; settable offline)
-    Trains.board(i = nearest)   stand in a train's aisle; Trains.all(:elevator) lists the elevators
-                                (also :loop, :local, :express, :tram)
-    Trains.call(i, stop)        call an elevator or a tram to stop 0 (foot, mast) or 1 (top, hatch); E at a button
+    Trains.board(i = nearest)   stand in a train's aisle; Trains.all(:express) lists the expresses
+                                (also :loop, :local)
+    Hub.go(:north)              into a hub's reception (also :south); Hub.go(:north, z) z m in, noclip; Hub.where
+    Hub.stand(:north, x, depth) stand in a hub's drum, x m round its floor and depth m in from the apex
+    Craft                       the passenger craft: .count .cycle (s) .ride .state(i)
+    Craft.board(i = 0)          stand in a craft's aisle, wherever it is
+    Craft.show(i, :pad, 10)     the clock to 10 s into craft i's stay on its pad (:drop :out :pad :back :axis :dock :bay)
+    Hub.look_at(:north, x, y, z)  look at a point of a hub's frame; Hub.look_at(:north, *Craft.where(i))
     Hud.telemetry  Hud.tablet   the numbers along the top (F3), the tablet in hand (TAB); both settable
     screenshot("file.png")      save the next frame (console included)
     clear                       clear this console      quit    exit the game
@@ -1138,6 +1439,15 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, trees, "shadow", trees_shadow, trees_set_shadow);
     mrb_define_module_function(mrb, trees, "counts", trees_counts, MRB_ARGS_NONE());
 
+    RClass* hub = mrb_define_module(mrb, "Hub");
+    mrb_define_module_function(mrb, hub, "__ends", hub_ends, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, hub, "__to_map", hub_to_map, MRB_ARGS_REQ(4));
+    mrb_define_module_function(mrb, hub, "__from_map", hub_from_map, MRB_ARGS_REQ(4));
+    mrb_define_module_function(mrb, hub, "__place", hub_place, MRB_ARGS_REQ(4));
+    mrb_define_module_function(mrb, hub, "__to_start", hub_to_start, MRB_ARGS_ARG(1, 2));
+    mrb_define_module_function(mrb, hub, "__in_drum", hub_in_drum, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, hub, "__look_dir", hub_look_dir, MRB_ARGS_REQ(4));
+
     RClass* trains = mrb_define_module(mrb, "Trains");
     define_accessor(mrb, trains, "enabled", trains_enabled, trains_set_enabled);
     define_accessor(mrb, trains, "clock", trains_clock, trains_set_clock);
@@ -1147,7 +1457,16 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, trains, "drawn", trains_drawn, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, trains, "__state", trains_state, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, trains, "__board", trains_board, MRB_ARGS_REQ(1));
-    mrb_define_module_function(mrb, trains, "__call", trains_call, MRB_ARGS_REQ(2));
+
+    RClass* craft = mrb_define_module(mrb, "Craft");
+    mrb_define_module_function(mrb, craft, "count", craft_count, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, craft, "cycle", craft_cycle, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, craft, "ride", craft_ride, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, craft, "__state", craft_state, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, craft, "__board", craft_board, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, craft, "__times", craft_times, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, craft, "__hub", craft_hub, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, craft, "__pose", craft_pose, MRB_ARGS_REQ(1));
 
     RClass* hud = mrb_define_module(mrb, "Hud");
     define_accessor(mrb, hud, "telemetry", hud_telemetry, hud_set_telemetry);

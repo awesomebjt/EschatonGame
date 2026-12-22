@@ -1,7 +1,8 @@
 # 0013: One scaffold end, for cargo, and cars that come when called
 
 Date: 2026-12-21
-Status: decided. Replaces what 0012 says about the scaffolds' number, the lifts, the shuttles and
+Status: superseded by 0015 (the scaffold, its elevators and trams are gone; hubs at the apexes
+instead). It had replaced what 0012 says about the scaffolds' number, the lifts, the shuttles and
 the hatch.
 
 ## Decision

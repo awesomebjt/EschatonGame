@@ -274,8 +274,9 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_plate.sc
                 ${SHADER_SRC_DIR}/vs_plate_building.sc
                 ${SHADER_SRC_DIR}/vs_bridge.sc
-                ${SHADER_SRC_DIR}/vs_lattice.sc
                 ${SHADER_SRC_DIR}/vs_train.sc
+                ${SHADER_SRC_DIR}/vs_hub.sc
+                ${SHADER_SRC_DIR}/vs_craft.sc
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
@@ -291,6 +292,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_cloud.sc
                 ${SHADER_SRC_DIR}/fs_building.sc
                 ${SHADER_SRC_DIR}/fs_train.sc
+                ${SHADER_SRC_DIR}/fs_hub.sc
                 ${SHADER_SRC_DIR}/fs_avatar.sc
                 ${SHADER_SRC_DIR}/fs_held.sc
                 ${SHADER_SRC_DIR}/fs_endcap.sc
@@ -298,7 +300,6 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
                 ${SHADER_SRC_DIR}/fs_shade_cover.sc
                 ${SHADER_SRC_DIR}/fs_beacon.sc
-                ${SHADER_SRC_DIR}/fs_lattice.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
@@ -330,6 +331,8 @@ add_executable(eschaton
     src/core/json.cpp
     src/debug/bindings.cpp
     src/debug/console.cpp
+    src/game/craft.cpp
+    src/game/hubs.cpp
     src/game/player.cpp
     src/game/trains.cpp
     src/net/client.cpp
@@ -338,6 +341,7 @@ add_executable(eschaton
     src/net/server.cpp
     src/physics/character.cpp
     src/physics/collision_world.cpp
+    src/physics/drum_collision.cpp
     src/render/avatar_renderer.cpp
     src/render/bridge_renderer.cpp
     src/render/cloud_renderer.cpp
@@ -347,6 +351,8 @@ add_executable(eschaton
     src/render/surface_textures.cpp
     src/render/tablet_renderer.cpp
     src/render/train_renderer.cpp
+    src/render/craft_renderer.cpp
+    src/render/hub_renderer.cpp
     src/render/tree_renderer.cpp
     src/render/tree_shadow.cpp
     src/render/world_renderer.cpp
@@ -356,6 +362,10 @@ add_executable(eschaton
     src/world/facades.cpp
     src/world/formats.cpp
     src/world/train_models.cpp
+    src/world/craft_models.cpp
+    src/world/craft_shape.cpp
+    src/world/hub_interior.cpp
+    src/world/hub_models.cpp
     src/world/train_shape.cpp
     src/world/tree_models.cpp
     src/world/world_loader.cpp
@@ -402,13 +412,20 @@ target_include_directories(eschaton PRIVATE
 add_executable(physics_check EXCLUDE_FROM_ALL
     tests/physics_check.cpp
     tests/maglev_check.cpp
+    tests/hub_check.cpp
+    tests/craft_check.cpp
     src/core/json.cpp
+    src/game/craft.cpp
+    src/game/hubs.cpp
     src/game/player.cpp
     src/game/trains.cpp
     src/physics/character.cpp
     src/physics/collision_world.cpp
+    src/physics/drum_collision.cpp
     src/world/clouds.cpp
     src/world/formats.cpp
+    src/world/craft_shape.cpp
+    src/world/hub_interior.cpp
     src/world/train_shape.cpp
     src/world/world_loader.cpp
 )

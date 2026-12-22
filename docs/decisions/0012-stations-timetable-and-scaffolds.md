@@ -2,8 +2,8 @@
 
 Date: 2026-12-21
 Status: decided. Replaces what 0010 and 0011 say about the lines' heights and tracks, the number
-of trains and their speed round the cylinder. What it says about the scaffolds' number, the lifts,
-the shuttles and the hatch is superseded by 0013.
+of trains and their speed round the cylinder. What it says about the scaffolds, the lifts, the
+shuttles and the hatch is superseded by 0013, and that in turn by 0015: there are no scaffolds now.
 
 ## Decision
 

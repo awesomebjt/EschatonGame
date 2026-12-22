@@ -21,6 +21,20 @@ struct Tri
 // tools/place_trees.py (TRUNK_MARGIN) plants with the same figure.
 inline constexpr float k_trunk_margin = 1.15f;
 
+// What a character collides with, as step_character asks for it: every triangle near a point, in
+// local metres. The habitat's CollisionWorld is one, a hub's drum (DrumCollision) another.
+class StaticWorld
+{
+public:
+    // Appends every triangle whose cell overlaps the box [x ± half, y ± half] to `out`, relative to
+    // (ox, oy, oz) in metres as they are at that altitude: along the tangent, the axis and up. The box
+    // is in those too; x wraps.
+    virtual void gather(double ox, double oy, double oz, float half, std::vector<Tri>& out) const = 0;
+
+protected:
+    ~StaticWorld() = default;
+};
+
 struct RayHit
 {
     double alt      = 0;       // map altitude of the hit
@@ -35,30 +49,26 @@ struct RayHit
 // space is close enough: next to a wall the rendered (curved, rigid-building)
 // world differs from it by about a millimetre.
 //
-// Not beside the axis, where a metre round the cylinder is thirty on the map. What stands there
-// (the maglev's scaffolds) is held as the straight, rigid thing it is, and turned into the query's
-// own frame exactly.
+// Not near the axis, where a metre round the cylinder is many on the map: the hubs at the apexes
+// have their own frame and collision (world/hub.h).
 //
 // A uniform grid over the map, wrapping in x, lists which terrain triangles and
 // building instances overlap each cell. It runs past both ends over the end rows
 // (the mountains in the caps' bowls).
-class CollisionWorld
+class CollisionWorld : public StaticWorld
 {
 public:
     bool build(const world::WorldData& world);
     bool empty() const { return m_cells.empty(); }
 
-    // Appends every triangle whose cell overlaps the box [x ± half, y ± half] to
-    // `out`, relative to (ox, oy, oz) in metres as they are at that altitude: along the
-    // tangent, the axis and up. The box is in those too; x wraps.
-    void gather(double ox, double oy, double oz, float half, std::vector<Tri>& out) const;
+    void gather(double ox, double oy, double oz, float half, std::vector<Tri>& out) const override;
 
     // Highest surface at or below `from_alt` under map point (x, y).
     std::optional<RayHit> raycast_down(double x, double y, double from_alt) const;
 
 private:
-    // A building, or a module of a bridge, a maglev line, a station or a scaffold: an instance of
-    // one of m_proto's shells.
+    // A building, or a module of a bridge, a maglev line or a station: an instance of one of
+    // m_proto's shells.
     struct Building
     {
         uint16_t type;           // buildings' types, then the bridge modules'
@@ -80,12 +90,6 @@ private:
     // box touches.
     template <typename Fn> void for_each_in_box(double x, double y, double half_x, double half_y, Fn&& fn) const;
 
-    // A rigid module's triangle k in the frame of a body at map (x, y), as (tangent, axis,
-    // altitude): the first two from the body, the third from the floor.
-    struct Frame { double sin = 0, cos = 1, dy = 0; };
-    Frame rigid_frame(const Building& b, double x, double y) const;
-    void  rigid_triangle(const Building& b, const float* tri, const Frame& f, double out[3][3]) const;
-
     double m_radius = 0;
     double m_map_w = 0, m_map_h = 0, m_chunk_x = 0, m_chunk_y = 0;
     double m_y0 = 0;   // the grid's first row: the far edge of the terrain beyond y = 0
@@ -100,8 +104,6 @@ private:
     std::vector<std::vector<float>> m_proto;       // per type: 9 floats per triangle, local
     std::vector<std::vector<float>> m_proto_box;   // per type: local xy bounds per triangle,
                                                    // (x0, y0, x1, y1), to reject before rotating
-    std::vector<std::array<float, 2>> m_proto_rise;    // per type, if rigid: its lowest and highest z;
-                                                       // otherwise (0, 0)
 
     std::vector<Tree> m_trees;
 

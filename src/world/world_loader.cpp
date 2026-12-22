@@ -298,8 +298,7 @@ std::optional<WorldData> load_world(const std::string& dir)
     // Bridges, maglev lines and stations: optional too (older worlds lack their blocks).
     if ((m.bridges && !load_modules(dir, m, *m.bridges, w.bridges))
         || (m.maglev && !load_modules(dir, m, *m.maglev, w.maglev))
-        || (m.platforms && !load_modules(dir, m, *m.platforms, w.platforms))
-        || (m.scaffold && !load_modules(dir, m, *m.scaffold, w.scaffold)))
+        || (m.platforms && !load_modules(dir, m, *m.platforms, w.platforms)))
         return std::nullopt;
 
     // Trees: optional (worlds planted before them have no trees block).

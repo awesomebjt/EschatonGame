@@ -51,9 +51,8 @@ std::optional<BridgeModels> load_bridge_models(const std::string& dir, const std
         for (size_t k = 0; k < modules.size(); ++k)
             if (modules[k]["name"].as_string() == t.name) found = &modules[k];
         if (!found || (*found)["lods"].size() != k_bridge_lods) {
-            const std::string tool = std::string(what) == "scaffold" ? "stations" : what;
             std::fprintf(stderr, "%s: %s has no model with %d LODs for '%s'; regenerate with "
-                                 "tools/forma_%s.py\n", what, index_path.c_str(), k_bridge_lods, t.name.c_str(), tool.c_str());
+                                 "tools/forma_%s.py\n", what, index_path.c_str(), k_bridge_lods, t.name.c_str(), what);
             return std::nullopt;
         }
         BridgeModel model;
@@ -64,19 +63,6 @@ std::optional<BridgeModels> load_bridge_models(const std::string& dir, const std
             if (!mesh) return std::nullopt;
             mesh->lod = static_cast<uint16_t>(l);
             model.lods[static_cast<size_t>(l)] = std::move(*mesh);
-        }
-        const json::Value& far = (*doc)["lattice"][t.name.c_str()];
-        if (far["a"].size() == 3 && far["b"].size() == 3 && far["size"].size() == 2 && far["solid"].size() == 2) {
-            Lattice l;
-            for (size_t k = 0; k < 3; ++k) {
-                l.a[k] = static_cast<float>(far["a"][k].as_double());
-                l.b[k] = static_cast<float>(far["b"][k].as_double());
-            }
-            for (size_t k = 0; k < 2; ++k) {
-                l.size[k]  = static_cast<float>(far["size"][k].as_double());
-                l.solid[k] = static_cast<float>(far["solid"][k].as_double());
-            }
-            model.lattice = l;
         }
         out.types.push_back(std::move(model));
     }

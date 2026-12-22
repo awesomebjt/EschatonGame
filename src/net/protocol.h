@@ -15,7 +15,7 @@ namespace net {
 
 inline constexpr uint16_t k_default_port     = 47210;
 inline constexpr uint32_t k_magic            = 0x48435345;   // "ESCH" as little-endian bytes
-inline constexpr uint16_t k_protocol_version = 4;
+inline constexpr uint16_t k_protocol_version = 7;
 inline constexpr int      k_max_players      = 4;
 inline constexpr size_t   k_invite_bytes     = 16;           // 128 bits: not guessable
 
@@ -62,10 +62,17 @@ enum StateFlags : uint8_t
 // x around the circumference (wraps), y along the axis, alt off the wall; the
 // position is the feet (the bottom of the collision capsule).
 //
-// In or on a train, a lift or a shuttle, the position is their place in it instead
-// (game::TrainSystem::Local: along it, to its left, up from its running surface), and the velocity is
-// relative to it. They run by the server's clock, so whoever draws the player adds where that one is
-// for them: at 139 m/s, a position 100 ms old would be half a carriage away.
+// In or on a train, the position is their place in it instead (game::TrainSystem::Local: along it,
+// to its left, up from its running surface), and the velocity is relative to it. Trains run by the
+// server's clock, so whoever draws the player adds where that one is for them: at 139 m/s, a
+// position 100 ms old would be half a carriage away.
+//
+// In a hub's drum, likewise, the position is their place in its own map (game::DrumPlace: round its
+// floor, wrapping at its circumference, along map y less the apex's, up from its floor) and the
+// velocity is relative to it: the drum turns by the same clock.
+//
+// Aboard a craft, the position is their place in its cabin (game::CraftPlace: to its right, forward, up
+// from its feet), the velocity relative to it, and the yaw and pitch in its axes: it flies by the clock.
 struct PlayerState
 {
     double  x = 0, y = 0, alt = 0;
@@ -75,6 +82,8 @@ struct PlayerState
     Action  action = Action::None;
     uint8_t action_seq = 0;            // bumped every time a new action starts
     int16_t train = -1;                // the train they ride, or -1
+    int8_t  hub   = -1;                // the hub whose drum they are in, or -1
+    int8_t  craft = -1;                // the craft they are aboard, or -1
 };
 
 enum class MsgType : uint8_t
@@ -83,23 +92,8 @@ enum class MsgType : uint8_t
     Welcome  = 2,   // server → client: assigned colour
     State    = 3,   // client → server: sequence number, PlayerState
     Snapshot = 4,   // server → client: tick, server time, every player's state and its age
-    Call     = 5,   // both ways, reliable: a CallMsg
+    // 5 was Call, the elevators' and trams' trips (protocol 4), gone with them
 };
-
-// An elevator's or a tram's trip (game::Call): sent by the client whose player pressed its button,
-// and relayed by the server to everyone, the sender included, if it follows on from the last one
-// of that car: from where that one went, no sooner than it was free. Nobody applies a trip of
-// their own before it comes back, so all apply the same ones in the same order. On joining, a
-// client is sent each car's last two, the first as its `base` (in place of whatever it had).
-struct CallMsg
-{
-    int16_t train = -1;
-    uint8_t from = 0, to = 0;
-    double  t0 = 0, free = 0;    // the server's clock
-    bool    base = false;
-};
-inline constexpr int k_max_called = 1024;    // trains the server keeps trips of; far more than there are
-bool call_plausible(const CallMsg& c);
 
 // Sent as the ENet disconnect data when the server turns a client away.
 enum class Reject : uint32_t
@@ -146,7 +140,6 @@ struct Writer
     void f64(double v);
     void raw(const uint8_t* p, size_t n) { bytes.insert(bytes.end(), p, p + n); }
     void state(const PlayerState& s);
-    void call(const CallMsg& c);
 };
 
 // Reads fail softly: once short, every read returns zero and ok() stays false.
@@ -166,7 +159,6 @@ struct Reader
     double   f64();
     void     raw(uint8_t* out, size_t n);
     PlayerState state();
-    CallMsg     call();
 };
 
 struct SnapshotEntry
@@ -180,6 +172,5 @@ std::vector<uint8_t> encode_hello(const Invite& code);
 std::vector<uint8_t> encode_welcome(PlayerColor color);
 std::vector<uint8_t> encode_state(uint32_t seq, const PlayerState& s);
 std::vector<uint8_t> encode_snapshot(uint32_t tick, double server_time, const SnapshotEntry* entries, size_t count);
-std::vector<uint8_t> encode_call(const CallMsg& c);
 
 } // namespace net

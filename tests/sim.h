@@ -11,6 +11,7 @@
 
 #include <entt/entt.hpp>
 
+#include "game/hubs.h"
 #include "game/player.h"
 #include "game/trains.h"
 #include "physics/character.h"
@@ -36,6 +37,7 @@ struct Sim
     float                          worst_penetration = 0;
     double                         min_clearance     = 1e9;   // feet above the ground under them
     game::TrainSystem*             trains = nullptr;          // run() advances their clock
+    game::HubSystem*               hubs   = nullptr;          // and the drums', with theirs
 
     Sim(const physics::CollisionWorld& w, const world::Manifest& m)
         : world(w), frame(physics::RotatingFrame::for_radius(m.radius)), map_h(m.map_h)
@@ -45,7 +47,8 @@ struct Sim
 
     game::PlayerView view() const { return game::player_view(reg, player, frame.radius); }
 
-    void place(double x, double y, double alt) { game::place_player(reg, player, frame.radius, x, y, alt); }
+    void place(double x, double y, double alt) { game::place_player(reg, player, frame.radius, x, y, alt, trains, hubs); }
+    game::DrumPlace in_hub() const { return game::player_hub(reg, player); }
 
     // Runs `secs` of 120 Hz steps, sampling penetration after each frame-sized slice.
     void run(double secs, float forward = 0, float right = 0, float yaw = 0, bool jump = false,
@@ -61,9 +64,15 @@ struct Sim
         for (double t = 0; t < secs - 1e-9; t += 1.0 / 60.0) {
             const double dt = std::min(1.0 / 60.0, secs - t);
             if (trains) trains->clock += dt;
-            game::update_player(reg, player, in, world, frame, map_h, dt, trains);
-            const game::PlayerView v = view();
+            if (hubs) hubs->clock = trains ? trains->clock : hubs->clock + dt;
+            game::update_player(reg, player, in, world, frame, map_h, dt, trains, hubs);
             tris.clear();
+            if (const game::DrumPlace h = in_hub(); h.hub >= 0) {
+                hubs->collision(h.hub).gather(h.x, h.y, h.alt, 1.0f, tris);
+                worst_penetration = std::max(worst_penetration, physics::capsule_penetration(tris, {}));
+                continue;
+            }
+            const game::PlayerView v = view();
             world.gather(v.x, v.y, v.alt, 1.0f, tris);
             worst_penetration = std::max(worst_penetration, physics::capsule_penetration(tris, {}));
             if (auto g = world.raycast_down(v.x, v.y, v.alt + 0.5))
@@ -72,9 +81,12 @@ struct Sim
     }
 };
 
-// maglev_check.cpp: the trains, their timetable and the stations; and the elevators and trams.
+// maglev_check.cpp: the trains, their timetable and the stations.
 void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, game::TrainSystem& ts);
-// `ends`: bit 0 the way up at the near end of the cylinder, bit 1 at the far one.
-// The north end's elevators and trams: part "mast" (up and down by elevator), "arm" (out by tram to the
-// hatch), "cage" (leaps at the arm's bars), "back" (the tram home); anything else all of them.
-void check_scaffold(const world::Manifest& m, const physics::CollisionWorld& cw, game::TrainSystem& ts, const std::string& part);
+
+// hub_check.cpp: the hubs' frame and their drums; walking in them.
+void check_hubs(const world::Manifest& m);
+void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw);
+
+// craft_check.cpp: the passenger craft, their flights, and riding them.
+void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw);

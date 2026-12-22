@@ -4,8 +4,8 @@
 //
 //   ./build/physics_check [world dir] [part]
 //
-// (default: the source tree's world/, and every part: "world", "trains", and at the north end's mast
-// "mast" (its elevator), "arm" (the tram out to the hatch), "cage" and "back"; they can run side by side)
+// (default: the source tree's world/, and every part: "world", "trains", "hubs" or "craft"; they can run side
+// by side)
 
 #include <algorithm>
 #include <chrono>
@@ -62,15 +62,34 @@ int main(int argc, char** argv)
 
     char buf[512];
 
-    // -- The maglev's trains, elevators and trams (maglev_check.cpp) -----------------
     const std::string part = argc > 2 ? argv[2] : "";
+
+    // -- The passenger craft (craft_check.cpp) ------------------------------------------
+    if (part.empty() || part == "craft") {
+        check_craft(m, cw);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
+    // -- The hubs' frame (hub_check.cpp) ------------------------------------------------
+    if (part.empty() || part == "hubs") {
+        check_hubs(m);
+        check_hub_walk(m, cw);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
+    // -- The maglev's trains (maglev_check.cpp) ---------------------------------------
     if (part != "world") {
         const std::string dir = std::string(ASSETS_DIR) + "/models/";
         game::TrainSystem ts;
         auto shape = world::load_train_shape(dir + "trains");
-        if (shape && ts.create(m, std::move(*shape), world::load_train_shape(dir + "elevator"), world::load_train_shape(dir + "tram"))) {
-            if (part.empty() || part == "trains") check_trains(m, cw, ts);
-            if (part != "trains") check_scaffold(m, cw, ts, part);
+        if (shape && ts.create(m, std::move(*shape))) {
+            check_trains(m, cw, ts);
         } else {
             check(m.lines.empty(), "the trains' shape loads", "assets/models/trains/index.json");
         }

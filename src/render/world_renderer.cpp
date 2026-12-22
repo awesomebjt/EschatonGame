@@ -14,9 +14,8 @@ namespace render {
 
 namespace {
 
-// Light column: a plain emissive tube on the axis. Not in the manifest because the
-// generator doesn't model it; promote it to data when the column gets real design.
-constexpr double   k_column_radius   = 30.0;
+// Light column: a plain emissive tube on the axis, as wide and as far from each apex as the
+// manifest says (Manifest::column_radius, column_gap).
 constexpr int      k_column_segments = 64;
 constexpr uint8_t  k_column_rgb[3]   = {255, 246, 222};
 
@@ -162,6 +161,7 @@ bool WorldRenderer::create(const world::WorldData& w)
     m_chunk_y = m.chunk_y;
     m_columns = m.columns;
     m_rows    = m.rows;
+    m_column_radius = m.column_radius;
     m_stats   = {};
     m_bank    = {m.bank_rgb[0], m.bank_rgb[1], m.bank_rgb[2], m.water_z};
 
@@ -328,21 +328,35 @@ bool WorldRenderer::create(const world::WorldData& w)
     m_near_interior.assign(m_instances.size(), {});
 
     // Light column, authored directly in map space: X sweeps the full circumference
-    // (so the projection wraps it into a tube), Z puts it k_column_radius off the axis.
-    // It runs pole to pole: past each end until it meets the cap.
+    // (so the projection wraps it into a tube), Z puts it column_radius off the axis.
+    // Past each end it stops column_gap short of the apex, closed by a flat disc (Z up to
+    // the radius, where every X is the same point on the axis); with no gap it runs on until it
+    // meets the cap.
     std::vector<world::Vertex>   cv;
     std::vector<uint32_t>        ci;
-    const float z = static_cast<float>(m_radius - k_column_radius);
-    m_column_reach = std::sqrt(m_radius * m_radius - k_column_radius * k_column_radius);
+    const double r_col = m_column_radius;
+    m_column_reach = std::min(m_radius - m.column_gap, std::sqrt(m_radius * m_radius - r_col * r_col));
+    const float  z     = static_cast<float>(m_radius - r_col);
+    const float  ends[2] = {static_cast<float>(-m_column_reach), static_cast<float>(m_map_h + m_column_reach)};
+    const float  axis  = static_cast<float>(m_radius);
+    const auto   put   = [&](float x, float y, float h, float ny, float nz) {
+        cv.push_back({{x, y, h}, {0.0f, ny, nz}, {k_column_rgb[0], k_column_rgb[1], k_column_rgb[2], world::k_surface_plain}});
+    };
+    // Per segment edge (the column is drawn without culling, so winding doesn't matter): the
+    // tube's two ends, then each disc's rim and centre.
     for (int k = 0; k <= k_column_segments; ++k) {
         const float x = static_cast<float>(m_map_w * k / k_column_segments);
-        for (const float y : {static_cast<float>(-m_column_reach), static_cast<float>(m_map_h + m_column_reach)}) {
-            cv.push_back({{x, y, z}, {0.0f, 0.0f, -1.0f},
-                          {k_column_rgb[0], k_column_rgb[1], k_column_rgb[2], world::k_surface_plain}});
-        }
+        put(x, ends[0], z, 0.0f, -1.0f);
+        put(x, ends[1], z, 0.0f, -1.0f);
+        put(x, ends[0], z, -1.0f, 0.0f);
+        put(x, ends[0], axis, -1.0f, 0.0f);
+        put(x, ends[1], z, 1.0f, 0.0f);
+        put(x, ends[1], axis, 1.0f, 0.0f);
         if (k > 0) {
-            const uint32_t b = static_cast<uint32_t>(2 * (k - 1));
-            ci.insert(ci.end(), {b, b + 2, b + 1, b + 1, b + 2, b + 3});
+            const uint32_t b = static_cast<uint32_t>(6 * (k - 1)), n = b + 6;
+            ci.insert(ci.end(), {b, n, b + 1, b + 1, n, n + 1});
+            ci.insert(ci.end(), {b + 2, b + 3, n + 2, n + 2, b + 3, n + 3});
+            ci.insert(ci.end(), {b + 4, n + 4, b + 5, b + 5, n + 4, n + 5});
         }
     }
     m_column_vb = bgfx::createVertexBuffer(copy_vector(cv), layout);
@@ -562,7 +576,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
             water[k / 2][2 * (k % 2) + 1] = static_cast<float>(v - std::floor(v));
             water[2][k] = static_cast<float>(1.0 / r.size);
         }
-        water[3][0] = static_cast<float>(k_column_radius);
+        water[3][0] = static_cast<float>(m_column_radius);
         water[3][1] = m_plate_state == Plate::ready ? static_cast<float>(m_map_w / k_plate_w) : 0.0f;
         water[3][2] = water[3][3] = 0;
     }
@@ -614,7 +628,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
         const float column[4] = {static_cast<float>(m_radius - cam.alt),
                                  static_cast<float>(-m_column_reach - cam.y),
                                  static_cast<float>(m_map_h + m_column_reach - cam.y),
-                                 static_cast<float>(k_column_radius)};
+                                 static_cast<float>(m_column_radius)};
         const float cap[4] = {static_cast<float>(m_map_w), static_cast<float>(m_radius), 0, 0};
         for (int side = 0; side < 2; ++side) {
             const float offset[4] = {static_cast<float>(world::wrap_dx(-cam.x)),

@@ -3,7 +3,6 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
-#include <map>
 
 #include "net/protocol.h"
 
@@ -26,9 +25,7 @@ struct LedgerEntry
 // The headless server: authenticates clients by invite code, gives each a free
 // colour at random, keeps the latest state each one reports, and broadcasts the
 // whole ledger k_snapshot_hz times a second. It holds no world: positions are
-// relayed as reported, so it needs neither the map nor a GPU. Likewise the trips
-// of elevators and trams (CallMsg): it keeps each car's last two and relays a new
-// one if it follows on from them, without knowing what the car is.
+// relayed as reported, so it needs neither the map nor a GPU.
 class Server
 {
 public:
@@ -45,8 +42,6 @@ public:
     uint16_t port() const { return m_port; }
     int      player_count() const;
     const std::array<LedgerEntry, k_max_players>& ledger() const { return m_ledger; }
-    // Each car's last trip, and the one before (base) if there is one.
-    const std::map<int16_t, std::array<CallMsg, 2>>& calls() const { return m_calls; }
 
 private:
     struct Pending
@@ -58,7 +53,6 @@ private:
     double now() const;
     void   on_receive(ENetPeer* peer, const uint8_t* data, size_t size);
     void   on_hello(ENetPeer* peer, Reader& r);
-    void   on_call(Reader& r);
     void   on_leave(ENetPeer* peer, const char* why);
     void   broadcast_snapshot();
     void   log(const char* fmt, ...) const;
@@ -73,7 +67,6 @@ private:
     double                                 m_next_snapshot = 0;
     double                                 m_epoch = 0;
     uint32_t                               m_rng = 0;
-    std::map<int16_t, std::array<CallMsg, 2>> m_calls;     // [0] the one before, [1] the last (train −1 if none)
 };
 
 } // namespace net

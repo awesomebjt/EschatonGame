@@ -9,7 +9,7 @@ Status: decided. The images; the tablet's UI that shows them is still to come.
   game does, into `world/minimap/`. Rerun after an export that changes what is on the floor.
 - **A map, not a photograph.** Overhead, flat, in the world's own colours: ground as the chunks
   colour it, water a clear blue, slopes lit from the north-west, roofs in their facade's colour with
-  a short shadow, tree crowns by species, and the bridges, guideways, stations and scaffold as the
+  a short shadow, tree crowns by species, and the bridges, guideways and stations as the
   tops of their collision boxes. No trains, clouds or light column.
 - **North (+y) at the top, x to the right**, so the plan is as one sees it from the axis.
 - **Level 0 at 1.96 m a pixel**, a chunk column to a 256-pixel tile, then halving to level 6 (the

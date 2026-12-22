@@ -123,15 +123,13 @@ bool state_plausible(const PlayerState& s)
         if (!std::isfinite(v)) return false;
     // Bounds well outside any real map, only to keep garbage out of the ledger.
     if (s.train < -1 || (s.train >= 0 && std::fabs(s.x) + std::fabs(s.y) + std::fabs(s.alt) > 1e3)) return false;
+    if (s.hub < -1 || (s.hub >= 0 && (s.train >= 0 || std::fabs(s.x) + std::fabs(s.y) + std::fabs(s.alt) > 1e3)))
+        return false;
+    if (s.craft < -1 || (s.craft >= 0 && (s.train >= 0 || s.hub >= 0 || std::fabs(s.x) + std::fabs(s.y) + std::fabs(s.alt) > 1e2)))
+        return false;
     return std::fabs(s.x) < 1e6 && std::fabs(s.y) < 1e6 && std::fabs(s.alt) < 1e5
         && std::fabs(s.vel[0]) < 1e4 && std::fabs(s.vel[1]) < 1e4 && std::fabs(s.vel[2]) < 1e4
         && static_cast<uint8_t>(s.action) <= static_cast<uint8_t>(Action::UseItem);
-}
-
-bool call_plausible(const CallMsg& c)
-{
-    return c.train >= 0 && c.train < k_max_called && c.from != c.to && std::isfinite(c.t0) && std::isfinite(c.free)
-        && c.free > c.t0 && c.free - c.t0 < 3600.0;
 }
 
 // -- Writer --------------------------------------------------------------------
@@ -173,16 +171,8 @@ void Writer::state(const PlayerState& s)
     u8(static_cast<uint8_t>(s.action));
     u8(s.action_seq);
     u16(static_cast<uint16_t>(s.train));
-}
-
-void Writer::call(const CallMsg& c)
-{
-    u16(static_cast<uint16_t>(c.train));
-    u8(c.from);
-    u8(c.to);
-    f64(c.t0);
-    f64(c.free);
-    u8(c.base ? 1 : 0);
+    u8(static_cast<uint8_t>(s.hub));
+    u8(static_cast<uint8_t>(s.craft));
 }
 
 // -- Reader --------------------------------------------------------------------
@@ -245,19 +235,9 @@ PlayerState Reader::state()
     s.action     = static_cast<Action>(u8());
     s.action_seq = u8();
     s.train      = static_cast<int16_t>(u16());
+    s.hub        = static_cast<int8_t>(u8());
+    s.craft      = static_cast<int8_t>(u8());
     return s;
-}
-
-CallMsg Reader::call()
-{
-    CallMsg c;
-    c.train = static_cast<int16_t>(u16());
-    c.from  = u8();
-    c.to    = u8();
-    c.t0    = f64();
-    c.free  = f64();
-    c.base  = u8() != 0;
-    return c;
 }
 
 // -- Messages --------------------------------------------------------------------
@@ -301,14 +281,6 @@ std::vector<uint8_t> encode_snapshot(uint32_t tick, double server_time, const Sn
         w.f32(entries[i].age);
         w.state(entries[i].state);
     }
-    return std::move(w.bytes);
-}
-
-std::vector<uint8_t> encode_call(const CallMsg& c)
-{
-    Writer w;
-    w.u8(static_cast<uint8_t>(MsgType::Call));
-    w.call(c);
     return std::move(w.bytes);
 }
 

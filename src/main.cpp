@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -18,7 +20,9 @@
 #include "debug/bindings.h"
 #include "debug/console.h"
 #include "ecs/components/physics.h"
+#include "game/craft.h"
 #include "game/player.h"
+#include "game/hubs.h"
 #include "game/trains.h"
 #include "net/client.h"
 #include "net/dedicated.h"
@@ -30,14 +34,19 @@
 #include "render/monument_lights.h"
 #include "render/shader.h"
 #include "render/bridge_renderer.h"
+#include "render/craft_renderer.h"
 #include "render/tablet_renderer.h"
+#include "render/hub_renderer.h"
 #include "render/train_renderer.h"
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
 #include "world/bridge_models.h"
 #include "world/building_models.h"
+#include "world/craft_models.h"
+#include "world/craft_shape.h"
 #include "world/facades.h"
 #include "world/hull.h"
+#include "world/hub_interior.h"
 #include "world/train_models.h"
 #include "world/train_shape.h"
 #include "world/tree_models.h"
@@ -65,7 +74,6 @@ static render::TreeRenderer  g_trees;
 static render::BridgeRenderer g_bridges;   // their stonework; the roadways are terrain
 static render::BridgeRenderer g_maglev;    // the lines' guideway and pillars
 static render::BridgeRenderer g_stations;  // their platforms, ramps and roofs
-static render::BridgeRenderer g_scaffold;  // the masts up to the light column, and the arms to the end caps
 static render::TrainRenderer g_train_models;
 static render::TabletRenderer g_tablet;    // in the player's left hand (TAB)
 // Views render in id order. The clouds have a view of their own after the world's
@@ -85,6 +93,7 @@ static int                   g_load_wait    = 0;   // frames the LOADING card ha
 // it flies free. --pos sets it (the player then falls from there).
 static render::CameraPos g_cam;
 static bool              g_cam_from_args = false;
+static bool              g_view_from_args = false;
 
 // The player: a capsule colliding with the static world in the rotating frame.
 static entt::registry          g_registry;
@@ -92,6 +101,10 @@ static entt::entity            g_player = entt::null;
 static physics::CollisionWorld g_collision;
 static physics::RotatingFrame  g_frame;
 static game::TrainSystem       g_trains;
+static game::HubSystem         g_hub_walk;   // the hubs' drums as somewhere to walk; its clock is g_trains'.
+static render::HubRenderer      g_hubs;      // the hubs at the apexes
+static game::CraftSystem       g_craft;     // the passenger craft from the north hub; its clock is g_trains'.
+static render::CraftRenderer   g_craft_models;
 static bool                    g_noclip = false;     // F toggles free-fly
 static render::CameraPos       g_cam_written;        // camera as the player last set it
 
@@ -110,15 +123,22 @@ static float            g_tablet_raise = 0.0f;         // 0..1, following g_tabl
 static constexpr float  k_tablet_time  = 0.35f;        // s to raise or lower it
 static constexpr float  k_tablet_gaze  = 0.21f;        // radians the eyes drop to it (12°)
 
-// What E would press: the elevators' and trams' buttons within reach, and the one looked at.
-static std::vector<game::TrainSystem::Button> g_buttons;
-static int                                     g_target   = -1;
-static constexpr double                        k_reach    = 2.5;   // m from the eyes
+// What E would act on: the thing the eyes are on within reach, and what pressing E would do. Nothing
+// offers itself yet (the elevators' and trams' buttons went with them); the hubs' doors and the
+// flying craft will.
+struct Target
+{
+    std::string           prompt;   // "[E] open the door"
+    std::function<void()> act;
+};
+static std::optional<Target> g_target;
 
 static constexpr double k_start_altitude = 200.0;      // noclip fallback if no street is found
 static double           g_fly_speed       = 40.0;      // m/s; Shift ×10, console-settable
 static double           g_cylinder_radius = 0.0;       // from the manifest
 static double           g_map_h           = 0.0;
+static double           g_column_gap      = 0.0;       // how far short of each apex the column stops
+static std::optional<world::HubManifest> g_hub_shape; // the manifest's hubs, for the console
 
 // Drop-down Ruby console (Shift+`) and the game state its commands can reach.
 static debug::Console   g_console;
@@ -223,8 +243,12 @@ static bool load_scene()
     const world::Manifest& m = world->manifest;
     g_cylinder_radius = m.radius;
     g_map_h           = m.map_h;
-    g_debug_host.radius = m.radius;
-    g_debug_host.map_h  = m.map_h;
+    g_column_gap      = m.column_gap;
+    g_debug_host.radius     = m.radius;
+    g_debug_host.map_h      = m.map_h;
+    g_debug_host.column_gap = m.column_gap;
+    g_hub_shape             = m.hubs;
+    g_debug_host.hubs       = g_hub_shape ? &*g_hub_shape : nullptr;
 
     const uint64_t t2 = SDL_GetTicksNS();
     if (!g_collision.build(*world)) {
@@ -255,34 +279,57 @@ static bool load_scene()
         size_t count = 0;
         for (const auto& list : modules) count += list.size();
         render::BridgeRenderer::shade_covers(m, *block, modules, *models, g_trees.covers, underside);
-        if (renderer.create(m, std::move(modules), *models, block->rigid))
+        if (renderer.create(m, std::move(modules), *models))
             printf("%s: %zu modules of %zu types\n", what, count, models->types.size());
     };
     // The arches' crown is 1 m below the roadway (CROWN in tools/bridge_shapes.py).
     load_modules(m.bridges, world->bridges, "bridges", g_bridges, 1.0f);
     load_modules(m.maglev, world->maglev, "maglev", g_maglev, 0.0f);
     load_modules(m.platforms, world->platforms, "stations", g_stations, 0.0f);
-    load_modules(m.scaffold, world->scaffold, "scaffold", g_scaffold, 0.0f);
     if (m.maglev) {
         const std::string dir = g_assets_dir + "/models/";
         auto shape = world::load_train_shape(dir + "trains");
-        auto elevator = world::load_train_shape(dir + "elevator"), tram = world::load_train_shape(dir + "tram");
-        // In TrainSystem's order of kinds.
-        std::vector<std::pair<const char*, world::TrainShape>> kinds;
-        if (shape) kinds.push_back({"trains", *shape});
-        if (elevator) kinds.push_back({"elevator", *elevator});
-        if (tram) kinds.push_back({"tram", *tram});
-        if (shape && g_trains.create(m, std::move(*shape), std::move(elevator), std::move(tram))) {
-            size_t called = 0;
-            for (int k = 0; k < static_cast<int>(g_trains.count()); ++k) called += g_trains.on_call(k);
-            printf("trains: %zu, and %zu elevators and trams\n", g_trains.count() - called, called);
+        if (shape && g_trains.create(m, *shape)) {
+            printf("trains: %zu\n", g_trains.count());
             std::vector<world::TrainModels> models;
-            for (const auto& [name, k] : kinds)
-                if (auto tm = world::load_train_models(dir + name, k)) models.push_back(std::move(*tm));
-            if (models.size() != kinds.size() || !g_train_models.create(m, g_trains, models))
+            if (auto tm = world::load_train_models(dir + "trains", *shape)) models.push_back(std::move(*tm));
+            if (models.empty() || !g_train_models.create(m, g_trains, models))
                 fprintf(stderr, "load_scene: no train models or shaders; trains run unseen\n");
         }
     }
+
+    if (m.hubs) {
+        const std::string dir = g_assets_dir + "/models/hub";
+        std::vector<std::string> names;
+        for (const world::HubEnd& e : m.hubs->ends) names.push_back(e.name);
+        const auto interior = world::load_hub_interior(dir, names);
+        if (interior && g_hub_walk.create(m, *interior)) {
+            size_t tris = 0;
+            for (size_t k = 0; k < g_hub_walk.count(); ++k) tris += g_hub_walk.collision(static_cast<int>(k)).triangles();
+            printf("hub drums: %zu, %zu collision triangles\n", g_hub_walk.count(), tris);
+        }
+        if (auto models = world::load_hub_models(dir)) {
+            if (g_hubs.create(m, std::move(*models), interior ? &*interior : nullptr))
+                printf("hubs: %zu\n", m.hubs->ends.size());
+            else
+                fprintf(stderr, "load_scene: hub shaders missing; the hubs aren't drawn\n");
+        }
+    }
+    g_debug_host.hub_walk  = &g_hub_walk;
+    g_debug_host.hub_clock = &g_hub_walk.clock;
+
+    // The passenger craft, once the drums they dock in are known.
+    if (m.hubs && m.hubs->flights && g_hub_walk.count()) {
+        const std::string dir = g_assets_dir + "/models/craft";
+        if (auto shape = world::load_craft_shape(dir); shape && g_craft.create(m, *shape, g_hub_walk)) {
+            if (auto models = world::load_craft_models(dir, *shape)) {
+                if (!g_craft_models.create(m, g_craft, std::move(*models)))
+                    fprintf(stderr, "load_scene: craft shaders missing; the craft fly unseen\n");
+            }
+        }
+    }
+    g_debug_host.craft       = &g_craft;
+    g_debug_host.craft_clock = &g_craft.clock;
 
     // Clouds are decoration: without them the world still runs.
     if (!g_clouds.create(m.radius, m.map_w, m.map_h))
@@ -296,18 +343,35 @@ static bool load_scene()
     if (!g_tablet.create())
         fprintf(stderr, "load_scene: held-object shaders missing; no tablet\n");
 
-    // Start on a street near the middle of the map, or wherever --pos says.
+    // Start in the north hub's reception, waiting for a craft down; or, in a world without hubs, on a
+    // street near the middle of the map; or wherever --pos says.
     double px = 0.5 * m.map_w, py = 0.5 * m.map_h, palt = 0;
+    std::optional<game::HubSystem::Spawn> hub_start;
+    g_hub_walk.clock = g_trains.clock;
+    g_craft.clock    = g_trains.clock;
     if (g_cam_from_args) {
         px   = g_cam.x;
         py   = g_cam.y;
         palt = g_cam.alt - game::k_eye_height;
+    } else if ((hub_start = g_hub_walk.spawn())) {
+        // placed below, once the player exists
     } else if (!game::find_spawn(g_collision, px, py, palt)) {
         fprintf(stderr, "load_scene: no street near the map centre; starting in noclip\n");
         g_noclip  = true;
         g_cam     = {px, py, k_start_altitude};
     }
     g_player = game::spawn_player(g_registry, m.radius, px, py, palt);
+    if (hub_start) {
+        game::place_in_hub(g_registry, g_player, m.radius, g_hub_walk, hub_start->at);
+        if (!g_view_from_args) {
+            g_cam_yaw   = static_cast<float>(hub_start->yaw);
+            g_cam_pitch = 0.0f;
+        }
+        if (g_noclip) g_cam = game::player_eye(g_registry, g_player, m.radius);
+    } else if (g_cam_from_args) {
+        // --pos in a drum stands there.
+        game::place_player(g_registry, g_player, m.radius, px, py, palt, nullptr, &g_hub_walk);
+    }
     if (!g_noclip) g_cam = g_cam_written = game::player_eye(g_registry, g_player, m.radius);
 
     const render::WorldStats& st = g_world.stats();
@@ -373,10 +437,40 @@ static void update_camera(double dt)
 
     const double R = g_cylinder_radius;
     g_cam.x   = world::wrap_x(g_cam.x + mx * speed * R / (R - g_cam.alt));
-    g_cam.alt = bx::clamp(g_cam.alt + my * speed, 1.5, R - 100.0);
     g_cam.y   = bx::clamp(g_cam.y + mz * speed, -R, g_map_h + R);
+    g_cam.alt = bx::clamp(g_cam.alt + my * speed, 1.5, world::flight_ceiling(g_cam.y, R, g_map_h, g_column_gap));
     // Free-fly may go out over the mountains into the caps' bowls, not through them.
     world::clamp_to_hull(g_cam.y, g_cam.alt, R, g_map_h, 5.0);
+}
+
+// Aboard a craft, the look is in its cabin's axes; elsewhere in the map's. Getting on or off, the eyes
+// keep looking where they did.
+static void carry_look(int from, int to)
+{
+    const double x = g_cam.x, t = g_craft.clock;
+    double d[3];
+    if (from >= 0) {
+        g_craft.look_from_cabin(from, g_cam_yaw, g_cam_pitch, x, t, d);
+    } else {
+        const double cp = std::cos(g_cam_pitch);
+        d[0] = std::sin(g_cam_yaw) * cp;
+        d[1] = std::cos(g_cam_yaw) * cp;
+        d[2] = std::sin(g_cam_pitch);
+    }
+    if (to >= 0) {
+        g_craft.look_in_cabin(to, d, x, t, g_cam_yaw, g_cam_pitch);
+    } else {
+        g_cam_yaw   = static_cast<float>(std::atan2(d[0], d[1]));
+        g_cam_pitch = static_cast<float>(std::asin(std::clamp(d[2], -1.0, 1.0)));
+    }
+    g_cam_pitch = bx::clamp(g_cam_pitch, -k_pitch_max, k_pitch_max);
+}
+
+// The craft the player rides, walking; −1 if none.
+static int riding_craft()
+{
+    if (g_noclip || g_player == entt::null || !g_craft.enabled()) return -1;
+    return game::player_craft(g_registry, g_player).craft;
 }
 
 // Walking: feed WASD to the player's controller and put the camera at its eyes.
@@ -385,7 +479,7 @@ static void update_player(double dt, bool take_input)
     // The console moves the camera (teleport, Camera.x = ...); carry the player along.
     if (g_cam.x != g_cam_written.x || g_cam.y != g_cam_written.y || g_cam.alt != g_cam_written.alt)
         game::place_player(g_registry, g_player, g_cylinder_radius, g_cam.x, g_cam.y,
-                           g_cam.alt - game::k_eye_height, &g_trains);
+                           g_cam.alt - game::k_eye_height, &g_trains, &g_hub_walk);
 
     game::PlayerInput in;
     in.yaw = g_cam_yaw;
@@ -395,17 +489,22 @@ static void update_player(double dt, bool take_input)
         in.right   = float(keys[SDL_SCANCODE_D]) - float(keys[SDL_SCANCODE_A]);
         in.sprint  = keys[SDL_SCANCODE_LSHIFT];
     }
-    game::update_player(g_registry, g_player, in, g_collision, g_frame, g_map_h, dt, &g_trains);
-    g_cam = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius);
+    const int aboard = game::player_craft(g_registry, g_player).craft;
+    game::update_player(g_registry, g_player, in, g_collision, g_frame, g_map_h, dt, &g_trains, &g_hub_walk,
+                        &g_craft, g_column_gap);
+    if (const int now = game::player_craft(g_registry, g_player).craft; now != aboard) carry_look(aboard, now);
+    g_cam = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
 }
 
 static void set_noclip(bool on)
 {
     if (g_noclip == on || g_player == entt::null) return;
+    // Free-fly looks along the map's axes: out of a craft's cabin's.
+    if (on && riding_craft() >= 0) carry_look(riding_craft(), -1);
     // Leaving noclip drops the player in where the camera is.
     if (!on)
         game::place_player(g_registry, g_player, g_cylinder_radius, g_cam.x, g_cam.y,
-                           g_cam.alt - game::k_eye_height, &g_trains);
+                           g_cam.alt - game::k_eye_height, &g_trains, &g_hub_walk);
     g_noclip = on;
 }
 
@@ -421,14 +520,22 @@ static void render_scene()
     float proj[16];
 
     const bx::Vec3 eye{0.0f, 0.0f, 0.0f};
-    const bx::Vec3 at = cam_forward();
+    bx::Vec3 at = cam_forward();
     const float sp = bx::sin(view_pitch());
     const float cp = bx::cos(view_pitch());
     const float sy = bx::sin(g_cam_yaw);
     const float cy = bx::cos(g_cam_yaw);
     // Up is world +Y tilted by pitch, so it stays perpendicular to the look
     // direction and mtxLookAt doesn't degenerate at straight up/down.
-    const bx::Vec3 up {-sp * sy, cp, -sp * cy};
+    bx::Vec3 up {-sp * sy, cp, -sp * cy};
+    // Aboard a craft, the look and its up are in the cabin's axes, which turn as it does. Render space at
+    // the eye has the local map axes x, z, y.
+    if (const int c = riding_craft(); c >= 0) {
+        double f[3], u[3];
+        g_craft.view_axes(c, g_cam_yaw, view_pitch(), g_cam.x, g_craft.clock, f, u);
+        at = {static_cast<float>(f[0]), static_cast<float>(f[2]), static_cast<float>(f[1])};
+        up = {static_cast<float>(u[0]), static_cast<float>(u[2]), static_cast<float>(u[1])};
+    }
     bx::mtxLookAt(view, eye, at, up);
 
     // The eye can be a capsule radius (0.3 m) from a wall, so the near plane must be
@@ -469,11 +576,14 @@ static void render_scene()
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
     g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                      g_world.tree_shadow);
-    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_scaffold})
+    for (render::BridgeRenderer* r : {&g_maglev, &g_stations})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_trains);
+    g_craft_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
+                          g_world.cloud_shadow, g_world.tree_shadow, g_craft);
+    g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
@@ -514,6 +624,18 @@ static net::PlayerState local_net_state()
             s.y     = ride.t;
             s.alt   = ride.z;
         }
+        if (const game::DrumPlace at = game::player_hub(g_registry, g_player); at.hub >= 0) {
+            s.hub = static_cast<int8_t>(at.hub);
+            s.x   = at.x;
+            s.y   = at.y;
+            s.alt = at.alt;
+        }
+        if (const game::CraftPlace at = game::player_craft(g_registry, g_player); at.craft >= 0) {
+            s.craft = static_cast<int8_t>(at.craft);
+            s.x     = at.x;
+            s.y     = at.y;
+            s.alt   = at.z;
+        }
     }
     return s;
 }
@@ -533,7 +655,17 @@ static void update_net(bool world_ready)
         const auto color = static_cast<net::PlayerColor>(c);
         if (auto st = g_net.remote(color, g_net_time)) {
             if (st->train >= static_cast<int>(g_trains.count())) continue;   // no such train here
+            if (st->hub >= static_cast<int>(g_hub_walk.count())) continue;
+            if (st->craft >= static_cast<int>(g_craft.count())) continue;
+            if (st->craft >= 0) {
+                // Drawn upright where they are, facing where they look.
+                g_craft.rider_to_map({st->craft, st->x, st->y, st->alt}, g_craft.clock, st->x, st->y, st->alt);
+                double d[3];
+                g_craft.look_from_cabin(st->craft, st->yaw, st->pitch, st->x, g_craft.clock, d);
+                st->yaw = static_cast<float>(std::atan2(d[0], d[1]));
+            }
             if (st->train >= 0) g_trains.rider_to_map(st->train, {st->x, st->y, st->alt}, st->x, st->y, st->alt);
+            if (st->hub >= 0) g_hub_walk.to_map({st->hub, st->x, st->y, st->alt}, st->x, st->y, st->alt);
             render::Avatar a;
             a.x   = st->x;
             a.y   = st->y;
@@ -547,82 +679,28 @@ static void update_net(bool world_ready)
 }
 
 // -----------------------------------------------------------------------
-// Elevators and trams: their buttons, and their trips in a session
+// E: what the eyes are on
 // -----------------------------------------------------------------------
 
-// A trip, applied here or, in a session, sent for the server to give everyone (this client too).
-static void send_trip(const game::Call& c)
-{
-    if (g_net.in_session()) {
-        net::CallMsg m;
-        m.train = static_cast<int16_t>(c.train);
-        m.from  = c.from;
-        m.to    = c.to;
-        m.t0    = c.t0;
-        m.free  = c.free;
-        g_net.send_call(m);
-    } else {
-        g_trains.apply(c);
-    }
-}
-
-static bool console_call(int train, int stop)
-{
-    const auto trip = g_trains.call(train, stop, g_trains.clock);
-    if (trip) send_trip(*trip);
-    return trip.has_value();
-}
-
-// The trips the server relayed. On joining, whatever this client had before goes.
-static void take_trips()
-{
-    static std::vector<net::CallMsg> calls;
-    calls.clear();
-    if (g_net.take_calls(calls)) g_trains.reset_calls();
-    for (const net::CallMsg& m : calls) {
-        const game::Call c{m.train, m.from, m.to, m.t0, m.free};
-        if (m.base) g_trains.set_base(c);
-        else g_trains.apply(c);
-    }
-}
-
-// The button the eyes are on, within reach, if any.
+// The thing the eyes are on within reach, if any.
 static void find_target()
 {
-    g_target = -1;
-    if (g_noclip || g_player == entt::null || g_trains.count() == 0) return;
-    g_trains.buttons(g_trains.clock, g_buttons);
-    const bx::Vec3 f = cam_forward();          // render space: around, up, along the axis
-    const double   dir[3] = {f.x, f.z, f.y};
-    g_target = game::TrainSystem::aimed(g_buttons, g_cylinder_radius, g_cam.x, g_cam.y, g_cam.alt, dir, k_reach);
+    g_target.reset();
 }
 
 static void interact()
 {
-    if (g_target < 0) return;
-    if (const auto trip = g_trains.press(g_buttons[static_cast<size_t>(g_target)], g_trains.clock)) send_trip(*trip);
+    if (g_target && g_target->act) g_target->act();
 }
 
-// What pressing the button looked at would do, under the middle of the screen.
+// What pressing E would do, under the middle of the screen.
 static void draw_prompt()
 {
-    if (g_target < 0) return;
-    const game::TrainSystem::Button& b = g_buttons[static_cast<size_t>(g_target)];
-    const bool  elevator = g_trains.service_of(b.train) == game::Service::Elevator;
-    const char* name     = elevator ? "elevator" : "tram";
-    char text[96];
-    if (const auto trip = g_trains.press(b, g_trains.clock)) {
-        const char* where = b.stop >= 0 ? "here" : elevator ? (trip->to ? "up" : "down")
-                                                            : (trip->to ? "to the hatch" : "back to the mast");
-        snprintf(text, sizeof text, "[E] %s the %s %s", b.stop >= 0 ? "call" : "send", name, where);
-    } else {
-        const game::TrainState s = g_trains.state(b.train, g_trains.clock);
-        snprintf(text, sizeof text, "the %s is %s", name,
-                 s.stopped && s.left < 0 && (b.stop < 0 || s.stop == b.stop) ? "here" : b.stop >= 0 ? "coming" : "on its way");
-    }
-    // Low on the screen, on a backing: the button itself is under the cross.
+    if (!g_target) return;
+    // Low on the screen, on a backing: what it acts on is under the cross.
     bgfx::dbgTextPrintf(k_cols / 2, k_rows / 2, 0x0F, "+");
-    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(text) + 2)), k_rows * 3 / 4, 0x8F, " %s ", text);
+    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(g_target->prompt.size() + 2)), k_rows * 3 / 4, 0x8F, " %s ",
+                        g_target->prompt.c_str());
 }
 
 // What a passenger might read off the car's display, and what they weigh.
@@ -631,21 +709,43 @@ static void draw_ride(uint16_t row)
     const game::Ride ride = game::player_ride(g_registry, g_player);
     if (ride.train < 0) return;
     const game::TrainState s = g_trains.state(ride.train, g_trains.clock);
-    const char* to = s.vertical ? (s.heading > 0 ? "up" : "down")
-                   : s.axial    ? (s.heading > 0 ? "up the axis" : "down the axis")
-                                : (s.heading > 0 ? "spinward" : "anti-spinward");
-    static const char* const k_what[] = {"TRAIN", "LOCAL", "EXPRESS", "ELEVATOR", "TRAM"};
+    const char* to = s.axial ? (s.heading > 0 ? "up the axis" : "down the axis")
+                             : (s.heading > 0 ? "spinward" : "anti-spinward");
+    static const char* const k_what[] = {"TRAIN", "LOCAL", "EXPRESS"};
     const char*  what   = k_what[static_cast<size_t>(s.service)];
     const double r      = g_cylinder_radius - s.alt;
     const double rim    = g_frame.omega * r + (s.axial ? 0.0 : s.v);
-    const double weight = (rim * rim / r + (s.vertical ? s.a : 0.0)) / (g_frame.omega * g_frame.omega * g_cylinder_radius);
-    if (s.stopped && s.left < 0)
-        bgfx::dbgTextPrintf(1, row, 0x0E, "%s %d  %.2f g, waiting to be called", what, ride.train, weight);
-    else if (s.stopped)
+    const double weight = rim * rim / r / (g_frame.omega * g_frame.omega * g_cylinder_radius);
+    if (s.stopped)
         bgfx::dbgTextPrintf(1, row, 0x0E, "%s %d  %s, %.2f g, leaves in %.0f s", what, ride.train, to, weight, std::ceil(s.left));
     else
         bgfx::dbgTextPrintf(1, row, 0x0E, "%s %d  %s at %3.0f km/h, %.2f g, next stop in %.0f s", what, ride.train, to,
                             3.6 * std::fabs(s.v), weight, std::ceil(s.left));
+}
+
+// Where the craft the player rides is in its day, and what they weigh in it.
+static void draw_craft(uint16_t row)
+{
+    const int c = riding_craft();
+    if (c < 0) return;
+    const game::CraftPlace r = game::player_craft(g_registry, g_player);
+    double left = 0;
+    const game::CraftPhase ph = g_craft.phase(c, g_craft.clock, &left);
+    const double at[3] = {r.x, r.y, r.z};
+    const physics::Carrier k = g_craft.carrier(c, at, g_craft.clock);
+    const double weight = std::sqrt(double{k.a[0]} * k.a[0] + double{k.a[1]} * k.a[1] + double{k.a[2]} * k.a[2]) / 9.81;
+    const int pad = g_craft.pad(c);
+    char what[96];
+    switch (ph) {
+    case game::CraftPhase::Bay:  snprintf(what, sizeof what, "in bay %d, leaves in %.0f s", c, std::ceil(left)); break;
+    case game::CraftPhase::Drop: snprintf(what, sizeof what, "dropping out of the hangar"); break;
+    case game::CraftPhase::Out:  snprintf(what, sizeof what, "flying to pad %d, lands in %.0f s", pad, std::ceil(left)); break;
+    case game::CraftPhase::Pad:  snprintf(what, sizeof what, "on pad %d, leaves in %.0f s", pad, std::ceil(left)); break;
+    case game::CraftPhase::Back: snprintf(what, sizeof what, "flying up to the hub, %.0f s", std::ceil(left)); break;
+    case game::CraftPhase::Axis: snprintf(what, sizeof what, "coming in along the axis, %.0f s", std::ceil(left)); break;
+    case game::CraftPhase::Dock: snprintf(what, sizeof what, "docking in bay %d, %.0f s", c, std::ceil(left)); break;
+    }
+    bgfx::dbgTextPrintf(1, row, 0x0E, "CRAFT %d  %s, %.2f g", c, what, weight);
 }
 
 // -----------------------------------------------------------------------
@@ -660,8 +760,11 @@ static void free_scene()
     g_bridges.destroy();
     g_maglev.destroy();
     g_stations.destroy();
-    g_scaffold.destroy();
     g_train_models.destroy();
+    g_hubs.destroy();
+    g_hub_walk = {};
+    g_craft_models.destroy();
+    g_craft = {};
     g_tablet.destroy();
     g_trees.destroy();
     g_world.destroy();
@@ -695,6 +798,7 @@ static bool parse_args(int argc, char* argv[])
             g_cam.alt = atof(argv[++i]);
             g_cam_from_args = true;
         } else if (!strcmp(a, "--view") && i + 2 < argc) {
+            g_view_from_args = true;
             g_cam_yaw   = bx::toRad(static_cast<float>(atof(argv[++i])));
             g_cam_pitch = bx::clamp(bx::toRad(static_cast<float>(atof(argv[++i]))),
                                     -k_pitch_max, k_pitch_max);
@@ -853,7 +957,7 @@ int main(int argc, char* argv[])
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
                         &g_net, &g_net_time, &g_trees, &g_light, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
-                        &g_telemetry, &g_tablet_up, console_call};
+                        &g_telemetry, &g_tablet_up};
         debug::install_bindings(g_console, g_debug_host);
     }
 
@@ -1019,8 +1123,9 @@ int main(int argc, char* argv[])
                     g_light.update(dt, g_world.light);
                     g_beacons.update(dt);
                     // Before the player, who may be aboard one.
-                    take_trips();
                     g_trains.advance(dt, g_net.server_time(SDL_GetTicksNS() * 1e-9));
+                    g_hub_walk.clock = g_trains.clock;    // the drums turn by it
+                    g_craft.clock    = g_trains.clock;    // and the craft fly
                     g_tablet_raise = bx::clamp(g_tablet_raise + (g_tablet_up ? 1.0f : -1.0f) * float(dt) / k_tablet_time, 0.0f, 1.0f);
                     if (g_shot_path) g_tablet_raise = g_tablet_up ? 1.0f : 0.0f;
                     // The player keeps simulating (and falling) while the console is
@@ -1065,6 +1170,7 @@ int main(int argc, char* argv[])
                                                 pv.grounded ? "grounded" : "airborne ",
                                                 std::hypot(pv.v[0], pv.v[1]));
                             draw_ride(5);
+                            draw_craft(5);
                         }
                     }
 
@@ -1072,8 +1178,11 @@ int main(int argc, char* argv[])
                     // render thread to hand the image back, then exit.
                     if (g_shot_path && g_startup_done && g_trees.shadow_settled()) {
                         ++shot_frame;
-                        if (shot_frame == 4)
+                        if (shot_frame == 4) {
                             bgfx::requestScreenShot(bgfx::FrameBufferHandle BGFX_INVALID_HANDLE, g_shot_path);
+                            // Time runs while the shadows settle: what the clock reads in the picture.
+                            printf("screenshot at clock %.2f s\n", g_trains.clock);
+                        }
                         if (g_bgfx_callback.shot_done || shot_frame > 60)
                             running = false;
                     }

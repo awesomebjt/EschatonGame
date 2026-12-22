@@ -77,12 +77,29 @@ tricks, tuning constants that deviate from the reference formulas and why.
   `slope` place them like the renderer does; types from `m_building_types` on are bridges, so
   `RayHit::building` stays false for them. The roadway is terrain. Parapets are 1 m over the
   footway, under the jump's 1.25 m, so one can jump into the river. The maglev lines' modules
-  are more of the same, after the bridges', and then the stations' and the scaffolds'.
-- **Beside the axis** (the scaffolds, `src/world/rigid.h`): map x is no measure of distance there, so
-  `CollisionWorld::gather` hands over triangles in the mover's local metres, x scaled by
-  (R − alt) / R about the origin it is given, and `step_character` moves in those and converts at
-  the end. A rigid module's triangles go through `rigid_triangle` first; its grid cells are found
-  from its corners' map places.
+  are more of the same, after the bridges', and then the stations'.
+- **Near the axis** map x is no measure of distance: `CollisionWorld::gather` hands over triangles
+  in the mover's local metres, x scaled by (R − alt) / R about the origin it is given, and
+  `step_character` moves in those and converts at the end. The hubs at the apexes, where even that
+  fails, have a frame of their own (`docs/decisions/0015-hubs-at-the-apexes.md`).
+- **The drums** (the hubs' Control Cans) are walked on a map of their own floor (`world::DrumMap`),
+  whose axes are the habitat map's, so the controller is the same one:
+  - `step_character` takes a `StaticWorld` (`CollisionWorld` or `DrumCollision`) and `MapBounds`:
+    `of_habitat` wraps at 25,100 m and holds the hull and the column; `of_drum` wraps at the drum's
+    2π·48 m and holds nothing more, since the drum's walls and ceiling are triangles.
+    `RotatingFrame{spin, 48, 1}` gives the 0.5 g and the Coriolis of the drum's spin.
+  - `DrumCollision` is boxes from `interior.json`: the walls split into ≤4 m faces (so the grid stays
+    fine; only a box's own six faces, no inner ones), each prop's boxes as 12 triangles, faces that
+    nothing can touch (under the floor, a prop's base) left out. A 4 m grid wrapping in x; `gather`
+    wraps each triangle whole to the side of the query and scales x by (R − alt)/R like the
+    habitat's. 49k triangles in the north drum.
+  - `hub_check` (`physics_check … hubs`) stands in the reception, jumps (2.3 m: half a g), walks
+    both ways round, into the steel wall, through a doorway to the gates' glass, into the bulkhead and the
+    reception desk, rises into the ceiling, crosses the map's seam, and is placed from the habitat's
+    coordinates.
+- **`capsule_triangle` rejects by boxes first.** Most of what a step gathers is metres off; the
+  drum's desks put hundreds of triangles round it, and the box test took its step from 911 to
+  125 µs in a debug build (the habitat's barely moved).
 - **Skyscrapers** collide as their tiers, and one can walk into the lobby of each.
   `physics_check` enters one of every type, looks over the ground under the stations, walks into a
   maglev pillar and sprints along a guide beam.
@@ -90,19 +107,15 @@ tricks, tuning constants that deviate from the reference formulas and why.
   type from door to door. A building's grid cells come from its shell's own box
   (`proto_extent`), not a circle round its origin: 300 m sheds filled the grid.
 - **Trains** aren't in `CollisionWorld`: `game::TrainSystem::gather` hands over the boxes of
-  those within reach, the elevators, the trams and the gates at their landings included. A rider's
-  carrier can speed up in any direction, and its pseudoforces act before the floor's grip, so that
-  nobody creeps in an elevator.
-- **`physics_check [world] [part]`**: the parts are `world`, `trains`, and at the north end's first
-  mast `mast` (the elevator), `arm` (the tram out to the hatch), `cage` (a minute of leaps at the arm's
-  bars) and `back` (the tram home), all by default; run side by side they take about a minute and a
-  quarter in a debug build. `tests/maglev_check.cpp` has all but the first. A ride skips the cruise
+  those within reach. A rider's carrier can speed up in any direction, and its pseudoforces act
+  before the floor's grip, so that nobody creeps in a braking train.
+- **`physics_check [world] [part]`**: the parts are `world`, `trains` and `hubs`, all by default; run
+  side by side they take under a minute in a debug build. `tests/maglev_check.cpp` has the second. Like
+  `net_check` and `clouds_check` it is excluded from the default build: build it by name, or a run
+  tests a stale binary. A ride skips the cruise
   in its middle (the clock jumps; nothing changes for a rider then), never its ends or doors. It checks the timetable of each service (speed, jerk, weight, stops), that the
   round trains run in unison and meet the locals, that trains keep apart and the tracks are clear;
-  it boards, rides, gets off and changes trains on foot in each corner of a crossing, both ways; and
-  goes from the concourse at the north end, calling the elevator by its button as E would
-  (`TrainSystem::aimed`) and riding it up, to the dock, by tram to the hatch and back, and down
-  again; and checks that an elevator or tram comes when called and only then.
+  it boards, rides, gets off and changes trains on foot in each corner of a crossing, both ways.
 - **River banks** are 27°, under the 45° limit: `physics_check` walks down to the water and
   back at several places, runs up every bridge ramp, and walks into a parapet and a pillar.
   `find_spawn` takes only ground within 0.5 m of street level, or it could pick the river.

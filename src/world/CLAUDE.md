@@ -34,24 +34,36 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   alpha is 253, else plain. A pass that tints park or water vertices must mark them, or they
   lose their texture. Bank vertices carry a slab pattern in rgb, so `lerp_at_x` interpolates
   it across the cuts.
-- **Bridges, maglev lines, stations and scaffolds** (`load_modules`, `bridge_models.cpp`): optional,
+- **Bridges, maglev lines and stations** (`load_modules`, `bridge_models.cpp`): optional,
   like the trees. They share a record, a manifest block type and a loader; `WorldData::maglev` and
-  `Manifest::maglev` are the lines', `platforms` the stations' and `scaffold` the masts' and arms'.
-  `Manifest::stations` has the plots, `lines` where the lines run and what goes on each of their
-  tracks, and `masts` the north end's elevators, trams and hatches; `game::TrainSystem` goes by all three.
-- **Rigid things beside the axis** (`rigid.h`): `to_rigid` and `from_rigid` go between the map and true
-  metres in the plane at a given map x. Scaffolds, elevators and trams are placed so; anything else
-  built more than a few hundred metres up should be too.
+  `Manifest::maglev` are the lines', `platforms` the stations'.
+  `Manifest::stations` has the plots and `lines` where the lines run and what goes on each of their
+  tracks; `game::TrainSystem` goes by both.
   `WorldData::bridges` has one instance list per module type, in the manifest's order;
   `main.cpp` moves it into `BridgeRenderer` after collision has copied it. The glbs go through
   the buildings' reader (`load_stone_glb`).
+- **Hubs** (`Manifest::hubs`, `HubManifest`; optional): the dimensions of the hubs at the apexes,
+  from `tools/hub_shapes.py`, and `column_radius` and `column_gap`, how wide the light column is and
+  how far short of each apex it stops (30 and 0 for a world without the block). `hub.h` has the
+  hubs' frame (`HubFrame`: Cartesian, from the apex, z inward), `hub_basis` (that frame in render
+  space, for a camera) and `drum_angle`; `physics_check … hubs` (`tests/hub_check.cpp`) checks them
+  against map space and `cylinder.sh`. `hub_models.*` loads `assets/models/hub/` through the
+  buildings' reader (`load_model_glb`), the materials matched by name and order, glass moved last.
+  - **`DrumMap`** (`hub.h`): a drum's floor as a flat map, x round it in the spin direction (wrapping
+    at 2π × floor radius), y as the habitat's map y from the apex, alt toward the axis. Its local axes
+    are the habitat map's, which is what lets the player controller and camera work there unchanged;
+    `to_drum` and `axes` give positions and directions in the drum's frame (the hub frame before the
+    drum's turn). A mirror of the hub frame.
+  - **`hub_interior.*`** loads `interior.json` (the layout: walls, props and their collision boxes,
+    the start; `docs/WORLD_PIPELINE.md` → "Hubs"); `bake_hub_interior` (`hub_models.cpp`) makes one
+    mesh of a hub's furniture in the drum's frame, rigid props placed by the axes at their x and
+    curved ones (the pads) vertex by vertex, winding flipped for the mirror.
 - **Facades** (`facades.cpp`, after `load_building_models`): union-find over plots within
   `k_block_gap` (8 m) makes the blocks (a skyscraper is always its own), and each takes one finish by position hash and the
   manifest's shares: about 10,000 blocks of the old city on the default seed. Uses `BuildingType::plot`, the
   generator's plot, not the walls, which stand 1.25 m inside it.
   Factories take only the `use: factory` finishes, one to a shed, and the rest never do.
-- **Trains** (`train_shape.*`, `train_models.*`), elevators and trams: the shape (cars, collision boxes, doors,
-  buttons, where the gate stands)
+- **Trains** (`train_shape.*`, `train_models.*`): the shape (cars, collision boxes, doors)
   is separate from the glbs because physics and the timetable need nothing else. The glbs go
   through the buildings' reader (`load_model_glb`), whose second uv set carries the doors'
   motion.

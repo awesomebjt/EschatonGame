@@ -5,7 +5,7 @@
 // (default: the source tree's world/ and world/minimap/). Reads the exported world as the game
 // does (world::load_world), so rerun it after any export that changes what is on the floor.
 //
-// North (+y, the end with the scaffolds) is at the top and x (spinward) runs to the right, so the
+// North (+y, the end with the cargo hub) is at the top and x (spinward) runs to the right, so the
 // plan isn't mirrored; x wraps, every level's width being the whole circumference. Level 0 is
 // 1.96 m a pixel, a chunk column to a 256-pixel tile, enough to tell an 8 m street from the
 // pavements either side; each level after halves it, down to the whole floor in one tile. Each
@@ -16,7 +16,7 @@
 // surface winning. Ground as the chunks colour it, water blue, slopes (hills, mountains, the
 // river's banks) shaded as though lit from the north-west; roofs in their facade's colour with a
 // short shadow; tree crowns by species; the stonework of the bridges, the maglev's guideway, the
-// stations and the scaffold as their collision boxes' tops; past the mountains, the end caps' plate
+// stations as their collision boxes' tops; past the mountains, the end caps' plate
 // to the poles. No trains, no clouds, no light column.
 
 #include <algorithm>
@@ -90,7 +90,6 @@ const Rgb k_outside = lin(0.10f, 0.11f, 0.13f);    // past the poles
 const Rgb k_stone   = lin(0.88f, 0.83f, 0.72f);    // the bridges
 const Rgb k_guide   = lin(0.86f, 0.86f, 0.84f);    // the maglev's guideway
 const Rgb k_station = lin(0.70f, 0.71f, 0.74f);
-const Rgb k_steel   = lin(0.40f, 0.43f, 0.48f);    // the scaffold
 constexpr float k_shadow = 0.70f;                  // light left in a building's shadow
 // Crowns flat in their species' colour: shaded, the forests' speckle cost a fifth more bytes.
 constexpr float k_crown_relief = 0.0f;
@@ -370,7 +369,6 @@ struct Scene
         add_set(m.bridges, w.bridges, k_stone);
         add_set(m.maglev, w.maglev, k_guide);
         add_set(m.platforms, w.platforms, k_station);
-        add_set(m.scaffold, w.scaffold, k_steel);
     }
 
     void draw(Band& band) const

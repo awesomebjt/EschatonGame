@@ -1,0 +1,908 @@
+{
+ "version": 1,
+ "generator": "tools/forma_hub.py",
+ "note": "The hubs at the apexes, modelled in Forma from tools/hub_shapes.py; both ends' are drawn from these, the hatches coloured per end. The props are the drums' furniture, laid out by interior.json.",
+ "axes": "glTF Y-up; hub-local (x, y across the axis, z along it from the apex inward) = (x, -z, y) of glTF; a prop's local (x across, y back, z up) likewise",
+ "materials": [
+  {
+   "name": "hull",
+   "color": [
+    0.8,
+    0.8,
+    0.78
+   ],
+   "roughness": 0.55
+  },
+  {
+   "name": "plate",
+   "color": [
+    0.52,
+    0.54,
+    0.55
+   ],
+   "roughness": 0.6
+  },
+  {
+   "name": "deck",
+   "color": [
+    0.33,
+    0.34,
+    0.35
+   ],
+   "roughness": 0.7
+  },
+  {
+   "name": "steel",
+   "color": [
+    0.36,
+    0.38,
+    0.41
+   ],
+   "roughness": 0.45
+  },
+  {
+   "name": "frame",
+   "color": [
+    0.86,
+    0.62,
+    0.1
+   ],
+   "roughness": 0.5
+  },
+  {
+   "name": "hatch",
+   "color": [
+    0.9,
+    0.9,
+    0.88
+   ],
+   "roughness": 0.5
+  },
+  {
+   "name": "lamp",
+   "color": [
+    1.0,
+    0.97,
+    0.9
+   ],
+   "roughness": 0.3
+  },
+  {
+   "name": "dark",
+   "color": [
+    0.11,
+    0.11,
+    0.12
+   ],
+   "roughness": 0.35
+  },
+  {
+   "name": "wood",
+   "color": [
+    0.55,
+    0.38,
+    0.22
+   ],
+   "roughness": 0.6
+  },
+  {
+   "name": "fabric",
+   "color": [
+    0.22,
+    0.32,
+    0.42
+   ],
+   "roughness": 0.9
+  },
+  {
+   "name": "paint",
+   "color": [
+    0.84,
+    0.84,
+    0.82
+   ],
+   "roughness": 0.7
+  },
+  {
+   "name": "accent",
+   "color": [
+    0.66,
+    0.14,
+    0.11
+   ],
+   "roughness": 0.5
+  },
+  {
+   "name": "screen",
+   "color": [
+    0.3,
+    0.58,
+    0.85
+   ],
+   "roughness": 0.2
+  },
+  {
+   "name": "plant",
+   "color": [
+    0.22,
+    0.42,
+    0.17
+   ],
+   "roughness": 0.9
+  },
+  {
+   "name": "glass",
+   "color": [
+    0.62,
+    0.7,
+    0.74
+   ],
+   "roughness": 0.05
+  }
+ ],
+ "lod_bands": [
+  300.0,
+  1500.0,
+  6000.0
+ ],
+ "modules": [
+  {
+   "index": 0,
+   "name": "shell",
+   "lods": [
+    {
+     "glb": "00_shell/lod0.glb",
+     "triangles": 6920,
+     "vertices": 10536,
+     "min": [
+      -60.0,
+      -60.0,
+      -0.6
+     ],
+     "max": [
+      60.0,
+      60.0,
+      150.3
+     ]
+    },
+    {
+     "glb": "00_shell/lod1.glb",
+     "triangles": 5000,
+     "vertices": 7656,
+     "min": [
+      -60.0,
+      -60.0,
+      -0.6
+     ],
+     "max": [
+      60.0,
+      60.0,
+      150.3
+     ]
+    },
+    {
+     "glb": "00_shell/lod2.glb",
+     "triangles": 1152,
+     "vertices": 1728,
+     "min": [
+      -60.0,
+      -60.0,
+      -0.6
+     ],
+     "max": [
+      60.0,
+      60.0,
+      150.3
+     ]
+    },
+    {
+     "glb": "00_shell/lod3.glb",
+     "triangles": 576,
+     "vertices": 864,
+     "min": [
+      -60.0,
+      -60.0,
+      -0.6
+     ],
+     "max": [
+      60.0,
+      60.0,
+      150.3
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "name": "drum",
+   "lods": [
+    {
+     "glb": "01_drum/lod0.glb",
+     "triangles": 24894,
+     "vertices": 39116,
+     "min": [
+      -48.8,
+      -48.8,
+      79.58
+     ],
+     "max": [
+      48.8,
+      48.8,
+      180.2
+     ]
+    },
+    {
+     "glb": "01_drum/lod1.glb",
+     "triangles": 10188,
+     "vertices": 16546,
+     "min": [
+      -48.8,
+      -48.8,
+      79.58
+     ],
+     "max": [
+      48.8,
+      48.8,
+      180.2
+     ]
+    },
+    {
+     "glb": "01_drum/lod2.glb",
+     "triangles": 2032,
+     "vertices": 3072,
+     "min": [
+      -48.8,
+      -48.8,
+      80.0
+     ],
+     "max": [
+      48.8,
+      48.8,
+      180.1
+     ]
+    },
+    {
+     "glb": "01_drum/lod3.glb",
+     "triangles": 692,
+     "vertices": 1056,
+     "min": [
+      -48.5,
+      -48.5,
+      80.0
+     ],
+     "max": [
+      48.5,
+      48.5,
+      180.0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "name": "spar",
+   "lods": [
+    {
+     "glb": "02_spar/lod0.glb",
+     "triangles": 46124,
+     "vertices": 81943,
+     "min": [
+      -53.688,
+      -33.191,
+      150.228
+     ],
+     "max": [
+      53.688,
+      59.8,
+      520.0
+     ]
+    },
+    {
+     "glb": "02_spar/lod1.glb",
+     "triangles": 10436,
+     "vertices": 18458,
+     "min": [
+      -53.688,
+      -33.191,
+      150.231
+     ],
+     "max": [
+      53.688,
+      59.8,
+      520.0
+     ]
+    },
+    {
+     "glb": "02_spar/lod2.glb",
+     "triangles": 564,
+     "vertices": 1022,
+     "min": [
+      -53.688,
+      -33.191,
+      150.231
+     ],
+     "max": [
+      53.688,
+      59.8,
+      520.0
+     ]
+    },
+    {
+     "glb": "02_spar/lod3.glb",
+     "triangles": 204,
+     "vertices": 386,
+     "min": [
+      -53.688,
+      -33.191,
+      150.248
+     ],
+     "max": [
+      53.688,
+      59.8,
+      520.0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "name": "leaf_a",
+   "lods": [
+    {
+     "glb": "03_leaf_a/lod0.glb",
+     "triangles": 140,
+     "vertices": 240,
+     "min": [
+      47.092,
+      0.0,
+      159.0
+     ],
+     "max": [
+      48.45,
+      9.527,
+      177.0
+     ]
+    },
+    {
+     "glb": "03_leaf_a/lod1.glb",
+     "triangles": 116,
+     "vertices": 202,
+     "min": [
+      47.092,
+      0.0,
+      159.0
+     ],
+     "max": [
+      48.45,
+      9.527,
+      177.0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "name": "leaf_b",
+   "lods": [
+    {
+     "glb": "04_leaf_b/lod0.glb",
+     "triangles": 140,
+     "vertices": 240,
+     "min": [
+      47.092,
+      -9.527,
+      159.0
+     ],
+     "max": [
+      48.45,
+      0.0,
+      177.0
+     ]
+    },
+    {
+     "glb": "04_leaf_b/lod1.glb",
+     "triangles": 116,
+     "vertices": 202,
+     "min": [
+      47.092,
+      -9.527,
+      159.0
+     ],
+     "max": [
+      48.45,
+      0.0,
+      177.0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "name": "harness",
+   "lods": [
+    {
+     "glb": "05_harness/lod0.glb",
+     "triangles": 180,
+     "vertices": 336,
+     "min": [
+      37.65,
+      -1.3,
+      150.6
+     ],
+     "max": [
+      43.53,
+      1.3,
+      179.425
+     ]
+    },
+    {
+     "glb": "05_harness/lod1.glb",
+     "triangles": 132,
+     "vertices": 240,
+     "min": [
+      37.65,
+      -1.3,
+      150.6
+     ],
+     "max": [
+      43.53,
+      1.3,
+      179.425
+     ]
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "name": "gate_a",
+   "lods": [
+    {
+     "glb": "06_gate_a/lod0.glb",
+     "triangles": 48,
+     "vertices": 84,
+     "min": [
+      45.44,
+      0.0,
+      155.96
+     ],
+     "max": [
+      47.99,
+      1.22,
+      156.04
+     ]
+    },
+    {
+     "glb": "06_gate_a/lod1.glb",
+     "triangles": 48,
+     "vertices": 84,
+     "min": [
+      45.44,
+      0.0,
+      155.96
+     ],
+     "max": [
+      47.99,
+      1.22,
+      156.04
+     ]
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "name": "gate_b",
+   "lods": [
+    {
+     "glb": "07_gate_b/lod0.glb",
+     "triangles": 48,
+     "vertices": 84,
+     "min": [
+      45.44,
+      -1.22,
+      155.96
+     ],
+     "max": [
+      47.99,
+      0.0,
+      156.04
+     ]
+    },
+    {
+     "glb": "07_gate_b/lod1.glb",
+     "triangles": 48,
+     "vertices": 84,
+     "min": [
+      45.44,
+      -1.22,
+      155.96
+     ],
+     "max": [
+      47.99,
+      0.0,
+      156.04
+     ]
+    }
+   ]
+  }
+ ],
+ "props": [
+  {
+   "index": 0,
+   "name": "bench",
+   "lods": [
+    {
+     "glb": "props/00_bench/lod0.glb",
+     "triangles": 72,
+     "vertices": 144,
+     "min": [
+      -1.2,
+      -0.32,
+      0.0
+     ],
+     "max": [
+      1.2,
+      0.26,
+      0.95
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "name": "vending",
+   "lods": [
+    {
+     "glb": "props/01_vending/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -0.5,
+      -0.4,
+      0.0
+     ],
+     "max": [
+      0.5,
+      0.4,
+      1.9
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "name": "table",
+   "lods": [
+    {
+     "glb": "props/02_table/lod0.glb",
+     "triangles": 132,
+     "vertices": 216,
+     "min": [
+      -0.4,
+      -0.4,
+      0.0
+     ],
+     "max": [
+      0.4,
+      0.4,
+      0.75
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "name": "chair",
+   "lods": [
+    {
+     "glb": "props/03_chair/lod0.glb",
+     "triangles": 72,
+     "vertices": 144,
+     "min": [
+      -0.22,
+      -0.22,
+      0.0
+     ],
+     "max": [
+      0.22,
+      0.22,
+      0.88
+     ]
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "name": "counter",
+   "lods": [
+    {
+     "glb": "props/04_counter/lod0.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -2.0,
+      -0.42,
+      0.0
+     ],
+     "max": [
+      2.0,
+      0.42,
+      1.05
+     ]
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "name": "desk",
+   "lods": [
+    {
+     "glb": "props/05_desk/lod0.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -0.8,
+      -0.4,
+      0.0
+     ],
+     "max": [
+      0.8,
+      0.4,
+      1.24
+     ]
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "name": "office_chair",
+   "lods": [
+    {
+     "glb": "props/06_office_chair/lod0.glb",
+     "triangles": 100,
+     "vertices": 192,
+     "min": [
+      -0.3,
+      -0.272,
+      0.03
+     ],
+     "max": [
+      0.3,
+      0.28,
+      1.06
+     ]
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "name": "partition",
+   "lods": [
+    {
+     "glb": "props/07_partition/lod0.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.8,
+      -0.035,
+      0.0
+     ],
+     "max": [
+      0.8,
+      0.035,
+      1.4
+     ]
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "name": "console",
+   "lods": [
+    {
+     "glb": "props/08_console/lod0.glb",
+     "triangles": 120,
+     "vertices": 240,
+     "min": [
+      -1.5,
+      -0.5,
+      0.0
+     ],
+     "max": [
+      1.5,
+      0.5,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "name": "display",
+   "lods": [
+    {
+     "glb": "props/09_display/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -2.0,
+      -0.3,
+      0.0
+     ],
+     "max": [
+      2.0,
+      0.3,
+      3.15
+     ]
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "name": "planter",
+   "lods": [
+    {
+     "glb": "props/10_planter/lod0.glb",
+     "triangles": 68,
+     "vertices": 120,
+     "min": [
+      -0.5,
+      -0.5,
+      0.0
+     ],
+     "max": [
+      0.5,
+      0.5,
+      1.7
+     ]
+    }
+   ]
+  },
+  {
+   "index": 11,
+   "name": "wall",
+   "lods": [
+    {
+     "glb": "props/11_wall/lod0.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -1.0,
+      -0.11,
+      0.0
+     ],
+     "max": [
+      1.0,
+      0.11,
+      3.0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 12,
+   "name": "wall_door",
+   "lods": [
+    {
+     "glb": "props/12_wall_door/lod0.glb",
+     "triangles": 72,
+     "vertices": 144,
+     "min": [
+      -1.2,
+      -0.12,
+      0.0
+     ],
+     "max": [
+      1.2,
+      0.12,
+      3.0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 13,
+   "name": "glass_wall",
+   "lods": [
+    {
+     "glb": "props/13_glass_wall/lod0.glb",
+     "triangles": 48,
+     "vertices": 84,
+     "min": [
+      -1.0,
+      -0.05,
+      0.0
+     ],
+     "max": [
+      1.0,
+      0.05,
+      3.0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 14,
+   "name": "reception",
+   "lods": [
+    {
+     "glb": "props/14_reception/lod0.glb",
+     "triangles": 60,
+     "vertices": 120,
+     "min": [
+      -1.85,
+      -0.38,
+      0.0
+     ],
+     "max": [
+      1.85,
+      0.38,
+      1.42
+     ]
+    }
+   ]
+  },
+  {
+   "index": 15,
+   "name": "board",
+   "lods": [
+    {
+     "glb": "props/15_board/lod0.glb",
+     "triangles": 60,
+     "vertices": 120,
+     "min": [
+      -1.5,
+      -0.1,
+      0.0
+     ],
+     "max": [
+      1.5,
+      0.1,
+      3.2
+     ]
+    }
+   ]
+  },
+  {
+   "index": 16,
+   "name": "cabinet",
+   "lods": [
+    {
+     "glb": "props/16_cabinet/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -0.6,
+      -0.28,
+      0.0
+     ],
+     "max": [
+      0.6,
+      0.25,
+      1.9
+     ]
+    }
+   ]
+  },
+  {
+   "index": 17,
+   "name": "gate",
+   "lods": [
+    {
+     "glb": "props/17_gate/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -0.62,
+      -0.32,
+      0.0
+     ],
+     "max": [
+      0.62,
+      0.32,
+      1.4
+     ]
+    }
+   ]
+  }
+ ]
+}

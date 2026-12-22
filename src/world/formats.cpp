@@ -64,7 +64,6 @@ bool parse_modules(const json::Value& block, const char* what, std::optional<Bri
     BridgeManifest b;
     b.file  = block["file"].as_string();
     b.width = static_cast<float>(block["width"].as_double());
-    b.rigid = block["rigid"].as_bool();
     const json::Value& types = block["types"];
     for (size_t k = 0; k < types.size(); ++k) {
         BridgeType t;
@@ -220,8 +219,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
 
     if (!parse_modules((*doc)["bridges"], "bridges", m.bridges)
         || !parse_modules((*doc)["maglev"], "maglev", m.maglev)
-        || !parse_modules((*doc)["stations"], "stations", m.platforms)
-        || !parse_modules((*doc)["scaffold"], "scaffold", m.scaffold))
+        || !parse_modules((*doc)["stations"], "stations", m.platforms))
         return std::nullopt;
     const json::Value& lines = (*doc)["maglev"]["lines"];
     for (size_t k = 0; k < lines.size(); ++k) {
@@ -242,26 +240,109 @@ std::optional<Manifest> load_manifest(const std::string& path)
         }
         m.lines.push_back(std::move(l));
     }
-    const json::Value& masts = (*doc)["scaffold"]["masts"];
-    for (size_t k = 0; k < masts.size(); ++k) {
-        const json::Value& e = masts[k];
-        Mast mast;
-        mast.x       = e["x"].as_double();
-        mast.y       = e["y"].as_double();
-        mast.outward = e["outward"].as_int() < 0 ? -1 : 1;
-        mast.floor   = e["floor"].as_double();
-        mast.hatch_y = e["hatch"]["y"].as_double();
-        mast.hatch_z = e["hatch"]["z"].as_double();
-        const json::Value& lifts = e["elevators"];
-        for (size_t n = 0; n < lifts.size(); ++n)
-            mast.elevators.push_back({lifts[n]["across"].as_double(), lifts[n]["y"].as_double(),
-                                      lifts[n]["z"][0].as_double(), lifts[n]["z"][1].as_double()});
-        const json::Value& trams = e["trams"];
-        for (size_t n = 0; n < trams.size(); ++n)
-            mast.trams.push_back({trams[n]["across"].as_double(), trams[n]["z"].as_double(),
-                                  trams[n]["y"][0].as_double(), trams[n]["y"][1].as_double()});
-        m.masts.push_back(std::move(mast));
+    if (const json::Value& h = (*doc)["hubs"]; h.is_object()) {
+        const auto f = [](const json::Value& v) { return static_cast<float>(v.as_double()); };
+        HubManifest hub;
+        m.column_radius     = f(h["column"]["radius"]);
+        m.column_gap        = f(h["column"]["gap"]);
+        hub.hatch_radius    = f(h["hatch_radius"]);
+        hub.shell_radius    = f(h["shell"]["radius"]);
+        hub.shell_length    = f(h["shell"]["length"]);
+        hub.shell_thickness = f(h["shell"]["thickness"]);
+        hub.bay             = f(h["bay"]);
+        hub.wall            = f(h["wall"]);
+        hub.drum_radius     = f(h["drum"]["radius"]);
+        hub.floor_radius    = f(h["drum"]["floor"]);
+        hub.spin            = f(h["drum"]["spin"]);
+        hub.drum_z0         = f(h["drum"]["z"][0]);
+        hub.drum_z1         = f(h["drum"]["z"][1]);
+        hub.bulkhead        = f(h["drum"]["bulkhead"]);
+        hub.opening         = f(h["opening"]);
+        hub.axis_clear      = f(h["axis_clear"]);
+        hub.container_radius = f(h["container"]["radius"]);
+        hub.container_length = f(h["container"]["length"]);
+        if (const json::Value& t = h["trusses"]; t.is_object()) {
+            hub.trusses.count = t["count"].as_int();
+            hub.trusses.at    = f(t["at"]);
+            for (int k = 0; k < 2; ++k) {
+                hub.trusses.foot[k] = f(t["foot"][static_cast<size_t>(k)]);
+                hub.trusses.head[k] = f(t["head"][static_cast<size_t>(k)]);
+            }
+            hub.trusses.reach = f(t["reach"]);
+            hub.cap_radius    = f(h["cap"]["radius"]);
+            hub.cap_z[0]      = f(h["cap"]["z"][0]);
+            hub.cap_z[1]      = f(h["cap"]["z"][1]);
+        }
+        if (const json::Value& g = h["hangar"]; g.is_object()) {
+            HubHangar& a = hub.hangar;
+            a.bays       = g["bays"].as_int();
+            a.middle     = f(g["middle"]);
+            a.trap_half  = f(g["trapdoor"]["half"]);
+            a.leaf_slide = f(g["trapdoor"]["slide"]);
+            for (size_t k = 0; k < 2; ++k) {
+                a.trap_z[k] = f(g["trapdoor"]["z"][k]);
+                a.leaf[k]   = f(g["trapdoor"]["leaf"][k]);
+                a.beam[k]   = f(g["beam"][k]);
+                a.travel[k] = f(g["travel"][k]);
+            }
+            a.gate_z    = f(g["gate"]["z"]);
+            a.gate_w    = f(g["gate"]["width"]);
+            a.gate_h    = f(g["gate"]["height"]);
+            a.gate_leaf = f(g["gate"]["leaf"]);
+            a.end       = f(g["end"]);
+            a.harness   = f(g["harness"]);
+            for (size_t k = 0; k < 3; ++k) a.craft[k] = f(g["craft"][k]);
+            a.lugs = f(g["lugs"]);
+            a.rest = f(g["rest"]);
+        }
+        if (const json::Value& fl = h["flights"]; fl.is_object()) {
+            HubFlights out;
+            out.pad_phi = fl["pad_phi"].as_double();
+            out.drop    = fl["drop"].as_double();
+            out.lift    = fl["lift"].as_double();
+            out.release = fl["release"].as_double();
+            out.queue   = fl["queue"].as_double();
+            const auto route = [](const json::Value& v, std::vector<CraftKnot>& to) {
+                for (size_t k = 0; k < v.size(); ++k) {
+                    if (v[k].size() != 10) return false;
+                    CraftKnot n;
+                    n.t = v[k][0].as_double();
+                    for (size_t c = 0; c < 3; ++c) {
+                        n.p[c] = v[k][1 + c].as_double();
+                        n.v[c] = v[k][4 + c].as_double();
+                        n.a[c] = v[k][7 + c].as_double();
+                    }
+                    to.push_back(n);
+                }
+                return to.size() >= 2;
+            };
+            if (!route(fl["out"], out.out) || !route(fl["back"], out.back) || !route(fl["axis"], out.axis)) {
+                std::fprintf(stderr, "world: manifest hubs.flights is malformed\n");
+                return std::nullopt;
+            }
+            hub.flights = std::move(out);
+        }
+        const json::Value& ends = h["ends"];
+        for (size_t k = 0; k < ends.size(); ++k) {
+            HubEnd e;
+            e.name   = ends[k]["name"].as_string();
+            e.inward = ends[k]["inward"].as_int() < 0 ? -1 : 1;
+            e.apex_y = ends[k]["apex_y"].as_double();
+            for (size_t c = 0; c < 3; ++c) e.hatch_rgb[c] = f(ends[k]["hatch"][c]);
+            e.cargo = ends[k]["cargo"].as_bool();
+            hub.ends.push_back(std::move(e));
+        }
+        if (!(m.column_radius > 0) || !(hub.shell_radius > 0) || !(hub.floor_radius > 0) || hub.ends.empty()) {
+            std::fprintf(stderr, "world: manifest hubs block is malformed\n");
+            return std::nullopt;
+        }
+        m.hubs = std::move(hub);
     }
+    const json::Value& pads = (*doc)["maglev"]["pads"];
+    for (size_t k = 0; k < pads.size(); ++k)
+        m.pads.push_back({pads[k]["x"].as_double(), pads[k]["y"].as_double(),
+                          static_cast<float>(pads[k]["alt"].as_double()),
+                          static_cast<float>(pads[k]["radius"].as_double())});
     const json::Value& stations = (*doc)["maglev"]["stations"];
     for (size_t k = 0; k < stations.size(); ++k)
         m.stations.push_back({stations[k]["x"].as_double(), stations[k]["y"].as_double(),

@@ -90,6 +90,13 @@ struct Contact
 // Penetration of the capsule (segment s0s1, radius r) into triangle abc, if any.
 bool capsule_triangle(V3 s0, V3 s1, float r, const Tri& t, Contact& out)
 {
+    // Boxes apart, nothing touches: most of what a step gathers is metres off, and a drum's furniture
+    // puts hundreds of triangles round it.
+    const float seg[3][2] = {{s0.x, s1.x}, {s0.y, s1.y}, {s0.z, s1.z}};
+    for (int k = 0; k < 3; ++k) {
+        const float lo = std::min(seg[k][0], seg[k][1]) - r, hi = std::max(seg[k][0], seg[k][1]) + r;
+        if (std::max({t.a[k], t.b[k], t.c[k]}) < lo || std::min({t.a[k], t.b[k], t.c[k]}) > hi) return false;
+    }
     const V3 a = load(t.a), b = load(t.b), c = load(t.c);
     V3 n = cross(b - a, c - a);
     const float area = length(n);
@@ -211,14 +218,18 @@ struct Mover
 
 } // namespace
 
+MapBounds MapBounds::of_habitat(double map_h, double column_gap) { return {world::kMapW, map_h, true, column_gap}; }
+
 void step_character(CharacterBody& body, const MoveIntent& intent, const CapsuleShape& shape,
                     const CharacterParams& params, const RotatingFrame& frame,
-                    const CollisionWorld& world, double map_h, double dt, std::vector<Tri>& scratch,
+                    const StaticWorld& world, const MapBounds& bounds, double dt, std::vector<Tri>& scratch,
                     const std::vector<Tri>* moving, const Carrier* carrier)
 {
     const float fdt = static_cast<float>(dt);
     const Carrier ride = carrier ? *carrier : Carrier{};
-    const double  floor_weight = frame.omega * frame.omega * frame.radius;
+    // What one weighs on the floor, for air control: in a frame that doesn't turn (a craft's cabin, whose
+    // weight is all in the carrier) take a g.
+    const double  floor_weight = frame.omega > 0 ? frame.omega * frame.omega * frame.radius : 9.81;
 
     // The air's drag, ½ρ·CdA/m·|u|u against the velocity u through it, with CdA/m taken from the speed
     // it holds a fall to. Solved for the end of the step, so however fast a body is it only slows.
@@ -236,7 +247,7 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     };
 
     // -- Velocity: input, jump, pseudoforces, drag --------------------------------
-    // Feet hold against a vehicle speeding up or braking, and against the Coriolis force in an elevator:
+    // Feet hold against a vehicle speeding up or braking:
     // that pull comes before the input's grip, which then takes all of it out. After it, a
     // passenger standing still would creep.
     double pull[3] = {ride.a[0], ride.a[1], 0};
@@ -279,7 +290,11 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     frame.acceleration(body.alt, total, a);
     a[0] -= pull[0];
     a[1] -= pull[1];
-    a[2] -= ride.a[2];      // an elevator setting off is so much more weight, or less
+    a[2] -= ride.a[2];      // a vehicle rising sets off with so much more weight, or less
+    // In a frame turning with the carrier, the Coriolis of its turn.
+    a[0] -= 2.0 * (double{ride.w[1]} * body.v[2] - double{ride.w[2]} * body.v[1]);
+    a[1] -= 2.0 * (double{ride.w[2]} * body.v[0] - double{ride.w[0]} * body.v[2]);
+    a[2] -= 2.0 * (double{ride.w[0]} * body.v[1] - double{ride.w[1]} * body.v[0]);
     for (int k = 0; k < 3; ++k) body.v[k] += static_cast<float>(a[k] * dt);
     if (!body.grounded) drag();
 
@@ -379,15 +394,17 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
 
     // -- Commit -----------------------------------------------------------------
     // Local metres to map metres: circumferential distance scales with radius.
-    body.x   = world::wrap_x(body.x + p.x * (R / std::max(1.0, R - body.alt)));
-    body.y  += p.y;
+    body.x    = body.x + p.x * (R / std::max(1.0, R - body.alt));
+    if (bounds.wrap > 0) body.x -= bounds.wrap * std::floor(body.x / bounds.wrap);
+    body.y   += p.y;
     body.alt += p.z;
+    if (!bounds.habitat) return;
 
     // Inside the hull. Between the ends the terrain is the floor; beyond them the
     // mountains are, and the hemispherical caps above the range are a wall. The caps
     // aren't collision geometry, so they act here, on the feet, with a capsule
     // radius to spare.
-    const world::HullPush push = world::clamp_to_hull(body.y, body.alt, R, map_h, shape.radius);
+    const world::HullPush push = world::clamp_to_hull(body.y, body.alt, R, bounds.map_h, shape.radius);
     if (push.moved) {
         const double out = body.v[1] * push.n_y + body.v[2] * push.n_alt;
         if (out > 0) {
@@ -395,9 +412,10 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
             body.v[2] -= static_cast<float>(out * push.n_alt);
         }
     }
-    // Never past the light column.
-    if (body.alt > R - 100.0) {
-        body.alt  = R - 100.0;
+    // Never past the light column, which stops short of the hubs.
+    const double ceiling = world::flight_ceiling(body.y, R, bounds.map_h, bounds.column_gap);
+    if (body.alt > ceiling) {
+        body.alt  = ceiling;
         body.v[2] = std::min(body.v[2], 0.0f);
     }
 }

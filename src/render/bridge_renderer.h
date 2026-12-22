@@ -22,8 +22,7 @@ struct BridgeStats
 };
 
 // The bridges' stonework: parapets, arches, pillars, pylons (their roadways are terrain); and, in
-// others of these, the maglev lines' guideway and pillars, their stations, and the scaffolds at the
-// strips' ends, which are rigid (BridgeManifest::rigid). Every module is an instance with
+// others of these, the maglev lines' guideway and pillars, and their stations. Every module is an instance with
 // its own LOD, like the buildings near the camera; there are only ~25,000 in all on the whole
 // cylinder, so all of them are culled and sorted into (type, LOD) buckets each frame, with no
 // far path.
@@ -31,7 +30,7 @@ class BridgeRenderer
 {
 public:
     bool create(const world::Manifest& m, std::vector<std::vector<world::BridgeInstance>> modules,
-                const world::BridgeModels& models, bool rigid = false);
+                const world::BridgeModels& models);
     void destroy();
     bool ready() const { return !m_types.empty(); }
 
@@ -64,23 +63,17 @@ private:
         std::vector<uint8_t>                   lod;      // each one's current LOD, for hysteresis
         float                                  mid = 0, radius = 0;   // bounding sphere over the origin
         std::array<std::vector<world::BridgeInstance>, world::k_bridge_lods> bucket;   // per frame
-        std::optional<world::Lattice>          lattice;
     };
 
     std::vector<Type>                           m_types;
     std::array<float, world::k_bridge_lods - 1> m_bands{};
     std::array<float, 16>                       m_stone{};   // u_stone: the stone's colour, the paving's, the iron's, the paint's
-    bool   m_rigid = false;
     double m_radius = 0, m_map_w = 0, m_map_h = 0, m_chunk_x = 0, m_chunk_y = 0;
     int    m_columns = 0;
     BridgeStats m_stats;
 
     TreeShadowUniforms  m_shade;
     bgfx::ProgramHandle m_prog         = BGFX_INVALID_HANDLE;
-    bgfx::ProgramHandle m_ribbon_prog  = BGFX_INVALID_HANDLE;    // vs_lattice, if any type needs it
-    bgfx::VertexBufferHandle m_ribbon_vb = BGFX_INVALID_HANDLE;
-    bgfx::IndexBufferHandle  m_ribbon_ib = BGFX_INVALID_HANDLE;
-    bgfx::UniformHandle u_lattice      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_cylinder     = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_cam_chunk    = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_grid         = BGFX_INVALID_HANDLE;

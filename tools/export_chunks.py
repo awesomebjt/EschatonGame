@@ -25,8 +25,8 @@ it after a change that only touches the ends (it is a quarter of the tiles, and 
 quickest ones).
 
 --maglev rewrites only the maglev in an existing export (20 s): the lines, the stations, the
-scaffolds with their elevators and trams, and the timetable's tracks. None of them touches the ground, so nothing else
-has to change with them, as long as the lines run where they did.
+timetable's tracks, and the hubs block. None of them touches the ground, so nothing else has to
+change with them, as long as the lines run where they did.
 
 What it writes
 --------------
@@ -38,9 +38,8 @@ world/bridges.bin           every bridge's stone modules (paris_city.Bridge), wh
                             by every export; the models are forma_bridges.py's
 world/maglev.bin            the maglev lines' modules (grid_city.plan_lines), likewise; the models
                             are forma_maglev.py's
-world/stations.bin,         the maglev's stations and the scaffolds up to the light column, at
-world/scaffold.bin          the north end (station_shapes.plan), likewise; forma_stations.py has
-                            the models
+world/stations.bin          the maglev's stations (station_shapes.plan), likewise;
+                            forma_stations.py has the models
 world/hills.npz             the rolling hills on the large green expanses, via hills.py,
                             which raises them in the chunks just written (after --all and
                             --ends; --region doesn't: rerun hills.py, then place_trees.py)
@@ -68,7 +67,7 @@ chunk_<i>_<j>.bin
     buildings  { u16 type; u16 lod_hint; f32 x, y, z; f32 rot }   20 bytes each
     monuments  { u16 size; u16 pad;      f32 x, y, z }            16 bytes each
 
-bridges.bin, maglev.bin, stations.bin, scaffold.bin
+bridges.bin, maglev.bin, stations.bin
     magic      char[4]  "BRDG"
     version    u32      1
     count      u32
@@ -99,6 +98,8 @@ import hills
 import place_trees
 import resolve_overlaps
 import prototypes
+import craft_routes
+import hub_shapes
 import station_shapes
 
 pc.bpy = None                      # make sure the generator stays on the pure-Python path
@@ -286,24 +287,19 @@ def write_maglev(out_dir, network):
                             tracks=[dict(offset=o, service=k) for o, k in l.tracks])
                        for l in network["lines"]],
                 stations=grid_city.station_block(network["zones"]),
+                pads=station_shapes.pads(network["zones"]),
                 clear=[[round(v, 2) for v in r] for r in grid_city.clear_ground(network["zones"])],
                 types=module_types(grid_city.LINE_MODULES, maglev_shapes.collision(), maglev_shapes.shade()))
 
 
 def write_stations(out_dir, network):
-    """stations.bin and scaffold.bin. Returns the manifest's blocks for them, the second with the
-    masts' elevators and the arms' trams."""
-    zones = network["zones"]
-    rows, rigid = station_shapes.plan(zones)
-    solid, shade = station_shapes.collision(), station_shapes.shade()
-    out = []
-    for name, names, r in (("stations", station_shapes.STATION, rows), ("scaffold", station_shapes.SCAFFOLD, rigid)):
-        write_modules(os.path.join(out_dir, name + ".bin"), names, r)
-        out.append(dict(file=name + ".bin", modules=len(r), types=module_types(names, solid, shade)))
-    # Its modules are straight things, not laid on the cylinder: local axes are true metres.
-    out[1].update(rigid=True, masts=station_shapes.masts(zones))
-    print(f"  {len(rows)} modules of 18 stations, {len(rigid)} of the 3 scaffolds")
-    return out
+    """stations.bin. Returns the manifest's block for it."""
+    rows = station_shapes.plan(network["zones"])
+    names = station_shapes.STATION
+    write_modules(os.path.join(out_dir, "stations.bin"), names, rows)
+    print(f"  {len(rows)} modules of 18 stations")
+    return dict(file="stations.bin", modules=len(rows),
+                types=module_types(names, station_shapes.collision(), station_shapes.shade()))
 
 
 def write_maglev_only(out_dir):
@@ -317,7 +313,10 @@ def write_maglev_only(out_dir):
     if block["clear"] != old["clear"]:
         sys.exit("the lines have moved: the ground under them needs a full export (--all)")
     manifest["maglev"] = block
-    manifest["stations"], manifest["scaffold"] = write_stations(out_dir, network)
+    manifest["stations"] = write_stations(out_dir, network)
+    manifest.pop("scaffold", None)
+    manifest["hubs"] = hub_shapes.block()
+    manifest["hubs"]["flights"] = craft_routes.plan(manifest["hubs"], block["pads"], hub_shapes.R, pc.MAP_H)
     with open(path + ".tmp", "w") as f:
         json.dump(manifest, f, indent=1)
     os.replace(path + ".tmp", path)
@@ -326,11 +325,12 @@ def write_maglev_only(out_dir):
 def write_manifest(out_dir, chunk_list, network):
     bridge_block = write_bridges(out_dir, network["bridges"])
     maglev_block = write_maglev(out_dir, network)
-    station_block, scaffold_block = write_stations(out_dir, network)
+    station_block = write_stations(out_dir, network)
     manifest_path = os.path.join(out_dir, "manifest.json")
     manifest = {}
     if os.path.exists(manifest_path):
         manifest = json.load(open(manifest_path))
+    manifest.pop("scaffold", None)          # the masts and arms, gone since the hubs
     manifest.update(dict(
         version=VERSION,
         map=dict(width=pc.MAP_W, height=pc.MAP_H, wrap_x=True,
@@ -371,7 +371,8 @@ def write_manifest(out_dir, chunk_list, network):
         bridges=bridge_block,
         maglev=maglev_block,
         stations=station_block,
-        scaffold=scaffold_block,
+        hubs=dict(hub_shapes.block(), flights=craft_routes.plan(hub_shapes.block(), maglev_block["pads"],
+                                                                hub_shapes.R, pc.MAP_H)),
         # the skyscraper strips: outer edge to outer edge of their edge avenues
         strips=[dict(x=z.xc, rect=list(z.rect), stations=grid_city.STATIONS, station_pitch=grid_city.STATION_PITCH,
                      street_pitch=grid_city.STREET_PITCH) for z in network["zones"]],

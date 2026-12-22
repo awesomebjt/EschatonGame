@@ -63,20 +63,34 @@ Nothing known. Add it here when you find it.
 - [ ] The stations have no signs, clocks or lamps: which platform a train leaves from, and when, is
   only in the timetable (`docs/decisions/0012-stations-timetable-and-scaffolds.md`), and at night
   they are as dark as the streets. The ground under them is bare lawn.
-- [ ] The north end's hatches don't open, and there is nothing behind them. There is no cargo
-  capsule yet, and the crane over the head of each mast, which is to move one between the elevator
-  and the tram's flatbed, is a model that doesn't work (`docs/decisions/0013-north-end-cargo-scaffold.md`).
-- [ ] The elevator takes 4 min 45 s from the foot to the top (0.25 m/s² the whole way, for the
-  thirtieth of a g a rider weighs at the top). It could pull harder lower down, where they weigh
-  more, and only ease off near the top.
-- [ ] Two players pressing a button at once: the server keeps the first trip, and the second
-  player's press seems to do nothing until the first's trip reaches them (a round trip). Nothing
-  tells them someone else called it.
+- [ ] The hubs' docking bays are empty and can't be entered: no containers, harnesses or arms, and the
+  steel wall's hatch is shut. The containers' rail out of the bay isn't designed. Phase 6 of
+  `docs/decisions/0015-hubs-at-the-apexes.md`.
+- [ ] Another player walking across a drum's seam (x 0 / 301.6 m) is drawn at the nearer of the two
+  samples for one interpolation step instead of moving smoothly across it (`lerp_state`).
+- [ ] The drums' furniture is drawn only at the hub's LOD0 (within 300 m): from outside it vanishes
+  behind the glass end as one backs off.
+- [ ] Other players riding a craft are drawn upright in the habitat's frame, not tilted with the
+  cabin: `AvatarRenderer` knows nothing of craft, and the craft's floor leans up to 55° in flight.
+- [ ] In the first seconds after the drop, as a craft turns onto its course, its riders weigh little
+  and are pushed across by up to 0.21 g (`physics_check world craft`, "a craft's riders stand
+  straight"). The attitude follower lags a course planned without it; planning the route's start
+  with the attitude (`tools/craft_routes.py`) would smooth it.
+- [ ] A rider handed from a craft to its drum (`CraftSystem::cabin_to_drum`) is placed at the
+  system's `clock`, not the step's time: up to one 120 Hz step of the drum's turn off, about 1 cm.
+- [ ] A docked craft's foot pads are flat on curved trap-door leaves and sink 2.5 cm into them at
+  their outer corners.
+- [ ] The south hub has no craft: its gates and trap doors stay shut and its harnesses parked.
+- [ ] The craft's fans don't turn and nothing about a craft makes a sound (audio is undecided).
+- [ ] E does nothing: `g_target` in `main.cpp` waits for something to offer itself.
 - [ ] The light column lights what is beside it no more than the ground: `column_light` treats it as
-  an endless line and has no falloff. The scaffolds' tops, 100 m from it, should be glaring.
+  an endless line and has no falloff, and it still lights as though it ran to the poles. Only the
+  hubs see where it ends (`fs_hub`, from the far face of its cap); the caps around them are lit as
+  floor.
 - [ ] A tower's upper storeys collide in map metres but are drawn rigid, so 400 m up its walls are
-  10% nearer its middle than they look. Nobody walks up there yet; `src/world/rigid.h` is the cure.
-- [ ] The trains, elevators and trams make no sound, cast no shade, and a train hitting the player
+  10% nearer its middle than they look. Nobody walks up there yet; the cure is to collide them in
+  the tower's own straight frame, as the scaffold once did and the hubs will.
+- [ ] The trains make no sound, cast no shade, and a train hitting the player
   only throws them.
 - [ ] Factories are empty: no lorries, stacks or pipes in the yards, and nobody at the machines.
 - [ ] The skyscrapers' lobbies are bare rooms with a lift core, and nothing above them can be

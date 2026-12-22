@@ -1,5 +1,4 @@
-// physics_check's maglev: the timetable, riding and changing trains, and at the north end the way up
-// the mast by elevator and out along the arm by tram to the hatch in the end cap, calling each.
+// physics_check's maglev: the timetable, and riding and changing trains.
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +8,6 @@
 #include <vector>
 
 #include "sim.h"
-#include "world/rigid.h"
 #include "world/wrap.h"
 
 namespace {
@@ -23,8 +21,6 @@ char buf[320];
 // The stations' dimensions that a passenger's way depends on (tools/station_shapes.py).
 constexpr double k_edge = 1.58, k_width = 6.0, k_top = 0.45;    // a platform, from its track's middle
 constexpr double k_ramp_at = 60.75;                             // from the crossing, on either platform
-constexpr double k_reach = 2.5;                                 // m from the eyes to a button (main.cpp)
-constexpr double k_eyes  = 1.65;
 
 // Trains of one kind and direction.
 std::vector<int> of(const game::TrainSystem& ts, Service who)
@@ -35,11 +31,11 @@ std::vector<int> of(const game::TrainSystem& ts, Service who)
     return out;
 }
 
-// Where along its track a train is: metres on the map, or up.
-double along(const TrainState& s) { return s.vertical ? s.up : s.axial ? s.y : s.x; }
+// Where along its track a train is, in metres on the map.
+double along(const TrainState& s) { return s.axial ? s.y : s.x; }
 
 // Walks the player about, in the frame of the strip at map x = anchor: X toward +x of it, y along the
-// axis, in true metres even beside the axis.
+// axis, in true metres at the player's height.
 struct Walker
 {
     Sim&   sim;
@@ -47,8 +43,9 @@ struct Walker
 
     double X() const
     {
-        const auto v = sim.view();
-        return world::to_rigid(sim.frame.radius, anchor, v.x, v.alt).x;
+        const auto   v   = sim.view();
+        const double phi = world::wrap_dx(v.x - anchor) / sim.frame.radius;
+        return (sim.frame.radius - v.alt) * std::sin(phi);
     }
     double y() const { return sim.view().y; }
 
@@ -107,7 +104,7 @@ double next_stop_at(const game::TrainSystem& ts, int k, int stop, double from)
 
 const char* name_of(Service s)
 {
-    static const char* const k_names[] = {"round", "local", "express", "elevator", "tram"};
+    static const char* const k_names[] = {"round", "local", "express"};
     return k_names[static_cast<size_t>(s)];
 }
 
@@ -135,7 +132,7 @@ void check_timetable(const world::Manifest& m, const game::TrainSystem& ts, int 
         worst_a    = std::max(worst_a, std::max(std::fabs(s.a), std::fabs(s.v - p.v) / dt));
         worst_jerk = std::max(worst_jerk, std::fabs(s.a - p.a) / dt);
         top        = std::max(top, std::fabs(s.v));
-        const double spin = omega * r + (s.axial ? 0.0 : s.v), felt = (spin * spin / r + (s.vertical ? s.a : 0.0)) / g;
+        const double spin = omega * r + (s.axial ? 0.0 : s.v), felt = spin * spin / r / g;
         weigh[0] = std::min(weigh[0], felt);
         weigh[1] = std::max(weigh[1], felt);
         if (s.stopped) {
@@ -585,330 +582,5 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
         std::snprintf(buf, sizeof buf, "ended %.0f m from the stop at alt %.1f, never faster than %.0f m/s", std::hypot(world::wrap_dx(e.x
                       - ts.state(with, stop + 1).x), e.y - f.y), e.alt, fastest);
         check(std::isfinite(e.x) && e.alt > -4 && e.alt < 40 && fastest < 60, "rides on the roof under a crossing", buf);
-    }
-}
-
-namespace {
-
-using Button = game::TrainSystem::Button;
-
-// The on-call cars' kinematics: idle where they were, a trip when called, the doors shut the whole way,
-// a second call kept until the first is done, and nothing for a call to where it already is.
-void check_on_call(const world::Manifest& m, game::TrainSystem& ts, int k, const char* kind)
-{
-    const game::TrainService&         sv = ts.service();
-    const game::TrainService::OnCall& oc = ts.service_of(k) == Service::Elevator ? sv.elevator : sv.tram;
-    const double omega = physics::RotatingFrame::for_radius(m.radius).omega, g = omega * omega * m.radius;
-    ts.reset_calls();
-    const double t0 = 50.0;
-    const TrainState idle = ts.state(k, t0);
-    const bool parked = idle.stopped && idle.left < 0 && idle.stop == 0 && std::max(idle.open[0], idle.open[1]) > 0.999f;
-    const bool there  = !ts.call(k, 0, t0);
-    const auto trip   = ts.call(k, 1, t0);
-    if (!trip) {
-        check(false, "an elevator or a tram comes when called", kind);
-        return;
-    }
-    ts.apply(*trip);
-    const bool coming = !ts.call(k, 1, t0 + 10.0);
-    // Sent back while it goes: it comes as soon as it is free.
-    const auto back = ts.call(k, 0, t0 + 20.0);
-    const bool later = back && back->t0 >= trip->free - 1e-6;
-
-    double top = 0, worst_a = 0, worst_jerk = 0, slip = 0, ajar = 0, felt_max = 0, arrived = -1;
-    const double dt = 0.01;
-    TrainState p = ts.state(k, t0);
-    for (double t = t0 + dt; t < trip->free + 5.0; t += dt) {
-        const TrainState s = ts.state(k, t);
-        slip       = std::max(slip, std::fabs(along(s) - along(p) - 0.5 * (s.v + p.v) * dt));
-        worst_a    = std::max(worst_a, std::max(std::fabs(s.a), std::fabs(s.v - p.v) / dt));
-        worst_jerk = std::max(worst_jerk, std::fabs(s.a - p.a) / dt);
-        top        = std::max(top, std::fabs(s.v));
-        if (!s.stopped) ajar = std::max({ajar, double{s.open[0]}, double{s.open[1]}});
-        const double r = m.radius - s.alt, spin = omega * r;
-        felt_max = std::max(felt_max, (spin * spin / r + (s.vertical ? s.a : 0.0)) / g);
-        if (arrived < 0 && p.stop == 1 && s.stopped && s.left < 0 && std::max(s.open[0], s.open[1]) > 0.999f) arrived = t;
-        p = s;
-    }
-    const TrainState end = ts.state(k, trip->free + 5.0);
-    ts.apply(*back);
-    const TrainState home = ts.state(k, back->free + 1.0);
-    std::snprintf(buf, sizeof buf, "%s: up to %.1f m/s (%.0f km/h), %.2f m/s2, %.2f m/s3, open %.0f s after the call, %.2f g at most",
-                  kind, top, top * 3.6, worst_a, worst_jerk, arrived - t0, felt_max);
-    check(parked && there && coming && later && trip->t0 >= t0 + sv.call_lead - 1e-9 && slip < 2e-4 && top < oc.speed + 1e-6
-              && worst_a < oc.accel + 1e-3 && worst_jerk < oc.jerk + 0.01 && ajar == 0 && felt_max < sv.weight_max
-              && arrived > 0 && arrived <= trip->free + 1e-6 && end.stop == 1 && end.left < 0 && home.stop == 0 && home.left < 0,
-          "an elevator or a tram comes when called, and only then", buf);
-    ts.reset_calls();
-}
-
-// The way along `dir` from the eyes to a point, as TrainSystem::aimed takes it.
-void gaze(const Sim& sim, double x, double y, double alt, double dir[3])
-{
-    const auto v = sim.view();
-    const double eye = v.alt + k_eyes;
-    const world::RigidPoint p = world::to_rigid(sim.frame.radius, v.x, x, alt);
-    const double d[3] = {p.x, y - v.y, p.z - eye}, n = std::hypot(d[0], d[1], d[2]);
-    for (int i = 0; i < 3; ++i) dir[i] = d[i] / n;
-}
-
-} // namespace
-
-void check_scaffold(const world::Manifest& m, const physics::CollisionWorld& cw, game::TrainSystem& ts, const std::string& part)
-{
-    const std::vector<int> elevators = of(ts, Service::Elevator), trams = of(ts, Service::Tram);
-    const bool all = part != "mast" && part != "arm" && part != "cage" && part != "back";
-    if (m.masts.empty()) {
-        check(m.lines.empty(), "the north end stations have masts", "none in the manifest");
-        return;
-    }
-    if (elevators.size() != m.masts.size() || trams.size() != m.masts.size()) {
-        check(false, "each mast has an elevator and a tram", "assets/models/elevator/ or tram/ is missing");
-        return;
-    }
-
-    // Where the scaffold ends: 100 m short of the light column (its radius is 30 m), and at the cap;
-    // and only at the north end.
-    if (all || part == "mast") {
-        double top = 0, reach = 0;
-        bool   north = true;
-        for (const world::Mast& mast : m.masts) north = north && mast.outward > 0 && mast.y > 0.5 * m.map_h;
-        const world::Mast& mast = m.masts[0];
-        for (size_t t = 0; m.scaffold && t < m.scaffold->types.size(); ++t)
-            if (m.scaffold->types[t].name == "head")
-                for (const auto& b : m.scaffold->types[t].boxes) top = std::max(top, double{b[5]});
-        top += mast.floor;
-        reach = m.radius - std::hypot(mast.hatch_y - m.map_h, m.radius - mast.hatch_z);
-        std::snprintf(buf, sizeof buf, "%zu masts, all at the north end, their tops at %.1f m, %.1f m below the light column; "
-                      "the hatch's middle %.2f m from the cap", m.masts.size(), top, m.radius - 30.0 - top, reach);
-        check(m.masts.size() == 3 && north && std::fabs(m.radius - 30.0 - top - 100.0) < 0.1 && reach > -0.2 && reach < 0.6,
-              "the masts stop short of the light", buf);
-        check_on_call(m, ts, elevators[0], "elevator");
-        check_on_call(m, ts, trams[0], "tram");
-    }
-
-    const world::Mast& mast = m.masts.front();
-    int elevator = -1, tram = -1;
-    for (int k : elevators)
-        if (ts.state(k, 0).anchor == mast.x) elevator = k;
-    for (int k : trams)
-        if (ts.state(k, 0).anchor == mast.x) tram = k;
-    if (elevator < 0 || tram < 0) {
-        check(false, "a mast has its elevator and tram", "not found by the mast's x");
-        return;
-    }
-    ts.reset_calls();
-    Sim    sim(cw, m);
-    Walker w{sim, mast.x};
-    sim.trains = &ts;
-    std::vector<Button> buttons;
-
-    // The button of train k at stop `stop` (-1 inside) nearest to map y, X metres off the mast's plane.
-    const auto button = [&](int k, int stop, double near_x, double near_y) {
-        ts.buttons(ts.clock, buttons);
-        Button best;
-        double best_d = 1e9;
-        for (const Button& b : buttons) {
-            if (b.train != k || b.stop != stop) continue;
-            const double d = std::hypot(world::to_rigid(m.radius, mast.x, b.x, b.alt).x - near_x, b.y - near_y);
-            if (d < best_d) best = b, best_d = d;
-        }
-        return best;
-    };
-    // Look at it as main.cpp's E does and press it, if it is in reach: false if it isn't, or does nothing.
-    const auto press = [&](const Button& b, double& dist) {
-        ts.buttons(ts.clock, buttons);
-        double dir[3];
-        gaze(sim, b.x, b.y, b.alt, dir);
-        const auto   v   = sim.view();
-        const world::RigidPoint p = world::to_rigid(m.radius, v.x, b.x, b.alt);
-        dist = std::hypot(p.x, b.y - v.y, p.z - v.alt - k_eyes);
-        const int at = game::TrainSystem::aimed(buttons, m.radius, v.x, v.y, v.alt + k_eyes, dir, k_reach);
-        if (at < 0 || buttons[static_cast<size_t>(at)].train != b.train || buttons[static_cast<size_t>(at)].stop != b.stop) return false;
-        const auto trip = ts.press(buttons[static_cast<size_t>(at)], ts.clock);
-        if (trip) ts.apply(*trip);
-        return trip.has_value();
-    };
-    // Until it stands open where it was sent, and a moment more; standing outside, so nothing happens
-    // to them but the last few seconds.
-    const auto wait = [&](int k) {
-        const double free = ts.last_call(k).free;
-        ts.clock = std::max(ts.clock, free - 3.0);
-        while (ts.clock < free + 0.5) sim.run(0.5);
-    };
-    // The end of the cruise the car is in, if it is in one: nothing changes for a passenger in it.
-    const auto cruise_end = [&](int k) {
-        double t = ts.clock;
-        while (true) {
-            const TrainState c = ts.state(k, t + 0.5);
-            if (c.stopped || std::fabs(c.a) > 1e-9) return t;
-            t += 0.5;
-        }
-    };
-    // Stands still to the end of the trip, which has just been called.
-    const auto ride = [&](int k, double& creep, bool& feet) {
-        const auto local = [&] {
-            const auto v = sim.view();
-            return game::TrainSystem::to_local(ts.state(k, ts.clock), v.x, v.y, v.alt);
-        };
-        const double start = ts.clock, free = ts.last_call(k).free;
-        sim.run(1.0);       // to a stand: they were walking a moment ago (the doors take longer to shut)
-        const Local  in    = local();
-        creep = 0;
-        feet  = true;
-        while (ts.clock < free + 0.5) {
-            const TrainState c = ts.state(k, ts.clock);
-            if (!c.stopped && std::fabs(c.a) < 1e-9) ts.clock = std::max(ts.clock, cruise_end(k) - 2.0);
-            sim.run(0.5);
-            const Local q = local();
-            creep = std::max({creep, std::fabs(q.s - in.s), std::fabs(q.t - in.t), std::fabs(q.z - in.z)});
-            feet  = feet && sim.view().grounded;
-        }
-        return free - start;
-    };
-    const double gate = mast.y - 6.6;       // the bottom gate's plane (station_shapes.py GATE_X + 0.05)
-    double reach, creep;
-    bool   feet;
-
-    if (all || part == "mast") {
-        // In the concourse, before the gate at the foot of the mast. The car stands open behind it.
-        ts.clock = 100.0;
-        sim.place(mast.x, mast.y - 12.0, 22.5);
-        sim.run(0.5);
-        const double floor0 = sim.view().alt;
-        // Sent up from the top's button (as another player might), it shuts the gate: it holds
-        // against a sprint and a jump. Then called back from this one.
-        bool ok = ts.state(elevator, ts.clock).left < 0;
-        if (const auto up = ts.call(elevator, 1, ts.clock)) ts.apply(*up);
-        else ok = false;
-        sim.run(10.0);
-        double pushed = -1e9;
-        ok = ok && w.go(0, gate - 1.5);
-        for (int n = 0; n < 8; ++n) {
-            sim.run(0.5, 1.0f, 0, 0.0f, n % 2, true);
-            pushed = std::max(pushed, w.y() - gate);
-        }
-        sim.run(3.0);
-        const Button call = button(elevator, 0, -5.2, gate);
-        ok = ok && w.go(world::to_rigid(m.radius, mast.x, call.x, call.alt).x, gate - 0.7);
-        ok = ok && press(call, reach);
-        const double called = ts.clock, comes = ts.last_call(elevator).free;
-        wait(elevator);
-        ok = ok && w.go(4.5, mast.y) && w.riding() == elevator;
-        std::snprintf(buf, sizeof buf, "from the concourse at %.2f m: held %.2f m from the shut gate; called from %.2f m away, "
-                      "there in %.0f s", floor0, -pushed, reach, comes - called);
-        check(ok && std::fabs(floor0 - 22.45) < 0.02 && pushed < -0.2, "calls the elevator down and boards it", buf);
-        if (!ok) return;
-
-        // Sent up from inside.
-        const Button send = button(elevator, -1, 6.0, mast.y);
-        ok = w.go(5.0, mast.y) && press(send, reach);
-        double took = ok ? ride(elevator, creep, feet) : 0;
-        std::snprintf(buf, sizeof buf, "pressed from %.2f m; up in %.0f s, moved %.1f mm%s", reach, took, creep * 1000,
-                      feet ? "" : ", off their feet");
-        check(ok && creep < 0.02 && feet, "takes the elevator up", buf);
-        if (!ok) return;
-
-        // Out onto the landing, and along it to the dock where the tram stands.
-        ok = w.go(0, mast.y + 5.0) && w.go(0, mast.y + 7.3) && w.go(5.5, mast.y + 7.3) && w.go(5.5, mast.y + 13.0);
-        sim.run(1.0);
-        const double height = world::to_rigid(m.radius, mast.x, sim.view().x, sim.view().alt).z;
-        std::snprintf(buf, sizeof buf, "at %.2f m, the deck at %.2f m", height, mast.floor);
-        ok = ok && w.riding() < 0 && std::fabs(height - mast.floor) < 0.03;
-        check(ok, "walks off at the top to the tram", buf);
-
-        // And down again, which is the ride that could leave them floating.
-        ok = ok && w.go(5.5, mast.y + 7.3) && w.go(0, mast.y + 7.3) && w.go(4.5, mast.y) && w.riding() == elevator;
-        ok = ok && press(button(elevator, -1, 6.0, mast.y), reach);
-        took = ok ? ride(elevator, creep, feet) : 0;
-        ok = ok && w.go(0, gate - 1.5);
-        sim.run(0.5);
-        std::snprintf(buf, sizeof buf, "down in %.0f s, moved %.1f mm%s, off at %.2f m", took, creep * 1000,
-                      feet ? "" : ", off their feet", sim.view().alt);
-        check(ok && creep < 0.02 && feet && w.riding() < 0 && std::fabs(sim.view().alt - floor0) < 0.02, "takes the elevator down", buf);
-    }
-
-    const double cab     = mast.trams[0].y0 + ts.shape(tram).gate_at;     // its doors' middle, at either end
-    const double far_cab = mast.trams[0].y1 + ts.shape(tram).gate_at;
-    double x, alt;
-    if (all || part == "arm") {
-        // On the dock at the head of the mast, by the tram's gate; the elevator at the foot.
-        ts.reset_calls();
-        ts.clock = 100.0;
-        world::from_rigid(m.radius, mast.x, {5.5, mast.floor + 0.05}, x, alt);
-        sim.place(x, cab, alt);
-        sim.run(2.0);
-        // The elevator, called up from the landing.
-        bool ok = w.go(5.5, mast.y + 7.3) && w.go(1.0, mast.y + 7.3);
-        const Button up = button(elevator, 1, 5.2, mast.y + 6.9);
-        ok = ok && w.go(world::to_rigid(m.radius, mast.x, up.x, up.alt).x, mast.y + 7.5) && press(up, reach);
-        const bool coming = ok && ts.last_call(elevator).to == 1;
-        std::snprintf(buf, sizeof buf, "from %.2f m away", reach);
-        check(coming, "calls the elevator up from the landing", buf);
-        ts.reset_calls();
-
-        // Into the cab, and sent to the far end from inside.
-        ok = w.go(5.5, mast.y + 7.3) && w.go(5.5, cab) && w.go(2.6, cab) && w.riding() == tram;
-        ok = ok && press(button(tram, -1, 4.0, cab + 1.1), reach);
-        const double took = ok ? ride(tram, creep, feet) : 0;
-        std::snprintf(buf, sizeof buf, "pressed from %.2f m, along in %.0f s, moved %.1f mm%s", reach, took, creep * 1000,
-                      feet ? "" : ", off their feet");
-        check(ok && creep < 0.02 && feet, "takes the tram along the arm", buf);
-        if (!ok) return;
-
-        // Out at the far dock and on to the hatch.
-        ok = w.go(5.5, w.y()) && w.go(5.5, mast.hatch_y - 2.5) && w.go(0, mast.hatch_y - 1.0);
-        w.face(0, 1, 3.0);
-        const auto v = sim.view();
-        const double gap = std::fabs(mast.hatch_y - v.y), inside = m.radius - std::hypot(v.y - m.map_h, m.radius - v.alt);
-        const double floor1 = world::to_rigid(m.radius, mast.x, v.x, v.alt).z;
-        std::snprintf(buf, sizeof buf, "%.2f m from its middle's plane, %.2f m inside the cap, on the deck at %.2f m, %s", gap, inside,
-                      floor1, v.grounded ? "on their feet" : "afloat");
-        check(ok && gap < 1.0 && inside > 0 && std::fabs(floor1 - mast.floor) < 0.05 && v.grounded, "reaches the hatch", buf);
-    }
-
-    // Out of the cage? Sprinting and jumping at it in every direction, at a thirtieth of a g.
-    if (all || part == "cage") {
-        {
-            Sim    wild(cw, m);
-            wild.trains = &ts;
-            double roof = 0;
-            for (size_t t = 0; m.scaffold && t < m.scaffold->types.size(); ++t)
-                if (m.scaffold->types[t].name == "arm")
-                    for (const auto& b : m.scaffold->types[t].boxes) roof = std::max(roof, double{b[5]});
-            double far = 0, high = 0, low = 1e9;
-            world::from_rigid(m.radius, mast.x, {5.5, mast.floor + 0.05}, x, alt);
-            wild.place(x, mast.y + 3000.0, alt);
-            for (int n = 0; n < 60; ++n) {
-                wild.run(1.0, 1.0f, 0, static_cast<float>(n * 2.4), true, true);
-                const auto p = wild.view();
-                const auto r = world::to_rigid(m.radius, mast.x, p.x, p.alt);
-                far  = std::max(far, std::fabs(r.x));
-                high = std::max(high, r.z - mast.floor);
-                low  = std::min(low, r.z - mast.floor);
-            }
-            std::snprintf(buf, sizeof buf, "a minute of leaps at the bars: %.1f m to the side, %.1f m up (the roof at %.1f m), "
-                          "%.1f m down, penetration %.3f", far, high, roof, low, wild.worst_penetration);
-            check(far < 7.3 && high < roof - 1.7 && low > -1.0 && wild.worst_penetration < 0.05f, "the arm's cage holds", buf);
-        }
-    }
-
-    // From the hatch back to the cab, where it stands since it was sent out, and home.
-    if (all || part == "back") {
-        ts.reset_calls();
-        if (const auto out = ts.call(tram, 1, -400.0)) ts.apply(*out);
-        ts.clock = 100.0;
-        world::from_rigid(m.radius, mast.x, {0.0, mast.floor + 0.05}, x, alt);
-        sim.place(x, mast.hatch_y - 1.0, alt);
-        sim.run(2.0);
-        bool ok = ts.state(tram, ts.clock).stop == 1;
-        ok = ok && w.go(5.5, mast.hatch_y - 2.5) && w.go(5.5, far_cab) && w.go(2.6, far_cab) && w.riding() == tram;
-        ok = ok && press(button(tram, -1, 4.0, far_cab + 1.1), reach);
-        const double back = ok ? ride(tram, creep, feet) : 0;
-        ok = ok && w.go(5.5, w.y());
-        std::snprintf(buf, sizeof buf, "back in %.0f s, moved %.1f mm%s, off %.2f m from the near gate", back, creep * 1000,
-                      feet ? "" : ", off their feet", std::fabs(w.y() - cab));
-        check(ok && creep < 0.02 && feet && w.riding() < 0 && std::fabs(w.y() - cab) < 1.0, "takes the tram back", buf);
-        ts.reset_calls();
     }
 }

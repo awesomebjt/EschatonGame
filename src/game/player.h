@@ -10,6 +10,10 @@ namespace render { struct CameraPos; }
 namespace game {
 
 class TrainSystem;
+class HubSystem;
+class CraftSystem;
+struct DrumPlace;
+struct CraftPlace;
 
 inline constexpr double k_eye_height = 1.65;   // m above the feet
 
@@ -31,14 +35,25 @@ struct PlayerView
 
 entt::entity spawn_player(entt::registry& reg, double radius, double x, double y, double feet_alt);
 
-// Moves the player to (x, y, feet_alt) at rest; in a train, if there is one there, at rest in it.
+// Moves the player to (x, y, feet_alt) at rest; in a train, if there is one there, at rest in it, and
+// in a hub's drum likewise.
 void place_player(entt::registry& reg, entt::entity e, double radius, double x, double y, double feet_alt,
-                  const TrainSystem* trains = nullptr);
+                  const TrainSystem* trains = nullptr, const HubSystem* hubs = nullptr);
+
+// Puts the player at rest in a hub's drum, there.
+void place_in_hub(entt::registry& reg, entt::entity e, double radius, const HubSystem& hubs, const DrumPlace& at);
+
+// The drum the player is in, and where in it; hub −1 for none.
+DrumPlace player_hub(const entt::registry& reg, entt::entity e);
+
+// Puts the player in a craft's cabin, standing at `at`; and where they are aboard one (craft −1: none).
+void board_craft(entt::registry& reg, entt::entity e, double radius, const CraftSystem& craft, const CraftPlace& at);
+CraftPlace player_craft(const entt::registry& reg, entt::entity e);
 
 // Puts the player in a train's aisle.
 void board_train(entt::registry& reg, entt::entity e, double radius, const TrainSystem& trains, int train);
 
-// The train (or elevator, or tram) the player is in or on, and where: TrainSystem::Local. −1 for none.
+// The train the player is in or on, and where: TrainSystem::Local. −1 for none.
 struct Ride { int train = -1; double s = 0, t = 0, z = 0; };
 Ride player_ride(const entt::registry& reg, entt::entity e);
 
@@ -55,14 +70,20 @@ void queue_jump(entt::registry& reg, entt::entity e);
 //
 // Aboard a train the player is simulated in its frame (ecs::Passenger), so standing still in a
 // car at 500 km/h is standing still. Trains they aren't aboard are obstacles; one that is
-// moving and reaches them throws them off the track.
+// moving and reaches them throws them off the track. In a hub's drum they are simulated in its map
+// (ecs::InHub), with its walls and its spin, and `hubs->clock` places them in the habitat after; through
+// an open trap door they fall out of it. Aboard a craft (ecs::InCraft) they are simulated in its cabin; they
+// board one standing in a bay or on a pad by walking in at its door, and leave it the same way.
+// `column_gap` is how far short of each apex the light column stops: beyond it one may rise to the axis.
 void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input,
                    const physics::CollisionWorld& world, const physics::RotatingFrame& frame,
-                   double map_h, double dt, const TrainSystem* trains = nullptr);
+                   double map_h, double dt, const TrainSystem* trains = nullptr, const HubSystem* hubs = nullptr,
+                   const CraftSystem* craft = nullptr, double column_gap = 0);
 
 PlayerView player_view(const entt::registry& reg, entt::entity e, double radius);
 
-// Camera position at the player's eyes.
-render::CameraPos player_eye(const entt::registry& reg, entt::entity e, double radius);
+// Camera position at the player's eyes: aboard a craft, up the cabin's up.
+render::CameraPos player_eye(const entt::registry& reg, entt::entity e, double radius,
+                             const CraftSystem* craft = nullptr);
 
 } // namespace game
