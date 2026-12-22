@@ -68,6 +68,9 @@ bool Client::connect(const std::string& host, uint16_t port, const Invite& invit
         m_last_tick     = 0;
         m_snapshots     = 0;
         m_local_version = 0;
+        m_calls_in.clear();
+        m_calls_out.clear();
+        m_fresh = false;
     }
     m_stop   = false;
     m_thread = std::thread(&Client::run, this);
@@ -153,6 +156,11 @@ void Client::run()
             }
         }
 
+        if (m_status == Status::InSession) {
+            for (const CallMsg& c : m_calls_out) detail::send(m_peer, k_channel_control, encode_call(c), true);
+            m_calls_out.clear();
+        }
+
         // Only fresh states go out: while the game is stalled the others see this
         // player hold still (ENet's own pings keep the link up), not replay a frame.
         const double t = clock();
@@ -176,6 +184,13 @@ void Client::on_receive(const uint8_t* data, size_t size, double now)
         if (!r.done() || c >= k_max_players) return;
         m_color  = static_cast<PlayerColor>(c);
         m_status = Status::InSession;
+        m_calls_in.clear();
+        m_fresh  = true;
+        return;
+    }
+    if (type == MsgType::Call) {
+        const CallMsg call = r.call();
+        if (r.done() && call_plausible(call) && m_status == Status::InSession) m_calls_in.push_back(call);
         return;
     }
     if (type != MsgType::Snapshot || m_status != Status::InSession) return;
@@ -285,6 +300,22 @@ std::optional<PlayerState> Client::remote(PlayerColor c, double caller_now) cons
         }
     }
     return at(first).state;   // older than the history: hold the oldest
+}
+
+void Client::send_call(const CallMsg& c)
+{
+    std::lock_guard lock(m_mutex);
+    if (m_status == Status::InSession) m_calls_out.push_back(c);
+}
+
+bool Client::take_calls(std::vector<CallMsg>& out)
+{
+    std::lock_guard lock(m_mutex);
+    out.swap(m_calls_in);
+    m_calls_in.clear();
+    const bool fresh = m_fresh;
+    m_fresh = false;
+    return fresh;
 }
 
 std::string Client::describe() const

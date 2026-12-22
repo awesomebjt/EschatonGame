@@ -30,6 +30,7 @@
 #include "render/monument_lights.h"
 #include "render/shader.h"
 #include "render/bridge_renderer.h"
+#include "render/tablet_renderer.h"
 #include "render/train_renderer.h"
 #include "render/tree_renderer.h"
 #include "render/world_renderer.h"
@@ -63,15 +64,19 @@ static render::MonumentLights g_beacons; // the monuments' lights at night
 static render::TreeRenderer  g_trees;
 static render::BridgeRenderer g_bridges;   // their stonework; the roadways are terrain
 static render::BridgeRenderer g_maglev;    // the lines' guideway and pillars
+static render::BridgeRenderer g_stations;  // their platforms, ramps and roofs
+static render::BridgeRenderer g_scaffold;  // the masts up to the light column, and the arms to the end caps
 static render::TrainRenderer g_train_models;
+static render::TabletRenderer g_tablet;    // in the player's left hand (TAB)
 // Views render in id order. The clouds have a view of their own after the world's
 // because bgfx sorts a view's blended draws by program, not by submission, and they
 // must cover the monuments' lights (blended too, in the world's view).
 static constexpr bgfx::ViewId k_view_world       = 0;
 static constexpr bgfx::ViewId k_view_clouds      = 1;   // same camera and target, no clear
 static constexpr bgfx::ViewId k_view_tree_shadow = 2;   // the trees' shade window (render target)
-static constexpr bgfx::ViewId k_view_console     = 3;
-static constexpr bgfx::ViewId k_view_plate       = 4;   // the plan the river reflects (render target, drawn once)
+static constexpr bgfx::ViewId k_view_held        = 3;   // what the player holds, over the world (depth cleared)
+static constexpr bgfx::ViewId k_view_console     = 4;
+static constexpr bgfx::ViewId k_view_plate       = 5;   // the plan the river reflects (render target, drawn once)
 static bool                  g_scene_loaded = false;
 static bool                  g_load_failed  = false;
 static int                   g_load_wait    = 0;   // frames the LOADING card has been up
@@ -97,6 +102,18 @@ static float g_cam_yaw              = 0.0f;
 static float g_cam_pitch            = 0.0f;
 static constexpr float k_mouse_sens = 0.002f;          // radians per pixel
 static constexpr float k_pitch_max  = bx::kPiHalf;
+
+// The HUD: F3 shows the numbers along the top; TAB raises the tablet, and the eyes go down to it.
+static bool             g_telemetry    = false;
+static bool             g_tablet_up    = false;
+static float            g_tablet_raise = 0.0f;         // 0..1, following g_tablet_up
+static constexpr float  k_tablet_time  = 0.35f;        // s to raise or lower it
+static constexpr float  k_tablet_gaze  = 0.21f;        // radians the eyes drop to it (12°)
+
+// What E would press: the elevators' and trams' buttons within reach, and the one looked at.
+static std::vector<game::TrainSystem::Button> g_buttons;
+static int                                     g_target   = -1;
+static constexpr double                        k_reach    = 2.5;   // m from the eyes
 
 static constexpr double k_start_altitude = 200.0;      // noclip fallback if no street is found
 static double           g_fly_speed       = 40.0;      // m/s; Shift ×10, console-settable
@@ -227,31 +244,42 @@ static bool load_scene()
         }
     }
 
-    // Bridges: roadways and collision either way; the stone needs its models.
-    if (m.bridges) {
-        if (auto bm = world::load_bridge_models(g_assets_dir + "/models/bridges", m.bridges->types, "bridges")) {
-            size_t count = 0;
-            for (const auto& list : world->bridges) count += list.size();
-            // The arches' crown is 1 m below the roadway (CROWN in tools/bridge_shapes.py).
-            render::BridgeRenderer::shade_covers(m, world->bridges, *bm, 1.0f, g_trees.covers);
-            if (g_bridges.create(m, std::move(world->bridges), *bm))
-                printf("bridges: %zu modules of %zu types\n", count, bm->types.size());
-        }
-    }
+    // Bridges and the maglev: collision either way (and the bridges' roadways, which are terrain);
+    // the rest needs its models.
+    const auto load_modules = [&](const std::optional<world::BridgeManifest>& block,
+                                  std::vector<std::vector<world::BridgeInstance>>& modules, const char* what,
+                                  render::BridgeRenderer& renderer, float underside) {
+        if (!block) return;
+        const auto models = world::load_bridge_models(g_assets_dir + "/models/" + what, block->types, what);
+        if (!models) return;
+        size_t count = 0;
+        for (const auto& list : modules) count += list.size();
+        render::BridgeRenderer::shade_covers(m, *block, modules, *models, g_trees.covers, underside);
+        if (renderer.create(m, std::move(modules), *models, block->rigid))
+            printf("%s: %zu modules of %zu types\n", what, count, models->types.size());
+    };
+    // The arches' crown is 1 m below the roadway (CROWN in tools/bridge_shapes.py).
+    load_modules(m.bridges, world->bridges, "bridges", g_bridges, 1.0f);
+    load_modules(m.maglev, world->maglev, "maglev", g_maglev, 0.0f);
+    load_modules(m.platforms, world->platforms, "stations", g_stations, 0.0f);
+    load_modules(m.scaffold, world->scaffold, "scaffold", g_scaffold, 0.0f);
     if (m.maglev) {
-        if (auto mm = world::load_bridge_models(g_assets_dir + "/models/maglev", m.maglev->types, "maglev")) {
-            size_t count = 0;
-            for (const auto& list : world->maglev) count += list.size();
-            // DECK_BOTTOM in tools/maglev_shapes.py.
-            render::BridgeRenderer::shade_covers(m, world->maglev, *mm, 1.35f, g_trees.covers);
-            if (g_maglev.create(m, std::move(world->maglev), *mm))
-                printf("maglev: %zu modules of %zu types\n", count, mm->types.size());
-        }
-        const std::string dir = g_assets_dir + "/models/trains";
-        if (auto shape = world::load_train_shape(dir); shape && g_trains.create(m, *shape)) {
-            printf("trains: %zu of %.0f m\n", g_trains.count(), shape->length);
-            auto tm = world::load_train_models(dir, *shape);
-            if (!tm || !g_train_models.create(m, *shape, *tm))
+        const std::string dir = g_assets_dir + "/models/";
+        auto shape = world::load_train_shape(dir + "trains");
+        auto elevator = world::load_train_shape(dir + "elevator"), tram = world::load_train_shape(dir + "tram");
+        // In TrainSystem's order of kinds.
+        std::vector<std::pair<const char*, world::TrainShape>> kinds;
+        if (shape) kinds.push_back({"trains", *shape});
+        if (elevator) kinds.push_back({"elevator", *elevator});
+        if (tram) kinds.push_back({"tram", *tram});
+        if (shape && g_trains.create(m, std::move(*shape), std::move(elevator), std::move(tram))) {
+            size_t called = 0;
+            for (int k = 0; k < static_cast<int>(g_trains.count()); ++k) called += g_trains.on_call(k);
+            printf("trains: %zu, and %zu elevators and trams\n", g_trains.count() - called, called);
+            std::vector<world::TrainModels> models;
+            for (const auto& [name, k] : kinds)
+                if (auto tm = world::load_train_models(dir + name, k)) models.push_back(std::move(*tm));
+            if (models.size() != kinds.size() || !g_train_models.create(m, g_trains, models))
                 fprintf(stderr, "load_scene: no train models or shaders; trains run unseen\n");
         }
     }
@@ -265,6 +293,8 @@ static bool load_scene()
     const ecs::CapsuleCollider capsule;   // other players are drawn as the same capsule
     if (!g_avatars.create(m.radius, capsule.radius, capsule.height))
         fprintf(stderr, "load_scene: avatar shaders missing; other players are invisible\n");
+    if (!g_tablet.create())
+        fprintf(stderr, "load_scene: held-object shaders missing; no tablet\n");
 
     // Start on a street near the middle of the map, or wherever --pos says.
     double px = 0.5 * m.map_w, py = 0.5 * m.map_h, palt = 0;
@@ -304,12 +334,20 @@ static bool load_scene()
 // Camera
 // -----------------------------------------------------------------------
 
+// Where the eyes look: the mouse's pitch, less a little while the tablet is up.
+static float view_pitch()
+{
+    const float e = g_tablet_raise * g_tablet_raise * (3.0f - 2.0f * g_tablet_raise);
+    return bx::clamp(g_cam_pitch - k_tablet_gaze * e, -k_pitch_max, k_pitch_max);
+}
+
 // Render space is camera-relative with +Y toward the axis, +Z along the axis
 // (map +Y) and +X around the circumference (map +X); see shaders/cylinder.sh.
 static bx::Vec3 cam_forward()
 {
-    const float cp = bx::cos(g_cam_pitch);
-    return {cp * bx::sin(g_cam_yaw), bx::sin(g_cam_pitch), cp * bx::cos(g_cam_yaw)};
+    const float pitch = view_pitch();
+    const float cp = bx::cos(pitch);
+    return {cp * bx::sin(g_cam_yaw), bx::sin(pitch), cp * bx::cos(g_cam_yaw)};
 }
 
 // Free-fly movement. A render-space step converts back to map space at the
@@ -384,8 +422,8 @@ static void render_scene()
 
     const bx::Vec3 eye{0.0f, 0.0f, 0.0f};
     const bx::Vec3 at = cam_forward();
-    const float sp = bx::sin(g_cam_pitch);
-    const float cp = bx::cos(g_cam_pitch);
+    const float sp = bx::sin(view_pitch());
+    const float cp = bx::cos(view_pitch());
     const float sy = bx::sin(g_cam_yaw);
     const float cy = bx::cos(g_cam_yaw);
     // Up is world +Y tilted by pitch, so it stays perpendicular to the look
@@ -431,14 +469,20 @@ static void render_scene()
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
     g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                      g_world.tree_shadow);
-    g_maglev.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
-                    g_world.tree_shadow);
+    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_scaffold})
+        r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                  g_world.tree_shadow);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_trains);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
     g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
+    // The light comes from the axis: render space's +Y, in eye space.
+    const bx::Vec3 up_eye = bx::mulXyz0({0.0f, 1.0f, 0.0f}, view);
+    const float    up3[3] = {up_eye.x, up_eye.y, up_eye.z};
+    g_tablet.submit(k_view_held, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height),
+                    !reversed_z, g_tablet_raise, up3, g_world.light);
 }
 
 // -----------------------------------------------------------------------
@@ -466,8 +510,9 @@ static net::PlayerState local_net_state()
         s.flags = pv.grounded ? net::k_flag_grounded : 0;
         if (const game::Ride ride = game::player_ride(g_registry, g_player); ride.train >= 0) {
             s.train = static_cast<int16_t>(ride.train);
-            s.x     = ride.x;
-            s.y     = ride.y;
+            s.x     = ride.s;
+            s.y     = ride.t;
+            s.alt   = ride.z;
         }
     }
     return s;
@@ -488,7 +533,7 @@ static void update_net(bool world_ready)
         const auto color = static_cast<net::PlayerColor>(c);
         if (auto st = g_net.remote(color, g_net_time)) {
             if (st->train >= static_cast<int>(g_trains.count())) continue;   // no such train here
-            if (st->train >= 0) g_trains.rider_to_map(st->train, st->x, st->y);
+            if (st->train >= 0) g_trains.rider_to_map(st->train, {st->x, st->y, st->alt}, st->x, st->y, st->alt);
             render::Avatar a;
             a.x   = st->x;
             a.y   = st->y;
@@ -501,21 +546,105 @@ static void update_net(bool world_ready)
     }
 }
 
+// -----------------------------------------------------------------------
+// Elevators and trams: their buttons, and their trips in a session
+// -----------------------------------------------------------------------
+
+// A trip, applied here or, in a session, sent for the server to give everyone (this client too).
+static void send_trip(const game::Call& c)
+{
+    if (g_net.in_session()) {
+        net::CallMsg m;
+        m.train = static_cast<int16_t>(c.train);
+        m.from  = c.from;
+        m.to    = c.to;
+        m.t0    = c.t0;
+        m.free  = c.free;
+        g_net.send_call(m);
+    } else {
+        g_trains.apply(c);
+    }
+}
+
+static bool console_call(int train, int stop)
+{
+    const auto trip = g_trains.call(train, stop, g_trains.clock);
+    if (trip) send_trip(*trip);
+    return trip.has_value();
+}
+
+// The trips the server relayed. On joining, whatever this client had before goes.
+static void take_trips()
+{
+    static std::vector<net::CallMsg> calls;
+    calls.clear();
+    if (g_net.take_calls(calls)) g_trains.reset_calls();
+    for (const net::CallMsg& m : calls) {
+        const game::Call c{m.train, m.from, m.to, m.t0, m.free};
+        if (m.base) g_trains.set_base(c);
+        else g_trains.apply(c);
+    }
+}
+
+// The button the eyes are on, within reach, if any.
+static void find_target()
+{
+    g_target = -1;
+    if (g_noclip || g_player == entt::null || g_trains.count() == 0) return;
+    g_trains.buttons(g_trains.clock, g_buttons);
+    const bx::Vec3 f = cam_forward();          // render space: around, up, along the axis
+    const double   dir[3] = {f.x, f.z, f.y};
+    g_target = game::TrainSystem::aimed(g_buttons, g_cylinder_radius, g_cam.x, g_cam.y, g_cam.alt, dir, k_reach);
+}
+
+static void interact()
+{
+    if (g_target < 0) return;
+    if (const auto trip = g_trains.press(g_buttons[static_cast<size_t>(g_target)], g_trains.clock)) send_trip(*trip);
+}
+
+// What pressing the button looked at would do, under the middle of the screen.
+static void draw_prompt()
+{
+    if (g_target < 0) return;
+    const game::TrainSystem::Button& b = g_buttons[static_cast<size_t>(g_target)];
+    const bool  elevator = g_trains.service_of(b.train) == game::Service::Elevator;
+    const char* name     = elevator ? "elevator" : "tram";
+    char text[96];
+    if (const auto trip = g_trains.press(b, g_trains.clock)) {
+        const char* where = b.stop >= 0 ? "here" : elevator ? (trip->to ? "up" : "down")
+                                                            : (trip->to ? "to the hatch" : "back to the mast");
+        snprintf(text, sizeof text, "[E] %s the %s %s", b.stop >= 0 ? "call" : "send", name, where);
+    } else {
+        const game::TrainState s = g_trains.state(b.train, g_trains.clock);
+        snprintf(text, sizeof text, "the %s is %s", name,
+                 s.stopped && s.left < 0 && (b.stop < 0 || s.stop == b.stop) ? "here" : b.stop >= 0 ? "coming" : "on its way");
+    }
+    // Low on the screen, on a backing: the button itself is under the cross.
+    bgfx::dbgTextPrintf(k_cols / 2, k_rows / 2, 0x0F, "+");
+    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(text) + 2)), k_rows * 3 / 4, 0x8F, " %s ", text);
+}
+
 // What a passenger might read off the car's display, and what they weigh.
 static void draw_ride(uint16_t row)
 {
     const game::Ride ride = game::player_ride(g_registry, g_player);
     if (ride.train < 0) return;
     const game::TrainState s = g_trains.state(ride.train, g_trains.clock);
-    const char* to = s.axial ? (s.heading > 0 ? "up the axis" : "down the axis")
-                             : (s.heading > 0 ? "spinward" : "anti-spinward");
+    const char* to = s.vertical ? (s.heading > 0 ? "up" : "down")
+                   : s.axial    ? (s.heading > 0 ? "up the axis" : "down the axis")
+                                : (s.heading > 0 ? "spinward" : "anti-spinward");
+    static const char* const k_what[] = {"TRAIN", "LOCAL", "EXPRESS", "ELEVATOR", "TRAM"};
+    const char*  what   = k_what[static_cast<size_t>(s.service)];
     const double r      = g_cylinder_radius - s.alt;
     const double rim    = g_frame.omega * r + (s.axial ? 0.0 : s.v);
-    const double weight = rim * rim / r / (g_frame.omega * g_frame.omega * g_cylinder_radius);
-    if (s.stopped)
-        bgfx::dbgTextPrintf(1, row, 0x0E, "TRAIN %d  %s, leaves in %.0f s", ride.train, to, std::ceil(s.left));
+    const double weight = (rim * rim / r + (s.vertical ? s.a : 0.0)) / (g_frame.omega * g_frame.omega * g_cylinder_radius);
+    if (s.stopped && s.left < 0)
+        bgfx::dbgTextPrintf(1, row, 0x0E, "%s %d  %.2f g, waiting to be called", what, ride.train, weight);
+    else if (s.stopped)
+        bgfx::dbgTextPrintf(1, row, 0x0E, "%s %d  %s, %.2f g, leaves in %.0f s", what, ride.train, to, weight, std::ceil(s.left));
     else
-        bgfx::dbgTextPrintf(1, row, 0x0E, "TRAIN %d  %s at %3.0f km/h, %.2f g, next stop in %.0f s", ride.train, to,
+        bgfx::dbgTextPrintf(1, row, 0x0E, "%s %d  %s at %3.0f km/h, %.2f g, next stop in %.0f s", what, ride.train, to,
                             3.6 * std::fabs(s.v), weight, std::ceil(s.left));
 }
 
@@ -530,7 +659,10 @@ static void free_scene()
     g_clouds.destroy();
     g_bridges.destroy();
     g_maglev.destroy();
+    g_stations.destroy();
+    g_scaffold.destroy();
     g_train_models.destroy();
+    g_tablet.destroy();
     g_trees.destroy();
     g_world.destroy();
     g_scene_loaded = false;
@@ -720,7 +852,8 @@ int main(int argc, char* argv[])
         g_debug_host = {&g_cam, &g_cam_yaw, &g_cam_pitch, k_pitch_max, &g_fly_speed,
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
-                        &g_net, &g_net_time, &g_trees, &g_light, &g_beacons, &g_trains, &g_train_models, &g_cam_written};
+                        &g_net, &g_net_time, &g_trees, &g_light, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
+                        &g_telemetry, &g_tablet_up, console_call};
         debug::install_bindings(g_console, g_debug_host);
     }
 
@@ -791,6 +924,12 @@ int main(int argc, char* argv[])
                         } else if (sc == SDL_SCANCODE_SPACE && !ev.key.repeat && !g_noclip
                                    && g_player != entt::null) {
                             game::queue_jump(g_registry, g_player);
+                        } else if (sc == SDL_SCANCODE_F3 && !ev.key.repeat) {
+                            g_telemetry = !g_telemetry;
+                        } else if (sc == SDL_SCANCODE_TAB && !ev.key.repeat) {
+                            g_tablet_up = !g_tablet_up;
+                        } else if (sc == SDL_SCANCODE_E && !ev.key.repeat && !g_noclip) {
+                            interact();
                         }
                         break;
                 }
@@ -880,7 +1019,10 @@ int main(int argc, char* argv[])
                     g_light.update(dt, g_world.light);
                     g_beacons.update(dt);
                     // Before the player, who may be aboard one.
+                    take_trips();
                     g_trains.advance(dt, g_net.server_time(SDL_GetTicksNS() * 1e-9));
+                    g_tablet_raise = bx::clamp(g_tablet_raise + (g_tablet_up ? 1.0f : -1.0f) * float(dt) / k_tablet_time, 0.0f, 1.0f);
+                    if (g_shot_path) g_tablet_raise = g_tablet_up ? 1.0f : 0.0f;
                     // The player keeps simulating (and falling) while the console is
                     // open; it just doesn't hear the keyboard.
                     const bool take_input = !g_shot_path && !g_console.is_open();
@@ -890,36 +1032,40 @@ int main(int argc, char* argv[])
                         update_player(dt, take_input);
                     }
                     update_net(true);
+                    find_target();
                     render_scene();
 
-                    const bgfx::Stats* st = bgfx::getStats();
-                    const double cpu_ms = st->cpuTimerFreq
-                        ? 1000.0 * double(st->cpuTimeFrame) / double(st->cpuTimerFreq) : 0.0;
-                    const double gpu_ms = st->gpuTimerFreq
-                        ? 1000.0 * double(st->gpuTimeEnd - st->gpuTimeBegin) / double(st->gpuTimerFreq) : 0.0;
-                    bgfx::dbgTextPrintf(1, 1, 0x0F,
-                        "x %7.1f  y %7.1f  alt %6.1f m   yaw %4.0f  pitch %3.0f   "
-                        "frame %5.2f ms  gpu %5.2f ms  %u draws",
-                        g_cam.x, g_cam.y, g_cam.alt, bx::toDeg(g_cam_yaw), bx::toDeg(g_cam_pitch),
-                        cpu_ms, gpu_ms, st->numDraw);
-                    if (g_trees.ready() && g_trees.enabled) {
-                        const render::TreeStats& ts = g_trees.stats();
-                        bgfx::dbgTextPrintf(1, 4, 0x07, "trees %u / %u / %u / %u  %.2fM tris%s",
-                                            ts.drawn[0], ts.drawn[1], ts.drawn[2], ts.drawn[3], ts.triangles / 1e6,
-                                            ts.dropped ? "  (some dropped: transient pool full)" : "");
-                    }
-                    if (g_net.status() != net::Client::Status::Idle)
-                        bgfx::dbgTextPrintf(1, 3, g_net.in_session() ? 0x0B : 0x0C, "NET  %s",
-                                            g_net.describe().c_str());
-                    if (g_noclip) {
-                        bgfx::dbgTextPrintf(1, 2, 0x07, "NOCLIP  WASD fly, Space/C up/down, Shift fast, F walk, Esc menu");
-                    } else {
-                        const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
-                        bgfx::dbgTextPrintf(1, 2, 0x07, "WALK %s %4.1f m/s  WASD move, Space jump, Shift sprint, "
-                                            "F noclip, Esc menu",
-                                            pv.grounded ? "grounded" : "airborne ",
-                                            std::hypot(pv.v[0], pv.v[1]));
-                        draw_ride(5);
+                    draw_prompt();
+                    if (g_telemetry) {
+                        const bgfx::Stats* st = bgfx::getStats();
+                        const double cpu_ms = st->cpuTimerFreq
+                            ? 1000.0 * double(st->cpuTimeFrame) / double(st->cpuTimerFreq) : 0.0;
+                        const double gpu_ms = st->gpuTimerFreq
+                            ? 1000.0 * double(st->gpuTimeEnd - st->gpuTimeBegin) / double(st->gpuTimerFreq) : 0.0;
+                        bgfx::dbgTextPrintf(1, 1, 0x0F,
+                            "x %7.1f  y %7.1f  alt %6.1f m   yaw %4.0f  pitch %3.0f   "
+                            "frame %5.2f ms  gpu %5.2f ms  %u draws",
+                            g_cam.x, g_cam.y, g_cam.alt, bx::toDeg(g_cam_yaw), bx::toDeg(g_cam_pitch),
+                            cpu_ms, gpu_ms, st->numDraw);
+                        if (g_trees.ready() && g_trees.enabled) {
+                            const render::TreeStats& ts = g_trees.stats();
+                            bgfx::dbgTextPrintf(1, 4, 0x07, "trees %u / %u / %u / %u  %.2fM tris%s",
+                                                ts.drawn[0], ts.drawn[1], ts.drawn[2], ts.drawn[3], ts.triangles / 1e6,
+                                                ts.dropped ? "  (some dropped: transient pool full)" : "");
+                        }
+                        if (g_net.status() != net::Client::Status::Idle)
+                            bgfx::dbgTextPrintf(1, 3, g_net.in_session() ? 0x0B : 0x0C, "NET  %s",
+                                                g_net.describe().c_str());
+                        if (g_noclip) {
+                            bgfx::dbgTextPrintf(1, 2, 0x07, "NOCLIP  WASD fly, Space/C up/down, Shift fast, F walk, F3 hide, Esc menu");
+                        } else {
+                            const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
+                            bgfx::dbgTextPrintf(1, 2, 0x07, "WALK %s %4.1f m/s  WASD move, Space jump, Shift sprint, "
+                                                "E use, Tab tablet, F noclip, F3 hide, Esc menu",
+                                                pv.grounded ? "grounded" : "airborne ",
+                                                std::hypot(pv.v[0], pv.v[1]));
+                            draw_ride(5);
+                        }
                     }
 
                     // --shot: let a few frames settle, capture, wait for the

@@ -72,8 +72,8 @@ struct TreeRecordV1
     uint16_t rot;
 };
 
-// One stone module of a bridge in bridges.bin, or one of a maglev line in maglev.bin, where z
-// is the running surface's (tools/export_chunks.py). Module-local (x along the road, y across it, z up from the roadway) goes to
+// One stone module of a bridge in bridges.bin, or one of a maglev line in maglev.bin or a station
+// in stations.bin, where z is the running surface's (tools/export_chunks.py). Module-local (x along the road, y across it, z up from the roadway) goes to
 // translate(x, y, z) · rotateZ(rot) of (stretch · x, y, z + slope · stretch · x).
 struct BridgeRecord
 {
@@ -245,19 +245,36 @@ struct TreeFile
     std::vector<TreeRecord> trees;
 };
 
-// The manifest's bridges block, or its maglev block: where the modules are listed, and what of each the
-// player collides with. The models are matched by name (assets/models/{bridges,maglev}/index.json).
+// The manifest's bridges block, or its maglev, stations or scaffold block: where the modules are
+// listed, and what of each the player collides with. The models are matched by name
+// (assets/models/{bridges,maglev,stations,scaffold}/index.json).
 struct BridgeType
 {
     std::string                       name;
     std::vector<std::array<float, 6>> boxes;   // module-local (x0, y0, z0, x1, y1, z1)
+    std::vector<std::array<float, 9>> tris;    // ... and what isn't square: a triangle's corners
+    // What keeps the light off the ground: (x0, y0, x1, y1), its underside at x0 and at x1.
+    std::vector<std::array<float, 6>> shade;
 };
 
 struct BridgeManifest
 {
     std::string             file;              // relative to the world directory
     float                   width = 0;         // of the roadway or the deck, metres
+    // Straight things, not laid on the cylinder: at each module's origin local axes are true metres
+    // along the tangent, the axis and up. It matters beside the axis, where a metre round the
+    // cylinder is thirty on the map.
+    bool                    rigid = false;
     std::vector<BridgeType> types;
+};
+
+// Who runs on a track of a maglev line.
+enum class TrackService : uint8_t { Loop, Local, Express };
+
+struct MaglevTrack
+{
+    double       offset = 0;    // off the line's middle: toward +y on the lines round the cylinder, +x on the others
+    TrackService service = TrackService::Loop;
 };
 
 // A stretch of maglev line: along the axis at one x, or round the cylinder at one y.
@@ -266,14 +283,30 @@ struct MaglevLine
     bool   axial = false;
     double x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // its middle, map metres; x1 may lie past the map's edge
     double z = 0;                            // altitude of the running surface
+    std::vector<MaglevTrack> tracks;
 };
 
-// A plot of the grid strips kept clear for a maglev station, where the lines cross: a
-// rectangle in map metres. Nothing is built on them yet.
+// Where the maglev's lines cross, and the plot its station stands on: a rectangle in map metres.
 struct StationPlot
 {
     double x = 0, y = 0;
     float  half_x = 0, half_y = 0;
+};
+
+// The scaffold at the north end of a strip (tools/station_shapes.py): a mast round a freight
+// elevator, and from its top an arm with a tram, out to the hatch in the end cap. It is one rigid
+// thing: `across` is true metres toward +x from the plane through the axis at map x, altitudes are
+// up along that plane.
+struct Mast
+{
+    struct Elevator { double across = 0, y = 0, z0 = 0, z1 = 0; };  // its datum at the foot and at the top
+    struct Tram     { double across = 0, z = 0, y0 = 0, y1 = 0; };  // its middle at the mast and at the cap
+    double                x = 0, y = 0;     // the mast's middle
+    int                   outward = 1;      // which way the arm runs along the axis
+    double                floor = 0;        // of the arm
+    double                hatch_y = 0, hatch_z = 0;
+    std::vector<Elevator> elevators;
+    std::vector<Tram>     trams;
 };
 
 struct ChunkEntry
@@ -304,6 +337,9 @@ struct Manifest
     std::optional<BridgeManifest> maglev;    // and from before the maglev lines
     std::vector<StationPlot>      stations;  // strip by strip, from y = 0
     std::vector<MaglevLine>       lines;     // where the trains run (game/trains.h)
+    std::optional<BridgeManifest> platforms;     // the stations' own modules
+    std::optional<BridgeManifest> scaffold;      // the masts' and arms'
+    std::vector<Mast>             masts;         // ... and what runs in them
     // Each monument size's top above the floor (S, M, L): platform plus monument, the
     // dome's apex for L. From the manifest's monuments block; 0 if it has none.
     float                     monument_top[3] = {0, 0, 0};

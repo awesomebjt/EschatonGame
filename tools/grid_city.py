@@ -7,9 +7,9 @@ across it, towers of 60 to 400 m on the blocks. Around them the old city (paris_
 stops at an edge avenue, which its boulevards run into and its streets give onto.
 
     axis      a tree-less mall with a road either side, down the middle of the strip; the
-              maglev line runs over its lawn
+              maglev line runs over its lawn, three tracks wide
     stations  every 4.4 km along the axis, a plot 224 x 178 m kept clear, with a street all
-              round it. Nothing stands on it but the lines' pillars
+              round it. The maglev's stations stand on them (station_shapes.py)
     cross     through every station a mall like the axis runs right across the strip; the
               lateral line follows it, and then goes on through factories, forest and
               factories (factory_city.py) to the same station of the next strip
@@ -80,14 +80,20 @@ STUB_APART = 70.0           # boulevards meet an edge avenue at least this far a
 
 # Maglev lines. Heights are of the running surface.
 LATERAL_Z = 17.0            # over the bridges' pylons (9.8 m) and the M monuments (11.5 m)
-AXIS_Z = 27.0               # clear over a train on the lateral line
+AXIS_Z = 22.0               # just clear over a train on the lateral line: one ramp joins their platforms
+# Tracks, metres off a line's middle: to the left on the lateral lines (+y), and to +x on the
+# others. Along a strip the express has the middle track and a local train either side of it.
+# They are as far apart as an island platform between two trains needs (station_shapes.py).
+LATERAL_TRACKS = [(-2.35, "loop"), (2.35, "loop")]
+AXIS_TRACKS = [(-8.2, "local"), (0.0, "express"), (8.2, "local")]
 CORRIDOR = 12.0             # half the strip under a line where nothing grows and no hill rises
 SPAN = STATION_PITCH / 132.0        # 33.33 m, pillar to pillar: three to a block, none on a street
 LONG_SPAN = 2.0 * SPAN
 SPAN_MIN, SPAN_MAX = 18.0, 47.0     # what a span module stretches to
 LONG_MAX = 120.0            # and a long one, for roads and roundabouts crossed at a slant
 PILLAR_R = 2.4              # clearance of a pillar's middle from a road's edge
-LINE_MODULES = ["span", "long", "pillar", "tall"]
+BENT_X = 5.6                # the strips' pillars are pairs of shafts, this far off the middle
+LINE_MODULES = ["span", "long", "pillar", "trio", "triolong", "bent", "stop"]
 
 Road = namedtuple("Road", "a b kind side")      # kind: boulevard, edge, avenue, or works (round the factories and forests)
 
@@ -762,17 +768,21 @@ def place_pillars(length, no_go):
 
 
 class Line:
-    """A straight maglev line: modules as (type, s, stretch) from `a` along `t` at height z."""
+    """A straight maglev line: modules as (type, s, stretch, turned round) from `a` along `t` at
+    height z."""
 
     def __init__(self, kind, name, a, t, z, s0, pillars):
         self.kind, self.name, self.a, self.t, self.z = kind, name, a, t, z
         self.modules = []
-        post = "tall" if kind == "axis" else "pillar"
+        self.tracks = AXIS_TRACKS if kind == "axis" else LATERAL_TRACKS
+        plain, long_, post = ("trio", "triolong", "bent") if kind == "axis" else ("span", "long", "pillar")
         for p, q in zip(pillars, pillars[1:]):
             L = q - p
-            kind_, nominal = ("span", SPAN) if L <= SPAN_MAX else ("long", LONG_SPAN)
-            self.modules.append((kind_, s0 + (p + q) / 2.0, L / nominal))
-        self.modules += [(post, s0 + p, 1.0) for p in pillars]
+            kind_, nominal = (plain, SPAN) if L <= SPAN_MAX else (long_, LONG_SPAN)
+            self.modules.append((kind_, s0 + (p + q) / 2.0, L / nominal, False))
+        self.modules += [(post, s0 + p, 1.0, False) for p in pillars]
+        if kind == "axis":          # the tracks end here, with buffers
+            self.modules += [("stop", s0 + pillars[0], 1.0, True), ("stop", s0 + pillars[-1], 1.0, False)]
         self.start, self.end = s0 + pillars[0], s0 + pillars[-1]
 
     def at(self, s):
@@ -853,11 +863,13 @@ def plan_lines(net):
         a, b = (z.xc, STATION_Y0), (z.xc, STATION_Y0 + STATION_PITCH * (STATIONS - 1))
         box = (z.xc - 40.0, a[1] - 120.0, z.xc + 40.0, b[1] + 120.0)
         polys = _road_polys(net, box)
-        s0, s1 = -2.5 * SPAN, b[1] - a[1] + 2.5 * SPAN      # just inside the end plots
-        pillars = [s0, s0 + SPAN, s0 + 2 * SPAN]
+        s0, s1 = -1.5 * SPAN, b[1] - a[1] + 1.5 * SPAN      # a train's length past the end stations' middles
+        pillars = [s0, s0 + SPAN]
+        feet = [c for u in (-BENT_X, BENT_X)
+                for c in _crossings(polys, (a[0] + u, a[1]), (b[0] + u, b[1]), PILLAR_R)]
         for k in range(STATIONS - 1):
             p, q = k * STATION_PITCH + first, (k + 1) * STATION_PITCH - first
-            cuts = [(c - p, d - p) for c, d in _crossings(polys, a, b, PILLAR_R)]
+            cuts = [(c - p, d - p) for c, d in feet]
             run, bad = place_pillars(q - p, cuts)
             on_roads += bad
             pillars += [p + r for r in run]
@@ -895,6 +907,6 @@ def clear_ground(zones):
 
 
 def station_block(zones):
-    """The manifest's list of plots, for whatever is built on them later."""
+    """The manifest's list of the stations' plots."""
     return [dict(zone=z.index, index=k, x=x, y=y, half_x=PLOT_U, half_y=PLOT_V)
             for z in zones for k, (x, y) in enumerate(z.stations())]

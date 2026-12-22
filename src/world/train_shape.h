@@ -8,7 +8,8 @@
 
 namespace world {
 
-constexpr int k_train_lods = 4;
+constexpr int k_train_lods    = 4;
+constexpr int k_train_accents = 3;
 
 // Materials of the train models, in the order of MATERIALS in tools/trains.py; vs_train and
 // fs_train tell them apart by number.
@@ -35,6 +36,7 @@ struct TrainCar
     float                                   length = 0;
     std::vector<std::array<float, 6>>       boxes;     // collision: x0, y0, z0, x1, y1, z1
     std::vector<TrainDoor>                  doors;
+    std::vector<std::array<float, 3>>       buttons;   // to call an elevator or a tram, or send it: x, y, z
     std::array<std::string, k_train_lods>   glbs;
 };
 
@@ -45,20 +47,24 @@ struct TrainPlace
     bool  turned = false;     // facing the other way
 };
 
-// What there is to know of a train besides its looks (tools/trains.py), from
-// assets/models/trains/index.json. Physics and the timetable use only this.
+// What there is to know of a train besides its looks (tools/trains.py), or of an elevator or a tram
+// (tools/lifts.py), from the index.json in assets/models/{trains,elevator,tram}/. Physics and the
+// timetable use only this.
 struct TrainShape
 {
     float length = 0, half_width = 0, floor = 0, roof = 0, underside = 0;
     float track = 0;                                    // a guide beam's distance from its line's middle
-    // Treads that slide out under an open door, as wide as it: from and to off the car's middle,
-    // bottom and top.
-    std::vector<std::array<float, 4>>     steps;
     std::vector<TrainCar>                 cars;
     std::vector<TrainPlace>               train;
     std::array<float, k_train_lods - 1>   lod_bands{};
     std::vector<std::array<float, 3>>     colors;       // by TrainMaterial
-    std::array<std::array<float, 3>, 2>   accents{};    // of the trains round the cylinder and along it
+    std::array<std::array<float, 3>, k_train_accents> accents{};    // of the trains round the cylinder, the
+                                                                    // locals along it, the expresses
+    // The car that is no part of the train but the gate of a landing, beside it on its left: the
+    // elevators' and trams'. −1 for none. It stands at gate_at along the train, by the doors it
+    // opens onto; on the right it is turned about its own middle, still there.
+    int   gate    = -1;
+    float gate_at = 0;
 };
 
 // Empty, with a message, without a usable index: no trains run then.

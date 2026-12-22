@@ -65,7 +65,8 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 
 - **Urban zones** — Haussmann-style city: boulevards between monumental roundabouts, minor street grids, continuous block frontage
 - **Skyscraper strips** — three, 2 km wide and ~22 km long, a third of the circumference apart: a Manhattan grid of 60–400 m Art Deco towers, their heights in a noisy wave (see "Skyscraper Strips and Maglev" under World Generation)
-- **Maglev lines** — straight viaducts down each strip and round the cylinder, crossing every 4.4 km over plots kept clear for stations, with trains one can ride (see "Trains")
+- **Maglev lines** — straight viaducts down each strip and round the cylinder, with trains one can ride and a station at each of the 18 crossings (see "Trains and Stations")
+- **Scaffolds** — at the three stations at the north end (+y), a mast with a freight elevator to 100 m from the light column, and from its top an arm 8.9 km long over the mountains, with a tram, to an 8 m hatch in the end cap
 - **Factories and forest** — a straight belt from strip to strip along every lateral maglev line: 2 km of corrugated steel sheds against each strip, unbroken forest between them (see "Factories and the Forests Between")
 - **Green zones** — 7.5% of city superblocks are parkland mid-map, rising to all of them toward each end (from 3 km out to the forest strip), plus a 500 m forest strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~4.52M trees), the four largest expanses, the end strips and the ground between the factories as dense forest, and the broad expanses rolling in hills up to 20 m (see "Trees" and "Hills" under World Generation)
 - **Mountains** — a ring range at each end, under the end cap (see "Mountains and End Caps" below)
@@ -125,6 +126,7 @@ The cylinder rotates to produce artificial gravity. Objects inside experience:
 2. **Coriolis acceleration** — `a_cor = -2ω × v` — deflects moving objects, perpendicular to both the rotation axis and the velocity vector.
 3. **Centrifugal gradient** — "gravity" decreases linearly with altitude. At the axis it is zero; at 2,000 m altitude, ~0.5g.
 4. **Curvature** — physics runs in flat map space, so motion along x also needs the v²/r of the circle it really follows. Negligible on foot; on a train it is what limits the speed.
+5. **Air drag** — the air turns with the habitat (spinward at ωr seen from outside, so at rest in the rotating frame) and thins toward the axis (`src/world/air.h`, which the haze shares). Drag against it is what brings someone who drops from beside the light column down: 4 minutes and half a lap, at 60° off the vertical near the hub and 25° at the floor, 42 m/s. In a vacuum they would circle for ten.
 
 **Spin direction:** the floor moves toward map **+x** ("spinward"); the second cylinder counter-rotates. In local map axes (x spinward, y axial, z up) that makes `a_cor = 2ω (v_z, 0, −v_x)`: moving spinward presses you into the floor, rising drifts you spinward, falling drifts you anti-spinward, and motion along the axis is untouched. Implemented in `src/physics/rotating_frame.h`.
 
@@ -164,14 +166,14 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 
 - **Terrain** — the exporter's own triangles, before the render-side curvature cuts. They already include roads (sunk 12 cm below the pavement behind vertical curbs, an easy step at 0.35 m step height), roundabout platforms (1.5 m), the river's banks (27°, climbable), bridge roadways (ramping to 6 m over 80 m), the baked monuments and the hills (slopes under 14°).
 - **Buildings** — each instance tested against its type's collision shell (`prototypes_collision.bin`, 74–556 triangles) rather than a footprint box or the detail render mesh: 12 cm wall slabs open at every street door (1.6 × 3 m), the 2 m × 3 m carriage passage and between the courtyard pillars, so the player can walk into ground floors and courtyards. Windows are solid (glazed); upper floors are unreachable (no stairs).
-- **Bridges and maglev lines** — the stonework (parapets, spandrels, pillars, abutments; guideway and pillars) collides as boxes per module type, from the manifest's `bridges` and `maglev` blocks. Parapets stop a walk but not a jump.
+- **Bridges, maglev lines, stations and scaffolds** — the stonework and steel (parapets, spandrels, pillars, abutments; guideway, platforms, ramps, stairs, cages) collides as boxes per module type, from the manifest's `bridges`, `maglev`, `stations` and `scaffold` blocks. Parapets stop a walk but not a jump. The scaffolds are rigid (`src/world/rigid.h`), not laid on the cylinder.
 - **Water** — the river lies 3 m down between its banks as a flat **solid** surface for now, so one can walk on it. Swimming comes with the water work.
 - **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide. Planting keeps 0.8 m of air between trunk colliders, more than the capsule's 0.6 m, so the player can't wedge between two.
 - **Factories** — walls, machines and roofs; the halls are open at the doors that are
-- **Trains** — not in the static world: `game::TrainSystem` supplies the boxes of those near the player, who is simulated in the frame of one they are aboard (see "Trains")
+- **Trains, elevators and trams** — not in the static world: `game::TrainSystem` supplies the boxes of those near the player, and the gates at the elevators' and trams' landings; the player is simulated in the frame of one they are aboard (see "Trains and Stations")
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
-The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument).
+The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `mast`, `arm`, `cage`, `back`) after it to run only that, so that they can go side by side.
 
 ---
 
@@ -232,9 +234,9 @@ Building prototypes come from `tools/prototypes.py` (format v2: exterior, glazin
 
 LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hysteresis), and LOD3 for everything else, drawn as one whole-cylinder instanced draw per type. Per-chunk LOD was right when LOD0 was 12 triangles; at 15–23k it isn't. Building shadows (box proxies, not the thin-walled shell) are not implemented yet.
 
-**Bridges** use the same four bands. Their stonework is five Forma-modelled modules (`tools/forma_bridges.py`, `assets/models/bridges/`; span 4,092 / 1,148 / 244 / 124 triangles), ~7,100 instances from `bridges.bin`, each with its own LOD (±10% hysteresis) anywhere on the cylinder, culled and drawn in at most 20 draws (`src/render/bridge_renderer.*`). The maglev lines are ~13,000 more modules drawn the same way (`tools/forma_maglev.py`, `assets/models/maglev/`, `maglev.bin`).
+**Bridges** use the same four bands. Their stonework is five Forma-modelled modules (`tools/forma_bridges.py`, `assets/models/bridges/`; span 4,092 / 1,148 / 244 / 124 triangles), ~7,100 instances from `bridges.bin`, each with its own LOD (±10% hysteresis) anywhere on the cylinder, culled and drawn in at most 20 draws (`src/render/bridge_renderer.*`). The maglev lines are ~13,000 more modules drawn the same way (`tools/forma_maglev.py`, `assets/models/maglev/`, `maglev.bin`), and the stations and scaffolds ~5,000 more (`tools/forma_stations.py`); a scaffold module beyond 700 m is a blended ribbon, or it would break into dashes.
 
-**Trains** are 312 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
+**Trains** are 180 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), and the north end's 3 elevators and 3 trams (a cab and a flatbed), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
 
 **Trees** have four LODs too (Forma models, `assets/models/trees/`): LOD0 ~6k triangles to 40 m, LOD1 ~1.5k to 120 m, LOD2 ~200–450 to 400 m, LOD3 ~50–110 beyond. They are picked on the CPU every frame (frustum culled; per-tree LOD near; distant forests thinned past 900 m with crowns spread to cover) and drawn from transient instance buffers, ~20 draws. Crowns **shade straight down** (and so do bridge decks, near the camera): a 2 km window of crown shade and underside height around the camera, plus a coarse whole-floor map, sampled by terrain, buildings and trees. Details: `src/render/CLAUDE.md`, `docs/decisions/0004-trees.md`.
 
@@ -333,8 +335,11 @@ Generation order, each pass constraining the next:
 | Skyscraper strips | 3, axes at x = 7,110 + k × 8,366.7 m; 2 km wide, y 4,785–27,215 (one starts at 4,385); streets every 100 m, 8 columns of blocks |
 | Factories | 36 rectangles, one each side of each strip at each lateral line: 2 km long, 1,378 m wide over the avenues round them, two rows of sheds either side of the line |
 | Forests between them | 18, one per gap between strips at each lateral line: 2,357 × 1,308 m inside the avenues; no road, street or building in them |
-| Maglev | stations every 4.4 km (y = 5,000 … 27,000), plots 224 × 178 m; lines at 27 m along the strips, 17 m round the cylinder; ~33 m spans |
-| Trains | 78 of 101.5 m; 10 s stops; 1.3 m/s², 0.8 m/s³; 160 km/h round the cylinder (0.6–1.5 of normal weight), 236 km/h along it |
+| Maglev | stations every 4.4 km (y = 5,000 … 27,000), plots 224 × 178 m; lines at 22 m along the strips (three tracks), 17 m round the cylinder (two); ~33 m spans |
+| Stations | platforms 0.45 m over the running surface, 6 m wide, 135 m long; ramps 1 in 13 between the two levels |
+| Scaffolds | north end (+y) only; mast top at 3,864.8 m, 100 m short of the light column; deck at 3,855.0 m; hatch 8 m across, its middle 4.3 m over the deck, for a capsule 7.6 m across on a 0.5 m cradle |
+| Trains | 45 of 101.5 m; 10 s stops; 1.3 m/s², 0.8 m/s³; 138 km/h round the cylinder (0.65–1.42 of normal weight; the limits are 0.6–1.5), locals 236 km/h, expresses 500 |
+| Elevator, tram | one of each to a mast, coming only when called; elevator 13 m square, 72 km/h, 0.25 m/s², 4 min 45 s up; tram a cab and a 15 m flatbed (24.6 m), 216 km/h, 1 m/s², 3 min 36 s along |
 | Building walls | 1.25 m inside the plot at the sides and back (`BUILDING_INSET`), on the building line at the front; ~2.5 m between neighbours |
 | Facades | 4 finishes, one per block (plots within 8 m): regolith 30%, plaster 27%, brick 25%, concrete 18%; four steel ones for factories, one per shed (`FACADES`) |
 | Courtyards | any side over 60 m; 10 m wings; 2 m × 3 m street passage |
@@ -368,19 +373,25 @@ Raised after the export by `tools/hills.py` (rerun by `export_chunks.py` after `
 
 ### Skyscraper Strips and Maglev
 
-`tools/grid_city.py`, called by `paris_city.py` between the hubs and the superblocks. Three strips (`Zone`) are fitted into the old city's network: hubs in them or against them go, boulevards end at an avenue round each strip, and the old city's frontage resumes on its outer side. Inside are avenues, 100 m streets and blocks (`blocks`, `fill_block`); the river passes through with quays and green, and the avenues bridge it. Every 4.4 km along the axis is a **station plot** (224 × 178 m of lawn, nothing on it but pillars, listed in the manifest's `maglev.stations`) for a maglev station to be built on later.
+`tools/grid_city.py`, called by `paris_city.py` between the hubs and the superblocks. Three strips (`Zone`) are fitted into the old city's network: hubs in them or against them go, boulevards end at an avenue round each strip, and the old city's frontage resumes on its outer side. Inside are avenues, 100 m streets and blocks (`blocks`, `fill_block`); the river passes through with quays and green, and the avenues bridge it. Every 4.4 km along the axis is a **station plot** (224 × 178 m of lawn, listed in the manifest's `maglev.stations`), which its station stands over on pillars.
 
 Heights come from `skyline()`: a cosine along the strip cresting at each station, falling toward the strip's edges, plus two octaves of noise and a per-tower spread. The 20 towers (`TOWER_TYPES` in `paris_city.py`, tiers and tops in `tools/towers.py`, ~26,000 placed) follow the old types in the catalogue (indices 20–39). The two tallest types (`TOWERS_LIT`) carry a star light, 403 of them.
 
 `plan_lines` lays the maglev out as rows of modules, like the bridges: a line over the mall down each strip, and one round the cylinder through each row of stations, through the factories and forests between the strips. The old city never comes near a lateral line. Pillars keep out of roads and the river's banks (`place_pillars`, dynamic programming over each line), with an arched long span where a plain one can't reach. Hills and trees keep off the lines and plots (`maglev.clear`). Rationale: `docs/decisions/0010-skyscraper-strips-and-maglev.md`.
 
+`tools/station_shapes.py` (`plan`) then places the stations and scaffolds (the scaffolds at the north end only, `NORTH`), and has every dimension that their models (`forma_stations.py`), collision and cars (`lifts.py`, `trains.py`) share. Change it there, rerun those, then `export_chunks.py --maglev`.
+
 ### Factories and the Forests Between
 
 `tools/factory_city.py`, called by `grid_city.py` and `paris_city.py`. From one strip to the next a lateral line runs up the middle of one straight belt: 2 km of factories (`Works`), forest (`Forest`), 2 km of factories. An avenue runs all round the belt, which the old city's boulevards end at, and one between factories and forest. The sheds all lie along the axis, two rows deep on either side of the line, with freight roads beside it and streets between the blocks. The forest is one piece of green with nothing in it but the line (whose 24 m cutting stays clear of trees) and the river; even the quay streets stop at its edge. The river passes through unbridged. The 20 sheds (`FACTORY_TYPES`, indices 40–59; four roofs, halls one can walk through) are modelled in `tools/factories.py`; `fs_building` draws the corrugated steel. 4,027 are placed on the default seed.
 
-### Trains
+### Trains and Stations
 
-78 trains stop for 10 s at every crossing: six on each track round the cylinder, in both directions for ever, and one on each track along the strips, turning back at the ends. `src/game/trains.*` derives their speeds from what passengers put up with (`TrainService`), and gives each train's place as a pure function of time, the server's in a session. A player aboard is simulated in the train's frame (`ecs::Passenger`) and is sent as an offset within it. Models, collision boxes and sliding doors come from `tools/trains.py` (`assets/models/trains/`). There are no stations yet: board from the guideway's kerb by the steps under a door, or with the console's `Trains.board`. Rationale, with the factories': `docs/decisions/0011-factories-and-trains.md`.
+45 trains, all on one timetable (`TrainService` in `src/game/trains.h`; the beat is a local's run and stop, 129 s). Each track round the cylinder has as many trains as stops, three, evenly spaced and moving in unison, in both directions for ever. Each strip has three tracks: an express in the middle, end to end without a stop, and a local on either side that turns back at the ends and stops at every crossing, one 45 s after the round trains there and the other 45 s before. Speeds follow from what passengers put up with and from keeping in step.
+
+At a station the two lines cross 5 m apart, with platforms outside their tracks level with the trains' floors; in each corner a ramp of 1 in 13 joins the two that meet there, so one can change trains without a step. Stairs lead down to the street. At the end stations everything opens onto a concourse. At the north end (+y) a freight elevator climbs the mast from it to the arm, and a tram (or a walk of 8.9 km) leads along the arm to the hatch in the end cap; both are big enough for a cargo capsule that would fit a Starship (the elevator's car 13 m square, the tram's flatbed 15 m long with three cradles; a crane over the head of the mast, not yet working, moves one between them). Neither moves until it is called: a button by each landing's gate calls it there, one inside sends it to the other end (E, while looking at it). Gates at the landings open only when a car stands there.
+
+`src/game/trains.*` gives each vehicle's place as a pure function of time, the server's in a session; the elevators and trams are vehicles like the trains (`Service`), whose place is a function of time and the trips they were called for (`game::Call`; in a session the server checks each and relays it to everyone, `MsgType::Call`). A player aboard is simulated in its frame (`ecs::Passenger`) and is sent as an offset within it. The console's `Trains.board` puts one aboard. Models, collision boxes and sliding doors come from `tools/trains.py` and `tools/lifts.py`. Rationale: `docs/decisions/0011-factories-and-trains.md`, `docs/decisions/0012-stations-timetable-and-scaffolds.md`, `docs/decisions/0013-north-end-cargo-scaffold.md`.
 
 ### Not Yet Generated
 
@@ -447,8 +458,14 @@ python3 forma_bridges.py
 # the maglev lines' guideway (likewise, writes assets/models/maglev/)
 python3 forma_maglev.py
 
-# the trains (under a second, writes assets/models/trains/; no forma needed)
-python3 trains.py
+# the stations and the scaffolds (likewise, writes assets/models/stations/ and scaffold/)
+python3 forma_stations.py
+
+# the trains, and the elevator and tram cars (under a second, no forma needed)
+python3 trains.py && python3 lifts.py
+
+# the maglev lines, stations and scaffolds alone on an existing export (~20 s; the chunks don't change)
+python3 export_chunks.py --maglev --out assets/world/
 
 # everything, tile by tile (~8 min on the default 4 workers, ~600 MB); raises the hills, replants the trees
 python3 export_chunks.py --all --tile 5020 4000 --out assets/world/
@@ -465,6 +482,10 @@ python3 resolve_overlaps.py --world assets/world/
 
 # the tree models, four LODs per species (needs the `forma` CLI; seconds, writes assets/models/trees/)
 python3 forma_trees.py
+
+# the tablet's map, from the exported world (C++: cmake --build build-release --target minimap_bake;
+# ~30 s, ~150 MB of PNG tiles in world/minimap/; rerun after an export that changes the floor)
+../build-release/minimap_bake
 
 # only the 10 tiles at the two ends (mountains, rows beyond the ends), patched into an
 # existing export; the rest of the world is untouched
@@ -483,7 +504,7 @@ Run from `tools/CityGenerator/`. Tiles are generated separately and can place di
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each) and `maglev.bin` (the maglev lines', likewise).
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin` and `scaffold.bin` likewise; and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -592,6 +613,8 @@ enum class Action {
 
 Input bindings are stored in a configuration file and are remappable at runtime. Support keyboard+mouse and gamepad from the start.
 
+Not built yet: the keys are read directly in `main.cpp`. **E** is the interact key (for now it presses the elevators' and trams' buttons, `TrainSystem::aimed`), **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
+
 ---
 
 ## Cylinder Transition & Persistent State
@@ -651,6 +674,7 @@ eschaton/
 │       └── cylinder_0/          # manifest.json, prototypes.bin, chunk_*.bin
 ├── tests/
 │   ├── physics_check.cpp        # headless player/collision scenarios (target physics_check)
+│   ├── maglev_check.cpp         # its trains, stations, elevators and trams
 │   └── clouds_check.cpp         # cloud coverage and shadow strength (target clouds_check)
 ├── tools/
 │   └── CityGenerator/            # paris_city.py, export_chunks.py, render_map.py,
@@ -722,6 +746,9 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`
 - **How the factories and forests between the strips are laid out, and what limits the trains' speed**: `docs/decisions/0011-factories-and-trains.md`
+- **How the stations, the timetable and the scaffolds to the end caps work**: `docs/decisions/0012-stations-timetable-and-scaffolds.md`
+- **Why the scaffold is at the north end only, sized for cargo, with cars that come when called**: `docs/decisions/0013-north-end-cargo-scaffold.md`
+- **How the tablet's map is baked**: `docs/decisions/0014-tablet-minimap.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius
 - **bgfx documentation**: https://bkaradzic.github.io/bgfx/
 - **bgfx shaderc**: https://bkaradzic.github.io/bgfx/tools.html#shader-compiler-shaderc

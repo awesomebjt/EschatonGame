@@ -21,13 +21,15 @@ struct TrainStats
     uint64_t triangles = 0;
 };
 
-// The maglev's trains, wherever TrainSystem's clock says they are. A few hundred cars, each with
-// its own LOD, culled and sorted into (car, LOD) buckets every frame. Near ones are drawn in two
+// The maglev's trains, the elevators, the trams and their landings' gates, wherever TrainSystem's clock
+// says they are. A few hundred cars, each with its own LOD, culled and sorted into (car, LOD) buckets
+// every frame. Near ones are drawn in two
 // passes: everything solid, the inside included, then their windows, blended over it.
 class TrainRenderer
 {
 public:
-    bool create(const world::Manifest& m, const world::TrainShape& shape, const world::TrainModels& models);
+    // `models` by kind, as TrainSystem's shapes.
+    bool create(const world::Manifest& m, const game::TrainSystem& trains, const std::vector<world::TrainModels>& models);
     void destroy();
     bool ready() const { return !m_cars.empty(); }
 
@@ -50,13 +52,19 @@ private:
     {
         std::array<Mesh, world::k_train_lods> lods;
         float                                 half = 0;   // its length
+        size_t                                kind = 0;
+    };
+    struct Kind
+    {
+        size_t                                         first = 0;    // of its cars, in m_cars
+        std::vector<float>                             colors;       // u_train
+        std::array<float, 4 * world::k_train_accents>  accents{};
+        std::array<float, world::k_train_lods - 1>     bands{};
     };
 
-    std::vector<Car>     m_cars;       // by kind
-    std::vector<uint8_t> m_lod;        // of every car of every train, for hysteresis
-    std::vector<float>   m_colors;     // u_train
-    std::array<float, 8> m_accents{};
-    std::array<float, world::k_train_lods - 1> m_bands{};
+    std::vector<Kind>    m_kinds;
+    std::vector<Car>     m_cars;       // every kind's
+    std::vector<uint8_t> m_lod;        // of every car of every train and every gate, for hysteresis
     double m_radius = 0, m_map_w = 0, m_map_h = 0;
     TrainStats m_stats;
 

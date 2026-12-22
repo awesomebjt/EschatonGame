@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "tool": "tools/minimap_bake.cpp",
+ "tile": 256,
+ "north": "+y at the top; x (spinward) to the right, wrapping at map_w",
+ "map_w": 25100.0,
+ "map_h": 32000.0,
+ "y_top": 36080.0000,
+ "y_bottom": -4080.0000,
+ "tiles": "L{level}/{row:03}_{col:03}.png, row 0 at the north",
+ "overview": {"file": "overview.png", "level": 4},
+ "levels": [
+  {"level": 0, "metres_per_pixel": 1.9609375, "width": 12800, "height": 20480, "columns": 50, "rows": 80},
+  {"level": 1, "metres_per_pixel": 3.9218750, "width": 6400, "height": 10240, "columns": 25, "rows": 40},
+  {"level": 2, "metres_per_pixel": 7.8437500, "width": 3200, "height": 5120, "columns": 13, "rows": 20},
+  {"level": 3, "metres_per_pixel": 15.6875000, "width": 1600, "height": 2560, "columns": 7, "rows": 10},
+  {"level": 4, "metres_per_pixel": 31.3750000, "width": 800, "height": 1280, "columns": 4, "rows": 5},
+  {"level": 5, "metres_per_pixel": 62.7500000, "width": 400, "height": 640, "columns": 2, "rows": 3},
+  {"level": 6, "metres_per_pixel": 125.5000000, "width": 200, "height": 320, "columns": 1, "rows": 2}
+ ]
+}

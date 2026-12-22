@@ -23,6 +23,7 @@ int chunk_row(int packed) { return packed >> 16; }
 bool CollisionWorld::build(const world::WorldData& w)
 {
     const world::Manifest& m = w.manifest;
+    m_radius  = m.radius;
     m_map_w   = m.map_w;
     m_map_h   = m.map_h;
     m_chunk_x = m.chunk_x;
@@ -73,11 +74,13 @@ bool CollisionWorld::build(const world::WorldData& w)
         }
     }
 
-    // The bridges' stonework and the maglev lines collide as the boxes the manifest gives for
-    // each module.
+    // The bridges' stonework, the maglev's lines and stations collide as the boxes and triangles
+    // the manifest gives for each module.
     m_building_types = m_proto.size();
+    m_proto_rise.assign(m_proto.size(), {0.0f, 0.0f});
     m_buildings.clear();
-    for (const auto& [block, modules] : {std::pair{&m.bridges, &w.bridges}, std::pair{&m.maglev, &w.maglev}}) {
+    for (const auto& [block, modules] : {std::pair{&m.bridges, &w.bridges}, std::pair{&m.maglev, &w.maglev},
+                                         std::pair{&m.platforms, &w.platforms}, std::pair{&m.scaffold, &w.scaffold}}) {
         if (!*block) continue;
         const size_t first = m_proto.size();
         for (const world::BridgeType& t : (*block)->types) {
@@ -103,6 +106,18 @@ bool CollisionWorld::build(const world::WorldData& w)
                                                    std::max(p[0], q[0]), std::max(p[1], q[1])});
                 }
             }
+            for (const std::array<float, 9>& t9 : t.tris) {
+                tris.insert(tris.end(), t9.begin(), t9.end());
+                for (size_t k = 0; k < 9; k += 3) extend(extent, t9[k], t9[k + 1]);
+                boxes.insert(boxes.end(), {std::min({t9[0], t9[3], t9[6]}), std::min({t9[1], t9[4], t9[7]}),
+                                           std::max({t9[0], t9[3], t9[6]}), std::max({t9[1], t9[4], t9[7]})});
+            }
+            std::array<float, 2> rise{0.0f, 0.0f};
+            if ((*block)->rigid && !tris.empty()) {
+                rise = {tris[2], tris[2]};
+                for (size_t k = 2; k < tris.size(); k += 3) rise = {std::min(rise[0], tris[k]), std::max(rise[1], tris[k])};
+            }
+            m_proto_rise.push_back(rise);
             m_proto.push_back(std::move(tris));
             m_proto_box.push_back(std::move(boxes));
             proto_extent.push_back(extent);
@@ -172,6 +187,12 @@ bool CollisionWorld::build(const world::WorldData& w)
         const double ry = std::fabs(bd.sin_r) * hx + std::fabs(bd.cos_r) * hy + 0.01;
         const double ox = cx + bd.cos_r * mx - bd.sin_r * my, oy = cy + bd.sin_r * mx + bd.cos_r * my;
         b[0] = ox - rx; b[1] = ox + rx; b[2] = oy - ry; b[3] = oy + ry;
+        if (const std::array<float, 2>& rise = m_proto_rise[bd.type]; rise[1] > rise[0]) {
+            // On the map a rigid module widens with height, so it goes by its top.
+            const double r = std::max(1.0, m_radius - bd.z - rise[1]);
+            b[0] = cx + m_radius * std::atan2(b[0] - cx, r);
+            b[1] = cx + m_radius * std::atan2(b[1] - cx, r);
+        }
     };
     auto tree_bounds = [&](size_t k, double b[4]) {
         const Tree&  t  = m_trees[k];
@@ -227,17 +248,37 @@ bool CollisionWorld::build(const world::WorldData& w)
     return true;
 }
 
+CollisionWorld::Frame CollisionWorld::rigid_frame(const Building& b, double x, double y) const
+{
+    // How far round from the body the module's own upright plane is.
+    const double turn = world::wrap_dx((b.chunk_col + 0.5) * m_chunk_x + b.x - x) / m_radius;
+    return {std::sin(turn), std::cos(turn), (b.chunk_row + 0.5) * m_chunk_y + b.y - y};
+}
+
+void CollisionWorld::rigid_triangle(const Building& b, const float* tri, const Frame& f, double out[3][3]) const
+{
+    for (int v = 0; v < 3; ++v) {
+        const float* s  = tri + v * 3;
+        const double lx = double{s[0]} * b.stretch;
+        const double x  = b.cos_r * lx - b.sin_r * s[1];
+        const double r  = m_radius - (double{b.z} + s[2] + b.slope * lx);      // down from the axis
+        out[v][0] = r * f.sin + x * f.cos;
+        out[v][1] = b.sin_r * lx + b.cos_r * s[1] + f.dy;
+        out[v][2] = m_radius - (r * f.cos - x * f.sin);
+    }
+}
+
 template <typename Fn>
-void CollisionWorld::for_each_in_box(double x, double y, float half, Fn&& fn) const
+void CollisionWorld::for_each_in_box(double x, double y, double half_x, double half_y, Fn&& fn) const
 {
     if (++m_query == 0) {   // stamp wrapped: clear so stale stamps can't match
         std::fill(m_stamp.begin(), m_stamp.end(), 0);
         m_query = 1;
     }
-    const int x0 = static_cast<int>(std::floor((x - half) / m_cell_w));
-    const int x1 = std::min(x0 + m_cells_x - 1, static_cast<int>(std::floor((x + half) / m_cell_w)));
-    const int y0 = std::clamp(static_cast<int>(std::floor((y - half - m_y0) / m_cell_h)), 0, m_cells_y - 1);
-    const int y1 = std::clamp(static_cast<int>(std::floor((y + half - m_y0) / m_cell_h)), 0, m_cells_y - 1);
+    const int x0 = static_cast<int>(std::floor((x - half_x) / m_cell_w));
+    const int x1 = std::min(x0 + m_cells_x - 1, static_cast<int>(std::floor((x + half_x) / m_cell_w)));
+    const int y0 = std::clamp(static_cast<int>(std::floor((y - half_y - m_y0) / m_cell_h)), 0, m_cells_y - 1);
+    const int y1 = std::clamp(static_cast<int>(std::floor((y + half_y - m_y0) / m_cell_h)), 0, m_cells_y - 1);
     const size_t terrain_count = m_terrain_chunk.size();
     const size_t building_end  = terrain_count + m_buildings.size();
     for (int cy = y0; cy <= y1; ++cy) {
@@ -255,10 +296,16 @@ void CollisionWorld::for_each_in_box(double x, double y, float half, Fn&& fn) co
     }
 }
 
-void CollisionWorld::gather(double ox, double oy, double oz, float half, std::vector<Tri>& out) const
+void CollisionWorld::gather(double ox, double oy, double oz, float half_m, std::vector<Tri>& out) const
 {
     if (empty()) return;
-    for_each_in_box(ox, oy, half, [&](Kind kind, size_t id) {
+    // Everything but the rigid modules is worked out in map metres and scaled at the end.
+    const double narrow = std::max(1.0, m_radius - oz) / m_radius;
+    const float  half   = static_cast<float>(half_m / std::min(1.0, narrow));
+    const size_t first  = out.size();
+    static thread_local std::vector<Tri> rigid;
+    rigid.clear();
+    for_each_in_box(ox, oy, half, half_m, [&](Kind kind, size_t id) {
         if (kind == Kind::Tree) {
             // An open prism: the walls are all a capsule on the ground can touch.
             const Tree&  tr = m_trees[id];
@@ -294,6 +341,29 @@ void CollisionWorld::gather(double ox, double oy, double oz, float half, std::ve
         const Building&           bd  = m_buildings[id];
         const std::vector<float>& p   = m_proto[bd.type];
         const std::vector<float>& box = m_proto_box[bd.type];
+        if (const std::array<float, 2>& rise = m_proto_rise[bd.type]; rise[1] > rise[0]) {
+            // A mast stands 120 modules high on the same cells: most are far above or below.
+            const double lo = oz - half_m - 1.0, hi = oz + half_m + 3.0;
+            if (bd.z + rise[0] > hi || bd.z + rise[1] < lo) return;
+            const Frame f = rigid_frame(bd, ox, oy);
+            for (size_t k = 0; k + 9 <= p.size(); k += 9) {
+                double q[3][3];
+                rigid_triangle(bd, &p[k], f, q);
+                if (std::max({q[0][0], q[1][0], q[2][0]}) < -half_m || std::min({q[0][0], q[1][0], q[2][0]}) > half_m
+                    || std::max({q[0][1], q[1][1], q[2][1]}) < -half_m || std::min({q[0][1], q[1][1], q[2][1]}) > half_m
+                    || std::max({q[0][2], q[1][2], q[2][2]}) < lo || std::min({q[0][2], q[1][2], q[2][2]}) > hi)
+                    continue;
+                Tri    t;
+                float* dst[3] = {t.a, t.b, t.c};
+                for (int v = 0; v < 3; ++v) {
+                    dst[v][0] = static_cast<float>(q[v][0]);
+                    dst[v][1] = static_cast<float>(q[v][1]);
+                    dst[v][2] = static_cast<float>(q[v][2] - oz);
+                }
+                rigid.push_back(t);
+            }
+            return;
+        }
         const float dx = static_cast<float>(world::wrap_dx((bd.chunk_col + 0.5) * m_chunk_x + bd.x - ox));
         const float dy = static_cast<float>((bd.chunk_row + 0.5) * m_chunk_y + bd.y - oy);
         const float dz = static_cast<float>(bd.z - oz);
@@ -321,6 +391,13 @@ void CollisionWorld::gather(double ox, double oy, double oz, float half, std::ve
             out.push_back(t);
         }
     });
+    const float k = static_cast<float>(narrow);
+    for (size_t n = first; n < out.size(); ++n) {
+        out[n].a[0] *= k;
+        out[n].b[0] *= k;
+        out[n].c[0] *= k;
+    }
+    out.insert(out.end(), rigid.begin(), rigid.end());
 }
 
 std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double from_alt) const
@@ -343,7 +420,7 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
         if (!best || z > best->alt) best = RayHit{z, building};
     };
 
-    for_each_in_box(x, y, 0.01f, [&](Kind kind, size_t id) {
+    for_each_in_box(x, y, 0.01, 0.01, [&](Kind kind, size_t id) {
         if (kind == Kind::Tree) return;   // trunks have no top to stand on
         if (kind == Kind::Terrain) {
             const int    pc = m_terrain_chunk[id];
@@ -356,6 +433,19 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
         }
         const Building&           bd = m_buildings[id];
         const std::vector<float>& p  = m_proto[bd.type];
+        if (const std::array<float, 2>& rise = m_proto_rise[bd.type]; rise[1] > rise[0]) {
+            const Frame f = rigid_frame(bd, x, y);
+            for (size_t k = 0; k + 9 <= p.size(); k += 9) {
+                double q[3][3];
+                rigid_triangle(bd, &p[k], f, q);
+                Tri    t;
+                float* dst[3] = {t.a, t.b, t.c};
+                for (int v = 0; v < 3; ++v)
+                    for (int c = 0; c < 3; ++c) dst[v][c] = static_cast<float>(q[v][c]);
+                test(t, false);
+            }
+            return;
+        }
         const float dx = static_cast<float>(world::wrap_dx((bd.chunk_col + 0.5) * m_chunk_x + bd.x - x));
         const float dy = static_cast<float>((bd.chunk_row + 0.5) * m_chunk_y + bd.y - y);
         for (size_t k = 0; k + 9 <= p.size(); k += 9) {

@@ -30,12 +30,12 @@ const bgfx::Memory* copy_vector(const std::vector<T>& v)
 
 } // namespace
 
-bool TrainRenderer::create(const world::Manifest& m, const world::TrainShape& shape, const world::TrainModels& models)
+bool TrainRenderer::create(const world::Manifest& m, const game::TrainSystem& trains,
+                           const std::vector<world::TrainModels>& models)
 {
     m_radius = m.radius;
     m_map_w  = m.map_w;
     m_map_h  = m.map_h;
-    m_bands  = shape.lod_bands;
     m_prog   = load_program("vs_train.sc", "fs_train.sc");
     if (!bgfx::isValid(m_prog)) return false;
 
@@ -47,15 +47,10 @@ bool TrainRenderer::create(const world::Manifest& m, const world::TrainShape& sh
     s_cloud_shadow = bgfx::createUniform("s_cloudShadow", bgfx::UniformType::Sampler);
     u_light_color  = bgfx::createUniform("u_lightColor",  bgfx::UniformType::Vec4);
     u_train        = bgfx::createUniform("u_train",       bgfx::UniformType::Vec4, world::k_train_materials);
-    u_accent       = bgfx::createUniform("u_accent",      bgfx::UniformType::Vec4, 2);
+    u_accent       = bgfx::createUniform("u_accent",      bgfx::UniformType::Vec4, world::k_train_accents);
     const uint8_t zero = 0;
     m_no_cloud = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::R8, 0, bgfx::copy(&zero, 1));
     m_shade.create();
-
-    m_colors.clear();
-    for (const auto& c : shape.colors) m_colors.insert(m_colors.end(), {c[0], c[1], c[2], 0.0f});
-    for (size_t k = 0; k < 2; ++k)
-        for (size_t c = 0; c < 3; ++c) m_accents[4 * k + c] = shape.accents[k][c];
 
     bgfx::VertexLayout layout;   // world::BuildVertex
     layout.begin()
@@ -64,18 +59,29 @@ bool TrainRenderer::create(const world::Manifest& m, const world::TrainShape& sh
         .add(bgfx::Attrib::Tangent,   4, bgfx::AttribType::Float)
         .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
         .end();
-    for (size_t c = 0; c < models.cars.size(); ++c) {
-        Car car;
-        car.half = 0.5f * shape.cars[c].length;
-        for (size_t l = 0; l < car.lods.size(); ++l) {
-            const world::TrainMesh& from = models.cars[c][l];
-            Mesh&                   to   = car.lods[l];
-            to.vb    = bgfx::createVertexBuffer(copy_vector(from.mesh.vertices), layout);
-            to.ib    = bgfx::createIndexBuffer(copy_vector(from.mesh.indices), BGFX_BUFFER_INDEX32);
-            to.solid = from.solid;
-            to.glass = static_cast<uint32_t>(from.mesh.indices.size()) - from.solid;
+    for (size_t k = 0; k < trains.shapes() && k < models.size(); ++k) {
+        const world::TrainShape& shape = trains.shape_of(k);
+        Kind kind;
+        kind.first = m_cars.size();
+        kind.bands = shape.lod_bands;
+        for (const auto& c : shape.colors) kind.colors.insert(kind.colors.end(), {c[0], c[1], c[2], 0.0f});
+        for (size_t a = 0; a < shape.accents.size(); ++a)
+            for (size_t c = 0; c < 3; ++c) kind.accents[4 * a + c] = shape.accents[a][c];
+        for (size_t c = 0; c < models[k].cars.size(); ++c) {
+            Car car;
+            car.half = 0.5f * shape.cars[c].length;
+            car.kind = k;
+            for (size_t l = 0; l < car.lods.size(); ++l) {
+                const world::TrainMesh& from = models[k].cars[c][l];
+                Mesh&                   to   = car.lods[l];
+                to.vb    = bgfx::createVertexBuffer(copy_vector(from.mesh.vertices), layout);
+                to.ib    = bgfx::createIndexBuffer(copy_vector(from.mesh.indices), BGFX_BUFFER_INDEX32);
+                to.solid = from.solid;
+                to.glass = static_cast<uint32_t>(from.mesh.indices.size()) - from.solid;
+            }
+            m_cars.push_back(std::move(car));
         }
-        m_cars.push_back(std::move(car));
+        m_kinds.push_back(std::move(kind));
     }
     return true;
 }
@@ -88,6 +94,7 @@ void TrainRenderer::destroy()
             destroy_handle(mesh.ib);
         }
     m_cars.clear();
+    m_kinds.clear();
     m_lod.clear();
     destroy_handle(m_prog);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_fog, &u_fog_color, &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow,
@@ -111,36 +118,48 @@ void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
     for (Car& c : m_cars)
         for (Mesh& mesh : c.lods) mesh.bucket.clear();
 
-    const auto&  place = trains.shape().train;
-    const size_t edges = m_bands.size();
-    m_lod.resize(trains.count() * place.size(), static_cast<uint8_t>(edges));
-    for (size_t t = 0; t < trains.count(); ++t) {
-        const game::TrainState s = trains.state(static_cast<int>(t), trains.clock);
-        for (size_t k = 0; k < place.size(); ++k) {
-            const world::TrainPlace& at  = place[k];
-            Car&                     car = m_cars[static_cast<size_t>(at.car)];
-            // To the camera in double, so that a car the player stands in keeps still around them.
-            const double dx = world::wrap_dx(s.x + (s.axial ? 0.0 : at.x) - cam.x);
-            const double dy = s.y + (s.axial ? at.x : 0.0) - cam.y;
-            float p[3];
-            cyl_position(m_radius, cam.alt, dx, dy, s.alt + 1.3, p);
-            // To the nearest point along the car.
-            const double along  = s.axial ? dy : dx, over = std::max(0.0, std::fabs(along) - car.half);
-            const double across = s.axial ? dx : dy, h = cam.alt - s.alt - 1.3;
-            const double d      = std::sqrt(over * over + across * across + h * h);
-            const double direct = std::sqrt(double{p[0]} * p[0] + double{p[1]} * p[1] + double{p[2]} * p[2]);
-            const float  dist   = static_cast<float>(direct > 400.0 ? direct : d);
-            uint8_t&     lod    = m_lod[t * place.size() + k];
-            while (lod > 0 && dist < m_bands[lod - 1u] * (1 - k_lod_hysteresis)) --lod;
-            while (lod < edges && dist > m_bands[lod] * (1 + k_lod_hysteresis)) ++lod;
-            if (!sphere_visible(planes, p, car.half + 2.5f)) continue;
+    size_t slot = 0;        // of the car, in m_lod
+    // A car of kind `kind` standing `along` metres from the middle of s, facing the other way if `turned`.
+    const auto put = [&](const Kind& kind, int which, const game::TrainState& s, float along_train, bool turned) {
+        Car&         car   = m_cars[kind.first + static_cast<size_t>(which)];
+        const size_t edges = kind.bands.size();
+        if (slot >= m_lod.size()) m_lod.resize(slot + 1, static_cast<uint8_t>(edges));
+        uint8_t& lod = m_lod[slot++];
+        // To the camera in double, so that a car the player stands in keeps still around them.
+        const double dx = world::wrap_dx(s.x + (s.axial ? 0.0 : along_train) - cam.x);
+        const double dy = s.y + (s.axial ? along_train : 0.0) - cam.y;
+        float p[3];
+        cyl_position(m_radius, cam.alt, dx, dy, s.alt + 1.3, p);
+        // To the nearest point along the car. In the distance, and beside the axis, straight to it.
+        const double along  = s.axial ? dy : dx, over = std::max(0.0, std::fabs(along) - car.half);
+        const double across = s.axial ? dx : dy, h = cam.alt - s.alt - 1.3;
+        const double d      = std::sqrt(over * over + across * across + h * h);
+        const double direct = std::sqrt(double{p[0]} * p[0] + double{p[1]} * p[1] + double{p[2]} * p[2]);
+        const float  dist   = static_cast<float>(s.rigid || direct > 400.0 ? direct : d);
+        while (lod > 0 && dist < kind.bands[lod - 1u] * (1 - k_lod_hysteresis)) --lod;
+        while (lod < edges && dist > kind.bands[lod] * (1 + k_lod_hysteresis)) ++lod;
+        if (!sphere_visible(planes, p, car.half + 3.0f)) return;
 
-            const int   turn  = (s.axial ? 1 : 0) + (at.turned ? 2 : 0);
-            const int   left  = at.turned ? 1 : 0;
-            const float leads = (at.turned ? -1.0f : 1.0f) * static_cast<float>(s.heading);
-            car.lods[lod].bucket.push_back({{static_cast<float>(dx), static_cast<float>(dy), static_cast<float>(s.alt),
-                                             static_cast<float>(turn), s.open[left], s.open[1 - left],
-                                             s.axial ? 1.0f : 0.0f, leads}});
+        const int   turn   = (s.axial ? 1 : 0) + (turned ? 2 : 0) + (s.rigid ? 8 : 0);
+        const int   left   = turned ? 1 : 0;
+        const float leads  = (turned ? -1.0f : 1.0f) * static_cast<float>(s.heading);
+        const float accent = s.service == game::Service::Local ? 1.0f : s.service == game::Service::Express ? 2.0f : 0.0f;
+        const double at_x  = s.rigid ? world::wrap_dx(s.anchor - cam.x) : dx;
+        car.lods[lod].bucket.push_back({{static_cast<float>(at_x), static_cast<float>(dy),
+                                         static_cast<float>(s.rigid ? s.up : s.alt), static_cast<float>(turn),
+                                         s.open[left], s.open[1 - left],
+                                         s.rigid ? static_cast<float>(s.across) : accent, leads}});
+    };
+    for (int t = 0; t < static_cast<int>(trains.count()); ++t) {
+        if (trains.kind(t) >= m_kinds.size()) continue;
+        const Kind&              kind  = m_kinds[trains.kind(t)];
+        const world::TrainShape& shape = trains.shape(t);
+        const game::TrainState   s     = trains.state(t, trains.clock);
+        for (const world::TrainPlace& at : shape.train) put(kind, at.car, s, at.x, at.turned);
+        for (size_t g = 0; g < trains.gates(t); ++g) {
+            const game::TrainState landing = trains.at_gate(t, g, trains.clock);
+            for (int side = 0; side < 2; ++side)
+                if (trains.has_gate(t, g, side)) put(kind, shape.gate, landing, shape.gate_at, side == 1);
         }
     }
 
@@ -165,6 +184,7 @@ void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
                          | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA);
 
     for (Car& car : m_cars) {
+        const Kind& kind = m_kinds[car.kind];
         for (size_t l = 0; l < car.lods.size(); ++l) {
             Mesh&              mesh   = car.lods[l];
             const uint32_t     n      = static_cast<uint32_t>(mesh.bucket.size());
@@ -180,8 +200,8 @@ void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
                 bgfx::setUniform(u_fog, fog_u, 2);
                 bgfx::setUniform(u_fog_color, fog_color);
                 bgfx::setUniform(u_light_color, light_color);
-                bgfx::setUniform(u_train, m_colors.data(), world::k_train_materials);
-                bgfx::setUniform(u_accent, m_accents.data(), 2);
+                bgfx::setUniform(u_train, kind.colors.data(), world::k_train_materials);
+                bgfx::setUniform(u_accent, kind.accents.data(), world::k_train_accents);
                 bgfx::setUniform(u_shadow_uv, shadow_uv);
                 bgfx::setUniform(u_cloud_shadow, cloud_k);
                 bgfx::setTexture(0, s_cloud_shadow, has_cloud ? cloud.texture : m_no_cloud);

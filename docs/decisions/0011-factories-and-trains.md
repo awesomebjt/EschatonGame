@@ -1,7 +1,7 @@
 # 0011: Factories and forest along the lateral lines, and trains on every line
 
 Date: 2026-12-21
-Status: decided
+Status: decided. The number of trains, their timetable and speed round the cylinder, and the stations: see 0012.
 
 ## Decision
 

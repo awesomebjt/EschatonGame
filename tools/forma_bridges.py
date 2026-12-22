@@ -296,7 +296,7 @@ def build(ti, name, out_dir, forma, jobs, make, halves, tool):
     return dict(index=ti, name=name, lods=lods)
 
 
-def run(names, folder, make, halves, doc, tool):
+def run(names, folder, make, halves, doc, tool, bands=LOD_BANDS):
     """The command line of this script and of forma_maglev.py: builds the modules `names`
     into assets/models/<folder> and writes their index.json, `doc` and all."""
     here = os.path.dirname(os.path.abspath(__file__))
@@ -324,7 +324,7 @@ def run(names, folder, make, halves, doc, tool):
     missing = [n for n in names if n not in old]
     if missing:
         sys.exit(f"no model yet for {', '.join(missing)}; run without --types")
-    doc = dict(version=1, generator=tool, **doc, lod_bands=LOD_BANDS, modules=[old[n] for n in names])
+    doc = dict(version=1, generator=tool, **doc, lod_bands=bands, modules=[old[n] for n in names])
     with open(index_path + ".tmp", "w") as fh:
         json.dump(doc, fh, indent=1)
     os.replace(index_path + ".tmp", index_path)

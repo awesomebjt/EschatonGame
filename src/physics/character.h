@@ -23,7 +23,9 @@ struct CharacterParams
     float sprint_speed = 8.0f;
     float jump_speed   = 5.0f;    // ~1.3 m apex at 1 g
     float ground_accel = 40.0f;   // m/s² toward the wished velocity
-    float air_accel    = 4.0f;
+    float air_accel    = 4.0f;    // steering in the air, at the weight one has on the floor
+    float fall_speed   = 55.0f;   // m/s, where drag stops a fall speeding up in Earth's air at 1 g: a
+                                  // skydiver lying flat. Here, at 1.5 atm, it comes to 42 at the floor
 };
 
 // Kinematic character state in map space. Position is the bottom of the capsule;
@@ -48,15 +50,16 @@ struct MoveIntent
 // caller moves the body along with the vehicle afterwards.
 struct Carrier
 {
-    float v[2] = {0, 0};   // its velocity and acceleration along (spinward, axial), local m/s
-    float a[2] = {0, 0};
+    float v[3] = {0, 0, 0};   // its velocity and acceleration along (spinward, axial, up), local m/s
+    float a[3] = {0, 0, 0};
+    bool  inside = false;     // the air around the body goes along with it
 };
 
 // One fixed step of a kinematic capsule: input acceleration, rotating-frame
-// pseudoforces, then move-and-slide against the static world in three passes
+// pseudoforces, the drag of the air (world::Air, which turns with the habitat), then move-and-slide against the static world in three passes
 // (step up, horizontal, down with ground snap). `scratch` is reused storage. `moving` are
-// further triangles to collide with, relative to the body's position: vehicles, which the
-// world doesn't hold.
+// further triangles to collide with, relative to the body's position in local metres: vehicles,
+// which the world doesn't hold.
 void step_character(CharacterBody& body, const MoveIntent& intent, const CapsuleShape& shape,
                     const CharacterParams& params, const RotatingFrame& frame,
                     const CollisionWorld& world, double map_h, double dt, std::vector<Tri>& scratch,

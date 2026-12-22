@@ -9,7 +9,10 @@ the ground is LATERAL_Z or AXIS_Z below. The engine stretches a span along x.
     span      deck, girder and a guide beam for either direction, pillar to pillar
     long      twice as far: the same deck hung from a pair of bowstring arches
     pillar    a pillar of the lateral lines
-    tall      one of the lines along the strips, which pass over them
+    trio      the lines along the strips: three slim guideways side by side, daylight between
+    triolong  twice as far, hung from two arches that stand in the gaps
+    bent      their pillar: a pair of shafts under a beam that carries all three
+    stop      where they end: the last few metres, with buffers
 """
 
 import os
@@ -35,14 +38,34 @@ SHAFT_TOP = -5.5
 FOOT = 4.0                          # pillars go this far into the ground: 3 m down is the river
 PLINTH = [(1.55, 2.15, 0.9), (1.25, 1.85, 1.6)]     # half sizes, height over the ground
 
+# The strips' guideways: one track each.
+TRIO_Y = [y for y, _ in gc.AXIS_TRACKS]
+SLIM = 1.9                          # half the deck's width
+SLIM_BOTTOM = -1.2
+SLIM_GIRDER = 0.95
+SLIM_MID, SLIM_END = -1.5, -2.5     # the girder's underside in mid-span and over a pillar
+TRIO_ARCH_Y = (3.65, 4.55)          # in the gap between two trains
+BENT_SHAFT = (0.95, 1.2)            # half a shaft, along and across
+BENT_BEAM = (1.1, 10.1, -3.9)       # half length, half width, underside at the shafts
+BENT_TIP = -3.1                     # ... and at its ends
+STOP = 4.0                          # the end's length
+BUFFER = (3.3, 3.8, 0.9, 1.2)       # from, to, half width, top
 
-def girder_z(x, half):
+
+def girder_z(x, half, mid=GIRDER_MID, end=GIRDER_END):
     """The girder's underside x from mid-span."""
-    return GIRDER_MID + (GIRDER_END - GIRDER_MID) * (x / half) ** 2
+    return mid + (end - mid) * (x / half) ** 2
 
 
-def height(name):
-    return {"pillar": gc.LATERAL_Z, "tall": gc.AXIS_Z}[name]
+def shade():
+    """Module name -> [(x0, y0, x1, y1, z0, z1)]: what keeps the light off the ground, as
+    rectangles whose undersides are at z0 at x0 and z1 at x1."""
+    out = {}
+    for name, half in (("span", SPAN / 2), ("long", LONG / 2)):
+        out[name] = [(-half, -DECK, half, DECK, DECK_BOTTOM, DECK_BOTTOM)]
+    for name, half in (("trio", SPAN / 2), ("triolong", LONG / 2)):
+        out[name] = [(-half, y - SLIM, half, y + SLIM, SLIM_BOTTOM, SLIM_BOTTOM) for y in TRIO_Y]
+    return out
 
 
 def collision():
@@ -54,10 +77,27 @@ def collision():
         out[name] += [(-half, sg * TRACK_Y - TRACK, DECK_TOP, half, sg * TRACK_Y + TRACK, 0.0) for sg in (-1, 1)]
         # The kerbs: what the steps under a train's door come down to (trains.py STEPS).
         out[name] += [(-half, min(sg * KERB[0], sg * DECK), DECK_TOP, half, max(sg * KERB[0], sg * DECK), KERB[2]) for sg in (-1, 1)]
-    for name in ("pillar", "tall"):
-        g = -height(name)
-        out[name] = [(-SHAFT_X, -SHAFT_Y, g - FOOT, SHAFT_X, SHAFT_Y, SHAFT_TOP),
+    g = -gc.LATERAL_Z
+    out["pillar"] = [(-SHAFT_X, -SHAFT_Y, g - FOOT, SHAFT_X, SHAFT_Y, SHAFT_TOP),
                      (-1.15, -2.6, -5.6, 1.15, 2.6, GIRDER_END)]
-        out[name] += [(-hx, -hy, g - FOOT, hx, hy, g + h) for hx, hy, h in PLINTH]
-    assert list(out) == gc.LINE_MODULES
-    return out
+    out["pillar"] += [(-hx, -hy, g - FOOT, hx, hy, g + h) for hx, hy, h in PLINTH]
+    for name, x0, x1 in (("trio", -SPAN / 2, SPAN / 2), ("triolong", -LONG / 2, LONG / 2), ("stop", 0.0, STOP)):
+        out[name] = []
+        for y in TRIO_Y:
+            out[name] += [(x0, y - SLIM, SLIM_BOTTOM, x1, y + SLIM, DECK_TOP), (x0, y - TRACK, DECK_TOP, x1, y + TRACK, 0.0)]
+            # The girder in steps along its arch: at a crossing a train's roof is 40 cm under the middle.
+            half = max(-x0, x1)
+            for a, b in ((-1.0, -0.7), (-0.7, -0.35), (-0.35, 0.35), (0.35, 0.7), (0.7, 1.0)):
+                if b * half > x0 + 1e-6:
+                    out[name].append((max(a * half, x0), y - SLIM_GIRDER, girder_z(max(abs(a), abs(b)) * half, half, SLIM_MID, SLIM_END),
+                                      b * half, y + SLIM_GIRDER, SLIM_BOTTOM))
+    b0, b1, hy, top = BUFFER
+    out["stop"] += [(b0, y - hy, 0.0, b1, y + hy, top) for y in TRIO_Y]
+    g = -gc.AXIS_Z
+    sx, sy = BENT_SHAFT
+    out["bent"] = [(-BENT_BEAM[0], -BENT_BEAM[1], (BENT_BEAM[2] + BENT_TIP) / 2, BENT_BEAM[0], BENT_BEAM[1], SLIM_END)]
+    for y in (-gc.BENT_X, gc.BENT_X):
+        out["bent"].append((-sx, y - sy, g - FOOT, sx, y + sy, BENT_BEAM[2]))
+        out["bent"] += [(-hx, y - hy + 0.35, g - FOOT, hx, y + hy - 0.35, g + h) for hx, hy, h in PLINTH]
+    assert GIRDER_END > BENT_TIP and gc.AXIS_Z + SLIM_MID > gc.LATERAL_Z + 3.05 + 0.4      # over a train's roof
+    return {name: out[name] for name in gc.LINE_MODULES}

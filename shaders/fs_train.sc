@@ -5,7 +5,7 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 #include "lighting.sh"
 #include "tree_shadow.sh"
 
-// The trains. v_tangent.xyz is the place in the car (x along, y across, z up from the running
+// The trains, lifts and shuttles. v_tangent.xyz is the place in the car (x along, y across, z up from the running
 // surface), .w the world::TrainMaterial: 0-4 the outside, 5-9 the inside, 10-11 lamps, 12 a
 // window drawn dark on the far LODs, 13 glass, which is drawn in a blended pass of its own.
 SAMPLER2D(s_cloudShadow, 0);
@@ -44,8 +44,9 @@ void main()
         return;
     }
 
-    float cloud = texture2D(s_cloudShadow, v_shadowUv.xy).x * u_cloudShadow.x;
-    float shade = tree_shadow(v_shadowUv, tree_altitude(v_relPos, u_cylinder));
+    float alt   = tree_altitude(v_relPos, u_cylinder);
+    float cloud = texture2D(s_cloudShadow, v_shadowUv.xy).x * u_cloudShadow.x * (1.0 - smoothstep(1400.0, 1700.0, alt));
+    float shade = tree_shadow(v_shadowUv, alt);
     vec3  col;
     if (mat < 4.5) {
         vec3 light = column_light_shaded(n, up, cloud, shade) * u_lightColor.rgb;

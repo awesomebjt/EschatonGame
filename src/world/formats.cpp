@@ -57,13 +57,14 @@ struct Reader
     }
 };
 
-// The manifest's bridges or maglev block, if there is one. False if it is malformed.
+// The manifest's bridges block or one of its like, if there is one. False if it is malformed.
 bool parse_modules(const json::Value& block, const char* what, std::optional<BridgeManifest>& out)
 {
     if (!block.is_object()) return true;
     BridgeManifest b;
     b.file  = block["file"].as_string();
     b.width = static_cast<float>(block["width"].as_double());
+    b.rigid = block["rigid"].as_bool();
     const json::Value& types = block["types"];
     for (size_t k = 0; k < types.size(); ++k) {
         BridgeType t;
@@ -74,6 +75,20 @@ bool parse_modules(const json::Value& block, const char* what, std::optional<Bri
             for (size_t c = 0; c < 6 && boxes[n].size() == 6; ++c)
                 box[c] = static_cast<float>(boxes[n][c].as_double());
             t.boxes.push_back(box);
+        }
+        const json::Value& tris = types[k]["triangles"];
+        for (size_t n = 0; n < tris.size(); ++n) {
+            if (tris[n].size() != 9) return false;
+            std::array<float, 9> tri{};
+            for (size_t c = 0; c < 9; ++c) tri[c] = static_cast<float>(tris[n][c].as_double());
+            t.tris.push_back(tri);
+        }
+        const json::Value& shade = types[k]["shade"];
+        for (size_t n = 0; n < shade.size(); ++n) {
+            if (shade[n].size() != 6) return false;
+            std::array<float, 6> r{};
+            for (size_t c = 0; c < 6; ++c) r[c] = static_cast<float>(shade[n][c].as_double());
+            t.shade.push_back(r);
         }
         b.types.push_back(std::move(t));
     }
@@ -204,7 +219,9 @@ std::optional<Manifest> load_manifest(const std::string& path)
     }
 
     if (!parse_modules((*doc)["bridges"], "bridges", m.bridges)
-        || !parse_modules((*doc)["maglev"], "maglev", m.maglev))
+        || !parse_modules((*doc)["maglev"], "maglev", m.maglev)
+        || !parse_modules((*doc)["stations"], "stations", m.platforms)
+        || !parse_modules((*doc)["scaffold"], "scaffold", m.scaffold))
         return std::nullopt;
     const json::Value& lines = (*doc)["maglev"]["lines"];
     for (size_t k = 0; k < lines.size(); ++k) {
@@ -214,8 +231,36 @@ std::optional<Manifest> load_manifest(const std::string& path)
             std::fprintf(stderr, "world: manifest maglev line %zu is malformed\n", k);
             return std::nullopt;
         }
-        m.lines.push_back({lines[k]["kind"].as_string() == "axis", a[0].as_double(), a[1].as_double(),
-                           b[0].as_double(), b[1].as_double(), lines[k]["z"].as_double()});
+        MaglevLine l{lines[k]["kind"].as_string() == "axis", a[0].as_double(), a[1].as_double(),
+                     b[0].as_double(), b[1].as_double(), lines[k]["z"].as_double(), {}};
+        const json::Value& tracks = lines[k]["tracks"];
+        for (size_t t = 0; t < tracks.size(); ++t) {
+            const std::string& who = tracks[t]["service"].as_string();
+            l.tracks.push_back({tracks[t]["offset"].as_double(), who == "express" ? TrackService::Express
+                                                                 : who == "local" ? TrackService::Local
+                                                                                  : TrackService::Loop});
+        }
+        m.lines.push_back(std::move(l));
+    }
+    const json::Value& masts = (*doc)["scaffold"]["masts"];
+    for (size_t k = 0; k < masts.size(); ++k) {
+        const json::Value& e = masts[k];
+        Mast mast;
+        mast.x       = e["x"].as_double();
+        mast.y       = e["y"].as_double();
+        mast.outward = e["outward"].as_int() < 0 ? -1 : 1;
+        mast.floor   = e["floor"].as_double();
+        mast.hatch_y = e["hatch"]["y"].as_double();
+        mast.hatch_z = e["hatch"]["z"].as_double();
+        const json::Value& lifts = e["elevators"];
+        for (size_t n = 0; n < lifts.size(); ++n)
+            mast.elevators.push_back({lifts[n]["across"].as_double(), lifts[n]["y"].as_double(),
+                                      lifts[n]["z"][0].as_double(), lifts[n]["z"][1].as_double()});
+        const json::Value& trams = e["trams"];
+        for (size_t n = 0; n < trams.size(); ++n)
+            mast.trams.push_back({trams[n]["across"].as_double(), trams[n]["z"].as_double(),
+                                  trams[n]["y"][0].as_double(), trams[n]["y"][1].as_double()});
+        m.masts.push_back(std::move(mast));
     }
     const json::Value& stations = (*doc)["maglev"]["stations"];
     for (size_t k = 0; k < stations.size(); ++k)

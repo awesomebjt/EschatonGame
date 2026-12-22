@@ -611,14 +611,15 @@ int arg_train(mrb_state* mrb)
     return static_cast<int>(k);
 }
 
-// Trains.__state(i) → [x, y, alt, along the axis?, m/s, heading, stopped?, seconds left, stop]
+// Trains.__state(i) → [x, y, alt, along the axis?, m/s, heading, stopped?, seconds left, stop, Service]
 mrb_value trains_state(mrb_state* mrb, mrb_value)
 {
     const game::TrainState s = g_host->trains->state(arg_train(mrb), g_host->trains->clock);
-    const mrb_value v[9] = {mrb_float_value(mrb, s.x), mrb_float_value(mrb, s.y), mrb_float_value(mrb, s.alt),
+    const mrb_value v[10] = {mrb_float_value(mrb, s.x), mrb_float_value(mrb, s.y), mrb_float_value(mrb, s.alt),
                             mrb_bool_value(s.axial), mrb_float_value(mrb, s.v), mrb_int_value(mrb, s.heading),
-                            mrb_bool_value(s.stopped), mrb_float_value(mrb, s.left), mrb_int_value(mrb, s.stop)};
-    return mrb_ary_new_from_values(mrb, 9, v);
+                            mrb_bool_value(s.stopped), mrb_float_value(mrb, s.left), mrb_int_value(mrb, s.stop),
+                            mrb_int_value(mrb, static_cast<mrb_int>(s.service))};
+    return mrb_ary_new_from_values(mrb, 10, v);
 }
 
 // Trains.nearest: to the camera, or nil if there are none.
@@ -644,6 +645,40 @@ mrb_value trains_board(mrb_state* mrb, mrb_value)
     *g_host->noclip = false;
     follow_player();
     return mrb_int_value(mrb, k);
+}
+
+// Trains.__call(i, stop): an elevator or a tram there, as its button would.
+mrb_value trains_call(mrb_state* mrb, mrb_value)
+{
+    mrb_int k, stop;
+    mrb_get_args(mrb, "ii", &k, &stop);
+    if (k < 0 || k >= static_cast<mrb_int>(g_host->trains->count()) || !g_host->trains->on_call(static_cast<int>(k)))
+        mrb_raise(mrb, E_ARGUMENT_ERROR, "not an elevator or a tram");
+    if (stop < 0 || stop >= static_cast<mrb_int>(g_host->trains->stops(static_cast<int>(k))))
+        mrb_raise(mrb, E_ARGUMENT_ERROR, "no such stop");
+    return mrb_bool_value(g_host->call && g_host->call(static_cast<int>(k), static_cast<int>(stop)));
+}
+
+// -- Hud ----------------------------------------------------------------------
+
+mrb_value hud_telemetry(mrb_state*, mrb_value) { return mrb_bool_value(*g_host->telemetry); }
+
+mrb_value hud_set_telemetry(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    *g_host->telemetry = on;
+    return mrb_bool_value(on);
+}
+
+mrb_value hud_tablet(mrb_state*, mrb_value) { return mrb_bool_value(*g_host->tablet); }
+
+mrb_value hud_set_tablet(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    *g_host->tablet = on;
+    return mrb_bool_value(on);
 }
 
 // Trains.ride: the train the player is on, or nil.
@@ -689,7 +724,7 @@ std::optional<net::PlayerState> remote_on_map(net::PlayerColor c)
 {
     auto st = g_host->net->remote(c, *g_host->net_time);
     if (st && st->train >= static_cast<int>(g_host->trains->count())) return std::nullopt;
-    if (st && st->train >= 0) g_host->trains->rider_to_map(st->train, st->x, st->y);
+    if (st && st->train >= 0) g_host->trains->rider_to_map(st->train, {st->x, st->y, st->alt}, st->x, st->y, st->alt);
     return st;
 }
 
@@ -747,8 +782,8 @@ mrb_value net_teleport_near(mrb_state* mrb, mrb_value)
         tris.clear();
         if (t.train >= 0) {        // aboard: the same floor, if that is still in the train
             const game::TrainState s = g_host->trains->state(t.train, g_host->trains->clock);
-            if (!g_host->trains->holds(game::TrainSystem::to_local(s, cx, cy, t.alt), -double{cap.radius})) continue;
-            g_host->trains->gather(s, cx, cy, alt, 1.5f, tris);
+            if (!g_host->trains->holds(t.train, game::TrainSystem::to_local(s, cx, cy, t.alt), -double{cap.radius})) continue;
+            g_host->trains->gather(t.train, s, true, cx, cy, alt, 1.5f, tris);
         } else {
             const auto hit = g_host->collision->raycast_down(cx, cy, t.alt + 1.0);
             if (!hit || std::fabs(hit->alt - t.alt) > 0.6) continue;   // a wall, a drop or a ledge
@@ -846,17 +881,30 @@ module Trees
 end
 
 module Trains
+  KINDS = [:loop, :local, :express, :elevator, :tram]
+
   def self.board(i = nearest)
     __board(i)
     state(i)
   end
 
+  # An elevator or a tram to stop 0 (the foot, the mast) or 1 (the top, the hatch).
+  def self.call(i, stop)
+    __call(i, stop)
+  end
+
+  # Those of one of the KINDS.
+  def self.all(kind) = (0...count).select { |i| KINDS[__state(i)[9]] == kind }
+
   def self.state(i = ride || nearest)
-    x, y, alt, axial, v, heading, stopped, left, stop = __state(i)
-    way = axial ? (heading > 0 ? "up the axis" : "down the axis") : (heading > 0 ? "spinward" : "anti-spinward")
-    doing = stopped ? format("at stop %d, leaves in %.0f s", stop, left)
-                    : format("%.0f km/h, at stop %d in %.0f s", v.abs * 3.6, stop, left)
-    format("train %d: x=%.1f y=%.1f alt=%.1f %s, %s", i, x, y, alt, way, doing)
+    x, y, alt, axial, v, heading, stopped, left, stop, service = __state(i)
+    way = if KINDS[service] == :elevator then heading > 0 ? "up" : "down"
+          elsif axial then heading > 0 ? "up the axis" : "down the axis"
+          else heading > 0 ? "spinward" : "anti-spinward" end
+    doing = if stopped && left < 0 then format("at stop %d, waiting to be called", stop)
+            elsif stopped then format("at stop %d, leaves in %.0f s", stop, left)
+            else format("%.0f km/h, at stop %d in %.0f s", v.abs * 3.6, stop, left) end
+    format("%s %d: x=%.1f y=%.1f alt=%.1f %s, %s", KINDS[service], i, x, y, alt, way, doing)
   end
 
   def self.inspect
@@ -1008,7 +1056,10 @@ def help
     Clouds                      .coverage .alt .lean .seed (regenerate), .shadow .enabled, .set_wind(x, y)
     Trees                       .enabled, .thin (m; distant forests thinned past it), .spread, .shadow
     Trains                      .count .enabled .nearest .ride .state(i) .drawn .clock (s; settable offline)
-    Trains.board(i = nearest)   stand in a train's aisle
+    Trains.board(i = nearest)   stand in a train's aisle; Trains.all(:elevator) lists the elevators
+                                (also :loop, :local, :express, :tram)
+    Trains.call(i, stop)        call an elevator or a tram to stop 0 (foot, mast) or 1 (top, hatch); E at a button
+    Hud.telemetry  Hud.tablet   the numbers along the top (F3), the tablet in hand (TAB); both settable
     screenshot("file.png")      save the next frame (console included)
     clear                       clear this console      quit    exit the game
     Keys: Enter run, Up/Down history, PgUp/PgDn or wheel scroll, Ctrl+C cancel block,
@@ -1096,6 +1147,11 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, trains, "drawn", trains_drawn, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, trains, "__state", trains_state, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, trains, "__board", trains_board, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, trains, "__call", trains_call, MRB_ARGS_REQ(2));
+
+    RClass* hud = mrb_define_module(mrb, "Hud");
+    define_accessor(mrb, hud, "telemetry", hud_telemetry, hud_set_telemetry);
+    define_accessor(mrb, hud, "tablet", hud_tablet, hud_set_tablet);
 
     mrb_define_method(mrb, mrb->kernel_module, "__net_status", net_status, MRB_ARGS_NONE());
     mrb_define_method(mrb, mrb->kernel_module, "__net_me_color", net_me_color, MRB_ARGS_NONE());

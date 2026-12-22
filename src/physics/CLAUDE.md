@@ -35,6 +35,22 @@ tricks, tuning constants that deviate from the reference formulas and why.
   creep downhill; steep contacts push along the normal and clip velocity into them.
 - **No air braking without input.** Air control only acts while steering: braking toward
   a zero wish (4 m/s²) almost exactly cancelled the Coriolis drift of a fall.
+- **Air control is in proportion to what one weighs** where one is, at the speed one has
+  ((ωr + v_x)² / r, over the floor's). A constant 4 m/s² is twelve times one's weight beside the axis: holding a
+  key against the spin kept a player weightless there, falling 20 m a minute.
+- **Drag** (`world::Air`, `src/world/air.h`; `drag` in `step_character`). The air turns with the
+  habitat: seen from outside it moves spinward at ωr, so in this frame it stands still, and
+  drag is quadratic against the body's own velocity, by the density at its altitude.
+  `CharacterParams::fall_speed` sets how much. It is no small thing:
+  - In a vacuum someone who drops from beside the axis keeps that place's few m/s and circles for ten
+    minutes, 4.4 laps, reaching 180 m/s across the city, where they weigh nothing. That is right,
+    without air, and is what the game did.
+  - In air they come down in 4 minutes and half a lap: ~60° off the vertical at first (Coriolis and
+    drag against little weight), 25° at the floor, at 42 m/s.
+  - Inside a train or a lift the air goes along (`Carrier::inside`). On the roof it doesn't: the feet's
+    grip holds against it up to ~90 m/s.
+  - `physics_check` makes the same fall from outside, with no pseudoforces and air going round at ωr, and
+    compares: under a metre of height apart after 3.8 km.
 - **Curvature terms.** Map space is flat, but something moving along x follows a circle about the
   axis, and `RotatingFrame::acceleration` adds what that does (v²/r outward, and its partner
   along x). At walking speed it is nothing; at a train's 45 m/s it is half of what a passenger's
@@ -61,18 +77,32 @@ tricks, tuning constants that deviate from the reference formulas and why.
   `slope` place them like the renderer does; types from `m_building_types` on are bridges, so
   `RayHit::building` stays false for them. The roadway is terrain. Parapets are 1 m over the
   footway, under the jump's 1.25 m, so one can jump into the river. The maglev lines' modules
-  are more of the same, after the bridges'.
+  are more of the same, after the bridges', and then the stations' and the scaffolds'.
+- **Beside the axis** (the scaffolds, `src/world/rigid.h`): map x is no measure of distance there, so
+  `CollisionWorld::gather` hands over triangles in the mover's local metres, x scaled by
+  (R − alt) / R about the origin it is given, and `step_character` moves in those and converts at
+  the end. A rigid module's triangles go through `rigid_triangle` first; its grid cells are found
+  from its corners' map places.
 - **Skyscrapers** collide as their tiers, and one can walk into the lobby of each.
-  `physics_check` enters one of every type, looks over the stations' plots for anything but bare
-  ground, walks into both kinds of maglev pillar and sprints along a guide beam.
+  `physics_check` enters one of every type, looks over the ground under the stations, walks into a
+  maglev pillar and sprints along a guide beam.
 - **Factories** collide as walls, machines and roof. `physics_check` runs through the hall of each
   type from door to door. A building's grid cells come from its shell's own box
   (`proto_extent`), not a circle round its origin: 300 m sheds filled the grid.
 - **Trains** aren't in `CollisionWorld`: `game::TrainSystem::gather` hands over the boxes of
-  those within reach. `physics_check` rides each kind of line: the timetable (speeds, jerk,
-  weight, stops), the gaps between trains, tracks clear of everything built, boarding from the
-  guideway, standing still at full speed, walking the length of the train, getting off, and
-  being hit by one.
+  those within reach, the elevators, the trams and the gates at their landings included. A rider's
+  carrier can speed up in any direction, and its pseudoforces act before the floor's grip, so that
+  nobody creeps in an elevator.
+- **`physics_check [world] [part]`**: the parts are `world`, `trains`, and at the north end's first
+  mast `mast` (the elevator), `arm` (the tram out to the hatch), `cage` (a minute of leaps at the arm's
+  bars) and `back` (the tram home), all by default; run side by side they take about a minute and a
+  quarter in a debug build. `tests/maglev_check.cpp` has all but the first. A ride skips the cruise
+  in its middle (the clock jumps; nothing changes for a rider then), never its ends or doors. It checks the timetable of each service (speed, jerk, weight, stops), that the
+  round trains run in unison and meet the locals, that trains keep apart and the tracks are clear;
+  it boards, rides, gets off and changes trains on foot in each corner of a crossing, both ways; and
+  goes from the concourse at the north end, calling the elevator by its button as E would
+  (`TrainSystem::aimed`) and riding it up, to the dock, by tram to the hatch and back, and down
+  again; and checks that an elevator or tram comes when called and only then.
 - **River banks** are 27°, under the 45° limit: `physics_check` walks down to the water and
   back at several places, runs up every bridge ramp, and walks into a parapet and a pillar.
   `find_spawn` takes only ground within 0.5 m of street level, or it could pick the river.

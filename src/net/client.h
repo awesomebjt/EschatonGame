@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "net/protocol.h"
 
@@ -61,6 +62,12 @@ public:
     // One line for the HUD: "connected as RED, 3 players", "connecting to ...".
     std::string describe() const;
 
+    // An elevator's or a tram's trip this player asked for, for the server to relay to everyone.
+    void send_call(const CallMsg& c);
+    // The trips the server relayed since the last time, in order. True the first time after joining
+    // a session: whatever trips the caller had before don't count any more.
+    bool take_calls(std::vector<CallMsg>& out);
+
 private:
     struct Sample
     {
@@ -104,6 +111,8 @@ private:
     double             m_caller_offset = 0;   // caller's clock minus ours
 
     std::array<History, k_max_players> m_players{};
+    std::vector<CallMsg> m_calls_in, m_calls_out;
+    bool                 m_fresh = false;     // joined since the last take_calls
     uint32_t m_last_tick = 0;
     uint32_t m_snapshots = 0;
     // Server clock minus ours, smoothed; maps our clock onto snapshot times.

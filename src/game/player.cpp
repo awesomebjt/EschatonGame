@@ -64,8 +64,8 @@ void place_player(entt::registry& reg, entt::entity e, double radius, double x, 
     std::vector<int> near;
     trains->near(x, y, feet_alt, trains->clock, 0.0, near);
     for (int k : near) {
-        const TrainState s = trains->state(k, trains->clock);
-        if (trains->holds(TrainSystem::to_local(s, x, y, feet_alt))) pax = {k, world::wrap_dx(x - s.x), y - s.y};
+        const TrainSystem::Local p = TrainSystem::to_local(trains->state(k, trains->clock), x, y, feet_alt);
+        if (trains->holds(k, p)) pax = {k, p.s, p.t, p.z};
     }
 }
 
@@ -73,15 +73,16 @@ void board_train(entt::registry& reg, entt::entity e, double radius, const Train
 {
     const TrainState s = trains.state(train, trains.clock);
     double x, y, alt;
-    TrainSystem::to_map(s, trains.aisle(), x, y, alt);
+    const TrainSystem::Local p = trains.aisle(train);
+    TrainSystem::to_map(s, p, x, y, alt);
     place_player(reg, e, radius, x, y, alt);
-    reg.get<ecs::Passenger>(e) = {train, world::wrap_dx(x - s.x), y - s.y};
+    reg.get<ecs::Passenger>(e) = {train, p.s, p.t, p.z};
 }
 
 Ride player_ride(const entt::registry& reg, entt::entity e)
 {
     const auto& p = reg.get<ecs::Passenger>(e);
-    return {p.train, p.x, p.y};
+    return {p.train, p.s, p.t, p.z};
 }
 
 std::optional<double> ground_at(const physics::CollisionWorld& world, double x, double y)
@@ -115,10 +116,19 @@ bool find_spawn(const physics::CollisionWorld& world, double& x, double& y, doub
 
 namespace {
 
-// A train's velocity along the map's axes, and its acceleration.
-physics::Carrier carrier_of(const TrainState& s)
+// A train's velocity and acceleration, along the axes of a body at map x.
+physics::Carrier carrier_of(const TrainState& s, double x)
 {
     physics::Carrier c;
+    if (s.vertical) {       // straight up the scaffold, which near the axis isn't quite up for everyone
+        const double phi = world::wrap_dx(x - s.anchor) / s.radius;
+        const double way[3] = {std::sin(phi), 0.0, std::cos(phi)};
+        for (int k = 0; k < 3; ++k) {
+            c.v[k] = static_cast<float>(s.v * way[k]);
+            c.a[k] = static_cast<float>(s.a * way[k]);
+        }
+        return c;
+    }
     c.v[s.axial ? 1 : 0] = static_cast<float>(s.v);
     c.a[s.axial ? 1 : 0] = static_cast<float>(s.a);
     return c;
@@ -131,21 +141,21 @@ void meet_trains(const TrainSystem& trains, double time, physics::CharacterBody&
 {
     static std::vector<int> near;
     trains.near(body.x, body.y, body.alt, time, reach, near);
-    const world::TrainShape& shape = trains.shape();
     for (int k : near) {
+        const world::TrainShape& shape = trains.shape(k);
         const TrainState         s = trains.state(k, time);
         const TrainSystem::Local p = TrainSystem::to_local(s, body.x, body.y, body.alt);
         const bool moving  = std::fabs(s.v) > 0.5;
         const bool on_roof = p.z > shape.roof - 0.35 && body.v[2] <= 0;
-        if (trains.holds(p, -0.02) && (on_roof || !moving)) {
-            const physics::Carrier c = carrier_of(s);
-            body.v[0] -= c.v[0];
-            body.v[1] -= c.v[1];
-            pax = {k, world::wrap_dx(body.x - s.x), body.y - s.y};
+        if (trains.holds(k, p, -0.02) && (on_roof || !moving)) {
+            const physics::Carrier c = carrier_of(s, body.x);
+            for (int i = 0; i < 3; ++i) body.v[i] -= c.v[i];
+            pax = {k, p.s, p.t, p.z};
             out.clear();
             return;
         }
-        if (moving && std::fabs(p.s) < 0.5 * shape.length && std::fabs(p.t) < shape.half_width + radius
+        // (Nothing reaches an elevator or a tram on its way: they run in a shaft and a cage.)
+        if (moving && !s.rigid && std::fabs(p.s) < 0.5 * shape.length && std::fabs(p.t) < shape.half_width + radius
             && p.z < shape.roof - 0.35 && p.z + 1.8 > shape.underside) {
             // Hit. Off to the side it is nearer, carried along a way: at these speeds the capsule
             // can't be left to find its own way out of the hull.
@@ -160,8 +170,9 @@ void meet_trains(const TrainSystem& trains, double time, physics::CharacterBody&
             body.grounded = false;
             continue;
         }
-        trains.gather(s, body.x, body.y, body.alt, reach, out);
+        trains.gather(k, s, false, body.x, body.y, body.alt, reach, out);
     }
+    trains.gather_gates(time, false, body.x, body.y, body.alt, reach, out);
 }
 
 } // namespace
@@ -221,18 +232,19 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         if (trains && pax.train >= 0) {
             // The step in the train's frame, then along with the train.
             const TrainState s0 = trains->state(pax.train, t0), s1 = trains->state(pax.train, t1);
-            body.x = world::wrap_x(s0.x + pax.x);
-            body.y = s0.y + pax.y;
-            trains->gather(s0, body.x, body.y, body.alt, physics::step_reach(body, shape, k_params, k_step), moving);
-            const physics::Carrier c = carrier_of(s1);
+            TrainSystem::to_map(s0, {pax.s, pax.t, pax.z}, body.x, body.y, body.alt);
+            const float reach = physics::step_reach(body, shape, k_params, k_step);
+            trains->gather(pax.train, s0, true, body.x, body.y, body.alt, reach, moving);
+            trains->gather_gates(t0, true, body.x, body.y, body.alt, reach, moving);
+            physics::Carrier c = carrier_of(s1, body.x);
+            c.inside = pax.z < trains->shape(pax.train).roof - 0.35;      // and not on its roof, in the wind
             physics::step_character(body, intent, shape, k_params, frame, world, map_h, k_step, scratch, &moving, &c);
-            pax.x  = world::wrap_dx(body.x - s0.x);
-            pax.y  = body.y - s0.y;
-            body.x = world::wrap_x(s1.x + pax.x);
-            body.y = s1.y + pax.y;
-            if (!trains->holds(TrainSystem::to_local(s1, body.x, body.y, body.alt), 0.05)) {
-                body.v[0] += c.v[0];
-                body.v[1] += c.v[1];
+            const TrainSystem::Local p = TrainSystem::to_local(s0, body.x, body.y, body.alt);
+            TrainSystem::to_map(s1, p, body.x, body.y, body.alt);
+            if (trains->holds(pax.train, p, 0.05)) {
+                pax = {pax.train, p.s, p.t, p.z};
+            } else {
+                for (int k = 0; k < 3; ++k) body.v[k] += c.v[k];
                 pax = {};
             }
         } else {
@@ -247,8 +259,9 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     // The steps end up to one short of now, and in that time a train goes half a metre: a
     // passenger is drawn where the train is now, or the car would shiver around them.
     if (trains && pax.train >= 0) {
-        const TrainState s = trains->state(pax.train, trains->clock);
-        pos = to_cylindrical(frame.radius, world::wrap_x(s.x + pax.x), s.y + pax.y, frame.radius - pos.r);
+        double x, y, alt;
+        trains->rider_to_map(pax.train, {pax.s, pax.t, pax.z}, x, y, alt);
+        pos = to_cylindrical(frame.radius, x, y, alt);
     }
 }
 

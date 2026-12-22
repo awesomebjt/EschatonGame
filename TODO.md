@@ -56,13 +56,28 @@ Nothing known. Add it here when you find it.
 
 ### World and physics
 
+- [ ] The clouds drift spinward at 5 m/s, but the air that drags on a falling player has no wind: it
+  stands still in the habitat's frame (`src/world/air.h`). Nothing hurts at 42 m/s, either: there is no fall damage.
 - [ ] The river ripples and reflects the far side, but it is a flat, solid surface: one
   walks on it. No swimming, no flow.
-- [ ] The maglev lines have no stations. The trains stop over the bare plots, 17 and 27 m up, and
-  only noclip and the console's `Trains.board` get one up there. The plots are kept
-  (`maglev.stations` in the manifest); a platform should be level with a train's floor, 0.45 m
-  over the running surface, or clear of the steps that slide out under its doors.
-- [ ] The trains make no sound, cast no shade, and hitting the player only throws them.
+- [ ] The stations have no signs, clocks or lamps: which platform a train leaves from, and when, is
+  only in the timetable (`docs/decisions/0012-stations-timetable-and-scaffolds.md`), and at night
+  they are as dark as the streets. The ground under them is bare lawn.
+- [ ] The north end's hatches don't open, and there is nothing behind them. There is no cargo
+  capsule yet, and the crane over the head of each mast, which is to move one between the elevator
+  and the tram's flatbed, is a model that doesn't work (`docs/decisions/0013-north-end-cargo-scaffold.md`).
+- [ ] The elevator takes 4 min 45 s from the foot to the top (0.25 m/s² the whole way, for the
+  thirtieth of a g a rider weighs at the top). It could pull harder lower down, where they weigh
+  more, and only ease off near the top.
+- [ ] Two players pressing a button at once: the server keeps the first trip, and the second
+  player's press seems to do nothing until the first's trip reaches them (a round trip). Nothing
+  tells them someone else called it.
+- [ ] The light column lights what is beside it no more than the ground: `column_light` treats it as
+  an endless line and has no falloff. The scaffolds' tops, 100 m from it, should be glaring.
+- [ ] A tower's upper storeys collide in map metres but are drawn rigid, so 400 m up its walls are
+  10% nearer its middle than they look. Nobody walks up there yet; `src/world/rigid.h` is the cure.
+- [ ] The trains, elevators and trams make no sound, cast no shade, and a train hitting the player
+  only throws them.
 - [ ] Factories are empty: no lorries, stacks or pipes in the yards, and nobody at the machines.
 - [ ] The skyscrapers' lobbies are bare rooms with a lift core, and nothing above them can be
   reached. The towers have no Forma models.
@@ -102,7 +117,10 @@ Designed in `CLAUDE.md` but missing:
   (the air is clear and LOD3 geometry runs to the far side).
 - [ ] **Chunk streaming and eviction**: the whole cylinder loads at once.
 - [ ] **Input layer**: an action map, remappable bindings from a config file, and gamepad
-  support. Input is raw SDL keys in `main.cpp`.
+  support. Input is raw SDL keys in `main.cpp` (E interact, F3 telemetry, TAB tablet).
+- [ ] **The tablet's map**: the tablet (TAB) is blank. The images are baked (`world/minimap/`,
+  `docs/decisions/0014-tablet-minimap.md`); the screen, zoom, the player's place and points of
+  interest on it are to come. The hand and tablet are boxes, a placeholder.
 - [ ] **Audio**: no middleware chosen; `src/audio/` is empty.
 - [ ] **Physics beyond the player**: thrown, falling and projectile objects with Coriolis
   (a core mechanic), physics LOD tiers, and water flow.

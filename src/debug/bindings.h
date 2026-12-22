@@ -46,10 +46,16 @@ struct DebugHost
     const render::TrainRenderer*    train_models = nullptr;
     // Where the walk loop last put the camera; it takes any other place for a console teleport.
     render::CameraPos*              cam_written = nullptr;
+
+    bool*                           telemetry = nullptr;   // the lines of numbers at the top (F3)
+    bool*                           tablet    = nullptr;   // held up (TAB)
+    // Calls an elevator or a tram to a stop as its button there would: applied at once, or sent to
+    // the server in a session. False if that does nothing (it is there, or on its way).
+    bool                          (*call)(int train, int stop) = nullptr;
 };
 
-// Defines Camera, Player, Fog, Light, Clouds, Trees, Trains, Players and the top-level helpers (me, teleport, look,
-// screenshot, quit, help, clear) in the console's VM.
+// Defines Camera, Player, Fog, Light, Clouds, Trees, Trains, Players, Hud and the top-level helpers (me, teleport,
+// look, screenshot, quit, help, clear) in the console's VM.
 void install_bindings(Console& console, DebugHost& host);
 
 } // namespace debug

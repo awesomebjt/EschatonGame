@@ -19,17 +19,25 @@ assets/world/
 │                            meshed into the chunks; read by place_trees.py
 ├── bridges.bin              every stone module of every bridge (tools/export_chunks.py)
 ├── maglev.bin               every module of the maglev lines, in the same format
-└── trees.bin                every park and forest tree (tools/place_trees.py)
+├── stations.bin             ... of their stations
+├── scaffold.bin             ... of the masts and arms at the north end's stations, which are rigid
+├── trees.bin                every park and forest tree (tools/place_trees.py)
+└── minimap/                 the tablet's map, PNG tiles of all of the above (tools/minimap_bake.cpp)
 
 assets/models/bridges/
 ├── index.json               module → glb per LOD, LOD bands, stone colour, triangle counts
 └── NN_<module>/lod0…3.glb   bridge modules (tools/forma_bridges.py), plus units.forma sources
 
 assets/models/maglev/        the maglev lines' modules, laid out likewise (tools/forma_maglev.py)
+assets/models/stations/      the stations' (tools/forma_stations.py)
+assets/models/scaffold/      the masts' and arms' (tools/forma_stations.py)
 
 assets/models/trains/
 ├── index.json               cars, their collision boxes and doors, how a train is made up
 └── nose_lod0…3.glb, mid_lod0…3.glb   the two kinds of car (tools/trains.py)
+
+assets/models/elevator/, tram/  the same for the masts' elevators and the arms' trams, with the
+                             gates of their landings and their call buttons (tools/lifts.py)
 
 assets/models/trees/
 ├── index.json               species → glb per LOD, LOD bands, triangle counts
@@ -251,26 +259,54 @@ boxes share are in `tools/bridge_shapes.py`; change them there and rerun
 
 ## Maglev Lines and Stations
 
-`grid_city.plan_lines` lays the lines out: one along the axis of each skyscraper strip, 27 m
+`grid_city.plan_lines` lays the lines out: one along the axis of each skyscraper strip, 22 m
 up, and one round the circumference in three legs through each row of stations, 17 m up. A
 leg is a row of spans between pillars.
 
 `maglev.bin` has the format of `bridges.bin`: the second field is the line's number, `z` the
-running surface's height, `slope` always 0 and `stretch` 0.5 to 1.8. The modules are `span`
-(33.3 m), `long` (66.7 m, hung from arches, where a road is too wide for a span), `pillar` (of
-the lateral lines) and `tall` (of the axis lines). `tools/maglev_shapes.py` has the dimensions
+running surface's height, `slope` always 0 and `stretch` 0.5 to 1.8. The modules are, of the
+lateral lines, `span` (33.3 m), `long` (66.7 m, hung from arches, where a road is too wide for a
+span) and `pillar`; and of the axis lines, with their three tracks, `trio`, `triolong`, `bent` and
+`stop` (the buffers at the ends). `tools/maglev_shapes.py` has the dimensions
 the models and the collision boxes share; `assets/models/maglev/index.json` is a bridge index
 with one more colour, `iron`.
 
 The manifest's `maglev` block has `file`, `modules`, `width`, `types` as the bridges' does, and:
 
-- `lines`: `name`, `kind` (`axis` or `lateral`), `z`, and where each starts and ends.
+- `lines`: `name`, `kind` (`axis` or `lateral`), `z`, where each starts and ends, and its `tracks`:
+  how far each is off the middle (`offset`, left of the line's direction) and what runs on it
+  (`service`: `loop`, `local` or `express`).
 - `stations`: the plots kept for stations, one for each strip and row: `zone` (strip), `index`
   (row, from y = 0), the crossing of the two lines (`x`, `y`), and `half_x`, `half_y`. Each is
-  224 × 178 m of lawn with a paved rim and a street all round it. Nothing stands on it but
-  the lines' pillars, so a station has the lines' two levels to connect.
+  224 × 178 m of lawn with a paved rim and a street all round it.
 - `clear`: rectangles `[x0, y0, x1, y1]` (`x1` may pass the map's width) under the lines and
   on the plots, where `hills.py` raises nothing and `place_trees.py` plants nothing.
+
+A module's `shade`, beside its `collision`, lists the rectangles that keep the light off what is
+below: `[x0, y0, x1, y1, z0, z1]`, the underside's height at either end of x.
+
+### Stations and scaffolds
+
+`station_shapes.plan` places them, in two more files of the same format, each with a manifest block
+(`file`, `modules`, `types`). `export_chunks.py --maglev` rewrites the lines and both of these in an
+existing world.
+
+- `stations`: platforms by the bay, roofs, legs, stairs, ramps, and the end stations' island
+  platforms and concourse. They are laid on the cylinder vertex by vertex, as the lines are.
+- `scaffold` has `rigid: true`: its modules are straight, in true metres. A module-local point goes
+  to X = x along +x of the map and Z up, both in the plane through the module's own map x, and
+  only then onto the cylinder (`src/world/rigid.h`). Its rows of chunks run past the ends of the
+  map: −8 to 71. Module-local x is outward along the axis there, y across it.
+- `scaffold.masts` lists the masts, all at the north end (+y, the strips' last stations): `x`, `y`,
+  `outward` (+1), `floor` (the deck) and `top`, the `hatch` (`y`, `z` of its middle, `width` 8 m),
+  and the tracks of its cars. An elevator has `across` (metres off the mast's plane), `y` and `z`
+  (the foot, the top); a tram has `across`, `z` and `y` (by the mast, by the hatch). The first of
+  each is a car's stop 0, where it stands at first.
+
+Their `index.json` is a bridge index with the colours `iron`, `frame` (painted edges and rails) and
+`floor` (paving: material `roof`). The scaffold's also has `lattice`: for each long module the ends of
+its middle line (`a`, `b`), its `size` across, and how much of that is steel (`solid`), from which
+the renderer draws the ribbon that stands for a far one.
 
 ## Trains
 
@@ -282,13 +318,17 @@ Car-local metres: x along the car, y to the left of it, z up from the running su
 `index.json` has `length`, `half_width`, `floor`, `roof`, `underside` and `track` (a guide beam's
 distance from its line's middle); `cars`, each with a `length`, collision `boxes`
 `[x0, y0, z0, x1, y1, z1]`, `doors` and `lods` (the glbs); `train`, the cars of a train from back to
-front, with `turned` for one that faces the other way; `steps`, the treads that slide out under
-an open door (from, to, bottom, top); `materials` in the order of `world::TrainMaterial`; and
-`accents`, the stripe's colour on the lateral lines and on the others.
+front, with `turned` for one that faces the other way; `materials` in the order of `world::TrainMaterial`; and
+`accents`, the stripe's colour on the lateral lines, on the locals and on the expresses. An elevator's
+or tram's has `gate` too, which of its `cars` is the gate at their landings, and `gate_at`, where
+along the train that stands (beside the tram's cab, whose doors it opens onto). Their cars and gates
+list `buttons`, car-local `[x, y, z]`: a gate's calls the car to that landing, a car's sends it to
+the other end. A gate is authored for the landing on the car's left; the one on its right is turned
+about its own middle.
 
 The glbs are Y-up like the rest. TEXCOORD_0 is metric; TEXCOORD_1 is how far the vertex moves
 when its door is open and on which side of the car that is: ±1 for the leaves, which move along
-the car, ±2 for the steps, which move out of it.
+the car.
 
 ## Trees
 
@@ -344,3 +384,27 @@ bark (occlusion a / 127), from 128 foliage (occlusion (a − 128) / 127). Every 
 species comes from one plan, so the coarse ones keep the fine one's silhouette, and
 foliage is one watertight union per LOD (the shade pass relies on there being no
 hidden faces inside a crown).
+
+## Minimap
+
+`tools/minimap_bake.cpp` (CMake target `minimap_bake`, needs zlib) loads the world as the game does
+and draws it from straight above into `world/minimap/`: ~30 s on a quarter of the CPUs, ~150 MB.
+
+- North (+y) at the top, x (spinward) to the right: the plan as seen from the axis, not mirrored.
+  Every level is the whole circumference wide and wraps; it runs from y = −4,080 to 36,080, the floor
+  and both end caps to the poles.
+- Level 0 is 1.9609375 m a pixel, a chunk column (502 m) to a 256-pixel tile: 12,800 × 20,480 pixels
+  in 50 × 80 tiles. Each level after halves it, averaged in linear light, to level 6 (125.5 m, one
+  tile across). A level's last column and row of tiles can be narrower than 256.
+- Tiles are `L<level>/<row>_<col>.png` (3 digits each), row 0 at the north; `overview.png` is level 4
+  whole (800 × 1280). RGB, 8 bits, sRGB.
+- `minimap.json`: `tile`, `map_w`, `map_h`, `y_top` and `y_bottom` (map y of the top and bottom
+  edges), `overview`, and per level `metres_per_pixel`, `width`, `height`, `columns`, `rows`. A
+  map point (x, y) is at pixel ((x mod map_w) / m, (y_top − y) / m) of a level of m metres a pixel.
+
+What is drawn, the highest surface winning, 2 × 2 samples a pixel: the terrain in its vertex colours
+(water and the river's banks in fixed ones), slopes lit from the north-west; buildings' LOD3 exteriors
+in their facade's colour, darker for towers, with a shadow to the south-east of up to 7 m; tree
+crowns as discs in their species' colour; the tops of the bridges', maglev's, stations' and scaffold's
+collision boxes; past the mountains the caps' plate, and beyond the poles nothing. Not the trains,
+the clouds or the light column. Rationale: `docs/decisions/0014-tablet-minimap.md`.

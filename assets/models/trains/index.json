@@ -8,20 +8,6 @@
  ],
  "length": 101.5,
  "half_width": 1.5,
- "steps": [
-  [
-   1.62,
-   1.91,
-   -0.12,
-   -0.05
-  ],
-  [
-   1.5,
-   1.74,
-   0.14,
-   0.2
-  ]
- ],
  "floor": 0.45,
  "roof": 3.05,
  "underside": -0.55,
@@ -36,6 +22,11 @@
    0.8,
    0.27,
    0.08
+  ],
+  [
+   0.88,
+   0.66,
+   0.12
   ]
  ],
  "materials": [
@@ -159,11 +150,11 @@
    "lods": [
     {
      "glb": "nose_lod0.glb",
-     "triangles": 10158
+     "triangles": 9982
     },
     {
      "glb": "nose_lod1.glb",
-     "triangles": 3760
+     "triangles": 3584
     },
     {
      "glb": "nose_lod2.glb",
@@ -873,11 +864,11 @@
    "lods": [
     {
      "glb": "mid_lod0.glb",
-     "triangles": 10024
+     "triangles": 9848
     },
     {
      "glb": "mid_lod1.glb",
-     "triangles": 3072
+     "triangles": 2896
     },
     {
      "glb": "mid_lod2.glb",

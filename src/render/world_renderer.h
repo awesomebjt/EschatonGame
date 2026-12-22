@@ -8,6 +8,7 @@
 #include <bgfx/bgfx.h>
 
 #include "render/tree_shadow.h"
+#include "world/air.h"
 #include "world/world_loader.h"   // BuildingInstance, held by value for the near ring
 
 namespace render {
@@ -36,9 +37,9 @@ inline constexpr uint32_t k_fog_rgba = 0xC4D0E0ff;
 
 struct FogParams
 {
-    float    pressure     = 1.5f;       // atmospheres at the floor; scales the molecular part
+    float    pressure     = float(world::Air::k_pressure);       // atmospheres at the floor; scales the molecular part
     float    aerosol      = 1.0e-5f;    // per metre at the floor, every colour alike
-    float    scale_height = 8400.0f;    // m: kT / mg for air at 15 °C
+    float    scale_height = float(world::Air::k_scale_height);   // m: kT / mg for air at 15 °C
     uint32_t rgba         = k_fog_rgba; // 0xRRGGBBAA, as bgfx::setViewClear takes it; under white light
 
     // Rayleigh extinction of sea-level air (1 atm, 15 °C) per metre, at 680, 550 and

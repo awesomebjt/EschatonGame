@@ -7,6 +7,7 @@ CPython (needs numpy, and shapely >= 2.1 to cut the roads into the ground).
     python3 export_chunks.py --region 20080 13500 25100 18500 --out world/
     python3 export_chunks.py --all --tile 5020 4000 --out world/ [--jobs N]
     python3 export_chunks.py --all --ends --out world/
+    python3 export_chunks.py --maglev --out world/
 
 --all runs tiles in parallel worker processes (default: a quarter of the logical CPUs,
 never more than half, at low priority, one BLAS thread each). The whole-map
@@ -23,6 +24,10 @@ tiles' chunks, the prototypes and the rest of the manifest are left as they are,
 it after a change that only touches the ends (it is a quarter of the tiles, and the
 quickest ones).
 
+--maglev rewrites only the maglev in an existing export (20 s): the lines, the stations, the
+scaffolds with their elevators and trams, and the timetable's tracks. None of them touches the ground, so nothing else
+has to change with them, as long as the lines run where they did.
+
 What it writes
 --------------
 world/manifest.json         map constants, material palette, building catalogue, chunk list
@@ -33,6 +38,9 @@ world/bridges.bin           every bridge's stone modules (paris_city.Bridge), wh
                             by every export; the models are forma_bridges.py's
 world/maglev.bin            the maglev lines' modules (grid_city.plan_lines), likewise; the models
                             are forma_maglev.py's
+world/stations.bin,         the maglev's stations and the scaffolds up to the light column, at
+world/scaffold.bin          the north end (station_shapes.plan), likewise; forma_stations.py has
+                            the models
 world/hills.npz             the rolling hills on the large green expanses, via hills.py,
                             which raises them in the chunks just written (after --all and
                             --ends; --region doesn't: rerun hills.py, then place_trees.py)
@@ -60,7 +68,7 @@ chunk_<i>_<j>.bin
     buildings  { u16 type; u16 lod_hint; f32 x, y, z; f32 rot }   20 bytes each
     monuments  { u16 size; u16 pad;      f32 x, y, z }            16 bytes each
 
-bridges.bin, maglev.bin
+bridges.bin, maglev.bin, stations.bin, scaffold.bin
     magic      char[4]  "BRDG"
     version    u32      1
     count      u32
@@ -91,6 +99,7 @@ import hills
 import place_trees
 import resolve_overlaps
 import prototypes
+import station_shapes
 
 pc.bpy = None                      # make sure the generator stays on the pure-Python path
 
@@ -219,7 +228,7 @@ def export_region(region, out_dir, network=None):
 
 
 def write_modules(path, names, rows):
-    """bridges.bin or maglev.bin: rows of (module name, owner's number, x, y, z, heading, stretch,
+    """bridges.bin and its like: rows of (module name, owner's number, x, y, z, heading, stretch,
     slope) in map metres, written relative to the chunk each stands in. A point at module-local
     (x, y, z) goes to translate(x, y, z) * rotateZ(rot) of (x * stretch, y, z + slope * x * stretch)."""
     out = bytearray()
@@ -234,10 +243,20 @@ def write_modules(path, names, rows):
     os.replace(path + ".tmp", path)
 
 
-def module_types(names, boxes):
+def module_types(names, boxes, shade=None):
     """The manifest's list of modules, with their collision: boxes [x0, y0, z0, x1, y1, z1] in
-    module-local metres."""
-    return [dict(name=k, collision=[[round(v, 3) for v in b] for b in boxes[k]]) for k in names]
+    module-local metres, and `triangles`, nine numbers each, for what isn't square. `shade`: what
+    of each keeps the light off the ground, [x0, y0, x1, y1, underside at x0, at x1]."""
+    out = []
+    for k in names:
+        b, tris = boxes[k] if isinstance(boxes[k], tuple) else (boxes[k], [])
+        t = dict(name=k, collision=[[round(v, 3) for v in q] for q in b])
+        if tris:
+            t["triangles"] = [[round(c, 3) for p in q for c in p] for q in tris]
+        if shade and k in shade:
+            t["shade"] = [[round(v, 3) for v in q] for q in shade[k]]
+        out.append(t)
+    return out
 
 
 def write_bridges(out_dir, bridges):
@@ -256,21 +275,58 @@ def write_bridges(out_dir, bridges):
 def write_maglev(out_dir, network):
     """maglev.bin: every module of every maglev line. Returns the manifest's maglev block, with
     the plots reserved for the stations, and the ground that stays clear of trees and hills."""
-    rows = [(kind, number, *line.at(s), line.z, math.atan2(line.t[1], line.t[0]), stretch, 0.0)
-            for number, line in enumerate(network["lines"]) for kind, s, stretch in line.modules]
+    rows = [(kind, number, *line.at(s), line.z, math.atan2(line.t[1], line.t[0]) + (math.pi if turned else 0.0),
+             stretch, 0.0)
+            for number, line in enumerate(network["lines"]) for kind, s, stretch, turned in line.modules]
     write_modules(os.path.join(out_dir, "maglev.bin"), grid_city.LINE_MODULES, rows)
     return dict(file="maglev.bin", modules=len(rows), width=2 * maglev_shapes.DECK,
                 lines=[dict(name=l.name, kind=l.kind, z=l.z,
-                            start=[round(v, 2) for v in l.at(l.start)], end=[round(v, 2) for v in l.at(l.end)])
+                            start=[round(v, 2) for v in l.at(l.start)], end=[round(v, 2) for v in l.at(l.end)],
+                            # off its middle: toward +y on the lateral lines, +x on the others
+                            tracks=[dict(offset=o, service=k) for o, k in l.tracks])
                        for l in network["lines"]],
                 stations=grid_city.station_block(network["zones"]),
                 clear=[[round(v, 2) for v in r] for r in grid_city.clear_ground(network["zones"])],
-                types=module_types(grid_city.LINE_MODULES, maglev_shapes.collision()))
+                types=module_types(grid_city.LINE_MODULES, maglev_shapes.collision(), maglev_shapes.shade()))
+
+
+def write_stations(out_dir, network):
+    """stations.bin and scaffold.bin. Returns the manifest's blocks for them, the second with the
+    masts' elevators and the arms' trams."""
+    zones = network["zones"]
+    rows, rigid = station_shapes.plan(zones)
+    solid, shade = station_shapes.collision(), station_shapes.shade()
+    out = []
+    for name, names, r in (("stations", station_shapes.STATION, rows), ("scaffold", station_shapes.SCAFFOLD, rigid)):
+        write_modules(os.path.join(out_dir, name + ".bin"), names, r)
+        out.append(dict(file=name + ".bin", modules=len(r), types=module_types(names, solid, shade)))
+    # Its modules are straight things, not laid on the cylinder: local axes are true metres.
+    out[1].update(rigid=True, masts=station_shapes.masts(zones))
+    print(f"  {len(rows)} modules of 18 stations, {len(rigid)} of the 3 scaffolds")
+    return out
+
+
+def write_maglev_only(out_dir):
+    """The maglev alone, into an existing export."""
+    path = os.path.join(out_dir, "manifest.json")
+    with open(path) as f:
+        manifest = json.load(f)
+    network = pc.generate_network()
+    block = write_maglev(out_dir, network)
+    old = manifest["maglev"]
+    if block["clear"] != old["clear"]:
+        sys.exit("the lines have moved: the ground under them needs a full export (--all)")
+    manifest["maglev"] = block
+    manifest["stations"], manifest["scaffold"] = write_stations(out_dir, network)
+    with open(path + ".tmp", "w") as f:
+        json.dump(manifest, f, indent=1)
+    os.replace(path + ".tmp", path)
 
 
 def write_manifest(out_dir, chunk_list, network):
     bridge_block = write_bridges(out_dir, network["bridges"])
     maglev_block = write_maglev(out_dir, network)
+    station_block, scaffold_block = write_stations(out_dir, network)
     manifest_path = os.path.join(out_dir, "manifest.json")
     manifest = {}
     if os.path.exists(manifest_path):
@@ -314,6 +370,8 @@ def write_manifest(out_dir, chunk_list, network):
                    water_z=pc.Z_WATER, laps=pc.RIVER_LAPS),
         bridges=bridge_block,
         maglev=maglev_block,
+        stations=station_block,
+        scaffold=scaffold_block,
         # the skyscraper strips: outer edge to outer edge of their edge avenues
         strips=[dict(x=z.xc, rect=list(z.rect), stations=grid_city.STATIONS, station_pitch=grid_city.STATION_PITCH,
                      street_pitch=grid_city.STREET_PITCH) for z in network["zones"]],
@@ -458,7 +516,12 @@ if __name__ == "__main__":
                          "patched into the existing export in --out")
     ap.add_argument("--no-trees", action="store_true",
                     help="with --all: don't replant the trees afterwards (place_trees.py)")
+    ap.add_argument("--maglev", action="store_true",
+                    help="only the maglev's lines and stations, into the existing export in --out")
     a = ap.parse_args()
+    if a.maglev:
+        write_maglev_only(a.out)
+        sys.exit(0)
     if a.ends and not a.all:
         ap.error("--ends goes with --all")
     if a.all:

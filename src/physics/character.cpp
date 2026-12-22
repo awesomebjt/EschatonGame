@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "world/air.h"
 #include "world/hull.h"
 #include "world/wrap.h"
 
@@ -217,18 +218,47 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
 {
     const float fdt = static_cast<float>(dt);
     const Carrier ride = carrier ? *carrier : Carrier{};
+    const double  floor_weight = frame.omega * frame.omega * frame.radius;
 
-    // -- Velocity: input, jump, pseudoforces ------------------------------------
-    // Feet hold against a vehicle speeding up or braking: its pull comes before the input's
-    // grip, which then takes all of it out. After it, a passenger standing still would creep.
-    const bool held = body.grounded;
-    if (held) {
-        body.v[0] -= ride.a[0] * fdt;
-        body.v[1] -= ride.a[1] * fdt;
+    // The air's drag, ½ρ·CdA/m·|u|u against the velocity u through it, with CdA/m taken from the speed
+    // it holds a fall to. Solved for the end of the step, so however fast a body is it only slows.
+    // The air stands still in this frame: seen from outside it goes round spinward with the
+    // habitat, and it is this drag that takes a falling body along. Without it, one who drops from
+    // beside the axis keeps that place's few m/s, and the habitat turns under them for ten minutes.
+    const double thick = 9.81 / (double{params.fall_speed} * params.fall_speed)
+                       * world::Air::density(body.alt, frame.radius) / world::Air::k_atmosphere;
+    const auto drag = [&] {
+        float u[3];
+        for (int k = 0; k < 3; ++k) u[k] = body.v[k] + (ride.inside ? 0.0f : ride.v[k]);
+        const double per_s = thick * std::hypot(double{u[0]}, double{u[1]}, double{u[2]});
+        const float  lost  = static_cast<float>(per_s * dt / (1.0 + per_s * dt));
+        for (int k = 0; k < 3; ++k) body.v[k] -= u[k] * lost;
+    };
+
+    // -- Velocity: input, jump, pseudoforces, drag --------------------------------
+    // Feet hold against a vehicle speeding up or braking, and against the Coriolis force in an elevator:
+    // that pull comes before the input's grip, which then takes all of it out. After it, a
+    // passenger standing still would creep.
+    double pull[3] = {ride.a[0], ride.a[1], 0};
+    if (body.grounded) {
+        const float along[3] = {body.v[0] + ride.v[0], body.v[1] + ride.v[1], ride.v[2]};
+        frame.acceleration(body.alt, along, pull);
+        body.v[0] += static_cast<float>((pull[0] - ride.a[0]) * dt);
+        body.v[1] += static_cast<float>((pull[1] - ride.a[1]) * dt);
+        drag();
     }
     const float speed  = intent.sprint ? params.sprint_speed : params.walk_speed;
     const float want_x = intent.wish_x * speed, want_y = intent.wish_y * speed;
-    const float accel  = (body.grounded ? params.ground_accel : params.air_accel) * fdt;
+    float       accel  = params.ground_accel * fdt;
+    if (!body.grounded) {
+        // Steering in the air is a player's convenience, sized for jumps, but it must stay small beside
+        // what one weighs. Up by the axis a constant push would be a jet pack: it could hold someone
+        // still against the spin, where nothing pulls them down.
+        const float along[3] = {body.v[0] + ride.v[0], body.v[1] + ride.v[1], body.v[2] + ride.v[2]};
+        double      fall[3];
+        frame.acceleration(body.alt, along, fall);
+        accel = params.air_accel * fdt * static_cast<float>(std::clamp((ride.a[2] - fall[2]) / floor_weight, 0.0, 1.0));
+    }
     const float dx = want_x - body.v[0], dy = want_y - body.v[1];
     const float gap = std::hypot(dx, dy);
     // In the air, only steering acts: braking toward a zero wish would cancel the
@@ -245,20 +275,18 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         jumped    = true;
     }
     double a[3];
-    const float total[3] = {body.v[0] + ride.v[0], body.v[1] + ride.v[1], body.v[2]};
+    const float total[3] = {body.v[0] + ride.v[0], body.v[1] + ride.v[1], body.v[2] + ride.v[2]};
     frame.acceleration(body.alt, total, a);
-    if (!held) {
-        a[0] -= ride.a[0];
-        a[1] -= ride.a[1];
-    }
+    a[0] -= pull[0];
+    a[1] -= pull[1];
+    a[2] -= ride.a[2];      // an elevator setting off is so much more weight, or less
     for (int k = 0; k < 3; ++k) body.v[k] += static_cast<float>(a[k] * dt);
+    if (!body.grounded) drag();
 
-    // Local metres to map metres: circumferential distance scales with radius.
-    const double R       = frame.radius;
-    const float  x_scale = static_cast<float>(R / std::max(1.0, R - body.alt));
-    const V3     d{body.v[0] * fdt * x_scale, body.v[1] * fdt, body.v[2] * fdt};
+    const double R = frame.radius;
+    const V3     d{body.v[0] * fdt, body.v[1] * fdt, body.v[2] * fdt};
 
-    // -- Collide in a small frame around the feet ---------------------------------
+    // -- Collide in a small frame around the feet, in local metres ------------------
     const float reach = length(d) + shape.radius + params.step_height + params.snap + 1.0f;
     scratch.clear();
     world.gather(body.x, body.y, body.alt, reach, scratch);
@@ -350,7 +378,8 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     if (mover.touched_ceiling && body.v[2] > 0) body.v[2] = 0;
 
     // -- Commit -----------------------------------------------------------------
-    body.x   = world::wrap_x(body.x + p.x);
+    // Local metres to map metres: circumferential distance scales with radius.
+    body.x   = world::wrap_x(body.x + p.x * (R / std::max(1.0, R - body.alt)));
     body.y  += p.y;
     body.alt += p.z;
 

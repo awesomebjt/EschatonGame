@@ -61,8 +61,8 @@ lifetime/threading rules.
   of the mist's, standing in for the brightness an LDR image can't hold. Clouds take
   theirs per puff in `vs_cloud` (passed in `v_color0`).
 - **Views, in render order:** 0 the world (cleared to the haze colour), 1 the clouds
-  (same camera and target, no clear), 2 the trees' shade window (a render target), 3 the
-  console, 4 the plate (a render target, drawn once). The clouds can't share view 0: bgfx sorts a view's blended draws by program,
+  (same camera and target, no clear), 2 the trees' shade window (a render target), 3 what the
+  player holds (depth cleared), 4 the console, 5 the plate (a render target, drawn once). The clouds can't share view 0: bgfx sorts a view's blended draws by program,
   not submission, and they must cover the monuments' lights, which are blended too.
 - **`BGFX_CAPS_INSTANCING` no longer exists.** bgfx raised its renderer baseline
   (upstream 8c8b6b569) and removed caps every backend supports; no fallback needed.
@@ -226,8 +226,18 @@ lifetime/threading rules.
   - `vs_bridge` stretches a module along the road, shears it to the ramp and lays it on the
     cylinder vertex by vertex. Buildings are rigid; a parapet must stay on its road.
   - It is drawn as the buildings' trim (ashlar), and the lines' rails as iron. The colours are
-    `u_stone[2]`, from the models' `index.json`: past 0.9 because walls only get ~0.4–0.6 of the light.
-- **Trains** (`train_renderer.*`, `vs_train`/`fs_train`): 312 cars, wherever `TrainSystem` says they
+    `u_stone[4]` (stone, paving, iron, paint), from the models' `index.json`: past 0.9 because walls
+    only get ~0.4–0.6 of the light. Paving faces the light and has to be darker, or it dazzles.
+  - `g_stations` and `g_scaffold` are two more. A **rigid** set (`u_grid.w` = 1, the scaffolds) isn't
+    bent: x is laid off along the tangent at the module's own place, since a metre round the
+    cylinder is thirty on the map up there. Its trim is plate, without joints.
+  - **Far lattice** (`vs_lattice`/`fs_lattice`): past the last LOD band (700 m) the long modules of
+    a rigid set are camera-facing ribbons, at least a pixel wide, blended by how much of the
+    outline is steel (the index's `lattice`). As geometry they broke into dashes.
+  - Module types list what they shade (`shade`), and `shade_covers` puts those near the camera in the
+    trees' shade window with the bridge decks. The clouds' shadow fades out from 1,400 to 1,700 m up
+    (`fs_building`, `fs_train`), or the scaffolds would be dappled by clouds far below them.
+- **Trains** (`train_renderer.*`, `vs_train`/`fs_train`): 180 cars, and the elevators and trams, wherever `TrainSystem` says they
   are at its clock, with the bridges' scheme of a LOD each and a bucket per (car, LOD). Bands
   are 70 / 300 / 1,300 m, from `index.json`.
   - Near LODs have two draws: everything solid, the inside included, then the glass (last in the
@@ -235,9 +245,20 @@ lifetime/threading rules.
   - Car positions are subtracted from the camera's in double, so the car a player stands in
     doesn't shiver. `vs_train` lays every vertex on the cylinder, as `vs_bridge` does the
     guideway: a rigid 26 m car would dip 2 cm into it.
-  - Doors and their steps are vertices that move by `a_tangent.x` × how far that side is open.
+  - Doors are vertices that move by `a_tangent.x` × how far that side is open.
+  - Elevators and trams are rigid, like the scaffolds (`turn` + 8 in the instance, and `i_data1.z` their
+    distance off the mast's plane). The gates at their landings are cars too, one per landing and
+    side, at `TrainShape::gate_at` along the car (by the tram's cab) and turned about their own
+    middle on the right, open as far as `TrainSystem::at_gate` says.
+  - The stripe is `u_accent[3]`: round the cylinder, local, express.
   - The inside (materials 5–9) is lit by the car's own lamps, mostly regardless of
     `u_lightColor`, so windows glow at night with nothing drawn for it.
+- **The tablet** (`tablet_renderer.*`, `vs_held`/`fs_held`): boxes in eye space, the view matrix the
+  identity and a projection of its own (near 2 cm), in view 3 with the depth cleared, so nothing in
+  the world can cut into it. Lit from the axis (`u_held`, render space's +Y in eye space) with a
+  floor of 0.35 under `u_lightColor`, so it never goes dark in one's hands. TAB raises it over
+  0.35 s while `main.cpp` lowers the view's pitch by 12° (`view_pitch`); the mouse's pitch is
+  untouched. The screen (vertex alpha 128) is dark glass with a sheen; blank until the map.
 - **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~4.52M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes

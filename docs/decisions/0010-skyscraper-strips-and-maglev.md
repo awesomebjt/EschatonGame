@@ -1,7 +1,7 @@
 # 0010: Three strips of skyscrapers, and the maglev lines that join them
 
 Date: 2026-12-21
-Status: decided
+Status: decided. The lines' heights and tracks, and the stations: see 0012.
 
 ## Decision
 

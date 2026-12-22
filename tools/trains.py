@@ -19,8 +19,7 @@ and over the nose both shrink alike.
 index.json holds what physics and the timetable need (src/world/train_shape.h): the cars'
 collision boxes and doors, and how a train is made up. The glbs carry the pictures: position,
 normal, metric uv, and in a second uv set how far a vertex moves when its door is fully open,
-and on which side of the car (+1 left, -1 right) that door is; +-2 for the steps under it, which
-move outward rather than along.
+and on which side of the car (+1 left, -1 right) that door is.
 """
 
 import argparse
@@ -32,6 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import maglev_shapes as ms  # noqa: E402
+import station_shapes as ss  # noqa: E402
 
 # --------------------------------------------------------------------------- #
 # Dimensions
@@ -51,9 +51,6 @@ TRAIN = [("nose", True), ("mid", False), ("mid", False), ("nose", False)]      #
 DOORS = {"nose": (-7.0, 2.2), "mid": (-6.0, 6.0)}
 DOOR_HALF = 0.66                    # half the opening: the capsule is 0.6 m across
 POCKET = 0.80                       # blind wall beside a door, for the open leaf
-# Treads that slide out under an open door: (from, to, bottom, top), from the kerb up to the
-# floor in steps the player can climb. They go back in between the skirt's skins and under the floor.
-STEPS = [(1.62, 1.91, -0.12, -0.05), (1.50, 1.74, 0.14, 0.20)]
 GANGWAY = 0.50                      # half the passage between cars
 NOSE0, NOSE_LEN = 5.2, 7.8          # where the nose begins, and its length
 NOSE_Z = 0.15                       # its tip's height
@@ -74,7 +71,7 @@ MATERIALS = [
     ("glass", (0.05, 0.07, 0.08)),
 ]
 # The stripe on the lines round the cylinder and on those along it.
-ACCENTS = [(0.05, 0.38, 0.62), (0.80, 0.27, 0.08)]
+ACCENTS = [(0.05, 0.38, 0.62), (0.80, 0.27, 0.08), (0.88, 0.66, 0.12)]
 
 
 # --------------------------------------------------------------------------- #
@@ -517,14 +514,6 @@ class Car:
                         for za, zb in zip(zs, zs[1:]):
                             mesh.face("rubber", [(x, sg * (mid[za] - 0.022), za), (x, sg * (mid[za] + 0.022), za), (x, sg * (mid[zb] + 0.022), zb), (x, sg * (mid[zb] - 0.022), zb)], (-way, 0, 0))
                     mesh.slide = (0.0, 0.0)
-                for a, b, z0, z1 in STEPS:
-                    out = 0.0 if b < HALF_W else b - 1.44       # how far it comes
-                    mesh.slide = (sg * out, 2.0 * sg)
-                    y0, y1 = sorted((sg * (a - out), sg * (b - out)))
-                    mesh.box("metal", (d - DOOR_HALF + 0.03, y0, z0), (d + DOOR_HALF - 0.03, y1, z1))
-                    y0, y1 = sorted((sg * (b - out - 0.04), sg * (b - out)))
-                    mesh.box("yellow", (d - DOOR_HALF + 0.03, y0, z1 - 0.01), (d + DOOR_HALF - 0.03, y1, z1 + 0.003), "-z")
-                    mesh.slide = (0.0, 0.0)
                 y0, y1 = sorted((sg * 1.25, sg * 1.50))
                 mesh.face("yellow" if lod == 0 else "metal",    # the threshold
                           [(d - DOOR_HALF, y0, FLOOR + 0.004), (d + DOOR_HALF, y0, FLOOR + 0.004), (d + DOOR_HALF, y1, FLOOR + 0.004), (d - DOOR_HALF, y1, FLOOR + 0.004)], (0, 0, 1))
@@ -752,12 +741,10 @@ def check():
     assert HALF_W < ms.TRACK_Y - 0.5
     assert BEAM > ms.TRACK + 0.05 and OUT[0][1] > ms.DECK_TOP + 0.2 and BELLY > 0.05
     total, _ = layout()
-    # From the kerb by the steps to the floor, none higher than the player's step (0.35 m), and
-    # the first as far out as the kerb.
-    climb = [ms.KERB[2]] + [s[3] for s in STEPS] + [FLOOR]
-    assert max(b - a for a, b in zip(climb, climb[1:])) < 0.34
-    assert 0.0 <= STEPS[0][1] - (ms.KERB[0] - ms.TRACK_Y) < 0.03
-    assert total / 2.0 < 2.5 * ms.SPAN - 10.0       # an axis line runs on that far past its last station
+    # Level with the platforms and just off them, and short of the buffers at the end stations.
+    assert abs(FLOOR - ss.TOP) < 1e-9 and 0.05 < ss.EDGE - HALF_W < 0.12
+    assert total / 2.0 < 1.5 * ms.SPAN + ms.BUFFER[0] - 1.0
+    assert max(abs(x + (-d if t else d)) for c, x, t in layout()[1] for d in DOORS[c]) + DOOR_HALF < ss.END - ss.BAY
 
 
 def write(out):
@@ -765,7 +752,7 @@ def write(out):
     os.makedirs(out, exist_ok=True)
     total, cars = layout()
     index = dict(version=1, tool="tools/trains.py", lod_bands=LOD_BANDS,
-                 length=round(total, 4), half_width=HALF_W, steps=STEPS, floor=FLOOR, roof=ROOF, underside=OUT[0][1],
+                 length=round(total, 4), half_width=HALF_W, floor=FLOOR, roof=ROOF, underside=OUT[0][1],
                  track=ms.TRACK_Y, accents=ACCENTS, materials=[dict(name=n, color=c) for n, c in MATERIALS], cars=[],
                  train=[dict(car=c, x=x, turned=t) for c, x, t in cars])
     for name, length in CARS.items():

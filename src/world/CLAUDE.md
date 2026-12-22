@@ -34,10 +34,14 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   alpha is 253, else plain. A pass that tints park or water vertices must mark them, or they
   lose their texture. Bank vertices carry a slab pattern in rgb, so `lerp_at_x` interpolates
   it across the cuts.
-- **Bridges and maglev lines** (`load_modules`, `bridge_models.cpp`): optional, like the trees.
-  The two share a record, a manifest block type and a loader; `WorldData::maglev` and
-  `Manifest::maglev` are the lines'. `Manifest::stations` has the plots kept for stations, for
-  whatever is built there, and `Manifest::lines` where the lines run; the trains go by both.
+- **Bridges, maglev lines, stations and scaffolds** (`load_modules`, `bridge_models.cpp`): optional,
+  like the trees. They share a record, a manifest block type and a loader; `WorldData::maglev` and
+  `Manifest::maglev` are the lines', `platforms` the stations' and `scaffold` the masts' and arms'.
+  `Manifest::stations` has the plots, `lines` where the lines run and what goes on each of their
+  tracks, and `masts` the north end's elevators, trams and hatches; `game::TrainSystem` goes by all three.
+- **Rigid things beside the axis** (`rigid.h`): `to_rigid` and `from_rigid` go between the map and true
+  metres in the plane at a given map x. Scaffolds, elevators and trams are placed so; anything else
+  built more than a few hundred metres up should be too.
   `WorldData::bridges` has one instance list per module type, in the manifest's order;
   `main.cpp` moves it into `BridgeRenderer` after collision has copied it. The glbs go through
   the buildings' reader (`load_stone_glb`).
@@ -46,7 +50,8 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   manifest's shares: about 10,000 blocks of the old city on the default seed. Uses `BuildingType::plot`, the
   generator's plot, not the walls, which stand 1.25 m inside it.
   Factories take only the `use: factory` finishes, one to a shed, and the rest never do.
-- **Trains** (`train_shape.*`, `train_models.*`): the shape (cars, collision boxes, doors, steps)
+- **Trains** (`train_shape.*`, `train_models.*`), elevators and trams: the shape (cars, collision boxes, doors,
+  buttons, where the gate stands)
   is separate from the glbs because physics and the timetable need nothing else. The glbs go
   through the buildings' reader (`load_model_glb`), whose second uv set carries the doors'
   motion.

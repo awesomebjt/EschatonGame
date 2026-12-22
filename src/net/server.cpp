@@ -66,6 +66,7 @@ bool Server::start(uint16_t port, const Invite& invite, std::FILE* log_file)
     m_epoch  = duration<double>(steady_clock::now().time_since_epoch()).count();
     m_next_snapshot = 0;
     m_rng = std::random_device{}() | 1u;
+    m_calls.clear();
     return true;
 }
 
@@ -154,6 +155,10 @@ void Server::on_receive(ENetPeer* peer, const uint8_t* data, size_t size)
         else enet_peer_disconnect(peer, static_cast<uint32_t>(Reject::Malformed));
         return;
     }
+    if (type == MsgType::Call) {
+        on_call(r);
+        return;
+    }
     if (type != MsgType::State) return;   // nothing else is expected from a player
 
     const uint32_t    seq = r.u32();
@@ -208,8 +213,38 @@ void Server::on_hello(ENetPeer* peer, Reader& r)
     e.peer      = peer;
     peer->data  = reinterpret_cast<void*>(static_cast<intptr_t>(seat + 1));
     detail::send(peer, k_channel_control, encode_welcome(static_cast<PlayerColor>(seat)), true);
+    // Where every car that has been called is, after the welcome on the same reliable channel.
+    for (const auto& [train, pair] : m_calls) {
+        CallMsg first = pair[0].train >= 0 ? pair[0] : pair[1];
+        first.base    = true;
+        detail::send(peer, k_channel_control, encode_call(first), true);
+        if (pair[0].train >= 0) detail::send(peer, k_channel_control, encode_call(pair[1]), true);
+    }
     log("%s joined from %s:%u (%d/%d players)", color_name(static_cast<PlayerColor>(seat)), addr,
         unsigned(peer->address.port), player_count(), k_max_players);
+}
+
+void Server::on_call(Reader& r)
+{
+    CallMsg c = r.call();
+    if (!r.done() || !call_plausible(c)) return;
+    // Its doors close soon, or when it is free from a trip already under way (minutes at most).
+    const double t = now();
+    if (c.t0 < t - 5.0 || c.t0 > t + 900.0) return;
+    c.base = false;
+    auto it = m_calls.find(c.train);
+    if (it != m_calls.end()) {
+        const CallMsg& last = it->second[1];
+        if (c.from != last.to || c.t0 < last.free - 1e-6) return;     // someone else's came first
+        it->second = {last, c};
+    } else {
+        if (c.from != 0 || m_calls.size() >= static_cast<size_t>(k_max_called)) return;   // every car starts at its first stop
+        CallMsg none;
+        m_calls[c.train] = {none, c};
+    }
+    const std::vector<uint8_t> bytes = encode_call(c);
+    for (const LedgerEntry& e : m_ledger)
+        if (e.connected) detail::send(e.peer, k_channel_control, bytes, true);
 }
 
 void Server::on_leave(ENetPeer* peer, const char* why)

@@ -280,8 +280,10 @@ void main()
     float mode = u_material.y;
     vec3  view = normalize(v_relPos);   // camera to fragment
 
-    float shadow = min(texture2D(s_cloudShadow, v_shadowUv.xy).r * u_cloudShadow.x, 1.0);
-    float trees  = tree_shadow(v_shadowUv, tree_altitude(v_relPos, u_cylinder));
+    // The scaffolds rise through the clouds, out of their shadow.
+    float alt    = tree_altitude(v_relPos, u_cylinder);
+    float shadow = min(texture2D(s_cloudShadow, v_shadowUv.xy).r * u_cloudShadow.x, 1.0) * (1.0 - smoothstep(1400.0, 1700.0, alt));
+    float trees  = tree_shadow(v_shadowUv, alt);
     float light  = column_light_shaded(n, up, shadow, trees);
     float aa     = max(length(fwidth(uv)), 1e-4);
     vec3  base   = v_color0.rgb;

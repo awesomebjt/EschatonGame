@@ -20,7 +20,8 @@ struct PlayerInput
     bool  sprint  = false;
 };
 
-// Map-space snapshot of the player, feet position. Aboard a train the velocity is relative to it.
+// Map-space snapshot of the player, feet position. Aboard a train the velocity is relative
+// to it.
 struct PlayerView
 {
     double x = 0, y = 0, alt = 0;
@@ -37,8 +38,8 @@ void place_player(entt::registry& reg, entt::entity e, double radius, double x, 
 // Puts the player in a train's aisle.
 void board_train(entt::registry& reg, entt::entity e, double radius, const TrainSystem& trains, int train);
 
-// The train the player is in or on, and where: map metres from its middle. −1 for none.
-struct Ride { int train = -1; double x = 0, y = 0; };
+// The train (or elevator, or tram) the player is in or on, and where: TrainSystem::Local. −1 for none.
+struct Ride { int train = -1; double s = 0, t = 0, z = 0; };
 Ride player_ride(const entt::registry& reg, entt::entity e);
 
 // Nearest street-level spot to (x, y): a terrain hit (not a roof, platform or
@@ -53,7 +54,7 @@ void queue_jump(entt::registry& reg, entt::entity e);
 // of the capsule controller for the time elapsed. `trains->clock` is the time at the end of it.
 //
 // Aboard a train the player is simulated in its frame (ecs::Passenger), so standing still in a
-// car at 230 km/h is standing still. Trains they aren't aboard are obstacles; one that is
+// car at 500 km/h is standing still. Trains they aren't aboard are obstacles; one that is
 // moving and reaches them throws them off the track.
 void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input,
                    const physics::CollisionWorld& world, const physics::RotatingFrame& frame,

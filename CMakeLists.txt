@@ -266,6 +266,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_overlay.sc
                 ${SHADER_SRC_DIR}/vs_cloud.sc
                 ${SHADER_SRC_DIR}/vs_avatar.sc
+                ${SHADER_SRC_DIR}/vs_held.sc
                 ${SHADER_SRC_DIR}/vs_endcap.sc
                 ${SHADER_SRC_DIR}/vs_tree.sc
                 ${SHADER_SRC_DIR}/vs_tree_shadow.sc
@@ -273,6 +274,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_plate.sc
                 ${SHADER_SRC_DIR}/vs_plate_building.sc
                 ${SHADER_SRC_DIR}/vs_bridge.sc
+                ${SHADER_SRC_DIR}/vs_lattice.sc
                 ${SHADER_SRC_DIR}/vs_train.sc
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
@@ -290,11 +292,13 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_building.sc
                 ${SHADER_SRC_DIR}/fs_train.sc
                 ${SHADER_SRC_DIR}/fs_avatar.sc
+                ${SHADER_SRC_DIR}/fs_held.sc
                 ${SHADER_SRC_DIR}/fs_endcap.sc
                 ${SHADER_SRC_DIR}/fs_tree.sc
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
                 ${SHADER_SRC_DIR}/fs_shade_cover.sc
                 ${SHADER_SRC_DIR}/fs_beacon.sc
+                ${SHADER_SRC_DIR}/fs_lattice.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
@@ -341,6 +345,7 @@ add_executable(eschaton
     src/render/monument_lights.cpp
     src/render/shader.cpp
     src/render/surface_textures.cpp
+    src/render/tablet_renderer.cpp
     src/render/train_renderer.cpp
     src/render/tree_renderer.cpp
     src/render/tree_shadow.cpp
@@ -396,6 +401,7 @@ target_include_directories(eschaton PRIVATE
 # ---------------------------------------------------------------------------
 add_executable(physics_check EXCLUDE_FROM_ALL
     tests/physics_check.cpp
+    tests/maglev_check.cpp
     src/core/json.cpp
     src/game/player.cpp
     src/game/trains.cpp
@@ -414,6 +420,22 @@ target_link_libraries(physics_check PRIVATE Threads::Threads EnTT::EnTT bgfx)
 
 add_executable(clouds_check EXCLUDE_FROM_ALL tests/clouds_check.cpp src/world/clouds.cpp)
 target_include_directories(clouds_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
+# The tablet's map, baked from the exported world into world/minimap/ (tools/minimap_bake.cpp).
+# Offline, like the generator: only where zlib is there to compress the tiles.
+find_package(ZLIB)
+if(ZLIB_FOUND)
+    add_executable(minimap_bake EXCLUDE_FROM_ALL
+        tools/minimap_bake.cpp
+        src/core/json.cpp
+        src/world/facades.cpp
+        src/world/formats.cpp
+        src/world/world_loader.cpp
+    )
+    target_compile_definitions(minimap_bake PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/world")
+    target_include_directories(minimap_bake PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(minimap_bake PRIVATE Threads::Threads ZLIB::ZLIB)
+endif()
 
 # ---------------------------------------------------------------------------
 # dist: a self-contained copy to hand to other machines (build/dist/eschaton and

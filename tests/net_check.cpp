@@ -124,18 +124,66 @@ void check_codec()
     rider.train = 77;
     rider.x     = -48.25;
     rider.y     = 0.5;
+    rider.alt   = 0.45;
     const std::vector<uint8_t> aboard = net::encode_state(43, rider);
     net::Reader                rr(aboard.data(), aboard.size());
     rr.u8();
     rr.u32();
     const net::PlayerState back_aboard = rr.state();
-    check(rr.done() && back_aboard.train == 77 && back_aboard.x == rider.x && d.train == -1
+    check(rr.done() && back_aboard.train == 77 && back_aboard.x == rider.x
+              && back_aboard.alt == rider.alt && d.train == -1
               && net::state_plausible(back_aboard),
           "a train's passenger round-trips");
     rider.x = 5000;
     check(!net::state_plausible(rider), "a passenger kilometres from their train is implausible");
+    rider.x   = 0;
+    rider.alt = 3858;      // as it was before a passenger's height was relative too
+    check(!net::state_plausible(rider), "a passenger kilometres above their elevator is implausible");
     s.x = std::nan("");
     check(!net::state_plausible(s), "NaN state is implausible");
+
+    net::CallMsg c;
+    c.train = 183;
+    c.from  = 1;
+    c.to    = 0;
+    c.t0    = 1234.5;
+    c.free  = 1290.25;
+    c.base  = true;
+    const std::vector<uint8_t> call = net::encode_call(c);
+    net::Reader cr(call.data(), call.size());
+    const bool call_type = cr.u8() == static_cast<uint8_t>(net::MsgType::Call);
+    const net::CallMsg cb = cr.call();
+    check(call_type && cr.done() && cb.train == c.train && cb.from == 1 && cb.to == 0 && cb.t0 == c.t0 && cb.free == c.free && cb.base,
+          "an elevator's or a tram's trip round-trips");
+    net::CallMsg bad = c;
+    bad.to = 1;
+    bool refused = !net::call_plausible(bad);
+    bad = c, bad.free = c.t0;
+    refused = refused && !net::call_plausible(bad);
+    bad = c, bad.t0 = std::nan("");
+    refused = refused && !net::call_plausible(bad);
+    bad = c, bad.train = net::k_max_called;
+    refused = refused && !net::call_plausible(bad);
+    check(net::call_plausible(c) && refused, "a trip nowhere, of no time, at no time or of no car is implausible");
+}
+
+// What the bots have heard of trips since the last time, and whether it began afresh.
+struct Heard
+{
+    std::vector<std::vector<net::CallMsg>> calls;
+    std::vector<int>                       fresh;
+};
+
+void listen(std::vector<Bot>& bots, Heard& h)
+{
+    h.calls.resize(bots.size());
+    h.fresh.resize(bots.size(), 0);
+    std::vector<net::CallMsg> got;
+    for (size_t k = 0; k < bots.size(); ++k) {
+        got.clear();
+        if (bots[k].client->take_calls(got)) h.fresh[k] = 1;
+        h.calls[k].insert(h.calls[k].end(), got.begin(), got.end());
+    }
 }
 
 } // namespace
@@ -284,6 +332,62 @@ int main(int argc, char** argv)
         });
         std::printf("      clients' server clocks at most %.1f ms apart, %.1f ms uneven\n", 1e3 * apart, 1e3 * uneven);
         check(known && apart < 0.03 && uneven < 0.01, "clients agree on the server's time");
+    }
+
+    // Calling an elevator: the trip goes to everyone, the caller too; one that clashes with it is
+    // dropped; one that follows on goes; and a newcomer hears where the car's story stands.
+    {
+        Heard h;
+        pump(server, bots, 0.1, t0, [&](double) { listen(bots, h); });
+        for (auto& v : h.calls) v.clear();
+        const double st = *bots[0].client->server_time(now());
+        net::CallMsg up;
+        up.train = 190;
+        up.from  = 0;
+        up.to    = 1;
+        up.t0    = st + 0.3;
+        up.free  = up.t0 + 200.0;
+        bots[0].client->send_call(up);
+        net::CallMsg clash = up;        // sent before anyone heard the first: from the foot too
+        clash.t0 += 0.1;
+        clash.free += 0.1;
+        bots[1].client->send_call(clash);
+        pump(server, bots, 0.3, t0, [&](double) { listen(bots, h); });
+        // Whichever reached the server first; everyone hears that one alone.
+        const net::CallMsg won = h.calls[0].empty() ? up : h.calls[0][0];
+        bool all = won.t0 == up.t0 || won.t0 == clash.t0;
+        for (const auto& v : h.calls) all = all && v.size() == 1 && v[0].train == 190 && v[0].t0 == won.t0 && !v[0].base;
+        net::CallMsg down = won;
+        down.from = 1;
+        down.to   = 0;
+        down.t0   = won.free;
+        down.free = down.t0 + 200.0;
+        bots[2].client->send_call(down);
+        net::CallMsg early = down;      // before the first is done
+        early.t0 -= 50.0;
+        bots[3].client->send_call(early);
+        pump(server, bots, 0.3, t0, [&](double) { listen(bots, h); });
+        bool next = true;
+        for (const auto& v : h.calls) next = next && v.size() == 2 && v[1].t0 == down.t0 && v[1].from == 1;
+        if (!(all && next))
+            for (size_t k = 0; k < h.calls.size(); ++k) {
+                std::printf("      player %zu heard", k);
+                for (const net::CallMsg& c : h.calls[k]) std::printf("  %d: %d->%d at %.1f", c.train, c.from, c.to, c.t0 - st);
+                std::printf("\n");
+            }
+        check(all && next, "a call goes to every player once, and a clashing one to none");
+
+        // A newcomer, in place of one who leaves.
+        bots[3].client->disconnect();
+        pump(server, bots, 0.3, t0);
+        bots[3].client = std::make_unique<net::Client>();
+        bots[3].client->connect("127.0.0.1", k_port, invite);
+        Heard n;
+        pump(server, bots, 0.6, t0, [&](double) { listen(bots, n); });
+        const auto& got = n.calls[3];
+        check(bots[3].client->in_session() && n.fresh[3] && got.size() == 2 && got[0].base && got[0].t0 == won.t0
+                  && !got[1].base && got[1].t0 == down.t0,
+              "a player who joins hears the trips that stand, the first as the base");
     }
 
     // A passenger's place is relative to the train: passed on as it is, not wrapped or blended
