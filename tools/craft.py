@@ -358,6 +358,9 @@ def write(out, forma, jobs):
                   box=[round(v, 4) for v in door_box()]),
         hull=[[round(v, 4) for v in b] for b in hull_boxes()],
         boxes=[[round(v, 4) for v in b] for b in cabin_boxes()],
+        # Every seat: the middle of its cushion's top (craft-local) and the way one sitting faces.
+        seats=[[round(sx * (SEAT[0] + (SEAT[1] - SEAT[0]) * q), 4), y, round(FLOOR + 0.45, 4), 0.0, 1.0]
+               for y in ROWS for sx in (-1.0, 1.0) for q in (0.25, 0.75)],
         parts=parts)
     with open(os.path.join(out, "index.json"), "w") as fh:
         json.dump(index, fh, indent=1)

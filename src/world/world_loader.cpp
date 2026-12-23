@@ -64,14 +64,18 @@ void emit_fan(const std::vector<Vertex>& poly, float ox, float oy, std::vector<V
 
 // Replaces each vertex's alpha with its TerrainSurface, by the palette colours the
 // exporter wrote. The hills' grass is tinted per vertex, so hills.py marks it instead; so
-// does the exporter the river's banks, which carry their slab pattern.
+// does the exporter the river's banks, which carry their slab pattern, and paths.py its paths.
 void tag_surfaces(const Manifest& m, std::vector<Vertex>& vertices)
 {
-    constexpr uint8_t k_hill_alpha = 254;   // HILL_ALPHA in tools/hills.py
-    constexpr uint8_t k_bank_alpha = 253;   // BANK_ALPHA in tools/export_chunks.py
+    constexpr uint8_t k_hill_alpha  = 254;   // HILL_ALPHA in tools/hills.py
+    constexpr uint8_t k_bank_alpha  = 253;   // BANK_ALPHA in tools/export_chunks.py
+    constexpr uint8_t k_dirt_alpha  = 252;   // DIRT_ALPHA in tools/paths.py
+    constexpr uint8_t k_paved_alpha = 251;   // PAVED_ALPHA
     for (Vertex& v : vertices) {
         const bool hill = v.rgba[3] == k_hill_alpha;
         v.rgba[3] = v.rgba[3] == k_bank_alpha                              ? k_surface_bank
+                  : v.rgba[3] == k_dirt_alpha                              ? k_surface_dirt
+                  : v.rgba[3] == k_paved_alpha                             ? k_surface_paved
                   : hill || std::equal(m.park_rgb, m.park_rgb + 3, v.rgba) ? k_surface_grass
                   : std::equal(m.water_rgb, m.water_rgb + 3, v.rgba)       ? k_surface_water
                                                                             : k_surface_plain;
@@ -302,7 +306,8 @@ std::optional<WorldData> load_world(const std::string& dir)
     // Bridges, maglev lines and stations: optional too (older worlds lack their blocks).
     if ((m.bridges && !load_modules(dir, m, *m.bridges, w.bridges))
         || (m.maglev && !load_modules(dir, m, *m.maglev, w.maglev))
-        || (m.platforms && !load_modules(dir, m, *m.platforms, w.platforms)))
+        || (m.platforms && !load_modules(dir, m, *m.platforms, w.platforms))
+        || (m.props && !load_modules(dir, m, *m.props, w.props)))
         return std::nullopt;
 
     // Trees: optional (worlds planted before them have no trees block).

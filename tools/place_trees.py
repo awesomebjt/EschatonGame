@@ -14,7 +14,7 @@ export and needs no regeneration: export_chunks.py calls it after --all and
    circumference. Gaps of one cell are bridged first: no road or river is that
    narrow, so such a gap is a rasterising sliver where two green faces meet.
 3. The four largest expanses become forest, at a mean spacing of FOREST_SPACING
-   (one tree per 25 m^2), and so does any expanse that reaches into the green strip in
+   (one tree per 39 m^2), and so does any expanse that reaches into the green strip in
    front of either end's mountains (the river can cut a piece of a strip off from the
    rest, and the strips are all forest), and so do the forests the generator lays out
    between the factories (the manifest's "forests"); everywhere else gets one per PARK_SPACING^2
@@ -22,7 +22,9 @@ export and needs no regeneration: export_chunks.py calls it after --all and
    candidate), so the density is exact on average and nothing lines up. Trunks are
    thinned so the player can always pass between two: their colliders (TRUNK_MARGIN
    wider than modelled) keep WALK_GAP of air, more than the 0.6 m capsule, so it can
-   never touch two at once and wedge.
+   never touch two at once and wedge. Nothing grows on paths.py's paths (with a margin
+   either side), its benches or its clearings (paths.npz, if it is there); the density is
+   still aimed at the whole setting's area, so the rest grows that much thicker.
 4. Species by weight per setting (tree_species.py), modulated by slow noise so
    trees grow in stands rather than salt-and-pepper. A tree near the edge of its
    green is held to a crown that fits (it may overhang a road by a couple of
@@ -66,7 +68,9 @@ from tree_species import SPECIES  # noqa: E402
 
 CELL = 2.5                  # raster cell, m (the generator's PARK_CELL)
 PARK_SPACING = 50.0         # mean spacing in ordinary green: one tree per 2,500 m^2
-FOREST_SPACING = 5.0        # mean spacing in the forests: one tree per 25 m^2
+FOREST_SPACING = 5.0 / math.sqrt(0.64)  # mean spacing in the forests: 6.25 m, one tree per 39 m^2,
+                                        # thinned twice by a fifth from the one per 25 m^2 they were
+                                        # first planted at
 FORESTS = 4                 # the largest green expanses become forest (with the end strips')
 EDGE_CELLS = 1              # trunks stand at least this many cells inside the green
 DIST_CAP = 6                # edge distance is measured out to this many cells (15 m)
@@ -134,8 +138,9 @@ def scan_triangles(tri, nx, ny0, band, grid, cell=CELL):
     grid[:, nx - pad:] |= cover[:, :pad]                       # before x = 0
 
 
-def rasterise(world, manifest, cell=CELL):
-    """Green, river-island and water rasters at `cell` over rows 0 .. rows - 1."""
+def rasterise(world, manifest, cell=CELL, roads=False):
+    """Green, river-island and water rasters at `cell` over rows 0 .. rows - 1; with `roads`, a
+    fourth: the roads and their curbs (paths.py opens its paths toward them)."""
     m = manifest["map"]
     cx, cy = m["chunk_x"], m["chunk_y"]
     cols, rows = m["columns"], m["rows"]
@@ -145,8 +150,10 @@ def rasterise(world, manifest, cell=CELL):
     pal = manifest["materials"]
     park = np.array(rgb_bytes(pal["1"]), np.uint8)
     water = np.array(rgb_bytes(pal["4"]), np.uint8)
+    road_rgb = [np.array(rgb_bytes(pal[k]), np.uint8) for k in ("2", "8")]
 
     green = np.zeros((ny, nx), bool)
+    street = np.zeros((ny, nx), bool) if roads else None
     island = np.zeros((ny, nx), bool)
     wet = np.zeros((ny, nx), bool)
     by_row = {}
@@ -155,7 +162,7 @@ def rasterise(world, manifest, cell=CELL):
             by_row.setdefault(c["j"], []).append(c)
     for j in range(rows):
         ny0 = j * band
-        g, isl, w = (np.zeros((band, nx), bool) for _ in range(3))
+        g, isl, w, r = (np.zeros((band, nx), bool) for _ in range(4))
         for c in by_row.get(j, []):
             data = open(os.path.join(world, c["file"]), "rb").read()
             _, _, i, jj, ox, oy, nv, ni, _, _ = struct.unpack_from("<4sI2i2f4I", data, 0)
@@ -177,9 +184,16 @@ def rasterise(world, manifest, cell=CELL):
             scan_triangles(pos[is_park & ~on_island][:, :, :2], nx, ny0, band, g, cell)
             scan_triangles(pos[on_island][:, :, :2], nx, ny0, band, isl, cell)
             scan_triangles(pos[is_water][:, :, :2], nx, ny0, band, w, cell)
+            if roads:
+                is_road = np.all(col == road_rgb[0], axis=1) | np.all(col == road_rgb[1], axis=1)
+                scan_triangles(pos[is_road][:, :, :2], nx, ny0, band, r, cell)
         green[ny0:ny0 + band] = isl | (g & ~w)
         island[ny0:ny0 + band] = isl & w
         wet[ny0:ny0 + band] = w & ~isl
+        if roads:
+            street[ny0:ny0 + band] = r
+    if roads:
+        return green, island, wet, street
     return green, island, wet
 
 
@@ -330,7 +344,7 @@ def separate(x, y, r, gap, width):
     return keep
 
 
-def plant(green, island, forest_mask, dist, manifest, seed):
+def plant(green, island, forest_mask, dist, manifest, seed, keepout=None):
     """Both settings, one 500 m band of chunk rows at a time (the whole map at forest
     density is tens of millions of candidates). Returns one dict per setting."""
     m = manifest["map"]
@@ -357,6 +371,10 @@ def plant(green, island, forest_mask, dist, manifest, seed):
         inside = (py < y0 + band_h) & (px < W)
         iy, ix = cells(px, py)
         keep = inside & area_mask[iy, ix] & (dist[iy, ix] > EDGE_CELLS)
+        if keepout is not None:
+            # Off the paths, the benches and the clearings. The density is aimed at the whole
+            # setting's area all the same, so the rest grows a little thicker to make it up.
+            keep[keep] &= ~keepout.blocked(px[keep], py[keep])
         sel = np.nonzero(keep)[0]
         sp = np.zeros(len(px), np.int64)
         scale = np.ones(len(px))
@@ -449,20 +467,11 @@ def write(world, manifest, plantings, seed, ground_z):
     return path, len(px), np.bincount(sp, minlength=len(SPECIES))
 
 
-def place(world, report=False, seed=None):
-    t0 = time.time()
-    manifest_path = os.path.join(world, "manifest.json")
-    manifest = json.load(open(manifest_path))
-    if seed is None:
-        try:
-            import paris_city
-            seed = paris_city.SEED
-        except Exception:
-            seed = 7
-    seed = int(seed) * 1000003 + SEED_SALT
-
-    green, island, wet = rasterise(world, manifest)
-    t1 = time.time()
+def classify(manifest, green):
+    """Which green is forest and which park, as the planting and paths.py both see it. Returns a
+    dict: joined (the green with one-cell gaps bridged, less what the maglev keeps clear), planned
+    (the forests between the factories), forest (every forest cell), and the expanses' runs, labels
+    and sizes, with which became forest, for the report."""
     joined = bridge_gaps(green) & ~clear_mask(manifest, green.shape)
     # The forests between the factories are the generator's, and don't count among the expanses.
     planned = rect_mask(manifest.get("forests", ()), green.shape) & joined
@@ -483,10 +492,69 @@ def place(world, report=False, seed=None):
     for r, s, e in zip(row[sel], start[sel], end[sel]):
         forest_mask[r, s:e] = True
     forest_mask &= joined
+    return dict(joined=joined, planned=planned, forest=forest_mask, row=row, start=start, end=end,
+                labels=labels, sizes=sizes, roots=roots, biggest=biggest, strip=strip, forests_at=forests_at)
+
+
+class KeepOut:
+    """Where paths.py wants no trees: its paths (with room either side), the benches, and the
+    clearings. Empty if paths.npz isn't there."""
+
+    def __init__(self, keys=None, cell=1.0, nx=1, clearings=None):
+        self.keys = np.zeros(0, np.int64) if keys is None else keys
+        self.cell, self.nx = cell, nx
+        self.clearings = np.zeros((0, 3)) if clearings is None else clearings
+
+    @staticmethod
+    def load(path, manifest):
+        if not os.path.exists(path):
+            return KeepOut()
+        d = np.load(path)
+        return KeepOut(d["keys"], float(d["key_cell"]), int(d["key_nx"]), d["clearings"])
+
+    def blocked(self, x, y):
+        out = np.zeros(len(x), bool)
+        if len(self.keys) and len(x):
+            k = (np.floor(y / self.cell).astype(np.int64) * self.nx
+                 + np.floor(x / self.cell).astype(np.int64) % self.nx)
+            at = np.minimum(np.searchsorted(self.keys, k), len(self.keys) - 1)
+            out |= self.keys[at] == k
+        if len(self.clearings) and len(x):
+            y0, y1 = y.min(), y.max()
+            for cx_, cy_, r in self.clearings[(self.clearings[:, 1] > y0 - 50) & (self.clearings[:, 1] < y1 + 50)]:
+                dx = x - cx_
+                dx -= self.width * np.round(dx / self.width)
+                out |= dx * dx + (y - cy_) ** 2 < r * r
+        return out
+
+    @property
+    def width(self):
+        return self.nx * self.cell
+
+
+def place(world, report=False, seed=None):
+    t0 = time.time()
+    manifest_path = os.path.join(world, "manifest.json")
+    manifest = json.load(open(manifest_path))
+    if seed is None:
+        try:
+            import paris_city
+            seed = paris_city.SEED
+        except Exception:
+            seed = 7
+    seed = int(seed) * 1000003 + SEED_SALT
+
+    green, island, wet = rasterise(world, manifest)
+    t1 = time.time()
+    c = classify(manifest, green)
+    joined, planned, forest_mask = c["joined"], c["planned"], c["forest"]
+    row, start, end, labels, sizes = c["row"], c["start"], c["end"], c["labels"], c["sizes"]
+    roots, biggest, strip, forests_at = c["roots"], c["biggest"], c["strip"], c["forests_at"]
     t2 = time.time()
 
     dist = edge_distance(joined)
-    plantings = plant(joined, island, forest_mask, dist, manifest, seed)
+    keepout = KeepOut.load(os.path.join(world, "paths.npz"), manifest)
+    plantings = plant(joined, island, forest_mask, dist, manifest, seed, keepout)
     hills_path = os.path.join(world, "hills.npz")
     if os.path.exists(hills_path):
         import hills                     # here: hills.py imports this module

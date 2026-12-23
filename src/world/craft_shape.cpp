@@ -56,6 +56,12 @@ std::optional<CraftShape> load_craft_shape(const std::string& dir)
     s.hinge[1]  = number(door["hinge"][1]);
     s.open      = static_cast<float>(door["open"].as_double() * std::numbers::pi / 180.0);
     s.door_time = number(door["time"]);
+    const json::Value& seats = d["seats"];
+    for (size_t k = 0; k < seats.size(); ++k) {
+        if (seats[k].size() != 5) return bad("a seat isn't five numbers");
+        s.seats.push_back({number(seats[k][0]), number(seats[k][1]), number(seats[k][2]), number(seats[k][3]),
+                           number(seats[k][4])});
+    }
     for (const auto& [key, to] : {std::pair{"hull", &s.hull}, std::pair{"boxes", &s.boxes}}) {
         const json::Value& list = d[key];
         for (size_t k = 0; k < list.size(); ++k) {

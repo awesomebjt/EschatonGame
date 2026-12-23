@@ -37,6 +37,8 @@ enum TerrainSurface : uint8_t
     k_surface_grass = 1,
     k_surface_water = 2,
     k_surface_bank  = 3,   // the river channel's concrete: rgb is its slab pattern (shaders/bank.sh)
+    k_surface_dirt  = 4,   // the forests' footpaths (tools/paths.py; 252 in the files)
+    k_surface_paved = 5,   // the parks' (251 in the files)
 };
 
 struct BuildingInst                        // chunk-local, placed as translate · rotateZ(rot)
@@ -373,6 +375,15 @@ struct LandingPad
     float  alt = 0, radius = 0;
 };
 
+// A transfer table past an end of a strip (tools/station_shapes.py): a train stands on its deck at (x, y)
+// and is carried to to_x, the other local track.
+struct TransferTable
+{
+    double x = 0, to_x = 0, y = 0;
+    float  length = 0;
+    int    end = 1;         // which end of the strip: +1 north (+y), -1 south
+};
+
 struct ChunkEntry
 {
     int         i = 0, j = 0;
@@ -402,8 +413,10 @@ struct Manifest
     std::vector<StationPlot>      stations;  // strip by strip, from y = 0
     std::vector<MaglevLine>       lines;     // where the trains run (game/trains.h)
     std::optional<BridgeManifest> platforms;     // the stations' own modules
+    std::optional<BridgeManifest> props;         // the parks' benches (tools/paths.py); absent in older worlds
     std::optional<HubManifest>    hubs;          // absent in worlds from before them
     std::vector<LandingPad>       pads;          // strip by strip
+    std::vector<TransferTable>    tables;        // two to a strip; none in worlds from before them
     // The skyscraper strips, as map rectangles (x0, y0, x1, y1; x within the map, not wrapping). Empty in
     // worlds from before them.
     std::vector<std::array<double, 4>> strips;

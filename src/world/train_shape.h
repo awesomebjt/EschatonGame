@@ -30,12 +30,21 @@ struct TrainDoor
     float z0 = 0, z1 = 0;
 };
 
+// A seat: the middle of its cushion's top, and the way one sitting on it faces (a unit vector in x, y).
+// Car-local (or craft-local) metres.
+struct Seat
+{
+    float x = 0, y = 0, z = 0;
+    float fx = 1, fy = 0;
+};
+
 struct TrainCar
 {
     std::string                             name;
     float                                   length = 0;
     std::vector<std::array<float, 6>>       boxes;     // collision: x0, y0, z0, x1, y1, z1
     std::vector<TrainDoor>                  doors;
+    std::vector<Seat>                       seats;
     std::array<std::string, k_train_lods>   glbs;
 };
 

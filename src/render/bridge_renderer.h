@@ -47,7 +47,15 @@ public:
 
     const BridgeStats& stats() const { return m_stats; }
 
-    bool enabled = true;
+    // A type's modules, which may be moved (the transfer tables' decks); empty for a type it doesn't have.
+    std::vector<world::BridgeInstance>& instances(size_t type)
+    {
+        static std::vector<world::BridgeInstance> none;
+        return type < m_types.size() ? m_types[type].instances : none;
+    }
+
+    bool  enabled = true;
+    float far     = 0;   // m: none drawn farther (0: no limit); the benches stop where they'd be a pixel
 
 private:
     struct Mesh

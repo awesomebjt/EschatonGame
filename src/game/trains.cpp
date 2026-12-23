@@ -173,6 +173,8 @@ void TrainSystem::add_track(Track t, bool loop, double way, int trains, double a
         for (int k = 0; k + 1 < n; ++k) leg(k, k + 1, 1.0);
         for (int k = n - 1; k > 0; --k) leg(k, k - 1, -1.0);
     }
+    for (Stop& st : t.stops) st.across = t.across;
+    t.across_lo = t.across_hi = t.across;
     t.door_time = m_service.door_time;
     t.first = static_cast<int>(m_trains.size());
     t.count = trains;
@@ -191,6 +193,11 @@ void TrainSystem::add_body(world::TrainShape shape)
             b[0] += p.x;
             b[3] += p.x;
             body.boxes.push_back(b);
+        }
+        for (world::Seat q : car.seats) {
+            if (p.turned) q = {-q.x, -q.y, q.z, -q.fx, -q.fy};
+            q.x += p.x;
+            body.seats.push_back(q);
         }
         for (world::TrainDoor d : car.doors) {
             if (p.turned) {
@@ -213,6 +220,9 @@ bool TrainSystem::create(const world::Manifest& m, world::TrainShape train, cons
     m_bodies.clear();
     m_tracks.clear();
     m_trains.clear();
+    m_turns.clear();
+    m_tables.clear();
+    for (const world::TransferTable& g : m.tables) m_tables.push_back({g, -1, 0});
     add_body(std::move(train));
 
     // The lines round the cylinder: rows of stretches at one y that together close the circle.
@@ -289,9 +299,32 @@ bool TrainSystem::create(const world::Manifest& m, world::TrainShape train, cons
         const Strip& strip = strips[k];
         size_t first = 0;       // the ring its first station is on
         while (first < rings.size() && std::fabs(rings[first].y - strip.stops[0]) > 1.0) ++first;
+        // The locals round a circuit, if the strip has its tables: up the track at +x (keeping right), down
+        // the other. Outside its track there is a platform everywhere, inside only at the ends (left of +y
+        // is -x).
+        double up = 0, down = 0;
+        for (const world::MaglevTrack& on : strip.line->tracks) {
+            if (on.service != world::TrackService::Local) continue;
+            (on.offset > 0 ? up : down) = world::wrap_x(strip.line->x0 + on.offset);
+        }
+        bool circuit = false;
+        if (up != down) {
+            Track t;
+            t.service = Service::Local;
+            t.axial   = true;
+            t.z       = strip.line->z;
+            t.dwell   = sv.dwell;
+            const size_t n = strip.stops.size();
+            for (size_t s = 0; s < n; ++s)
+                t.stops.push_back({strip.stops[s], static_cast<uint8_t>(s == 0 || s + 1 == n ? 3 : 2), up});
+            for (size_t s = n; s-- > 0;)
+                t.stops.push_back({strip.stops[s], static_cast<uint8_t>(s == 0 || s + 1 == n ? 3 : 1), down});
+            circuit = add_circuit(std::move(t), hop, static_cast<double>(first) * hop + sv.connection);
+        }
         int local = 0;
         for (const world::MaglevTrack& on : strip.line->tracks) {
             const bool express = on.service == world::TrackService::Express;
+            if (!express && circuit) continue;
             Track t;
             t.service = express ? Service::Express : Service::Local;
             t.axial   = true;
@@ -323,7 +356,7 @@ bool TrainSystem::create(const world::Manifest& m, world::TrainShape train, cons
     return !m_trains.empty();
 }
 
-TrainState TrainSystem::place(const Track& tk, double along) const
+TrainState TrainSystem::place(const Track& tk, double along, double across) const
 {
     TrainState s;
     s.service  = tk.service;
@@ -331,8 +364,190 @@ TrainState TrainSystem::place(const Track& tk, double along) const
     s.radius   = m_radius;
     s.alt      = tk.z;
     (tk.axial ? s.y : s.x) = tk.axial ? along : world::wrap_x(along);
-    (tk.axial ? s.x : s.y) = tk.across;
+    (tk.axial ? s.x : s.y) = tk.axial ? world::wrap_x(across) : across;
     return s;
+}
+
+// -- The circuits and their tables ----------------------------------------------------------
+
+bool TrainSystem::add_circuit(Track t, double hop, double at)
+{
+    const TrainService& sv = m_service;
+    const int n = static_cast<int>(t.stops.size()), half = n / 2;
+    if (n < 4 || n % 2) return false;
+    // A table past either end: past the last stop of the way up, on the track that comes in there.
+    auto find = [&](int end, const Stop& st) {
+        for (size_t k = 0; k < m_tables.size(); ++k) {
+            const world::TransferTable& g = m_tables[k].geo;
+            if (g.end == end && m_tables[k].track < 0 && std::fabs(world::wrap_dx(g.x - st.across)) < 1.0
+                && (g.y - st.at) * end > 0 && std::fabs(g.y - st.at) < 1000.0)
+                return static_cast<int>(k);
+        }
+        return -1;
+    };
+    const int north = find(1, t.stops[static_cast<size_t>(half - 1)]), south = find(-1, t.stops[static_cast<size_t>(n - 1)]);
+    if (north < 0 || south < 0) return false;
+
+    const double length = m_bodies[t.body].shape.length;
+    std::vector<Turn> turns;
+    for (const int k : {north, south}) {
+        const world::TransferTable& g = m_tables[static_cast<size_t>(k)].geo;
+        const Stop& st = t.stops[static_cast<size_t>(k == north ? half - 1 : n - 1)];
+        Turn tu;
+        tu.table = k;
+        tu.out   = std::fabs(g.y - st.at);
+        tu.on    = TrainRun(tu.out, sv.table_speed, 0.0, sv.accel, sv.jerk);
+        tu.off   = tu.on;
+        tu.side  = TrainRun(std::fabs(world::wrap_dx(g.to_x - g.x)), sv.table_across, 0.0, sv.table_accel, sv.table_accel);
+        tu.pause = sv.table_pause;
+        // Its last car is off the deck when the train's middle is half a train and half the deck from where
+        // it stood: by bisection, the run being monotonic.
+        const double clear = 0.5 * (g.length + length) + 0.5;
+        double lo = 0, hi = tu.off.time();
+        for (int i = 0; i < 60; ++i) (tu.off.at(0.5 * (lo + hi)).s < clear ? lo : hi) = 0.5 * (lo + hi);
+        tu.leaves = hi;
+        // The whole turn in a hop, the table back where it waits before the next train comes onto it.
+        const double busy  = t.dwell + tu.on.time() + 2 * tu.pause + tu.side.time() + tu.off.time();
+        const double table = t.dwell + tu.on.time() + 3 * tu.pause + 2 * tu.side.time() + tu.leaves;
+        if (busy + sv.door_time + 2 * sv.door_wait > hop || table > hop + t.dwell + tu.on.time() * 0.5) return false;
+        turns.push_back(tu);
+    }
+
+    t.cycle = 0;
+    for (int k = 0; k < n; ++k) {
+        Leg l;
+        l.t0   = t.cycle;
+        l.from = k;
+        l.to   = (k + 1) % n;
+        const Stop& a = t.stops[static_cast<size_t>(l.from)];
+        const Stop& b = t.stops[static_cast<size_t>(l.to)];
+        if (k == half - 1 || k == n - 1) {
+            l.way  = k == half - 1 ? 1.0 : -1.0;     // the way onto the table
+            l.turn = static_cast<int>(m_turns.size());
+            m_turns.push_back(turns[k == half - 1 ? 0 : 1]);
+            Table& tb = m_tables[static_cast<size_t>(m_turns.back().table)];
+            tb.track = static_cast<int>(m_tracks.size());
+            tb.leg   = t.legs.size();
+            tb.geo.x    = a.across;     // exactly the tracks', which the manifest gives to the millimetre
+            tb.geo.to_x = b.across;
+        } else {
+            l.way = b.at > a.at ? 1.0 : -1.0;
+            l.run = TrainRun::timed(std::fabs(b.at - a.at), hop - t.dwell, sv.accel, sv.jerk);
+        }
+        t.cycle += hop;
+        t.legs.push_back(l);
+    }
+    // After a turn a train stands in the station on the other side, doors open, from the end of its run
+    // off the table until it leaves.
+    for (size_t k = 0; k < t.legs.size(); ++k) {
+        const Leg& prev = t.legs[(k + t.legs.size() - 1) % t.legs.size()];
+        if (prev.turn < 0) continue;
+        const Turn& tu = m_turns[static_cast<size_t>(prev.turn)];
+        t.legs[k].held = hop - (t.dwell + tu.on.time() + 2 * tu.pause + tu.side.time() + tu.off.time());
+    }
+    t.across    = t.stops[0].across;
+    t.across_lo = t.across_hi = t.across;
+    for (const Stop& st : t.stops) {
+        const double d = world::wrap_dx(st.across - t.across);
+        t.across_lo = std::min(t.across_lo, t.across + d);
+        t.across_hi = std::max(t.across_hi, t.across + d);
+    }
+    t.door_time = sv.door_time;
+    t.first = static_cast<int>(m_trains.size());
+    t.count = n;
+    for (int k = 0; k < n; ++k)
+        m_trains.push_back({static_cast<int>(m_tracks.size()), t.cycle * static_cast<double>(k) / n - at});
+    m_tracks.push_back(std::move(t));
+    return true;
+}
+
+void TrainSystem::turning(const Track& tk, const Leg& leg, double w, TrainState& s) const
+{
+    const Turn&  tu   = m_turns[static_cast<size_t>(leg.turn)];
+    const Stop&  from = tk.stops[static_cast<size_t>(leg.from)];
+    const Stop&  to   = tk.stops[static_cast<size_t>(leg.to)];
+    const double side = world::wrap_dx(to.across - from.across) > 0 ? 1.0 : -1.0;
+    const double hop  = tk.cycle / static_cast<double>(tk.legs.size());
+    const double busy = tu.on.time() + 2 * tu.pause + tu.side.time() + tu.off.time();
+    const double on_table = from.at + leg.way * tu.out;
+    auto put = [&](double along, double across) {
+        s = place(tk, along, across);
+        s.heading = leg.way > 0 ? 1 : -1;
+    };
+    if (w < tk.dwell) {
+        put(from.at, from.across);
+        s.stopped = true;
+        s.stop    = leg.from;
+        s.left    = tk.dwell - w;
+        open_doors(s, from, w + leg.held - m_service.door_wait, tk.dwell - m_service.door_wait - w, tk.door_time);
+        return;
+    }
+    double u = w - tk.dwell;
+    const double arrive = tk.dwell + busy - w;
+    if (u < tu.on.time()) {
+        const TrainRun::At p = tu.on.at(u);
+        put(from.at + leg.way * p.s, from.across);
+        s.v = leg.way * p.v;
+        s.a = leg.way * p.a;
+    } else if ((u -= tu.on.time()) < tu.pause) {
+        put(on_table, from.across);
+    } else if ((u -= tu.pause) < tu.side.time()) {
+        const TrainRun::At p = tu.side.at(u);
+        put(on_table, from.across + side * p.s);
+        s.v_across = side * p.v;
+        s.a_across = side * p.a;
+    } else if ((u -= tu.side.time()) < tu.pause) {
+        put(on_table, to.across);
+    } else if ((u -= tu.pause) < tu.off.time()) {
+        const TrainRun::At p = tu.off.at(u);
+        put(on_table - leg.way * p.s, to.across);
+        s.heading = -s.heading;
+        s.v = -leg.way * p.v;
+        s.a = -leg.way * p.a;
+    } else {
+        // In the station on the other side, the doors opening, until its next leg's dwell is out.
+        u -= tu.off.time();
+        put(to.at, to.across);
+        s.heading = -s.heading;
+        s.stopped = true;
+        s.stop    = leg.to;
+        s.left    = hop - w + tk.dwell;
+        open_doors(s, to, u - m_service.door_wait, s.left - m_service.door_wait, tk.door_time);
+        return;
+    }
+    s.stop = leg.to;
+    s.left = arrive;
+}
+
+bool TrainSystem::circuit(int train) const
+{
+    const Track& tk = m_tracks[static_cast<size_t>(m_trains[static_cast<size_t>(train)].track)];
+    return std::any_of(tk.legs.begin(), tk.legs.end(), [](const Leg& l) { return l.turn >= 0; });
+}
+
+double TrainSystem::table_x(int k, double time) const
+{
+    const Table& tb = m_tables[static_cast<size_t>(k)];
+    if (tb.track < 0) return tb.geo.x;
+    const Track& tk = m_tracks[static_cast<size_t>(tb.track)];
+    const Leg&   leg = tk.legs[tb.leg];
+    const Turn&  tu  = m_turns[static_cast<size_t>(leg.turn)];
+    // How long since the latest of the circuit's trains began this leg: they are a hop apart.
+    double w = tk.cycle;
+    for (int i = tk.first; i < tk.first + tk.count; ++i) {
+        double u = std::fmod(time + m_trains[static_cast<size_t>(i)].phase - leg.t0, tk.cycle);
+        if (u < 0) u += tk.cycle;
+        w = std::min(w, u);
+    }
+    const double side = world::wrap_dx(tb.geo.to_x - tb.geo.x) > 0 ? 1.0 : -1.0;
+    double u = w - tk.dwell - tu.on.time() - tu.pause;
+    if (u < 0) return tb.geo.x;
+    if (u < tu.side.time()) return world::wrap_x(tb.geo.x + side * tu.side.at(u).s);
+    // Across with the train, there until its last car is off, a pause, and back empty.
+    u -= tu.side.time() + tu.pause + tu.leaves + tu.pause;
+    if (u < 0) return tb.geo.to_x;
+    if (u < tu.side.time()) return world::wrap_x(tb.geo.to_x - side * tu.side.at(u).s);
+    return tb.geo.x;
 }
 
 void TrainSystem::open_doors(TrainState& s, const Stop& at, double opening, double closing, double door_time) const
@@ -353,15 +568,20 @@ TrainState TrainSystem::state(int train, double time) const
     const Leg&   leg  = tk.legs[k];
     const Stop&  from = tk.stops[static_cast<size_t>(leg.from)];
     const double w    = u - leg.t0;
+    if (leg.turn >= 0) {
+        TrainState s;
+        turning(tk, leg, w, s);
+        return s;
+    }
 
     const TrainRun::At p = leg.run.at(w - tk.dwell);
-    TrainState s = place(tk, from.at + leg.way * p.s * tk.scale);
+    TrainState s = place(tk, from.at + leg.way * p.s * tk.scale, from.across);
     s.heading = leg.way > 0 ? 1 : -1;
     if (w < tk.dwell) {
         s.stopped = true;
         s.stop    = leg.from;
         s.left    = tk.dwell - w;
-        open_doors(s, from, w - m_service.door_wait, tk.dwell - m_service.door_wait - w, tk.door_time);
+        open_doors(s, from, w + leg.held - m_service.door_wait, tk.dwell - m_service.door_wait - w, tk.door_time);
     } else {
         s.v    = leg.way * p.v;
         s.a    = leg.way * p.a;
@@ -427,8 +647,9 @@ void TrainSystem::near(double x, double y, double alt, double time, double reach
     out.clear();
     for (const Track& t : m_tracks) {
         const world::TrainShape& shape = m_bodies[t.body].shape;
-        const double across = t.axial ? world::wrap_dx(x - t.across) : y - t.across, dz = alt - t.z;
-        if (std::fabs(across) > shape.half_width + reach) continue;
+        const double mid = 0.5 * (t.across_lo + t.across_hi), spread = 0.5 * (t.across_hi - t.across_lo);
+        const double across = t.axial ? world::wrap_dx(x - mid) : y - mid, dz = alt - t.z;
+        if (std::fabs(across) > spread + shape.half_width + reach) continue;
         if (dz > shape.roof + reach || dz + k_body_height < shape.underside - reach) continue;
         for (int k = t.first; k < t.first + t.count; ++k) {
             const Local p = to_local(state(k, time), x, y, alt);

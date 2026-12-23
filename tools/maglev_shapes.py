@@ -13,6 +13,8 @@ the ground is LATERAL_Z or AXIS_Z below. The engine stretches a span along x.
     triolong  twice as far, hung from two arches that stand in the gaps
     bent      their pillar: a pair of shafts under a beam that carries all three
     stop      where they end: the last few metres, with buffers
+    duo, duolong  as trio and triolong with the locals' two guideways only: past the express's end
+    stop_mid  the express's end, with buffers, the locals going on either side
 """
 
 import os
@@ -40,6 +42,7 @@ PLINTH = [(1.55, 2.15, 0.9), (1.25, 1.85, 1.6)]     # half sizes, height over th
 
 # The strips' guideways: one track each.
 TRIO_Y = [y for y, _ in gc.AXIS_TRACKS]
+DUO_Y = [y for y, k in gc.AXIS_TRACKS if k == "local"]
 SLIM = 1.9                          # half the deck's width
 SLIM_BOTTOM = -1.2
 SLIM_GIRDER = 0.95
@@ -63,9 +66,14 @@ def shade():
     out = {}
     for name, half in (("span", SPAN / 2), ("long", LONG / 2)):
         out[name] = [(-half, -DECK, half, DECK, DECK_BOTTOM, DECK_BOTTOM)]
-    for name, half in (("trio", SPAN / 2), ("triolong", LONG / 2)):
-        out[name] = [(-half, y - SLIM, half, y + SLIM, SLIM_BOTTOM, SLIM_BOTTOM) for y in TRIO_Y]
+    for name, half in (("trio", SPAN / 2), ("triolong", LONG / 2), ("duo", SPAN / 2), ("duolong", LONG / 2)):
+        out[name] = [(-half, y - SLIM, half, y + SLIM, SLIM_BOTTOM, SLIM_BOTTOM) for y in guideways(name)]
     return out
+
+
+def guideways(name):
+    """The tracks a strip's module carries, off its middle."""
+    return {"duo": DUO_Y, "duolong": DUO_Y, "stop_mid": [0.0]}.get(name, TRIO_Y)
 
 
 def collision():
@@ -81,9 +89,10 @@ def collision():
     out["pillar"] = [(-SHAFT_X, -SHAFT_Y, g - FOOT, SHAFT_X, SHAFT_Y, SHAFT_TOP),
                      (-1.15, -2.6, -5.6, 1.15, 2.6, GIRDER_END)]
     out["pillar"] += [(-hx, -hy, g - FOOT, hx, hy, g + h) for hx, hy, h in PLINTH]
-    for name, x0, x1 in (("trio", -SPAN / 2, SPAN / 2), ("triolong", -LONG / 2, LONG / 2), ("stop", 0.0, STOP)):
+    for name, x0, x1 in (("trio", -SPAN / 2, SPAN / 2), ("triolong", -LONG / 2, LONG / 2), ("stop", 0.0, STOP),
+                         ("duo", -SPAN / 2, SPAN / 2), ("duolong", -LONG / 2, LONG / 2), ("stop_mid", 0.0, STOP)):
         out[name] = []
-        for y in TRIO_Y:
+        for y in guideways(name):
             out[name] += [(x0, y - SLIM, SLIM_BOTTOM, x1, y + SLIM, DECK_TOP), (x0, y - TRACK, DECK_TOP, x1, y + TRACK, 0.0)]
             # The girder in steps along its arch: at a crossing a train's roof is 40 cm under the middle.
             half = max(-x0, x1)
@@ -93,6 +102,7 @@ def collision():
                                       b * half, y + SLIM_GIRDER, SLIM_BOTTOM))
     b0, b1, hy, top = BUFFER
     out["stop"] += [(b0, y - hy, 0.0, b1, y + hy, top) for y in TRIO_Y]
+    out["stop_mid"].append((b0, -hy, 0.0, b1, hy, top))
     g = -gc.AXIS_Z
     sx, sy = BENT_SHAFT
     out["bent"] = [(-BENT_BEAM[0], -BENT_BEAM[1], (BENT_BEAM[2] + BENT_TIP) / 2, BENT_BEAM[0], BENT_BEAM[1], SLIM_END)]

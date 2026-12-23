@@ -11,10 +11,12 @@ local tracks. In each of the four corners one straight ramp, 1 in 13, joins the 
 that meet there, so whoever gets off one train walks to the other without a step. Stairs go down
 to the street from the ends of the lower platforms.
 
-At the ends of a strip the tracks stop, and the express stops there too: island platforms stand
-between it and the locals, and all the platforms open onto a concourse. At the north end (+y)
-the concourse's far end is a landing pad for the flying craft that go up to the hub in the end
-cap (hub_shapes.py), open to the sky.
+At the ends of a strip the express stops: island platforms stand between it and the locals, and
+stairs go up from them and from the outer platforms to a concourse over the tracks' ends. The locals
+go on under it to a transfer table, a length of guideway on a frame across both their tracks that
+carries a train from one to the other: they run round a circuit. At the north end (+y) the
+concourse's far end is a landing pad for the flying craft that go up to the hub in the end cap
+(hub_shapes.py), open to the sky.
 
 Module-local x is along the track, y across it and away from it, z up from the running surface,
 except where a module says otherwise.
@@ -70,11 +72,36 @@ STAIR_L = RISERS * TREAD + LANDING
 # --------------------------------------------------------------------------- #
 # The end stations
 # --------------------------------------------------------------------------- #
-TRACK_END = 1.5 * gc.SPAN + ms.STOP         # 54 m: four bays
+TRACK_END = gc.EXPRESS_END + ms.STOP       # 54 m: four bays; where the express ends, and the islands
 ISLAND_Y = (gc.AXIS_TRACKS[-1][0]) / 2.0    # an island's middle, off the express's
 ISLAND = ISLAND_Y - EDGE                    # half its width
-HALL = 88.0                                 # the concourse's outer edge, from the crossing
+HALL = gc.LOCALS_END                        # 88 m: the concourse's outer edge, from the crossing
 HALL_X = 71.0                               # its module's origin
+# The concourse is over the tracks: its floor clears the trains (trains.py ROOF, 3.05 m) and the
+# platforms' roofs (ROOF, 3.8 m), and it reaches out over the outer platforms, its legs outside them.
+HALL_TOP = 4.75                             # its floor, over the running surface
+HALL_SLAB = HALL_TOP - 0.40                 # its underside
+HALL_W = AXIS_X + WIDTH + 1.2               # half its width
+HALL_LEGS = [(60.0, 4.1), (72.0, 4.1), (84.0, 4.1), (70.0, HALL_W - 0.6), (86.0, HALL_W - 0.6)]   # (from the crossing, off the middle)
+# Stairs up to it, from the islands and the outer platforms: local x up them, toward the end, y across.
+HS_RISERS, HS_TREAD = 24, 0.28
+HS_RISE = (HALL_TOP - TOP) / HS_RISERS
+HS_L = (HS_RISERS - 1) * HS_TREAD           # the last riser is up onto the concourse's floor
+HS_HALF = 1.0                               # half the stair's width, clear
+HS_X = [ISLAND_Y, AXIS_X + 3.7]             # their middles, off the middle of the line
+assert HS_RISE < 0.19
+
+# --------------------------------------------------------------------------- #
+# The transfer tables, one past either end of every strip
+# --------------------------------------------------------------------------- #
+TABLE_FROM = HALL + 0.5                     # from the crossing: where its deck starts
+TABLE_L = 104.0                             # a train (trains.py: 101.5 m) and its buffers
+TABLE_MID = TABLE_FROM + TABLE_L / 2.0      # 140.5 m: where a train stands on it
+TABLE_SHIFT = 2.0 * gc.AXIS_TRACKS[-1][0]   # 16.4 m, from one local track to the other
+TABLE_GIRDERS = [-51.4, -25.7, 0.0, 25.7, 51.4]     # the frame's cross girders, along it from the middle
+TABLE_RAIL = -2.0                           # their tops, which the deck's carriages run on
+TABLE_HALF = gc.AXIS_TRACKS[-1][0] + 3.0    # half the frame's width: the deck's travel and its carriages
+TABLE_POST = TABLE_HALF - 0.2               # its posts, off the middle
 
 # --------------------------------------------------------------------------- #
 # The pad, at the north end only: the last station of every strip, toward +y
@@ -84,7 +111,7 @@ PAD_AT = (END + HALL) / 2                   # its middle, from the crossing: the
 PAD_R = 9.5                                 # its painted ring, 19 m across: for a craft the size of a small bus
 
 STATION = ["bay", "gap", "roof", "leg_ring", "leg_axis", "end", "stair", "ramp_a", "ramp_b",
-           "island", "island_roof", "island_end", "hall", "hall_pad"]
+           "island", "island_roof", "island_end", "hall", "hall_pad", "hall_stair", "table_frame", "table_deck"]
 
 
 def ramp_plan():
@@ -184,9 +211,25 @@ def collision():
     box["island_roof"] = [(-b2, -ISLAND + 0.35, ROOF[0], b2, ISLAND - 0.35, ROOF[1]), (-0.2, -0.2, TOP, 0.2, 0.2, ROOF[0])]
     box["island_end"] = [(-0.1, -ISLAND + 0.3, TOP, 0.1, ISLAND - 0.3, TOP + h)]
     for name in ("hall", "hall_pad"):
-        box[name] = [(x0, yy0, SLAB, x1, yy1, TOP) for x0, yy0, x1, yy1 in hall_floors()]
-        box[name] += [(x0, yy0, TOP, x1, yy1, TOP + z) for x0, yy0, x1, yy1, z in hall_walls()]
-        box[name] += [(x - 0.45, y - 0.7, -gc.AXIS_Z - 1.0, x + 0.45, y + 0.7, SLAB) for x, y in hall_legs()]
+        box[name] = [(x0, yy0, HALL_SLAB, x1, yy1, HALL_TOP) for x0, yy0, x1, yy1 in hall_floors()]
+        box[name] += [(x0, yy0, HALL_TOP, x1, yy1, HALL_TOP + z) for x0, yy0, x1, yy1, z in hall_walls()]
+        box[name] += [(x - 0.45, y - 0.45, -gc.AXIS_Z - 1.0, x + 0.45, y + 0.45, HALL_SLAB) for x, y in hall_legs()]
+
+    # The stairs up to the concourse: a slope along the treads' nosings, solid underneath, walls either side.
+    w, top = HS_HALF, TOP + (HS_RISERS - 1) * HS_RISE
+    tri["hall_stair"] = prism_xz([(0.0, SLAB), (HS_L, SLAB), (HS_L, top), (0.0, TOP)], -w, w)
+    for sg in (-1, 1):
+        a, b = sorted((sg * w, sg * (w + 0.15)))
+        tri["hall_stair"] += prism_xz([(-0.3, SLAB), (HS_L, SLAB), (HS_L, top + RAIL[2]), (-0.3, TOP + RAIL[2])], a, b)
+    box["hall_stair"] = []
+
+    # The table's frame: cross girders on posts. Its deck moves, so it has no collision here.
+    box["table_frame"] = []
+    for x in TABLE_GIRDERS:
+        box["table_frame"].append((x - 0.7, -TABLE_HALF, TABLE_RAIL - 1.6, x + 0.7, TABLE_HALF, TABLE_RAIL))
+        box["table_frame"] += [(x - 0.45, sg * TABLE_POST - 0.45, -gc.AXIS_Z - ms.FOOT, x + 0.45, sg * TABLE_POST + 0.45,
+                                TABLE_RAIL - 1.6) for sg in (-1, 1)]
+    box["table_deck"] = []
     assert list(box) == STATION
     return {name: (box[name], tri.get(name, [])) for name in box}
 
@@ -197,30 +240,29 @@ def ramp_legs():
 
 def hall_floors():
     """The concourse's floor: x0, y0, x1, y1 from HALL_X outward."""
-    a, b, c = TRACK_END - HALL_X, END - HALL_X, HALL - HALL_X
-    w = AXIS_X + WIDTH
-    return [(a, -AXIS_X, b, AXIS_X), (b, -w, c, w)]
+    a, c = TRACK_END - HALL_X, HALL - HALL_X
+    return [(a, -HALL_W, c, HALL_W)]
 
 
 def hall_walls():
-    """Its parapets: x0, y0, x1, y1, height."""
-    a, b, c = TRACK_END - HALL_X, END - HALL_X, HALL - HALL_X
-    w, h = AXIS_X + WIDTH, RAIL[2]
-    out = [(c - 0.2, -w, c, w, h), (a, -1.4, a + 0.2, 1.4, h)]
+    """Its parapets: x0, y0, x1, y1, height. Along its inner edge they open where the stairs come up."""
+    a, c = TRACK_END - HALL_X, HALL - HALL_X
+    w, h = HALL_W, RAIL[2]
+    out = [(c - 0.2, -w, c, w, h)]
+    gaps = sorted((sg * x - (HS_HALF + 0.15), sg * x + HS_HALF + 0.15) for x in HS_X for sg in (-1, 1))
+    y = -w
+    for g0, g1 in gaps + [(w, w)]:
+        if g0 > y:
+            out.append((a, y, a + 0.2, g0, h))
+        y = g1
     for sg in (-1, 1):
-        def side(x0, y0, x1, y1, z, sg=sg):
-            p, q = sorted((sg * y0, sg * y1))
-            out.append((x0, p, x1, q, z))
-        side(b, w - 0.2, c, w, h)
-        # Where the tracks end.
-        side(a, gc.AXIS_TRACKS[-1][0] - 1.4, a + 0.2, gc.AXIS_TRACKS[-1][0] + 1.4, h)
+        p, q = sorted((sg * (w - 0.2), sg * w))
+        out.append((a, p, c, q, h))
     return out
 
 
 def hall_legs():
-    a, b, c = TRACK_END - HALL_X, END - HALL_X, HALL - HALL_X
-    at = [(a + 7.0, 6.0), (b + 2.0, 13.8), (c - 1.5, 13.8), (c - 1.5, 5.0)]
-    return [(x, sg * y) for sg in (-1, 1) for x, y in at]
+    return [(y - HALL_X, sg * x) for sg in (-1, 1) for y, x in HALL_LEGS]
 
 
 def shade():
@@ -230,7 +272,9 @@ def shade():
     w = AXIS_X + WIDTH
     out = {k: [(-b2, 0.0, b2, WIDTH, BEAM[2], BEAM[2])] for k in ("bay", "gap")}
     out["island"] = [(-b2, -ISLAND, b2, ISLAND, BEAM[2], BEAM[2])]
-    out["hall"] = out["hall_pad"] = [(a, -AXIS_X, b, AXIS_X, SLAB, SLAB), (b, -w, c, w, SLAB, SLAB)]
+    out["hall"] = out["hall_pad"] = [(a, -HALL_W, c, HALL_W, HALL_SLAB, HALL_SLAB)]
+    out["table_frame"] = [(x - 0.7, -TABLE_HALF, x + 0.7, TABLE_HALF, TABLE_RAIL - 1.6, TABLE_RAIL - 1.6)
+                          for x in TABLE_GIRDERS]
     _, _, s0, s1 = ramp_plan()
     v = RAMP_HALF + RAMP_WALL
     for k in ("ramp_a", "ramp_b"):
@@ -269,13 +313,13 @@ def plan(zones):
             turn = -sg * quarter
             for s in bays:
                 put("gap" if abs(abs(s) - RAMP_AT) < 0.1 else "bay", sg * AXIS_X, s, axis, turn)
-                put("roof", sg * AXIS_X, s, axis, turn)
+                if not (out and s * out > TRACK_END - BAY):     # the stairs up to the concourse, and under it
+                    put("roof", sg * AXIS_X, s, axis, turn)
             for b in range(-BAYS, BAYS + 1):
                 if b:                                       # the lower line is in the way of the middle one
                     put("leg_axis", sg * AXIS_X, b * BAY, axis, turn)
             for way in (-1, 1):
-                if way != out:
-                    put("end", sg * AXIS_X, way * (END - 0.1), axis, turn)
+                put("end", sg * AXIS_X, way * (END - 0.1), axis, turn)
             for way in (-1, 1):                             # the ramp in the corner (sg, way)
                 (px, py), (qx, qy) = (sg * P[0], way * P[1]), (sg * Q[0], way * Q[1])
                 put("ramp_a" if sg == way else "ramp_b", (px + qx) / 2, (py + qy) / 2, ring,
@@ -287,10 +331,18 @@ def plan(zones):
                 s = out * (b + 0.5) * BAY
                 # Its leg stands at local -x: turned away from the crossing, where the lower line is.
                 put("island", sg * ISLAND_Y, s, axis, -quarter if s > 0 else quarter)
-                put("island_roof", sg * ISLAND_Y, s, axis, quarter)
-            put("island_end", sg * ISLAND_Y, -out * (4 * BAY - 0.1), axis, quarter)
+                if b < 3:                                   # the last bay has the stairs
+                    put("island_roof", sg * ISLAND_Y, s, axis, quarter)
+            for way in (-1, 1):
+                put("island_end", sg * ISLAND_Y, way * (4 * BAY - 0.1), axis, quarter)
         heading = out * quarter
         put("hall_pad" if k == NORTH else "hall", 0.0, out * HALL_X, axis, heading)
+        for x in HS_X:
+            for sg in (-1, 1):
+                put("hall_stair", sg * x, out * (TRACK_END - HS_L), axis, heading)
+        # The table: its deck waits on the track a train comes in on (keeping right: +x going north).
+        put("table_frame", 0.0, out * TABLE_MID, axis, heading)
+        put("table_deck", out * gc.AXIS_TRACKS[-1][0], out * TABLE_MID, axis, heading)
     return st
 
 
@@ -300,7 +352,21 @@ def pads(zones):
     out = []
     for z in zones:
         xc, yc = z.stations()[NORTH]
-        out.append(dict(x=round(xc, 3), y=round(yc + PAD_AT, 3), alt=round(gc.AXIS_Z + TOP + 0.02, 3), radius=PAD_R))
+        out.append(dict(x=round(xc, 3), y=round(yc + PAD_AT, 3), alt=round(gc.AXIS_Z + HALL_TOP + 0.02, 3), radius=PAD_R))
+    return out
+
+
+def tables(zones):
+    """The transfer tables, two to a strip: where a train stands on one (map x and y; the deck waits at x,
+    on the track the trains come in on, and takes them to to_x), how long its deck is, and which way the
+    strip's end is (+1 north, -1 south)."""
+    out = []
+    for z in zones:
+        for k, end in ((0, -1), (gc.STATIONS - 1, 1)):
+            xc, yc = z.stations()[k]
+            x = xc + end * gc.AXIS_TRACKS[-1][0]
+            out.append(dict(zone=z.index, end=end, x=round(x, 3), to_x=round(2 * xc - x, 3),
+                            y=round(yc + end * TABLE_MID, 3), length=TABLE_L))
     return out
 
 

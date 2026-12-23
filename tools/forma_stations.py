@@ -24,6 +24,7 @@ from forma_buildings import f, plist  # noqa: E402
 from forma_maglev import across  # noqa: E402
 
 gc = ss.gc
+ms = ss.ms
 COL_CONCRETE = (0.90, 0.90, 0.88)
 COL_STEEL = (0.30, 0.33, 0.36)
 COL_MARK = (0.93, 0.66, 0.12)
@@ -241,37 +242,111 @@ class Station(fbr.Module):
         self.parapet("rail", -0.1, 0.1, -ss.ISLAND + 0.3, ss.ISLAND - 0.3)
 
     def concourse(self, pad):
-        lod = self.lod
+        """Over the tracks' ends (station_shapes.HALL_TOP): the trains to the tables go under it."""
+        lod, z0, z1 = self.lod, ss.HALL_SLAB, ss.HALL_TOP
         # In strips across the line: the floor is laid on the cylinder corner by corner, and one slab
-        # 31 m round it would bow 3 cm above the curve in the middle, over the pad and the feet.
+        # 34 m round it would bow 4 cm above the curve in the middle, over the pad and the feet.
         for k, (x0, y0, x1, y1) in enumerate(ss.hall_floors()):
             n = math.ceil((y1 - y0) / 4.0)
             for j in range(n):
                 ya, yb = y0 + (y1 - y0) * j / n, y0 + (y1 - y0) * (j + 1) / n
-                self.solid(f"floor{k}_{j}", box(x0, x1, ya, yb, ss.SLAB, ss.TOP), mat=FLOOR)
+                self.solid(f"floor{k}_{j}", box(x0, x1, ya, yb, z0, z1), mat=FLOOR)
         for k, (x0, y0, x1, y1, h) in enumerate(ss.hall_walls()):
-            self.solid(f"wall{k}", box(x0, x1, y0, y1, ss.TOP - 0.05, ss.TOP + h))
+            self.solid(f"wall{k}", box(x0, x1, y0, y1, z1 - 0.05, z1 + h))
             if lod < 2:             # copings
-                self.solid(f"cope{k}", box(x0 - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05, ss.TOP + h - 0.14, ss.TOP + h + 0.012))
-        c, w = ss.HALL - ss.HALL_X, ss.AXIS_X + ss.WIDTH
+                self.solid(f"cope{k}", box(x0 - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05, z1 + h - 0.14, z1 + h + 0.012))
+        a, c, w = ss.TRACK_END - ss.HALL_X, ss.HALL - ss.HALL_X, ss.HALL_W
+        low = -gc.AXIS_Z
         for k, (x, y) in enumerate(ss.hall_legs()):
-            low = -gc.AXIS_Z
-            self.solid(f"leg{k}", box(x - 0.45, x + 0.45, y - 0.7, y + 0.7, low - 1.0, ss.SLAB + 0.05))
+            self.solid(f"leg{k}", box(x - 0.45, x + 0.45, y - 0.45, y + 0.45, low - 1.0, z0 + 0.05))
             if lod < 3:
-                self.solid(f"foot{k}", box(x - 0.75, x + 0.75, y - 1.0, y + 1.0, low - 1.0, low + 0.8))
-                self.solid(f"head{k}", box(x - 0.7, x + 0.7, y - 1.1, y + 1.1, ss.SLAB - 0.5, ss.SLAB + 0.05))
+                self.solid(f"foot{k}", box(x - 0.75, x + 0.75, y - 0.75, y + 0.75, low - 1.0, low + 0.8))
+                self.solid(f"head{k}", box(x - 0.7, x + 0.7, y - 0.7, y + 0.7, z0 - 0.5, z0 + 0.05))
         if pad:
             self.pad()
         if lod == 3:
             return
-        b = ss.END - ss.HALL_X
-        for k, (x0, x1, y0, y1) in enumerate(((b, c, w - 1.4, w - 0.6), (b, c, -w + 0.6, -w + 1.4), (c - 1.4, c - 0.6, -w, w))):
-            self.solid(f"girder{k}", box(x0, x1, y0, y1, ss.BEAM[2] - 0.1, ss.SLAB + 0.05))
+        # Girders under its edges and across it over the legs, and speed lines along its faces.
+        for k, (x0, x1, y0, y1) in enumerate(((a, c, w - 1.4, w - 0.6), (a, c, -w + 0.6, -w + 1.4), (c - 1.4, c - 0.6, -w, w),
+                                              (a + 0.6, a + 1.4, -w, w))):
+            self.solid(f"girder{k}", box(x0, x1, y0, y1, z0 - 0.6, z0 + 0.05))
         if lod < 2:
-            for k, z in enumerate((0.28, 0.08, -0.12)):
+            for k, dz in enumerate((0.28, 0.08, -0.12)):
+                z = dz + (z1 - ss.TOP)
                 self.solid(f"line{k}", box(c - 0.1, c + 0.06, -w, w, z - 0.055, z + 0.055))
-                self.solid(f"side{k}", box(b, c, w - 0.1, w + 0.06, z - 0.055, z + 0.055))
-                self.solid(f"sidf{k}", box(b, c, -w - 0.06, -w + 0.1, z - 0.055, z + 0.055))
+                self.solid(f"side{k}", box(a, c, w - 0.1, w + 0.06, z - 0.055, z + 0.055))
+                self.solid(f"sidf{k}", box(a, c, -w - 0.06, -w + 0.1, z - 0.055, z + 0.055))
+                self.solid(f"linf{k}", box(a - 0.06, a + 0.1, -w, w, z - 0.055, z + 0.055))
+
+    def hall_stair(self):
+        """Up from a platform to the concourse: local x up it, its foot at x = 0, the concourse's edge at the
+        top."""
+        lod, w, n = self.lod, ss.HS_HALF, ss.HS_RISERS
+        top = ss.TOP + (n - 1) * ss.HS_RISE
+        step = 1 if lod == 0 else 4 if lod == 1 else n - 1
+        pts = []
+        for k in range(0, n - 1, step):
+            k1 = min(n - 1, k + step)
+            z = ss.TOP + k1 * ss.HS_RISE
+            pts += [(k * ss.HS_TREAD, z), (k1 * ss.HS_TREAD, z)]
+        if lod >= 2:
+            pts = [(0.0, ss.TOP + ss.HS_RISE), (ss.HS_L, top)]
+        self.solid("flight", upright([(0.0, ss.SLAB), (ss.HS_L, ss.SLAB), *reversed(pts)], -w, w), mat=FLOOR)
+        h = ss.RAIL[2]
+        wall = [(-0.3, ss.SLAB), (ss.HS_L, ss.SLAB), (ss.HS_L, top + h), (-0.3, ss.TOP + h)]
+        self.solid("wall", upright(wall, w, w + 0.15), both=False)
+        self.solid("wall2", upright(wall, -w - 0.15, -w), both=False)
+        if lod < 2:
+            self.solid("nose", box(-0.02, 0.25, -w, w, ss.TOP - 0.05, ss.TOP + 0.014), mat="frame")
+            cap = [(-0.3, ss.TOP + h - 0.03), (ss.HS_L, top + h - 0.03), (ss.HS_L, top + h + 0.06), (-0.3, ss.TOP + h + 0.06)]
+            self.solid("cap", upright(cap, w - 0.05, w + 0.2), both=False, mat="frame")
+            self.solid("cap2", upright(cap, -w - 0.2, -w + 0.05), both=False, mat="frame")
+
+    def table_frame(self):
+        """The transfer table's fixed part: girders across both local tracks on posts, rails along their
+        tops for the deck's carriages to run on."""
+        lod, r, half = self.lod, ss.TABLE_RAIL, ss.TABLE_HALF
+        low = -gc.AXIS_Z
+        at = [(x, 0.0, 0.0) for x in ss.TABLE_GIRDERS]
+        self.solid("girder", box(-0.7, 0.7, -half, half, r - 1.6, r - 0.08), at, mat="iron")
+        posts = [(x, sg * ss.TABLE_POST, 0.0) for x in ss.TABLE_GIRDERS for sg in (-1, 1)]
+        self.solid("post", box(-0.45, 0.45, -0.45, 0.45, low - ms.FOOT, r - 1.6), posts)
+        if lod == 3:
+            return
+        self.solid("foot", box(-0.8, 0.8, -0.8, 0.8, low - 1.0, low + 0.8), posts)
+        self.solid("rail", box(-0.06, 0.06, -half + 0.3, half - 0.3, r - 0.08, r),
+                   [(x + d, 0.0, 0.0) for x in ss.TABLE_GIRDERS for d in (-0.4, 0.4)], mat="frame")
+        # Stops at the rails' ends, and braces between the posts along either side.
+        self.solid("stop", box(-0.6, 0.6, -0.2, 0.2, r - 0.08, r + 0.35),
+                   [(x, sg * (half - 0.15), 0.0) for x in ss.TABLE_GIRDERS for sg in (-1, 1)], mat="frame")
+        if lod < 2:
+            for k in range(len(ss.TABLE_GIRDERS) - 1):
+                x0, x1 = ss.TABLE_GIRDERS[k] + 0.45, ss.TABLE_GIRDERS[k + 1] - 0.45
+                for sg in (-1, 1):
+                    y = sg * ss.TABLE_POST
+                    self.solid(f"brace{k}{'lr'[sg > 0]}", box(x0, x1, y - 0.2, y + 0.2, r - 2.4, r - 1.7), mat="iron")
+
+    def table_deck(self):
+        """Its moving part, which the engine slides from one local track to the other (TrainSystem::table): a
+        guideway as long as a train on a girder, a carriage over each of the frame's girders, buffers at its
+        far end. Local y = 0 is the track it carries."""
+        lod, half, r = self.lod, ss.TABLE_L / 2.0, ss.TABLE_RAIL
+        self.solid("deck", box(-half, half, -ms.SLIM, ms.SLIM, ms.SLIM_BOTTOM, ms.DECK_TOP))
+        self.solid("track", box(-half, half, -ms.TRACK, ms.TRACK, ms.DECK_TOP - 0.05, 0.0))
+        self.solid("girder", box(-half, half, -ms.SLIM_GIRDER, ms.SLIM_GIRDER, r + 0.45, ms.SLIM_BOTTOM + 0.05), mat="iron")
+        at = [(x, 0.0, 0.0) for x in ss.TABLE_GIRDERS]
+        self.solid("carriage", box(-1.0, 1.0, -1.7, 1.7, r + 0.18, r + 0.5), at, mat="iron")
+        b0, b1 = half - 0.45, half - 0.05
+        self.solid("buffer", box(b0, b1, -0.9, 0.9, -0.4, 1.2))
+        if lod >= 2:
+            return
+        self.solid("stator", box(-half, half, -0.38, 0.38, -0.05, 0.02), mat="iron")
+        self.solid("wheel", box(-0.35, 0.35, -0.08, 0.08, r, r + 0.24),
+                   [(x + d, y, 0.0) for x in ss.TABLE_GIRDERS for d in (-0.4, 0.4) for y in (-1.3, 1.3)], mat="iron")
+        self.solid("pad", box(b0 - 0.25, b0 + 0.05, -0.55, 0.55, 0.35, 0.95), mat="frame")
+        for k, z in enumerate((-1.0, -1.13)):
+            self.solid(f"line{k}", box(-half, half, -0.05, 0.05, z - 0.04, z + 0.04),
+                       [(0.0, sg * ms.SLIM, 0.0) for sg in (-1, 1)])
 
     def hall(self):
         self.concourse(False)
@@ -286,7 +361,7 @@ class Station(fbr.Module):
         The plate is 2 cm thick and the paint on it 1.5 cm more: laid on the cylinder by its corners,
         the plate's long triangles bow up to 1 cm above the curve, which would hide paint any
         thinner."""
-        lod, r, z = self.lod, ss.PAD_R, ss.TOP
+        lod, r, z = self.lod, ss.PAD_R, ss.HALL_TOP
         at = [(ss.PAD_AT - ss.HALL_X, 0.0, 0.0)]
         n = (64, 48, 32, 24)[lod]
         self.solid("pad", plan(circle(r - 0.45, n), z, z + 0.02), at, mat="iron")

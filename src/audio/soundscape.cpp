@@ -170,7 +170,10 @@ void Soundscape::footsteps(const Scene& s, double dt)
             surface = k_metal;
         } else if (s.collision) {
             const auto hit = s.collision->raycast_down(s.feet_x, s.feet_y, s.feet_alt + 0.3);
-            if (hit && !hit->building && hit->surface == world::k_surface_grass) surface = k_grass;
+            // The forests' earth paths are soft underfoot too.
+            if (hit && !hit->building
+                && (hit->surface == world::k_surface_grass || hit->surface == world::k_surface_dirt))
+                surface = k_grass;
         }
         const std::vector<int>& clips = m_steps[surface];
         if (clips.empty()) return;

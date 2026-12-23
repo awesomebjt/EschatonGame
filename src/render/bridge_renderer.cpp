@@ -172,6 +172,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             float p[3];
             cyl_position(m_radius, cam.alt, dx, dy, b.z + t.mid, p);
             const float d2  = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+            if (far > 0 && d2 > far * far) continue;
             uint8_t&    lod = t.lod[k];
             while (lod > 0 && d2 < finer[lod - 1u]) --lod;
             while (lod < m_bands.size() && d2 > coarser[lod]) ++lod;

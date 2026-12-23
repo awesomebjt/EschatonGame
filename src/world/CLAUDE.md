@@ -29,14 +29,17 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   (roads are holes cut 12 cm into the ground, so their areas are general polygons), so
   those faces arrive already inside one strip; curbs and bridge decks are still cut here.
 - **Surface tags** (`tag_surfaces`): the exported vertex alpha (255; 254 on hill grass, 253 on
-  the river's banks) is replaced at load by a `TerrainSurface`: grass where the colour is the
-  palette's park or the alpha 254, water where it is the palette's water, bank where the
-  alpha is 253, else plain. A pass that tints park or water vertices must mark them, or they
+  the river's banks, 252 on earth footpaths and 251 on paved ones, from `tools/paths.py`) is
+  replaced at load by a `TerrainSurface`: grass where the colour is the palette's park or the
+  alpha 254, water where it is the palette's water, bank where the alpha is 253, dirt at 252,
+  paved at 251, else plain. Collision copies the tag per face after it is set (`col.surfaces`),
+  which is what the footsteps go by: earth sounds as grass, paving as concrete. A pass that tints park or water vertices must mark them, or they
   lose their texture. Bank vertices carry a slab pattern in rgb, so `lerp_at_x` interpolates
   it across the cuts.
-- **Bridges, maglev lines and stations** (`load_modules`, `bridge_models.cpp`): optional,
+- **Bridges, maglev lines, stations and props** (`load_modules`, `bridge_models.cpp`): optional,
   like the trees. They share a record, a manifest block type and a loader; `WorldData::maglev` and
-  `Manifest::maglev` are the lines', `platforms` the stations'.
+  `Manifest::maglev` are the lines', `platforms` the stations', `props` the parks' benches
+  (`props.bin`, `assets/models/props/`).
   `Manifest::stations` has the plots and `lines` where the lines run and what goes on each of their
   tracks; `game::TrainSystem` goes by both.
   `WorldData::bridges` has one instance list per module type, in the manifest's order;
@@ -99,3 +102,7 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
     COLOR_0 kept as the vertex rgba (alpha = material + occlusion). Missing models mean
     no trees are drawn; they still collide.
   - **Format.** `docs/WORLD_PIPELINE.md` → "Trees".
+- **Figures** (`figure_models.*`): `load_figure_models(<assets>/models/figures)` reads `index.json` and
+  the people's, pigeon's, car's and van's glbs with the trees' reader (`load_vertex_color_glb`, public
+  in `tree_models.h`), indexed by `world::Figure`, which is also the `kind` in `people.bin`.
+- **Transfer tables** (`formats.*`, `Manifest::tables`): read from the manifest's `maglev.tables`.

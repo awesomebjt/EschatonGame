@@ -1,6 +1,7 @@
 // physics_check's maglev: the timetable, and riding and changing trains.
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <map>
 #include <numbers>
@@ -123,12 +124,16 @@ void check_timetable(const world::Manifest& m, const game::TrainSystem& ts, int 
     double top = 0, worst_a = 0, worst_jerk = 0, slip = 0, weigh[2] = {1e9, 0}, off = 0, shortest = 1e9;
     double dwell = 0, worst_dwell = 0;
     int    stops = 0, turns = 0;
+    const bool circuit = ts.circuit(k);
     TrainState p = start;
     for (double t = dt; t < 2 * cycle; t += dt) {
         const TrainState s = ts.state(k, t);
         const double r = m.radius - s.alt, scale = loop ? m.radius / r : 1.0;
         const double moved = loop ? world::wrap_dx(s.x - p.x) : along(s) - along(p);
         slip       = std::max(slip, std::fabs(moved / scale - 0.5 * (s.v + p.v) * dt));
+        if (s.axial)        // across, on a transfer table
+            slip = std::max(slip, std::fabs(world::wrap_dx(s.x - p.x) - 0.5 * (s.v_across + p.v_across) * dt));
+        worst_a    = std::max(worst_a, std::fabs(s.a_across));
         worst_a    = std::max(worst_a, std::max(std::fabs(s.a), std::fabs(s.v - p.v) / dt));
         worst_jerk = std::max(worst_jerk, std::fabs(s.a - p.a) / dt);
         top        = std::max(top, std::fabs(s.v));
@@ -145,7 +150,8 @@ void check_timetable(const world::Manifest& m, const game::TrainSystem& ts, int 
             off = std::max(off, gap);
         } else if (p.stopped) {
             ++stops;
-            if (stops > 1) worst_dwell = std::max(worst_dwell, std::fabs(dwell - wait));
+            // After a transfer table it stands longer, the rest of the hop the turn didn't take.
+            if (stops > 1) worst_dwell = std::max(worst_dwell, circuit && dwell > wait ? 0.0 : std::fabs(dwell - wait));
             dwell = 0;
         }
         if (s.heading != p.heading) ++turns;
@@ -154,7 +160,7 @@ void check_timetable(const world::Manifest& m, const game::TrainSystem& ts, int 
     }
     const TrainState end = ts.state(k, 2 * cycle);
     const double back = std::hypot(world::wrap_dx(end.x - start.x), end.y - start.y, end.alt - start.alt);
-    const int    n = static_cast<int>(ts.stops(k)), legs = 2 * (loop ? n : 2 * (n - 1));
+    const int    n = static_cast<int>(ts.stops(k)), legs = 2 * (loop || circuit ? n : 2 * (n - 1));
     std::snprintf(buf, sizeof buf, "%s: up to %.1f m/s (%.0f km/h), %.2f m/s2, %.2f m/s3, %.3f-%.2f g, %d stops, %d turns in %.0f s",
                   kind, top, top * 3.6, worst_a, worst_jerk, weigh[0], weigh[1], stops, turns, 2 * cycle);
     check(slip < 2e-4 && worst_a < accel + 1e-3 && worst_jerk < jerk + 0.01 && weigh[1] < sv.weight_max + 1e-3
@@ -216,11 +222,17 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
         int    met = 0;
         double worst = 0, together = 0;
         int    before = 0, after = 0;
+        size_t expect = 0;
         for (int k : locals) {
             double t = 0;
-            for (size_t n = 0; n < 2 * (ts.stops(k) - 1); ++n) {
+            const size_t per = ts.circuit(k) ? ts.stops(k) : 2 * (ts.stops(k) - 1);
+            expect += per;
+            for (size_t n = 0; n < per; ++n) {
                 t = next_stop(ts, k, t);
                 const TrainState s = ts.state(k, t + 0.01);
+                // Off a transfer table it comes in early and stands longer: when it leaves is what counts.
+                const double arrived = t;
+                t += s.left + 0.01 - sv.dwell;
                 // The loop trains that stop here within half a period either way.
                 std::vector<double> gaps;
                 for (int l : loops) {
@@ -233,15 +245,18 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
                 if (gaps.size() == 2) {
                     ++met;
                     together = std::max(together, std::fabs(gaps[0] - gaps[1]));
-                    worst    = std::max(worst, std::fabs(std::fabs(gaps[0]) - sv.connection));
+                    // A circuit's locals are a hop apart, so the one before them is a hop less `connection`.
+                    const double want = gaps[0] > 0 || !ts.circuit(k) ? sv.connection : ts.hop() - sv.connection;
+                    worst    = std::max(worst, std::fabs(std::fabs(gaps[0]) - want));
                     ++(gaps[0] > 0 ? after : before);
                 }
-                t += 0.02;
+                t = std::max(t, arrived) + 0.02;
             }
         }
-        std::snprintf(buf, sizeof buf, "%d stops of locals, %d after a loop's trains and %d before, %.0f s apart to %.1g s; "
-                      "both of a loop's within %.1g s", met, after, before, sv.connection, worst, together);
-        check(met == static_cast<int>(locals.size() * 2 * (ts.stops(locals[0]) - 1)) && worst < 0.01 && together < 0.01
+        std::snprintf(buf, sizeof buf, "%d stops of locals, %d after a loop's trains and %d before, %.0f s after or %.0f s before "
+                      "to %.1g s; both of a loop's within %.1g s", met, after, before, sv.connection,
+                      ts.circuit(locals[0]) ? ts.hop() - sv.connection : sv.connection, worst, together);
+        check(met == static_cast<int>(expect) && worst < 0.01 && together < 0.01
                   && after > 0 && before == after, "trains meet at every crossing", buf);
 
         bool between = true;
@@ -249,14 +264,50 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
             const TrainState s = ts.state(e, 0);
             int beside = 0;
             for (int k : locals)
-                if (const double d = world::wrap_dx(ts.state(k, 0).x - s.x); std::fabs(d) < 20) beside += d > 0 ? 1 : 10;
-            between = between && beside == 11 && ts.stops(e) == 2;
+                if (const double d = world::wrap_dx(ts.state(k, 0).x - s.x); std::fabs(d) < 20 && std::fabs(d) > 4) beside |= d > 0 ? 1 : 2;
+            between = between && beside == 3 && ts.stops(e) == 2;
         }
         const TrainState s = ts.state(expresses[0], next_stop(ts, expresses[0], 0) + 0.01);
         std::snprintf(buf, sizeof buf, "%zu, between two locals each, %.1f km without a stop in %.0f s", expresses.size(),
                       1e-3 * std::fabs(ts.state(expresses[0], next_stop(ts, expresses[0], 0) - 1.0 - ts.run(expresses[0]).time()).y - s.y),
                       ts.run(expresses[0]).time());
         check(between && (s.stop == 0 || s.stop == 1), "expresses run end to end", buf);
+    }
+
+    // A train is never off the end of a line: whenever any of it is over a transfer table's deck, the deck is
+    // under it, on its track, and carries it across with it.
+    if (ts.tables()) {
+        const world::TrainShape& shape = ts.shape(locals[0]);
+        double worst = 0, first = -1;
+        int    across = 0, used = 0;
+        for (size_t q = 0; q < ts.tables(); ++q) {
+            const world::TransferTable& g = ts.table(static_cast<int>(q));
+            bool   moving = false, any = false;
+            {
+                const double tx = ts.table_x(static_cast<int>(q), -0.05);
+                moving = std::fabs(world::wrap_dx(tx - g.x)) > 0.01 && std::fabs(world::wrap_dx(tx - g.to_x)) > 0.01;
+            }
+            for (double t = 0; t < 2 * ts.hop(); t += 0.05) {
+                const double tx = ts.table_x(static_cast<int>(q), t);
+                const bool   now = std::fabs(world::wrap_dx(tx - g.x)) > 0.01 && std::fabs(world::wrap_dx(tx - g.to_x)) > 0.01;
+                for (int k : locals) {
+                    const TrainState s = ts.state(k, t);
+                    if (std::fabs(s.y - g.y) > 0.5 * (g.length + shape.length)) continue;
+                    if (std::fabs(world::wrap_dx(s.x - g.x)) > 20) continue;
+                    if (std::fabs(world::wrap_dx(s.x - tx)) > 1e-3 && std::getenv("TABLE_DEBUG"))
+                        std::printf("table %zu t %.2f train %d x %.4f tx %.4f y-g %.2f v %.3f va %.3f stopped %d\n", q, t, k, s.x, tx, s.y - g.y, s.v, s.v_across, s.stopped);
+                    worst = std::max(worst, std::fabs(world::wrap_dx(s.x - tx)));
+                    any   = true;
+                    if (now && q == 1 && first < 0 && std::fabs(world::wrap_dx(tx - 0.5 * (g.x + g.to_x))) < 0.5) first = t;
+                }
+                if (now && !moving) ++across;
+                moving = now;
+            }
+            used += any;
+        }
+        std::snprintf(buf, sizeof buf, "%d of %zu tables used, %d crossings in two hops; a train off its deck by %.2g m at most; "
+                      "table 1 half across at %.1f s", used, ts.tables(), across, worst, first);
+        check(used == static_cast<int>(ts.tables()) && worst < 1e-3 && across == 4 * used, "transfer tables carry the locals", buf);
     }
 
     // No two trains on a track ever come near each other; and nothing the world holds stands in a
@@ -266,20 +317,29 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
         std::vector<int> all = loops;
         all.insert(all.end(), locals.begin(), locals.end());
         all.insert(all.end(), expresses.begin(), expresses.end());
-        double closest = 1e9;
-        for (double t = 0; t < 1500; t += 1.0) {
+        // A train on a transfer table, past an end station, crosses the express's track behind its buffers:
+        // there they need only keep out of each other's way.
+        const world::TrainShape& shape = ts.shape(loops[0]);
+        double closest = 1e9, tabled = 1e9;
+        auto on_table = [&](const TrainState& s) {
+            for (size_t q = 0; q < ts.tables(); ++q)
+                if (s.axial && std::fabs(s.y - ts.table(static_cast<int>(q)).y) < 1.0) return true;
+            return false;
+        };
+        for (double t = 0; t < 1550; t += 1.0) {
             std::vector<TrainState> at;
             for (int k : all) at.push_back(ts.state(k, t));
             for (size_t a = 0; a < at.size(); ++a)
                 for (size_t b = 0; b < a; ++b) {
                     const Local l = game::TrainSystem::to_local(at[a], at[b].x, at[b].y, at[b].alt);
-                    if (at[a].axial == at[b].axial && std::fabs(l.t) < 1 && std::fabs(l.z) < 1)
-                        closest = std::min(closest, std::fabs(l.s));
+                    if (at[a].axial != at[b].axial || std::fabs(l.t) > shape.half_width * 2 + 0.5 || std::fabs(l.z) > 1) continue;
+                    if (on_table(at[a]) || on_table(at[b])) tabled = std::min(tabled, std::fabs(l.s));
+                    else if (std::fabs(l.t) < 1) closest = std::min(closest, std::fabs(l.s));
                 }
         }
-        const world::TrainShape& shape = ts.shape(loops[0]);
-        std::snprintf(buf, sizeof buf, "%zu trains of %.0f m, never closer than %.0f m on a track", all.size(), shape.length, closest);
-        check(closest > 3 * shape.length, "the trains keep apart", buf);
+        std::snprintf(buf, sizeof buf, "%zu trains of %.0f m, never closer than %.0f m on a track, %.0f m to one on a transfer table",
+                      all.size(), shape.length, closest, tabled);
+        check(closest > 3 * shape.length && tabled > shape.length + 20, "the trains keep apart", buf);
 
         int points = 0, blocked = 0;
         double bx = 0, by = 0;
@@ -430,12 +490,13 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
             if (std::fabs(world::wrap_dx(p.x - l0.x)) < 20 && std::fabs(p.y - 0.5 * m.map_h) < 3000) st = &p;
         for (int up = 0; up < 2 && st; ++up) {
             for (int loop : loops) {
+                int sides = 0;          // the strip's tracks tried with this train: one local each
                 // One train of each track: whichever stops here next.
                 const double t1 = next_stop(ts, loop, 700.0);
                 const TrainState at = ts.state(loop, t1 + 0.01);
                 if (std::fabs(at.y - st->y) > 5 || std::fabs(world::wrap_dx(at.x - st->x)) > 20) continue;
                 for (int local : locals) {
-                    if (std::fabs(world::wrap_dx(ts.state(local, 0).x - st->x)) > 20) continue;
+                    if (std::fabs(world::wrap_dx(ts.state(local, 0).x - st->x)) > 40) continue;
                     // When this local stops here the right side of a loop's train of that track.
                     int stop = 0;
                     double tl = 700.0;
@@ -452,17 +513,26 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
                                 const double u = next_stop(ts, r, tl - 60.0);
                                 const TrainState w = ts.state(r, u + 0.01);
                                 if (std::fabs(world::wrap_dx(w.x - st->x)) > 20) continue;
-                                if ((up && u < tl && tl - u < 60) || (!up && u > tl && u - tl < 60)) ring_train = r, tr = u, ok = true;
+                                // A circuit's locals that stop here are a hop apart, so the one before the ring's
+                                // train is a hop less `connection` before it.
+                                if ((up && u < tl && tl - u < 60) || (!up && u > tl && u - tl < 0.85 * ts.hop()))
+                                    ring_train = r, tr = u, ok = true;
                             }
                         }
                         if (!ok) tl += 0.02;
                     }
                     (void)stop;
                     if (!ok) continue;          // this local is for those going the other way
+                    // Off a transfer table a local comes in early: what counts is when it leaves.
+                    tl += ts.state(local, tl + 0.01).left + 0.01 - sv.dwell;
+                    const double qx = ts.state(local, tl + 0.01).x > st->x ? 1 : -1;
+                    const int    side = qx > 0 ? 1 : 2;
+                    if (sides & side) continue;
+                    sides |= side;
                     ++tried;
                     const int    from = up ? ring_train : local, to = up ? local : ring_train;
                     const double leave = up ? tr : tl, meet = up ? tl : tr;
-                    const double qx = ts.state(local, 0).x > st->x ? 1 : -1, qy = at.y > st->y ? 1 : -1;
+                    const double qy = at.y > st->y ? 1 : -1;
 
                     Sim sim(cw, m);
                     sim.trains = &ts;
@@ -524,7 +594,7 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
         }
         std::snprintf(buf, sizeof buf, "%d of %d ways, %.0f s on foot at most, up or down %.1f m, %.0f s to spare%s", made, tried,
                       longest, step, spare, lost.c_str());
-        check(tried == 4 && made == tried && spare > 0, "changes trains on foot", buf);
+        check(tried == (ts.circuit(locals[0]) ? 8 : 4) && made == tried && spare > 0, "changes trains on foot", buf);
 
         // Up from the street to a lower platform by its stairs, and on foot up a ramp to an upper one.
         if (st) {
@@ -545,6 +615,39 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
             check(ok && std::fabs(a0) < 0.05 && std::fabs(a1 - 17.45) < 0.02 && std::fabs(a2 - 22.45) < 0.02
                       && sim.worst_penetration < 0.03f, "climbs from the street to the trains", buf);
         }
+    }
+
+    // Up the stairs at a strip's end, from an outer platform and from an island, to the concourse over the
+    // tracks' ends, and across it onto the landing pad.
+    if (!m.pads.empty()) {
+        const world::LandingPad& pad = m.pads[0];
+        const world::StationPlot* end = nullptr;
+        for (const auto& p : m.stations)
+            if (std::fabs(world::wrap_dx(p.x - pad.x)) < 1 && std::fabs(p.y - pad.y) < 100) end = &p;
+        const double rail = m.lines.empty() ? 0 : [&] {
+            for (const auto& l : m.lines) if (l.axial && std::fabs(world::wrap_dx(l.x0 - end->x)) < 1) return l.z;
+            return 0.0;
+        }();
+        int up = 0;
+        double top = 0, worst = 0;
+        for (const double x : {13.48, -13.48, 4.1, -4.1}) {
+            if (!end) break;
+            Sim sim(cw, m);
+            sim.trains = &ts;
+            Walker w{sim, end->x};
+            sim.place(world::wrap_x(end->x + x), end->y + 38.0, rail + 0.6);     // past the islands' last roof post
+            sim.run(0.5);
+            bool ok = w.go(x, end->y + 46.0) && w.go(x, end->y + 58.0) && w.go(0.0, pad.y);
+            ok = ok && std::fabs(sim.view().alt - (pad.alt - 0.02)) < 0.05;
+            top   = std::max(top, sim.view().alt - rail);
+            worst = std::max(worst, double{sim.worst_penetration});
+            up += ok;
+            if (!ok && std::getenv("TABLE_DEBUG"))
+                std::printf("stair %.2f: ended at %.2f, %.2f alt %.2f\n", x, w.X(), sim.view().y - end->y, sim.view().alt - rail);
+        }
+        std::snprintf(buf, sizeof buf, "%d of 4 stairs, to %.2f m over the running surface (the pad at %.2f); penetration %.3f", up, top,
+                      pad.alt - rail, worst);
+        check(up == 4 && worst < 0.03, "climbs to the concourse and its pad", buf);
     }
 
     // In the way: standing on the track in front of one. And on the roof of one going under a crossing.

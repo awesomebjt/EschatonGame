@@ -13,6 +13,7 @@
 
 #include "game/hubs.h"
 #include "game/player.h"
+#include "game/street_life.h"
 #include "game/trains.h"
 #include "physics/character.h"
 #include "physics/collision_world.h"
@@ -38,6 +39,7 @@ struct Sim
     double                         min_clearance     = 1e9;   // feet above the ground under them
     game::TrainSystem*             trains = nullptr;          // run() advances their clock
     game::HubSystem*               hubs   = nullptr;          // and the drums', with theirs
+    const game::StreetLife*        life   = nullptr;          // the cars, on the trains' clock
 
     Sim(const physics::CollisionWorld& w, const world::Manifest& m)
         : world(w), frame(physics::RotatingFrame::for_radius(m.radius)), map_h(m.map_h)
@@ -65,7 +67,7 @@ struct Sim
             const double dt = std::min(1.0 / 60.0, secs - t);
             if (trains) trains->clock += dt;
             if (hubs) hubs->clock = trains ? trains->clock : hubs->clock + dt;
-            game::update_player(reg, player, in, world, frame, map_h, dt, trains, hubs);
+            game::update_player(reg, player, in, world, frame, map_h, dt, trains, hubs, nullptr, 0, life);
             tris.clear();
             if (const game::DrumPlace h = in_hub(); h.hub >= 0) {
                 hubs->collision(h.hub).gather(h.x, h.y, h.alt, 1.0f, tris);
@@ -90,6 +92,9 @@ void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw)
 
 // craft_check.cpp: the passenger craft, their flights, and riding them.
 void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw);
+
+// life_check.cpp: the people, cars and pigeons.
+void check_life(const world::Manifest& m, const physics::CollisionWorld& cw);
 
 // audio_check.cpp: the sounds, mixed without a device.
 void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw);

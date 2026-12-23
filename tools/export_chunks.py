@@ -43,6 +43,9 @@ world/stations.bin          the maglev's stations (station_shapes.plan), likewis
 world/hills.npz             the rolling hills on the large green expanses, via hills.py,
                             which raises them in the chunks just written (after --all and
                             --ends; --region doesn't: rerun hills.py, then place_trees.py)
+world/props.bin, paths.npz  the footpaths through the green (laid into the chunks), the forests'
+                            clearings and the parks' benches, via paths.py, after the hills
+                            and before the trees (after --all and --ends; --region doesn't)
 world/trees.bin             the park and forest trees, via place_trees.py, replanted after
                             --all and --ends, on the hills (the green changes with the
                             chunks; --no-trees skips it, and --region never replants)
@@ -95,6 +98,7 @@ import factory_city
 import grid_city
 import maglev_shapes
 import hills
+import paths
 import place_trees
 import resolve_overlaps
 import prototypes
@@ -288,6 +292,7 @@ def write_maglev(out_dir, network):
                        for l in network["lines"]],
                 stations=grid_city.station_block(network["zones"]),
                 pads=station_shapes.pads(network["zones"]),
+                tables=station_shapes.tables(network["zones"]),
                 clear=[[round(v, 2) for v in r] for r in grid_city.clear_ground(network["zones"])],
                 types=module_types(grid_city.LINE_MODULES, maglev_shapes.collision(), maglev_shapes.shade()))
 
@@ -493,6 +498,8 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
     # The hills read the whole map's green (an expanse's size decides its relief) and
     # the trees stand on them, so this goes after the overlaps and before the planting.
     hills.apply(out_dir, jobs=jobs)
+    # The paths lie on the hills, and the trees keep off them.
+    paths.apply(out_dir)
     if trees:
         # Plants from the chunks just written (every chunk, since the four largest
         # green expanses decide where the forests go), so it runs after the manifest.
@@ -531,7 +538,7 @@ if __name__ == "__main__":
         export_and_index(tuple(a.region) if a.region else "river", a.out)
         resolve_overlaps.resolve(a.out)   # where the region meets the chunks around it
         if os.path.exists(os.path.join(a.out, "hills.npz")):
-            print("note: the region's chunks are flat; rerun hills.py, then place_trees.py, "
+            print("note: the region's chunks are flat; rerun hills.py, paths.py, then place_trees.py, "
                   "once the export is complete", file=sys.stderr)
         elif os.path.exists(os.path.join(a.out, "trees.bin")):
             print("note: trees.bin was planted on the old chunks; rerun place_trees.py "

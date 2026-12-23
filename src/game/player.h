@@ -12,6 +12,7 @@ namespace game {
 class TrainSystem;
 class HubSystem;
 class CraftSystem;
+class StreetLife;
 struct DrumPlace;
 struct CraftPlace;
 
@@ -57,6 +58,22 @@ void board_train(entt::registry& reg, entt::entity e, double radius, const Train
 struct Ride { int train = -1; double s = 0, t = 0, z = 0; };
 Ride player_ride(const entt::registry& reg, entt::entity e);
 
+// Sits the player in seat `seat` of the train or craft they are aboard (TrainSystem::seats,
+// CraftShape::seats), carried with it and out of the physics until `stand`. `held`: they may not stand up
+// until the flight is over. Returns the yaw that faces the seat's way: map yaw in a train, the cabin's in a
+// craft. False-y (NaN) if they aren't aboard anything with that seat.
+float sit(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft, int seat,
+          bool held = false);
+// Up from the seat, standing in the aisle beside it.
+void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft);
+// The seat the player sits in (−1: none), and whether they are held in it.
+int  player_seat(const entt::registry& reg, entt::entity e);
+bool player_held(const entt::registry& reg, entt::entity e);
+// Whether a craft at time t is on a flight that keeps its riders in their seats: from leaving its pad until
+// it is docked in its bay. Back near the axis its riders weigh next to nothing while the cabin rolls to
+// match the drum, and a walker there isn't simulated well enough to stay inside it.
+bool craft_holds_riders(const CraftSystem& craft, int c, double t);
+
 // Nearest street-level spot to (x, y): a terrain hit (not a roof, platform or
 // monument) within `search` metres, searched in rings outward.
 std::optional<double> ground_at(const physics::CollisionWorld& world, double x, double y);
@@ -78,7 +95,7 @@ void queue_jump(entt::registry& reg, entt::entity e);
 void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input,
                    const physics::CollisionWorld& world, const physics::RotatingFrame& frame,
                    double map_h, double dt, const TrainSystem* trains = nullptr, const HubSystem* hubs = nullptr,
-                   const CraftSystem* craft = nullptr, double column_gap = 0);
+                   const CraftSystem* craft = nullptr, double column_gap = 0, const StreetLife* life = nullptr);
 
 PlayerView player_view(const entt::registry& reg, entt::entity e, double radius);
 

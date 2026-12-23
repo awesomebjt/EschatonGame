@@ -7,7 +7,12 @@
 #   <DIST_DIR>/assets/models/buildings/   LOD0 building models (index.json, */lod0.glb)
 #   <DIST_DIR>/assets/models/bridges/     bridge stonework (index.json, */lod*.glb)
 #   <DIST_DIR>/assets/models/maglev/      the maglev lines' guideway, likewise
+#   <DIST_DIR>/assets/models/props/       the parks' benches, likewise
+#   <DIST_DIR>/assets/models/stations/    the stations, likewise
 #   <DIST_DIR>/assets/models/trains/      the trains, likewise; without them none run
+#   <DIST_DIR>/assets/models/craft/       the passenger craft, likewise; without them none fly
+#   <DIST_DIR>/assets/models/hub/         the hubs, their drums' furniture and its layout (interior.json)
+#   <DIST_DIR>/assets/models/figures/     people, pigeons and cars
 #   <DIST_DIR>/assets/audio/              the sounds (*/*.ogg); without them the game is silent
 #   <DIST_DIR>/assets/fonts/              the menus' font and its licence; without it they are plain text
 #
@@ -41,8 +46,16 @@ file(GLOB world_files
      "${WORLD_DIR}/chunk_*.bin"
      "${WORLD_DIR}/trees.bin"
      "${WORLD_DIR}/bridges.bin"
-     "${WORLD_DIR}/maglev.bin")
+     "${WORLD_DIR}/maglev.bin"
+     "${WORLD_DIR}/stations.bin"
+     "${WORLD_DIR}/props.bin"
+     "${WORLD_DIR}/people.bin"
+     "${WORLD_DIR}/traffic.bin")
 file(COPY ${world_files} DESTINATION "${DIST_DIR}/world")
+# The tablet's map: without it the tablet is blank.
+if(EXISTS "${WORLD_DIR}/minimap")
+    file(COPY "${WORLD_DIR}/minimap/" DESTINATION "${DIST_DIR}/world/minimap" FILES_MATCHING PATTERN "*.png" PATTERN "*.json")
+endif()
 
 # The Forma-modelled LOD0 buildings: optional, the game falls back to the
 # prototypes.bin greybox without them. Sources (units.forma) stay behind.
@@ -52,13 +65,19 @@ if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/buildings/index.json")
 endif()
 # The bridges' stonework: without it they collide but only their roadways are drawn. The same
 # goes for the maglev lines, which have no roadway. The trains' index is also their timetable's
-# and collision's: without it there are none.
-foreach(modules bridges maglev trains)
+# and collision's: without it there are none. Without the props' the benches collide unseen.
+foreach(modules bridges maglev stations props trains craft figures)
     if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/${modules}/index.json")
         file(COPY "${ASSETS_DIR}/models/${modules}/" DESTINATION "${DIST_DIR}/assets/models/${modules}"
-             FILES_MATCHING PATTERN "index.json" PATTERN "lod*.glb")
+             FILES_MATCHING PATTERN "index.json" PATTERN "*lod*.glb")     # figures/ names them car_lod0.glb
     endif()
 endforeach()
+# The hubs: their models, the furniture's, and where it stands (interior.json, which is also the drums'
+# collision and the start).
+if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/hub/index.json")
+    file(COPY "${ASSETS_DIR}/models/hub/" DESTINATION "${DIST_DIR}/assets/models/hub"
+         FILES_MATCHING PATTERN "*.json" PATTERN "*.glb")
+endif()
 # The trees' models: without them the trees still collide but aren't drawn.
 if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/trees/index.json")
     file(COPY "${ASSETS_DIR}/models/trees/" DESTINATION "${DIST_DIR}/assets/models/trees"

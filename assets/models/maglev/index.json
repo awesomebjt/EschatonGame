@@ -480,6 +480,204 @@
      ]
     }
    ]
+  },
+  {
+   "index": 7,
+   "name": "duo",
+   "lods": [
+    {
+     "glb": "07_duo/lod0.glb",
+     "triangles": 352,
+     "vertices": 660,
+     "min": [
+      -16.667,
+      -10.15,
+      -2.5
+     ],
+     "max": [
+      16.667,
+      10.15,
+      0.02
+     ]
+    },
+    {
+     "glb": "07_duo/lod1.glb",
+     "triangles": 208,
+     "vertices": 396,
+     "min": [
+      -16.667,
+      -10.1,
+      -2.5
+     ],
+     "max": [
+      16.667,
+      10.1,
+      0.02
+     ]
+    },
+    {
+     "glb": "07_duo/lod2.glb",
+     "triangles": 144,
+     "vertices": 276,
+     "min": [
+      -16.667,
+      -10.1,
+      -2.5
+     ],
+     "max": [
+      16.667,
+      10.1,
+      0.02
+     ]
+    },
+    {
+     "glb": "07_duo/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -16.667,
+      -10.1,
+      -1.9
+     ],
+     "max": [
+      16.667,
+      10.1,
+      -0.35
+     ]
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "name": "duolong",
+   "lods": [
+    {
+     "glb": "08_duolong/lod0.glb",
+     "triangles": 376,
+     "vertices": 708,
+     "min": [
+      -33.333,
+      -10.15,
+      -2.5
+     ],
+     "max": [
+      33.333,
+      10.15,
+      0.02
+     ]
+    },
+    {
+     "glb": "08_duolong/lod1.glb",
+     "triangles": 232,
+     "vertices": 444,
+     "min": [
+      -33.333,
+      -10.1,
+      -2.5
+     ],
+     "max": [
+      33.333,
+      10.1,
+      0.02
+     ]
+    },
+    {
+     "glb": "08_duolong/lod2.glb",
+     "triangles": 168,
+     "vertices": 324,
+     "min": [
+      -33.333,
+      -10.1,
+      -2.5
+     ],
+     "max": [
+      33.333,
+      10.1,
+      0.02
+     ]
+    },
+    {
+     "glb": "08_duolong/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -33.333,
+      -10.1,
+      -1.9
+     ],
+     "max": [
+      33.333,
+      10.1,
+      -0.35
+     ]
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "name": "stop_mid",
+   "lods": [
+    {
+     "glb": "09_stop_mid/lod0.glb",
+     "triangles": 144,
+     "vertices": 288,
+     "min": [
+      0.0,
+      -1.95,
+      -2.5
+     ],
+     "max": [
+      4.0,
+      1.95,
+      1.2
+     ]
+    },
+    {
+     "glb": "09_stop_mid/lod1.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      0.0,
+      -1.9,
+      -2.5
+     ],
+     "max": [
+      4.0,
+      1.9,
+      1.2
+     ]
+    },
+    {
+     "glb": "09_stop_mid/lod2.glb",
+     "triangles": 60,
+     "vertices": 120,
+     "min": [
+      0.0,
+      -1.9,
+      -2.5
+     ],
+     "max": [
+      4.0,
+      1.9,
+      1.2
+     ]
+    },
+    {
+     "glb": "09_stop_mid/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      0.0,
+      -1.9,
+      -1.9
+     ],
+     "max": [
+      4.0,
+      1.9,
+      1.2
+     ]
+    }
+   ]
   }
  ]
 }

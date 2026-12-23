@@ -219,7 +219,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
 
     if (!parse_modules((*doc)["bridges"], "bridges", m.bridges)
         || !parse_modules((*doc)["maglev"], "maglev", m.maglev)
-        || !parse_modules((*doc)["stations"], "stations", m.platforms))
+        || !parse_modules((*doc)["stations"], "stations", m.platforms)
+        || !parse_modules((*doc)["props"], "props", m.props))
         return std::nullopt;
     const json::Value& lines = (*doc)["maglev"]["lines"];
     for (size_t k = 0; k < lines.size(); ++k) {
@@ -338,6 +339,10 @@ std::optional<Manifest> load_manifest(const std::string& path)
         }
         m.hubs = std::move(hub);
     }
+    const json::Value& tables = (*doc)["maglev"]["tables"];
+    for (size_t k = 0; k < tables.size(); ++k)
+        m.tables.push_back({tables[k]["x"].as_double(), tables[k]["to_x"].as_double(), tables[k]["y"].as_double(),
+                            static_cast<float>(tables[k]["length"].as_double()), tables[k]["end"].as_int(1)});
     const json::Value& pads = (*doc)["maglev"]["pads"];
     for (size_t k = 0; k < pads.size(); ++k)
         m.pads.push_back({pads[k]["x"].as_double(), pads[k]["y"].as_double(),

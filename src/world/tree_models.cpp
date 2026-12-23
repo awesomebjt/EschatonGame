@@ -31,9 +31,11 @@ const cgltf_accessor* attribute(const cgltf_primitive& p, cgltf_attribute_type t
     return nullptr;
 }
 
+} // namespace
+
 // Every primitive appended into one mesh. glTF is Y-up; tree-local is Z-up, so
 // local = (x, -z, y), as for the buildings.
-std::optional<TreeMesh> load_glb(const std::string& path)
+std::optional<TreeMesh> load_vertex_color_glb(const std::string& path)
 {
     cgltf_options opt{};
     cgltf_data*   data = nullptr;
@@ -44,7 +46,7 @@ std::optional<TreeMesh> load_glb(const std::string& path)
     struct Free { cgltf_data* d; ~Free() { cgltf_free(d); } } guard{data};
     if (cgltf_load_buffers(&opt, data, path.c_str()) != cgltf_result_success
         || cgltf_validate(data) != cgltf_result_success) {
-        std::fprintf(stderr, "trees: %s is not a valid glb\n", path.c_str());
+        std::fprintf(stderr, "models: %s is not a valid glb\n", path.c_str());
         return std::nullopt;
     }
 
@@ -57,7 +59,7 @@ std::optional<TreeMesh> load_glb(const std::string& path)
             const cgltf_accessor*  nrm  = attribute(prim, cgltf_attribute_type_normal);
             const cgltf_accessor*  col  = attribute(prim, cgltf_attribute_type_color);
             if (prim.type != cgltf_primitive_type_triangles || !pos || !nrm || !col || !prim.indices) {
-                std::fprintf(stderr, "trees: %s has a primitive without positions, normals, colours "
+                std::fprintf(stderr, "models: %s has a primitive without positions, normals, colours "
                                      "or indices\n", path.c_str());
                 return std::nullopt;
             }
@@ -67,7 +69,7 @@ std::optional<TreeMesh> load_glb(const std::string& path)
                 float p[3], n[3], c[4];
                 if (!cgltf_accessor_read_float(pos, v, p, 3) || !cgltf_accessor_read_float(nrm, v, n, 3)
                     || !cgltf_accessor_read_float(col, v, c, 4)) {
-                    std::fprintf(stderr, "trees: %s has unreadable vertex data\n", path.c_str());
+                    std::fprintf(stderr, "models: %s has unreadable vertex data\n", path.c_str());
                     return std::nullopt;
                 }
                 Vertex& out = m.vertices[base + v];
@@ -81,7 +83,7 @@ std::optional<TreeMesh> load_glb(const std::string& path)
             for (cgltf_size k = 0; k < prim.indices->count; ++k) {
                 const cgltf_size idx = cgltf_accessor_read_index(prim.indices, k);
                 if (idx >= pos->count) {
-                    std::fprintf(stderr, "trees: %s has an out-of-range index\n", path.c_str());
+                    std::fprintf(stderr, "models: %s has an out-of-range index\n", path.c_str());
                     return std::nullopt;
                 }
                 m.indices[first + k] = static_cast<uint32_t>(base + idx);
@@ -89,13 +91,11 @@ std::optional<TreeMesh> load_glb(const std::string& path)
         }
     }
     if (m.indices.empty() || m.indices.size() % 3) {
-        std::fprintf(stderr, "trees: %s has no triangles\n", path.c_str());
+        std::fprintf(stderr, "models: %s has no triangles\n", path.c_str());
         return std::nullopt;
     }
     return m;
 }
-
-} // namespace
 
 std::optional<TreeModels> load_tree_models(const std::string& dir, const std::vector<TreeSpecies>& species)
 {
@@ -140,7 +140,7 @@ std::optional<TreeModels> load_tree_models(const std::string& dir, const std::ve
             return std::nullopt;
         }
         for (int l = 0; l < k_tree_lods; ++l) {
-            auto mesh = load_glb(dir + "/" + lods[static_cast<size_t>(l)]["glb"].as_string());
+            auto mesh = load_vertex_color_glb(dir + "/" + lods[static_cast<size_t>(l)]["glb"].as_string());
             if (!mesh) return std::nullopt;
             model.lods[static_cast<size_t>(l)] = std::move(*mesh);
         }

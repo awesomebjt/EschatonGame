@@ -1,0 +1,415 @@
+#include "game/street_life.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <numbers>
+#include <sstream>
+
+#include "core/json.h"
+#include "physics/character.h"
+#include "world/formats.h"
+#include "world/wrap.h"
+
+namespace game {
+
+namespace {
+
+constexpr double k_two_pi = 2.0 * std::numbers::pi;
+constexpr int    k_record = 10;       // people.bin: u16 x, y; i16 z; u16 yaw; u8 kind, seed
+// Pigeons: how fast they fly, how far apart in a flock, how often their wings beat.
+constexpr double k_bird_speed = 13.0;
+constexpr double k_flap_hz    = 6.0;
+
+std::vector<uint8_t> read_file(const std::string& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return {};
+    return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {});
+}
+
+template <typename T> T get(const std::vector<uint8_t>& b, size_t at)
+{
+    T v;
+    std::memcpy(&v, b.data() + at, sizeof v);
+    return v;
+}
+
+// A number in [0, 1) from a seed and a salt.
+double hash01(uint32_t seed, uint32_t salt)
+{
+    uint32_t h = seed * 0x9E3779B1u ^ (salt + 0x7F4A7C15u) * 0x85EBCA77u;
+    h ^= h >> 15;
+    h *= 0x2C1B3C6Du;
+    h ^= h >> 12;
+    h *= 0x297A2D39u;
+    h ^= h >> 15;
+    return (h >> 8) * (1.0 / 16777216.0);
+}
+
+void append_quad(const float p[4][3], std::vector<physics::Tri>& out)
+{
+    for (const auto& k : {std::array<int, 3>{0, 1, 2}, std::array<int, 3>{0, 2, 3}}) {
+        physics::Tri t;
+        for (int c = 0; c < 3; ++c) {
+            t.a[c] = p[k[0]][c];
+            t.b[c] = p[k[1]][c];
+            t.c[c] = p[k[2]][c];
+        }
+        out.push_back(t);
+    }
+}
+
+// A car as a box solid to the ground, relative to the body: (dx, dy, dz) its foot's middle from the
+// body's feet.
+void car_box(double dx, double dy, double dz, float yaw, const CarSize& s, std::vector<physics::Tri>& out)
+{
+    const double f[2] = {std::sin(yaw), std::cos(yaw)}, r[2] = {f[1], -f[0]};
+    const double hl = 0.5 * s.length, hw = 0.5 * s.width;
+    static constexpr int k_faces[6][4] = {{0, 1, 3, 2}, {4, 5, 7, 6}, {0, 1, 5, 4},
+                                          {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 3, 7, 5}};
+    for (const auto& face : k_faces) {
+        float q[4][3];
+        for (int k = 0; k < 4; ++k) {
+            const int    c = face[k];
+            const double a = c & 1 ? hw : -hw, b = c & 2 ? hl : -hl;
+            q[k][0] = static_cast<float>(dx + r[0] * a + f[0] * b);
+            q[k][1] = static_cast<float>(dy + r[1] * a + f[1] * b);
+            q[k][2] = static_cast<float>(dz + (c & 4 ? s.height : 0.0));
+        }
+        append_quad(q, out);
+    }
+}
+
+} // namespace
+
+void StreetLife::load(const std::string& world_dir, const world::Manifest& m)
+{
+    m_cols = m.columns;
+    m_rows = m.rows;
+    m_chunk_x = m.chunk_x;
+    m_chunk_y = m.chunk_y;
+    m_map_w = m.map_w;
+
+    // The manifest's people and pigeons blocks.
+    std::ifstream     in(world_dir + "/manifest.json", std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto doc = json::parse(text.str());
+    if (doc) {
+        m_parked_riders = static_cast<float>((*doc)["people"]["parked_riders"].as_double());
+        const json::Value& flocks = (*doc)["pigeons"]["flocks"];
+        for (size_t k = 0; k < flocks.size(); ++k) {
+            const json::Value& f = flocks[k];
+            Flock fl;
+            fl.x      = f["x"].as_double();
+            fl.y      = f["y"].as_double();
+            fl.wander = static_cast<float>(f["wander"].as_double());
+            fl.loop   = static_cast<float>(f["loop"].as_double(80));
+            fl.alt0   = static_cast<float>(f["alt"][0].as_double(40));
+            fl.alt1   = static_cast<float>(f["alt"][1].as_double(190));
+            fl.birds  = f["birds"].as_int();
+            fl.seed   = static_cast<uint32_t>(f["seed"].as_int());
+            if (fl.birds > 0) m_flocks.push_back(fl);
+        }
+    }
+
+    // people.bin: "LIFE", version 1, columns, rows, count; offsets per chunk; the records.
+    std::vector<uint8_t> b = read_file(world_dir + "/people.bin");
+    if (b.size() >= 20 && std::memcmp(b.data(), "LIFE", 4) == 0 && get<uint32_t>(b, 4) == 1) {
+        const uint32_t cols = get<uint32_t>(b, 8), rows = get<uint32_t>(b, 12), n = get<uint32_t>(b, 16);
+        const size_t   base = 20 + 4 * (size_t(cols) * rows + 1);
+        if (int(cols) == m_cols && int(rows) == m_rows && b.size() == base + size_t(n) * k_record) {
+            m_offsets.resize(size_t(cols) * rows + 1);
+            std::memcpy(m_offsets.data(), b.data() + 20, m_offsets.size() * 4);
+            m_still.assign(b.begin() + static_cast<std::ptrdiff_t>(base), b.end());
+            m_count = n;
+        } else {
+            std::fprintf(stderr, "street life: people.bin doesn't fit this world; rerun tools/street_life.py\n");
+        }
+    }
+
+    // traffic.bin: "TRAF", version 1, lanes, cars; each lane's points; the cars.
+    b = read_file(world_dir + "/traffic.bin");
+    if (b.size() >= 16 && std::memcmp(b.data(), "TRAF", 4) == 0 && get<uint32_t>(b, 4) == 1) {
+        const uint32_t lanes = get<uint32_t>(b, 8), cars = get<uint32_t>(b, 12);
+        size_t at = 16;
+        bool   ok = true;
+        for (uint32_t k = 0; k < lanes && ok; ++k) {
+            if (at + 8 > b.size()) { ok = false; break; }
+            Lane l;
+            l.points = get<uint32_t>(b, at);
+            l.speed  = get<float>(b, at + 4);
+            at += 8;
+            if (l.points < 2 || at + size_t(l.points) * 12 > b.size()) { ok = false; break; }
+            l.first = static_cast<uint32_t>(m_along.size());
+            l.x0 = l.y0 = 1e30f;
+            l.x1 = l.y1 = -1e30f;
+            double s = 0;
+            for (uint32_t p = 0; p < l.points; ++p, at += 12) {
+                const float x = get<float>(b, at), y = get<float>(b, at + 4), z = get<float>(b, at + 8);
+                if (p > 0) {
+                    const float* q = &m_points[m_points.size() - 3];
+                    s += std::hypot(x - q[0], y - q[1]);
+                }
+                m_points.insert(m_points.end(), {x, y, z});
+                m_along.push_back(s);
+                l.x0 = std::min(l.x0, x);
+                l.x1 = std::max(l.x1, x);
+                l.y0 = std::min(l.y0, y);
+                l.y1 = std::max(l.y1, y);
+            }
+            const float* a = &m_points[size_t(l.first) * 3];
+            const float* z = &m_points[m_points.size() - 3];
+            l.length = s + std::hypot(a[0] - z[0], a[1] - z[1]);     // closed: back to the first
+            m_lanes.push_back(l);
+        }
+        std::vector<std::pair<uint32_t, Car>> list;
+        for (uint32_t k = 0; k < cars && ok; ++k, at += 12) {
+            if (at + 12 > b.size()) { ok = false; break; }
+            const uint32_t lane = get<uint32_t>(b, at);
+            if (lane >= m_lanes.size()) { ok = false; break; }
+            list.push_back({lane, Car{get<float>(b, at + 4), b[at + 8], b[at + 9]}});
+        }
+        if (!ok) {
+            std::fprintf(stderr, "street life: traffic.bin is short or damaged; no moving cars\n");
+            m_lanes.clear();
+            m_points.clear();
+            m_along.clear();
+        } else {
+            std::stable_sort(list.begin(), list.end(), [](const auto& p, const auto& q) { return p.first < q.first; });
+            for (const auto& [lane, car] : list) {
+                Lane& l = m_lanes[lane];
+                if (l.cars == 0) l.car_first = static_cast<uint32_t>(m_cars.size());
+                ++l.cars;
+                m_cars.push_back(car);
+            }
+        }
+    }
+    if (!empty())
+        std::printf("street life: %zu people and parked cars, %zu moving cars on %zu lanes, %zu flocks of pigeons\n",
+                    m_count, m_cars.size(), m_lanes.size(), m_flocks.size());
+}
+
+size_t StreetLife::pigeon_count() const
+{
+    size_t n = 0;
+    for (const Flock& f : m_flocks) n += static_cast<size_t>(f.birds);
+    return n;
+}
+
+// -- Standing still ------------------------------------------------------------------------
+
+void StreetLife::still_near(double x, double y, double reach, std::vector<StillFigure>& out) const
+{
+    if (m_still.empty()) return;
+    const int i0 = static_cast<int>(std::floor((x - reach) / m_chunk_x));
+    const int i1 = static_cast<int>(std::floor((x + reach) / m_chunk_x));
+    const int j0 = std::max(0, static_cast<int>(std::floor((y - reach) / m_chunk_y)));
+    const int j1 = std::min(m_rows - 1, static_cast<int>(std::floor((y + reach) / m_chunk_y)));
+    const double r2 = reach * reach;
+    for (int j = j0; j <= j1; ++j) {
+        for (int ii = i0; ii <= i1; ++ii) {
+            const int    i = ((ii % m_cols) + m_cols) % m_cols;
+            const size_t c = size_t(j) * m_cols + i;
+            for (uint32_t k = m_offsets[c]; k < m_offsets[c + 1]; ++k) {
+                const uint8_t* r = m_still.data() + size_t(k) * k_record;
+                uint16_t rx, ry, yaw;
+                int16_t  rz;
+                std::memcpy(&rx, r, 2);
+                std::memcpy(&ry, r + 2, 2);
+                std::memcpy(&rz, r + 4, 2);
+                std::memcpy(&yaw, r + 6, 2);
+                StillFigure f;
+                f.x = (i + rx / 65535.0) * m_chunk_x;
+                f.y = (j + ry / 65535.0) * m_chunk_y;
+                const double dx = world::wrap_dx(f.x - x), dy = f.y - y;
+                if (dx * dx + dy * dy > r2) continue;
+                f.alt  = rz / 100.0;
+                f.yaw  = static_cast<float>(yaw / 65536.0 * k_two_pi);
+                f.kind = r[8];
+                f.seed = r[9];
+                out.push_back(f);
+            }
+        }
+    }
+}
+
+// -- Traffic -------------------------------------------------------------------------------
+
+void StreetLife::on_lane(const Lane& l, double s, double p[3]) const
+{
+    s = std::fmod(s, l.length);
+    if (s < 0) s += l.length;
+    const double* along = m_along.data() + l.first;
+    const float*  pts   = m_points.data() + size_t(l.first) * 3;
+    // The segment s is on: from point k to k + 1, the last back to the first.
+    const size_t k = static_cast<size_t>(std::upper_bound(along, along + l.points, s) - along) - 1;
+    const size_t n = k + 1 < l.points ? k + 1 : 0;
+    const double s0 = along[k], s1 = n ? along[n] : l.length;
+    const double u  = s1 > s0 ? (s - s0) / (s1 - s0) : 0.0;
+    double bx = pts[n * 3], by = pts[n * 3 + 1];
+    if (!n) bx = pts[k * 3] + world::wrap_dx(bx - pts[k * 3]);      // in case the lane's x ran past the wrap
+    p[0] = pts[k * 3] + (bx - pts[k * 3]) * u;
+    p[1] = pts[k * 3 + 1] + (by - pts[k * 3 + 1]) * u;
+    p[2] = pts[k * 3 + 2] + (pts[n * 3 + 2] - pts[k * 3 + 2]) * u;
+}
+
+MovingCar StreetLife::car_at(const Lane& l, const Car& c, double t) const
+{
+    // A car's place, and its heading from a little behind it to a little ahead, which rounds the corners
+    // between the lane's points.
+    const double s = c.s0 + std::fmod(t * l.speed, l.length);
+    double p[3], a[3], b[3];
+    on_lane(l, s, p);
+    on_lane(l, s + 1.6, a);
+    on_lane(l, s - 1.6, b);
+    MovingCar out;
+    out.x     = world::wrap_x(p[0]);
+    out.y     = p[1];
+    out.alt   = p[2];
+    out.yaw   = static_cast<float>(std::atan2(a[0] - b[0], a[1] - b[1]));
+    out.pitch = static_cast<float>(std::atan2(a[2] - b[2], std::hypot(a[0] - b[0], a[1] - b[1])));
+    out.speed = l.speed;
+    out.kind  = c.kind;
+    out.seed  = c.seed;
+    return out;
+}
+
+void StreetLife::cars_near(double x, double y, double reach, double t, std::vector<MovingCar>& out) const
+{
+    const double r2 = reach * reach;
+    for (const Lane& l : m_lanes) {
+        const double cx = 0.5 * (l.x0 + l.x1), half = 0.5 * (l.x1 - l.x0);
+        if (y < l.y0 - reach || y > l.y1 + reach || std::fabs(world::wrap_dx(x - cx)) > half + reach) continue;
+        for (uint32_t k = 0; k < l.cars; ++k) {
+            const MovingCar c = car_at(l, m_cars[l.car_first + k], t);
+            const double dx = world::wrap_dx(c.x - x), dy = c.y - y;
+            if (dx * dx + dy * dy <= r2) out.push_back(c);
+        }
+    }
+}
+
+void StreetLife::gather(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out) const
+{
+    // Anything within a car's half length more than the reach could touch.
+    const double far = reach + 2.6;
+    static thread_local std::vector<StillFigure> still;
+    static thread_local std::vector<MovingCar>   cars;
+    still.clear();
+    cars.clear();
+    still_near(x, y, far, still);
+    cars_near(x, y, far, t, cars);
+    for (const StillFigure& f : still) {
+        if (f.kind != 4 && f.kind != 5) continue;
+        const double dz = f.alt - alt;
+        if (dz > reach || dz + size(f.kind).height < -reach) continue;
+        car_box(world::wrap_dx(f.x - x), f.y - y, dz, f.yaw, size(f.kind), out);
+    }
+    for (const MovingCar& c : cars) {
+        const double dz = c.alt - alt;
+        if (dz > reach || dz + size(c.kind).height < -reach) continue;
+        car_box(world::wrap_dx(c.x - x), c.y - y, dz, c.yaw, size(c.kind), out);
+    }
+}
+
+bool StreetLife::meet(double t, physics::CharacterBody& body, float radius) const
+{
+    static thread_local std::vector<MovingCar> cars;
+    cars.clear();
+    cars_near(body.x, body.y, 4.0, t, cars);
+    bool hit = false;
+    for (const MovingCar& c : cars) {
+        const CarSize& s = size(c.kind);
+        const double f[2] = {std::sin(c.yaw), std::cos(c.yaw)}, r[2] = {f[1], -f[0]};
+        const double dx = world::wrap_dx(body.x - c.x), dy = body.y - c.y, dz = body.alt - c.alt;
+        const double along = dx * f[0] + dy * f[1], side = dx * r[0] + dy * r[1];
+        if (std::fabs(along) > 0.5 * s.length + radius || std::fabs(side) > 0.5 * s.width + radius
+            || dz > s.height - 0.3 || dz < -1.6)
+            continue;
+        // Off to the side it is nearer, carried along a little: the capsule can't be left to find its own way
+        // out of a box that moves 10 cm a step.
+        const double out_side = side < 0 ? -1.0 : 1.0;
+        const double w = out_side * (0.5 * s.width + radius + 0.02);
+        body.x = world::wrap_x(c.x + f[0] * along + r[0] * w);
+        body.y = c.y + f[1] * along + r[1] * w;
+        const double ahead = 0.4 * c.speed, aside = 3.0 * out_side;
+        body.v[0] = static_cast<float>(f[0] * ahead + r[0] * aside);
+        body.v[1] = static_cast<float>(f[1] * ahead + r[1] * aside);
+        body.v[2] = std::max(body.v[2], 2.0f);
+        body.grounded = false;
+        hit = true;
+    }
+    return hit;
+}
+
+// -- Pigeons -------------------------------------------------------------------------------
+
+void StreetLife::bird_place(const Flock& f, int bird, double t, double p[3]) const
+{
+    const uint32_t s = f.seed;
+    // The flock's middle wanders about its home over minutes...
+    const double p1 = 420.0 + 480.0 * hash01(s, 1), p2 = 260.0 + 300.0 * hash01(s, 2);
+    const double u1 = k_two_pi * (t / p1 + hash01(s, 3)), u2 = k_two_pi * (t / p2 + hash01(s, 4));
+    const double cx = f.x + f.wander * (0.7 * std::sin(u1) + 0.3 * std::sin(2.3 * u2));
+    const double cy = f.y + f.wander * (0.7 * std::cos(0.83 * u1 + 1.0) + 0.3 * std::sin(u2));
+    // ... and the flock wheels round it, one way or the other, rising and falling within its band.
+    const double dir = hash01(s, 5) < 0.5 ? -1.0 : 1.0;
+    const double phi = dir * k_bird_speed / f.loop * t + k_two_pi * hash01(s, 6);
+    const double mid = 0.5 * (f.alt0 + f.alt1), amp = 0.4 * (f.alt1 - f.alt0);
+    const double alt = mid + amp * std::sin(k_two_pi * (t / (90.0 + 80.0 * hash01(s, 7)) + hash01(s, 8)));
+    // Each bird keeps its own place in the flock, drifting slowly about it: ahead or behind round the
+    // circle, out or in, up or down.
+    const uint32_t b = s * 131u + static_cast<uint32_t>(bird);
+    const double lag = (hash01(b, 11) - 0.5) * 0.5 + 0.06 * std::sin(0.31 * t + k_two_pi * hash01(b, 12));
+    const double out = (hash01(b, 13) - 0.5) * 14.0 + 3.0 * std::sin(0.23 * t + k_two_pi * hash01(b, 14));
+    const double up  = (hash01(b, 15) - 0.5) * 7.0 + 1.5 * std::sin(0.37 * t + k_two_pi * hash01(b, 16));
+    const double a = phi + dir * lag, rad = f.loop + out;
+    p[0] = cx + rad * std::cos(a);
+    p[1] = cy + rad * std::sin(a);
+    p[2] = std::clamp(alt + up, static_cast<double>(f.alt0), static_cast<double>(f.alt1));
+}
+
+Pigeon StreetLife::bird_at(const Flock& f, int bird, double t) const
+{
+    double p[3], q[3];
+    bird_place(f, bird, t, p);
+    bird_place(f, bird, t + 0.2, q);
+    const double dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
+    const double h = std::hypot(dx, dy);
+    Pigeon out;
+    out.x     = world::wrap_x(p[0]);
+    out.y     = p[1];
+    out.alt   = p[2];
+    out.yaw   = static_cast<float>(std::atan2(dx, dy));
+    out.pitch = static_cast<float>(std::atan2(dz, h));
+    // Leaning into the turn, as v²/r over g; the sign from which way it wheels.
+    const double dir = hash01(f.seed, 5) < 0.5 ? -1.0 : 1.0;
+    out.bank = static_cast<float>(-dir * std::atan(k_bird_speed * k_bird_speed / (f.loop * 9.8)));
+    // Bursts of beating, then a glide with the wings a little raised.
+    const uint32_t b = f.seed * 131u + static_cast<uint32_t>(bird);
+    const double burst = std::sin(k_two_pi * (t / (2.5 + 2.0 * hash01(b, 21)) + hash01(b, 22)));
+    out.flap = burst > -0.35 ? static_cast<float>(0.15 + 0.6 * std::sin(k_two_pi * (k_flap_hz * t + hash01(b, 23))))
+                             : 0.18f;
+    out.seed = static_cast<uint8_t>(b & 0xFF);
+    return out;
+}
+
+void StreetLife::pigeons_near(double x, double y, double reach, double t, std::vector<Pigeon>& out) const
+{
+    const double r2 = reach * reach;
+    for (const Flock& f : m_flocks) {
+        const double room = reach + f.wander + f.loop + 20.0;
+        const double dx = world::wrap_dx(f.x - x), dy = f.y - y;
+        if (dx * dx + dy * dy > room * room) continue;
+        for (int k = 0; k < f.birds; ++k) {
+            const Pigeon p = bird_at(f, k, t);
+            const double ex = world::wrap_dx(p.x - x), ey = p.y - y;
+            if (ex * ex + ey * ey <= r2) out.push_back(p);
+        }
+    }
+}
+
+} // namespace game

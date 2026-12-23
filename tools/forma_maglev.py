@@ -113,9 +113,9 @@ class Guideway(fbr.Module):
         self.solid("fin", box(-0.28, 0.28, ms.SHAFT_Y - 0.1, ms.SHAFT_Y + 0.22, g + 1.5, -4.9), both=True)
 
     # -- the strips' three tracks ------------------------------------------------------
-    def slim(self, x0, x1, haunch=True):
-        """Three guideways from x0 to x1. Placed at each track by `at`, so one solid does for all."""
-        lod, at = self.lod, [(0.0, y, 0.0) for y in ms.TRIO_Y]
+    def slim(self, x0, x1, haunch=True, ys=ms.TRIO_Y):
+        """Guideways from x0 to x1, one at each of ys. Placed at each track by `at`, so one solid does for all."""
+        lod, at = self.lod, [(0.0, y, 0.0) for y in ys]
         half, mid = (x1 - x0) / 2.0, (x0 + x1) / 2.0
         if lod == 3:
             self.solid("deck", box(x0, x1, -ms.SLIM, ms.SLIM, -1.9, -0.35), at)
@@ -132,7 +132,7 @@ class Guideway(fbr.Module):
             return
         # Either side by placing, not by turning round: the end piece isn't the same from both ends.
         def sides(y):
-            return [(0.0, q + sg * y, 0.0) for q in ms.TRIO_Y for sg in (-1, 1)]
+            return [(0.0, q + sg * y, 0.0) for q in ys for sg in (-1, 1)]
         self.solid("rail", box(x0, x1, -0.07, 0.07, -0.44, -0.10), sides(ms.TRACK), mat="iron")
         if lod == 0:
             for k, z in enumerate((-1.0, -1.13)):
@@ -195,6 +195,28 @@ class Guideway(fbr.Module):
             self.solid(f"line{k}", box(-hx - 0.06, hx + 0.06, -hy, hy, z - 0.05, z + 0.05))
         self.solid("bearing", box(-0.8, 0.8, -0.8, 0.8, top - 0.05, top + 0.12), [(0.0, q, 0.0) for q in ms.TRIO_Y])
 
+    def duo(self):
+        half = ms.SPAN / 2.0
+        self.slim(-half, half, ys=ms.DUO_Y)
+        if self.lod < 3:            # ties across the gap the express's guideway left
+            self.solid("tie", box(-0.3, 0.3, -ms.TRIO_Y[-1], ms.TRIO_Y[-1], -1.5, ms.SLIM_BOTTOM + 0.05),
+                       [(-half / 3.0, 0, 0), (half / 3.0, 0, 0)])
+
+    def duolong(self):
+        # Rarely if ever wanted (the run past an end station is short); a plain span stretched, with ties.
+        half = ms.LONG / 2.0
+        self.slim(-half, half, ys=ms.DUO_Y)
+        if self.lod < 3:
+            self.solid("tie", box(-0.3, 0.3, -ms.TRIO_Y[-1], ms.TRIO_Y[-1], -1.5, ms.SLIM_BOTTOM + 0.05),
+                       [(x * half, 0, 0) for x in (-2 / 3, -1 / 3, 1 / 3, 2 / 3)])
+
+    def stop_mid(self):
+        b0, b1, hy, top = ms.BUFFER
+        self.slim(0.0, ms.STOP, haunch=False, ys=[0.0])
+        self.solid("buffer", box(b0, b1, -hy, hy, -0.4, top))
+        if self.lod < 2:
+            self.solid("pad", box(b0 - 0.25, b0 + 0.05, -0.55, 0.55, 0.35, 0.95), mat="iron")
+
     def stop(self):
         b0, b1, hy, top = ms.BUFFER
         at = [(0.0, y, 0.0) for y in ms.TRIO_Y]
@@ -205,7 +227,8 @@ class Guideway(fbr.Module):
 
 
 if __name__ == "__main__":
-    fbr.run(ms.gc.LINE_MODULES, "maglev", Guideway, dict(span=ms.SPAN / 2.0, long=ms.LONG / 2.0, trio=ms.SPAN / 2.0, triolong=ms.LONG / 2.0),
+    fbr.run(ms.gc.LINE_MODULES, "maglev", Guideway, dict(span=ms.SPAN / 2.0, long=ms.LONG / 2.0, trio=ms.SPAN / 2.0, triolong=ms.LONG / 2.0,
+                                                 duo=ms.SPAN / 2.0, duolong=ms.LONG / 2.0),
             dict(note="Maglev guideway modelled in Forma. Placement is world/maglev.bin "
                       "(grid_city.plan_lines); modules are matched by name.",
                  axes="glTF Y-up; module-local (x along the line, y across, z up from the running "

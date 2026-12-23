@@ -40,4 +40,15 @@ struct InCraft
     double x = 0, y = 0, z = 0;       // game::CraftPlace
 };
 
+// Sitting in a seat of the train (Passenger) or craft (InCraft) the player is aboard: not simulated,
+// carried with it, free only to turn their head (game::sit, game::stand). The place in Passenger or InCraft
+// is then the feet's, on the floor in front of the seat; `eye` is the eyes' height over that, 1 m over
+// the cushion.
+struct Seated
+{
+    int   seat = -1;                  // none
+    float eye  = 0;
+    bool  held = false;               // put there for a flight, and kept there until it ends
+};
+
 } // namespace ecs

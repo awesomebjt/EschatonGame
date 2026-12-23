@@ -297,6 +297,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_overlay.sc
                 ${SHADER_SRC_DIR}/vs_cloud.sc
                 ${SHADER_SRC_DIR}/vs_avatar.sc
+                ${SHADER_SRC_DIR}/vs_figure.sc
                 ${SHADER_SRC_DIR}/vs_held.sc
                 ${SHADER_SRC_DIR}/vs_endcap.sc
                 ${SHADER_SRC_DIR}/vs_tree.sc
@@ -326,6 +327,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_train.sc
                 ${SHADER_SRC_DIR}/fs_hub.sc
                 ${SHADER_SRC_DIR}/fs_avatar.sc
+                ${SHADER_SRC_DIR}/fs_figure.sc
                 ${SHADER_SRC_DIR}/fs_held.sc
                 ${SHADER_SRC_DIR}/fs_endcap.sc
                 ${SHADER_SRC_DIR}/fs_tree.sc
@@ -369,6 +371,8 @@ add_executable(eschaton
     src/game/craft.cpp
     src/game/hubs.cpp
     src/game/player.cpp
+    src/game/seats.cpp
+    src/game/street_life.cpp
     src/game/trains.cpp
     src/net/client.cpp
     src/net/dedicated.cpp
@@ -390,6 +394,7 @@ add_executable(eschaton
     src/render/craft_renderer.cpp
     src/render/hub_renderer.cpp
     src/render/tree_renderer.cpp
+    src/render/figure_renderer.cpp
     src/render/tree_shadow.cpp
     src/render/world_renderer.cpp
     src/world/bridge_models.cpp
@@ -404,6 +409,7 @@ add_executable(eschaton
     src/world/hub_models.cpp
     src/world/train_shape.cpp
     src/world/tree_models.cpp
+    src/world/figure_models.cpp
     src/world/world_loader.cpp
 )
 
@@ -452,6 +458,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/maglev_check.cpp
     tests/hub_check.cpp
     tests/craft_check.cpp
+    tests/life_check.cpp
     tests/audio_check.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp
@@ -459,6 +466,8 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/craft.cpp
     src/game/hubs.cpp
     src/game/player.cpp
+    src/game/seats.cpp
+    src/game/street_life.cpp
     src/game/trains.cpp
     src/physics/character.cpp
     src/physics/collision_world.cpp

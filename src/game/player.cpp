@@ -12,6 +12,8 @@
 #include "ecs/components/spatial.h"
 #include "game/craft.h"
 #include "game/hubs.h"
+#include "game/seats.h"
+#include "game/street_life.h"
 #include "game/trains.h"
 #include "physics/character.h"
 #include "physics/collision_world.h"
@@ -53,6 +55,7 @@ entt::entity spawn_player(entt::registry& reg, double radius, double x, double y
     reg.emplace<ecs::Passenger>(e);
     reg.emplace<ecs::InHub>(e);
     reg.emplace<ecs::InCraft>(e);
+    reg.emplace<ecs::Seated>(e);
     return e;
 }
 
@@ -66,6 +69,7 @@ void place_player(entt::registry& reg, entt::entity e, double radius, double x, 
     pax       = {};
     reg.get<ecs::InHub>(e) = {};
     reg.get<ecs::InCraft>(e) = {};
+    reg.get<ecs::Seated>(e)  = {};
     if (hubs && hubs->enabled())
         if (const auto at = hubs->find(x, y, feet_alt)) {
             place_in_hub(reg, e, radius, *hubs, *at);
@@ -91,6 +95,7 @@ void place_in_hub(entt::registry& reg, entt::entity e, double radius, const HubS
     reg.get<ecs::CharacterState>(e)      = {};
     reg.get<ecs::Passenger>(e)           = {};
     reg.get<ecs::InCraft>(e)             = {};
+    reg.get<ecs::Seated>(e)              = {};
     reg.get<ecs::InHub>(e)               = {p.hub, p.x, p.y, p.alt};
 }
 
@@ -104,6 +109,7 @@ void board_craft(entt::registry& reg, entt::entity e, double radius, const Craft
     reg.get<ecs::Passenger>(e)           = {};
     reg.get<ecs::InHub>(e)               = {};
     reg.get<ecs::InCraft>(e)             = {at.craft, at.x, at.y, at.z};
+    reg.get<ecs::Seated>(e)              = {};
 }
 
 CraftPlace player_craft(const entt::registry& reg, entt::entity e)
@@ -127,6 +133,67 @@ void board_train(entt::registry& reg, entt::entity e, double radius, const Train
     place_player(reg, e, radius, x, y, alt);
     reg.get<ecs::Passenger>(e) = {train, p.s, p.t, p.z};
 }
+
+bool craft_holds_riders(const CraftSystem& craft, int c, double t)
+{
+    const CraftPose p = craft.pose(c, t);
+    return (p.phase == CraftPhase::Back || p.phase == CraftPhase::Axis || p.phase == CraftPhase::Dock) && !p.docked;
+}
+
+float sit(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft, int seat,
+          bool held)
+{
+    constexpr double k_eye = 1.0;      // m over the cushion
+    constexpr double k_feet = 0.30;    // m in front of the seat's middle, on the floor
+    const auto& pax    = reg.get<ecs::Passenger>(e);
+    auto&       aboard = reg.get<ecs::InCraft>(e);
+    if (trains && pax.train >= 0) {
+        const auto& seats = trains->seats(pax.train);
+        if (seat < 0 || seat >= static_cast<int>(seats.size())) return std::nanf("");
+        const world::Seat& q = seats[static_cast<size_t>(seat)];
+        const double floor = trains->shape(pax.train).floor + 0.02;
+        reg.get<ecs::Passenger>(e) = {pax.train, q.x + k_feet * q.fx, q.y + k_feet * q.fy, floor};
+        reg.get<ecs::Seated>(e)    = {seat, static_cast<float>(q.z + k_eye - floor), held};
+        reg.get<ecs::Velocity>(e)  = {};
+        // Train-local s, t to the map's x, y (TrainSystem::to_map), as a yaw.
+        const bool axial = trains->state(pax.train, trains->clock).axial;
+        const double dx = axial ? -q.fy : q.fx, dy = axial ? q.fx : q.fy;
+        return static_cast<float>(std::atan2(dx, dy));
+    }
+    if (craft && aboard.craft >= 0) {
+        const auto& seats = craft->shape().seats;
+        if (seat < 0 || seat >= static_cast<int>(seats.size())) return std::nanf("");
+        const world::Seat& q = seats[static_cast<size_t>(seat)];
+        const double floor = craft->shape().floor + 0.02;
+        aboard = {aboard.craft, q.x + k_feet * q.fx, q.y + k_feet * q.fy, floor};
+        reg.get<ecs::Seated>(e)   = {seat, static_cast<float>(q.z + k_eye - floor), held};
+        reg.get<ecs::Velocity>(e) = {};
+        return static_cast<float>(std::atan2(q.fx, q.fy));
+    }
+    return std::nanf("");
+}
+
+void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft)
+{
+    auto& seated = reg.get<ecs::Seated>(e);
+    if (seated.seat < 0) return;
+    auto& pax    = reg.get<ecs::Passenger>(e);
+    auto& aboard = reg.get<ecs::InCraft>(e);
+    // The aisle runs along a train's middle and a craft's.
+    if (trains && pax.train >= 0 && seated.seat < static_cast<int>(trains->seats(pax.train).size())) {
+        const world::Seat& q = trains->seats(pax.train)[static_cast<size_t>(seated.seat)];
+        pax = {pax.train, q.x, 0.0, trains->shape(pax.train).floor + 0.02};
+    } else if (craft && aboard.craft >= 0 && seated.seat < static_cast<int>(craft->shape().seats.size())) {
+        const world::Seat& q = craft->shape().seats[static_cast<size_t>(seated.seat)];
+        aboard = {aboard.craft, 0.0, q.y, craft->shape().floor + 0.02};
+    }
+    seated = {};
+    reg.get<ecs::Velocity>(e) = {};
+    reg.get<ecs::CharacterState>(e) = {};
+}
+
+int  player_seat(const entt::registry& reg, entt::entity e) { return reg.get<ecs::Seated>(e).seat; }
+bool player_held(const entt::registry& reg, entt::entity e) { return reg.get<ecs::Seated>(e).held; }
 
 Ride player_ride(const entt::registry& reg, entt::entity e)
 {
@@ -171,6 +238,8 @@ physics::Carrier carrier_of(const TrainState& s)
     physics::Carrier c;
     c.v[s.axial ? 1 : 0] = static_cast<float>(s.v);
     c.a[s.axial ? 1 : 0] = static_cast<float>(s.a);
+    c.v[s.axial ? 0 : 1] = static_cast<float>(s.v_across);     // on a transfer table
+    c.a[s.axial ? 0 : 1] = static_cast<float>(s.a_across);
     return c;
 }
 
@@ -220,7 +289,7 @@ void queue_jump(entt::registry& reg, entt::entity e) { reg.get<ecs::PlayerContro
 void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input,
                    const physics::CollisionWorld& world, const physics::RotatingFrame& frame,
                    double map_h, double dt, const TrainSystem* trains, const HubSystem* hubs,
-                   const CraftSystem* craft, double column_gap)
+                   const CraftSystem* craft, double column_gap, const StreetLife* life)
 {
     auto& control = reg.get<ecs::PlayerControl>(e);
     auto& pos     = reg.get<ecs::CylindricalPosition>(e);
@@ -229,6 +298,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     auto& pax     = reg.get<ecs::Passenger>(e);
     auto& hub     = reg.get<ecs::InHub>(e);
     auto& aboard  = reg.get<ecs::InCraft>(e);
+    auto& seated  = reg.get<ecs::Seated>(e);
     const auto& capsule = reg.get<ecs::CapsuleCollider>(e);
     if (trains && !trains->enabled) trains = nullptr;
     if (!trains) pax = {};
@@ -236,6 +306,19 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     if (!hubs) hub = {};
     if (craft && (!craft->enabled() || !hubs)) craft = nullptr;
     if (!craft) aboard = {};
+    if (pax.train < 0 && aboard.craft < 0) seated = {};
+    // A craft flying back to the hub keeps its riders in their seats until it is docked.
+    if (craft && aboard.craft >= 0) {
+        if (craft_holds_riders(*craft, aboard.craft, craft->clock)) {
+            if (seated.seat < 0) {
+                const int k = nearest_free_seat(craft->shape().seats, craft_key(aboard.craft), k_craft_riders,
+                                                aboard.x, aboard.y);
+                if (k >= 0) sit(reg, e, nullptr, craft, k, true);
+            }
+        } else {
+            seated.held = false;
+        }
+    }
     // A frame that doesn't turn, for the cabin: its weight and its turning come in its carrier.
     static const physics::RotatingFrame k_cabin{0.0, 1e9, 1.0};
 
@@ -256,6 +339,13 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     static std::vector<physics::Tri>      scratch, moving;   // reused across steps
 
     control.accumulator = std::min(control.accumulator + dt, k_max_frame);
+    if (seated.seat >= 0) {
+        // Out of the physics: carried with the seat (below), at rest in it.
+        control.accumulator = 0;
+        control.jump_queued = false;
+        vel = {};
+        state.grounded = true;
+    }
     while (control.accumulator >= k_step) {
         const double now = trains ? trains->clock : craft ? craft->clock : 0.0;
         const double t0 = now - control.accumulator, t1 = t0 + k_step;
@@ -370,6 +460,11 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
             }
         } else {
             if (craft) craft->gather_map(body.x, body.y, body.alt, reach0, t0, moving);
+            if (life) {
+                // A car that has run into them throws them aside; the cars near them are solid.
+                life->meet(t0, body, capsule.radius);
+                life->gather(body.x, body.y, body.alt, reach0, t0, moving);
+            }
             physics::step_character(body, intent, shape, k_params, frame, world, map_h, k_step, scratch, &moving,
                                     nullptr, column_gap);
             if (const auto in = craft ? craft->board_map(body.x, body.y, body.alt, t1) : std::nullopt) {
@@ -420,13 +515,15 @@ PlayerView player_view(const entt::registry& reg, entt::entity e, double radius)
 render::CameraPos player_eye(const entt::registry& reg, entt::entity e, double radius, const CraftSystem* craft)
 {
     const auto& in = reg.get<ecs::InCraft>(e);
+    const auto& seated = reg.get<ecs::Seated>(e);
+    const double height = seated.seat >= 0 ? seated.eye : k_eye_height;
     if (craft && in.craft >= 0) {
         render::CameraPos eye;
-        craft->rider_to_map({in.craft, in.x, in.y, in.z + k_eye_height}, craft->clock, eye.x, eye.y, eye.alt);
+        craft->rider_to_map({in.craft, in.x, in.y, in.z + height}, craft->clock, eye.x, eye.y, eye.alt);
         return eye;
     }
     const PlayerView v = player_view(reg, e, radius);
-    return {v.x, v.y, v.alt + k_eye_height};
+    return {v.x, v.y, v.alt + height};
 }
 
 } // namespace game

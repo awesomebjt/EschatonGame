@@ -1,0 +1,193 @@
+{
+ "version": 1,
+ "generator": "tools/figures.py",
+ "note": "Low-polygon people, pigeons and cars; model-local x right, y forward, z up.",
+ "axes": "glTF Y-up; model-local (x, y, z) = (x, -z, y) of glTF",
+ "codes": {
+  "plain": 1.0,
+  "tint_a": 0.8,
+  "tint_b": 0.6,
+  "skin": 0.4,
+  "hair": 0.2,
+  "wing": 0.1
+ },
+ "wing_root": 0.035,
+ "models": [
+  {
+   "name": "person_stand",
+   "lod_bands": [
+    60.0
+   ],
+   "lods": [
+    {
+     "glb": "person_stand_lod0.glb",
+     "triangles": 170
+    },
+    {
+     "glb": "person_stand_lod1.glb",
+     "triangles": 54
+    }
+   ]
+  },
+  {
+   "name": "person_sit",
+   "lod_bands": [
+    60.0
+   ],
+   "lods": [
+    {
+     "glb": "person_sit_lod0.glb",
+     "triangles": 222
+    },
+    {
+     "glb": "person_sit_lod1.glb",
+     "triangles": 66
+    }
+   ]
+  },
+  {
+   "name": "person_drive",
+   "lod_bands": [
+    60.0
+   ],
+   "lods": [
+    {
+     "glb": "person_drive_lod0.glb",
+     "triangles": 222
+    },
+    {
+     "glb": "person_drive_lod1.glb",
+     "triangles": 66
+    }
+   ]
+  },
+  {
+   "name": "pigeon",
+   "lod_bands": [
+    40.0
+   ],
+   "lods": [
+    {
+     "glb": "pigeon_lod0.glb",
+     "triangles": 84
+    },
+    {
+     "glb": "pigeon_lod1.glb",
+     "triangles": 36
+    }
+   ]
+  },
+  {
+   "name": "car",
+   "lod_bands": [
+    90.0
+   ],
+   "lods": [
+    {
+     "glb": "car_lod0.glb",
+     "triangles": 398
+    },
+    {
+     "glb": "car_lod1.glb",
+     "triangles": 142
+    }
+   ],
+   "length": 4.4,
+   "width": 1.78,
+   "height": 1.4,
+   "seats": [
+    [
+     -0.37,
+     0.1,
+     0.45,
+     0.0,
+     1.0
+    ],
+    [
+     0.37,
+     0.1,
+     0.45,
+     0.0,
+     1.0
+    ],
+    [
+     -0.37,
+     -0.8,
+     0.47,
+     0.0,
+     1.0
+    ],
+    [
+     0.37,
+     -0.8,
+     0.47,
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "name": "van",
+   "lod_bands": [
+    90.0
+   ],
+   "lods": [
+    {
+     "glb": "van_lod0.glb",
+     "triangles": 470
+    },
+    {
+     "glb": "van_lod1.glb",
+     "triangles": 142
+    }
+   ],
+   "length": 4.7,
+   "width": 1.86,
+   "height": 1.8,
+   "seats": [
+    [
+     -0.4,
+     0.35,
+     0.55,
+     0.0,
+     1.0
+    ],
+    [
+     0.4,
+     0.35,
+     0.55,
+     0.0,
+     1.0
+    ],
+    [
+     -0.4,
+     -0.65,
+     0.57,
+     0.0,
+     1.0
+    ],
+    [
+     0.4,
+     -0.65,
+     0.57,
+     0.0,
+     1.0
+    ],
+    [
+     -0.4,
+     -1.55,
+     0.57,
+     0.0,
+     1.0
+    ],
+    [
+     0.4,
+     -1.55,
+     0.57,
+     0.0,
+     1.0
+    ]
+   ]
+  }
+ ]
+}

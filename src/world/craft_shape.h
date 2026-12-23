@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "world/train_shape.h"   // Seat
+
 namespace world {
 
 constexpr int k_craft_lods    = 4;
@@ -28,6 +30,7 @@ struct CraftShape
     std::array<float, 6> door{};
     std::vector<std::array<float, 6>> hull;     // what one outside walks into; the doorway left open
     std::vector<std::array<float, 6>> boxes;    // and one inside
+    std::vector<Seat>                 seats;
     std::array<float, k_craft_lods - 1> lod_bands{};
     std::vector<std::array<float, 3>>   colors;     // by world::TrainMaterial
     std::array<std::array<float, 3>, k_craft_accents> accents{};   // one to a pad

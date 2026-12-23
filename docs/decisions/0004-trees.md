@@ -28,7 +28,8 @@ area of the world, about 2.46 million trees.
   out between the factories, which don't count toward the four.)
 - **Density.** "About 1 tree per 50 m" is read as a mean spacing: one tree per 2,500 m²
   of ordinary green. The four largest connected green expanses get one per 25 m² (a 5 m
-  mean spacing).
+  mean spacing). (Since 0016, one per 31.25 m², a fifth fewer, and since 0017 one per 39 m², and none on the footpaths or in
+  the clearings.)
   - The two largest are the end strips. Each has merged with the park superblocks
     against it, so they are 27 and 30 km².
   - The other two are riverside parks mid-map, of 2.0 and 1.5 km².

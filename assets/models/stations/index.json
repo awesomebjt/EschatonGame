@@ -827,62 +827,62 @@
    "lods": [
     {
      "glb": "12_hall/lod0.glb",
-     "triangles": 732,
-     "vertices": 1352,
+     "triangles": 852,
+     "vertices": 1608,
      "min": [
-      -17.05,
-      -15.84,
+      -17.06,
+      -17.13,
       -23.0
      ],
      "max": [
       17.06,
-      15.84,
-      1.562
+      17.13,
+      5.862
      ]
     },
     {
      "glb": "12_hall/lod1.glb",
-     "triangles": 732,
-     "vertices": 1352,
+     "triangles": 852,
+     "vertices": 1608,
      "min": [
-      -17.05,
-      -15.84,
+      -17.06,
+      -17.13,
       -23.0
      ],
      "max": [
       17.06,
-      15.84,
-      1.562
+      17.13,
+      5.862
      ]
     },
     {
      "glb": "12_hall/lod2.glb",
-     "triangles": 552,
-     "vertices": 1004,
+     "triangles": 612,
+     "vertices": 1152,
      "min": [
       -17.0,
-      -15.78,
+      -17.13,
       -23.0
      ],
      "max": [
       17.0,
-      15.78,
-      1.55
+      17.13,
+      5.85
      ]
     },
     {
      "glb": "12_hall/lod3.glb",
      "triangles": 324,
-     "vertices": 548,
+     "vertices": 576,
      "min": [
       -17.0,
-      -15.78,
+      -16.98,
       -23.0
      ],
      "max": [
       17.0,
-      15.78,
-      1.55
+      16.98,
+      5.85
      ]
     }
    ]
@@ -893,62 +893,260 @@
    "lods": [
     {
      "glb": "13_hall_pad/lod0.glb",
-     "triangles": 1676,
-     "vertices": 2864,
+     "triangles": 1796,
+     "vertices": 3120,
      "min": [
-      -17.05,
-      -15.84,
+      -17.06,
+      -17.13,
       -23.0
      ],
      "max": [
       17.06,
-      15.84,
-      1.562
+      17.13,
+      5.862
      ]
     },
     {
      "glb": "13_hall_pad/lod1.glb",
-     "triangles": 1484,
-     "vertices": 2576,
+     "triangles": 1604,
+     "vertices": 2832,
      "min": [
-      -17.05,
-      -15.84,
+      -17.06,
+      -17.13,
       -23.0
      ],
      "max": [
       17.06,
-      15.84,
-      1.562
+      17.13,
+      5.862
      ]
     },
     {
      "glb": "13_hall_pad/lod2.glb",
-     "triangles": 932,
-     "vertices": 1580,
+     "triangles": 992,
+     "vertices": 1728,
      "min": [
       -17.0,
-      -15.78,
+      -17.13,
       -23.0
      ],
      "max": [
       17.0,
-      15.78,
-      1.55
+      17.13,
+      5.85
      ]
     },
     {
      "glb": "13_hall_pad/lod3.glb",
      "triangles": 608,
-     "vertices": 980,
+     "vertices": 1008,
      "min": [
       -17.0,
-      -15.78,
+      -16.98,
       -23.0
      ],
      "max": [
       17.0,
-      15.78,
-      1.55
+      16.98,
+      5.85
+     ]
+    }
+   ]
+  },
+  {
+   "index": 14,
+   "name": "hall_stair",
+   "lods": [
+    {
+     "glb": "14_hall_stair/lod0.glb",
+     "triangles": 248,
+     "vertices": 408,
+     "min": [
+      -0.3,
+      -1.2,
+      -0.3
+     ],
+     "max": [
+      6.44,
+      1.2,
+      5.731
+     ]
+    },
+    {
+     "glb": "14_hall_stair/lod1.glb",
+     "triangles": 112,
+     "vertices": 204,
+     "min": [
+      -0.3,
+      -1.2,
+      -0.3
+     ],
+     "max": [
+      6.44,
+      1.2,
+      5.731
+     ]
+    },
+    {
+     "glb": "14_hall_stair/lod2.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -0.3,
+      -1.15,
+      -0.3
+     ],
+     "max": [
+      6.44,
+      1.15,
+      5.671
+     ]
+    },
+    {
+     "glb": "14_hall_stair/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -0.3,
+      -1.15,
+      -0.3
+     ],
+     "max": [
+      6.44,
+      1.15,
+      5.671
+     ]
+    }
+   ]
+  },
+  {
+   "index": 15,
+   "name": "table_frame",
+   "lods": [
+    {
+     "glb": "15_table_frame/lod0.glb",
+     "triangles": 636,
+     "vertices": 1272,
+     "min": [
+      -52.2,
+      -11.8,
+      -26.0
+     ],
+     "max": [
+      52.2,
+      11.8,
+      -1.65
+     ]
+    },
+    {
+     "glb": "15_table_frame/lod1.glb",
+     "triangles": 636,
+     "vertices": 1272,
+     "min": [
+      -52.2,
+      -11.8,
+      -26.0
+     ],
+     "max": [
+      52.2,
+      11.8,
+      -1.65
+     ]
+    },
+    {
+     "glb": "15_table_frame/lod2.glb",
+     "triangles": 540,
+     "vertices": 1080,
+     "min": [
+      -52.2,
+      -11.8,
+      -26.0
+     ],
+     "max": [
+      52.2,
+      11.8,
+      -1.65
+     ]
+    },
+    {
+     "glb": "15_table_frame/lod3.glb",
+     "triangles": 180,
+     "vertices": 360,
+     "min": [
+      -52.1,
+      -11.45,
+      -26.0
+     ],
+     "max": [
+      52.1,
+      11.45,
+      -2.08
+     ]
+    }
+   ]
+  },
+  {
+   "index": 16,
+   "name": "table_deck",
+   "lods": [
+    {
+     "glb": "16_table_deck/lod0.glb",
+     "triangles": 420,
+     "vertices": 840,
+     "min": [
+      -52.4,
+      -1.95,
+      -2.0
+     ],
+     "max": [
+      52.4,
+      1.95,
+      1.2
+     ]
+    },
+    {
+     "glb": "16_table_deck/lod1.glb",
+     "triangles": 420,
+     "vertices": 840,
+     "min": [
+      -52.4,
+      -1.95,
+      -2.0
+     ],
+     "max": [
+      52.4,
+      1.95,
+      1.2
+     ]
+    },
+    {
+     "glb": "16_table_deck/lod2.glb",
+     "triangles": 108,
+     "vertices": 216,
+     "min": [
+      -52.4,
+      -1.9,
+      -1.82
+     ],
+     "max": [
+      52.4,
+      1.9,
+      1.2
+     ]
+    },
+    {
+     "glb": "16_table_deck/lod3.glb",
+     "triangles": 108,
+     "vertices": 216,
+     "min": [
+      -52.4,
+      -1.9,
+      -1.82
+     ],
+     "max": [
+      52.4,
+      1.9,
+      1.2
      ]
     }
    ]

@@ -20,6 +20,10 @@ assets/world/
 ├── bridges.bin              every stone module of every bridge (tools/export_chunks.py)
 ├── maglev.bin               every module of the maglev lines, in the same format
 ├── stations.bin             ... of their stations
+├── props.bin                every park bench (tools/paths.py), in bridges.bin's format
+├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
+├── traffic.bin              the traffic's lanes and cars (tools/street_life.py)
+├── paths.npz                where the footpaths, benches and clearings keep trees off (tools/paths.py)
 ├── trees.bin                every park and forest tree (tools/place_trees.py)
 └── minimap/                 the tablet's map, PNG tiles of all of the above (tools/minimap_bake.cpp)
 
@@ -29,6 +33,7 @@ assets/models/bridges/
 
 assets/models/maglev/        the maglev lines' modules, laid out likewise (tools/forma_maglev.py)
 assets/models/stations/      the stations' (tools/forma_stations.py)
+assets/models/props/         the benches' (tools/forma_props.py)
 
 assets/models/hub/
 ├── index.json               part → glb per LOD, LOD bands, materials (colours) in order, props
@@ -110,6 +115,13 @@ same with the park colour (lighter and yellower on crests, darker in hollows) an
 254 instead of 255. The tools and the engine both use 254 to recognise hill grass as park.
 The engine draws grass on it and on anything in the exact park colour, and water on
 anything in the exact water colour.
+
+**Footpaths.** `tools/paths.py` lays its paths into the chunks after the hills: ribbons of
+quads (sharing vertices along a run within a chunk) and a disc at every junction, 5 cm over the
+ground or the hills' surface, flat-shaded faces like the rest. Alpha 252 marks packed earth (the
+forests) and 251 paving (the parks); the `rgb` is the colour. A rerun drops every face whose
+first vertex has either alpha, and the vertices only those faces used, before laying them again.
+A face lies in the chunk holding its centroid and may overhang it by a few metres.
 
 **River banks.** Vertices of the river's concrete (material 10: slopes, copings, islands,
 gorge walls) have alpha 253, and their `rgb` is a pattern rather than a colour; the colour
@@ -263,6 +275,26 @@ the buildings' (one primitive, material `trim`). Dimensions the models and the c
 boxes share are in `tools/bridge_shapes.py`; change them there and rerun
 `forma_bridges.py`, then rewrite the manifest (any export does).
 
+## Footpaths, Clearings and Benches
+
+`tools/paths.py` (`export_chunks.py` runs it after the hills, before the trees). The paths
+themselves are terrain (above, "Footpaths"); besides them it writes:
+
+- **`props.bin`**: every bench, in `bridges.bin`'s format and module transform (stretch 1,
+  slope 0). The `bridge` field is 0 throughout. The module-local frame puts the seat's
+  front edge on y = 0, the bench facing −y. The manifest's `props` block has `file`, `modules`,
+  `width` (0) and `types` (`bench`, with two collision boxes, seat and back). Models:
+  `assets/models/props/`, laid out as the bridges' (`tools/forma_props.py`, shapes
+  `tools/prop_shapes.py`).
+- **`paths.npz`**: `keys` (int64, sorted), the cells of `key_cell` m (1.25) that a path or
+  a bench covers with 0.9 m to spare, numbered `row × key_nx + column` from map (0, 0); and
+  `clearings` (N × 3: x, y, and the radius no trunk may stand within, the clearing's own
+  plus 2.5 m). `place_trees.KeepOut` reads it.
+- The manifest's **`paths`** block: `file`, `lift` (0.05), `alphas` (`dirt`, `paved`), per
+  setting (`forest`, `park`) its `width` and network figures (`nodes`, `entrances`, `links`,
+  `tree`, `length_km`), `triangles`, `benches`, `bench_pitch` (30) and `clearings`
+  ([x, y, diameter] each).
+
 ## Maglev Lines and Stations
 
 `grid_city.plan_lines` lays the lines out: one along the axis of each skyscraper strip, 22 m
@@ -272,8 +304,9 @@ leg is a row of spans between pillars.
 `maglev.bin` has the format of `bridges.bin`: the second field is the line's number, `z` the
 running surface's height, `slope` always 0 and `stretch` 0.5 to 1.8. The modules are, of the
 lateral lines, `span` (33.3 m), `long` (66.7 m, hung from arches, where a road is too wide for a
-span) and `pillar`; and of the axis lines, with their three tracks, `trio`, `triolong`, `bent` and
-`stop` (the buffers at the ends). `tools/maglev_shapes.py` has the dimensions
+span) and `pillar`; and of the axis lines, with their three tracks, `trio`, `triolong` and `bent`;
+past the end stations, where only the locals go on to the transfer tables, `duo` and `duolong`, with
+`stop_mid` (the express's buffers, between them). `tools/maglev_shapes.py` has the dimensions
 the models and the collision boxes share; `assets/models/maglev/index.json` is a bridge index
 with one more colour, `iron`.
 
@@ -289,6 +322,9 @@ The manifest's `maglev` block has `file`, `modules`, `width`, `types` as the bri
   on the plots, where `hills.py` raises nothing and `place_trees.py` plants nothing.
 - `pads`: the landing pads in the north end stations' concourses, where the passenger craft land
   (`station_shapes.pads`): `x`, `y`, `alt` (the pad's top) and `radius`.
+- `tables`: the transfer tables, two to a strip (`station_shapes.tables`): `zone`, `end` (+1 north,
+  −1 south), where a train stands on the deck (`x`, `y`; `x` the track it waits on, the one trains
+  come in on), `to_x` (the other track) and the deck's `length`.
 
 A module's `shade`, beside its `collision`, lists the rectangles that keep the light off what is
 below: `[x0, y0, x1, y1, z0, z1]`, the underside's height at either end of x.
@@ -300,10 +336,12 @@ below: `[x0, y0, x1, y1, z0, z1]`, the underside's height at either end of x.
 existing world.
 
 - `stations`: platforms by the bay, roofs, legs, stairs, ramps, and the end stations' island
-  platforms and concourse (`hall`; `hall_pad` at the north end, the same with a landing pad in
-  its wide end). They are laid on the cylinder vertex by vertex, as the lines are, so anything
-  wide across the circumference is cut into strips, or its middle bows above the curve (3 cm over
-  the concourse's 31 m).
+  platforms and concourse over the tracks' ends (`hall`; `hall_pad` at the north end, the same with
+  a landing pad in its far end) with the stairs up to it (`hall_stair`), and past it the transfer
+  table's frame (`table_frame`) and deck (`table_deck`, which the engine moves, and which has no
+  collision). They are laid on the cylinder vertex by vertex, as the lines are, so anything
+  wide across the circumference is cut into strips, or its middle bows above the curve (4 cm over
+  the concourse's 34 m).
 Their `index.json` is a bridge index with the colours `iron`, `frame` (painted edges and rails) and
 `floor` (paving: material `roof`).
 
@@ -394,11 +432,43 @@ Car-local metres: x along the car, y to the left of it, z up from the running su
 distance from its line's middle); `cars`, each with a `length`, collision `boxes`
 `[x0, y0, z0, x1, y1, z1]`, `doors` and `lods` (the glbs); `train`, the cars of a train from back to
 front, with `turned` for one that faces the other way; `materials` in the order of `world::TrainMaterial`; and
-`accents`, the stripe's colour on the lateral lines, on the locals and on the expresses.
+`accents`, the stripe's colour on the lateral lines, on the locals and on the expresses. Each car
+has `seats` too, `[x, y, z, fx, fy]`: the cushion's middle and the way one faces sitting there.
 
 The glbs are Y-up like the rest. TEXCOORD_0 is metric; TEXCOORD_1 is how far the vertex moves
 when its door is open and on which side of the car that is: ±1 for the leaves, which move along
 the car.
+
+## Street Life
+
+`tools/street_life.py` writes two files and three manifest blocks; `tools/figures.py` the models,
+`assets/models/figures/` (`person_stand`, `person_sit`, `person_drive`, `pigeon`, `car`, `van`, two
+LODs each, written straight to glb: vertex colour alpha says what a vertex is, 1.0 plain, 0.8 and 0.6
+the two tints (clothes and trousers, a car's paint), 0.4 skin, 0.2 hair, 0.1 a wing, so the shader
+can colour each figure by its seed and flap the wings). `index.json` has each model's `lod_bands`,
+and for the car and van their `length`, `width`, `height` and `seats` (`[x, y, z, fx, fy]`, the
+driver's first). A seated person's origin is the seat under the hips.
+
+`people.bin` (little-endian): `"LIFE"`, u32 version 1, u32 columns, rows, count; u32
+offsets[columns × rows + 1] (chunk (i, j) at j × columns + i); then count records of 10 bytes:
+
+| Field | Type | Meaning |
+|---|---|---|
+| x, y | u16 | across the chunk: (x / 65535 − 0.5) × chunk_x from its centre |
+| z | i16 | centimetres over the floor |
+| yaw | u16 | / 65536 × 2π, atan2(dx, dy) of the way it faces |
+| kind | u8 | 0 standing, 1 seated, 4 car, 5 van (`world::Figure`) |
+| seed | u8 | colours, and for a car whether someone sits in it (`StreetLife::parked_rider`) |
+
+`traffic.bin`: `"TRAF"`, u32 version 1, u32 lanes, u32 cars; each lane a u32 point count, f32 speed
+and that many (f32 x, y, z) map points, a closed loop (x may pass the map's width; it wraps); then
+cars × 12 bytes: u32 lane, f32 s0 (metres along the lane at time 0), u8 kind, u8 seed, u16 0. A car
+is at s0 + speed × t along its lane.
+
+The manifest's `people` and `traffic` blocks name the files and give counts; `pigeons` lists the
+`flocks`: each one's home (`x`, `y`), `wander` (how far its centre strays from it), `loop` (the radius
+it wheels round), `alt` (the least and greatest altitude), `birds` and a `seed`. The flock's motion is the engine's
+(`game::StreetLife::pigeons_near`), a pure function of time.
 
 ## Trees
 
@@ -406,11 +476,12 @@ Planted after the export and the hills, from the exported chunks themselves, by
 `tools/place_trees.py` (`export_chunks.py` runs it after `--all` and `--ends`). Green is
 every park-coloured terrain face (parks, the green strips, the hills, river islands)
 minus water, rasterised at 2.5 m; its connected expanses (wrapping in x) are found, and
-the four largest are forest at one tree per 25 m², as is any expanse reaching into an
+the four largest are forest at one tree per 31.25 m², as is any expanse reaching into an
 end strip (the river cuts a piece off one) and all green inside the manifest's `forests`, the rest park at one per 2,500 m². Both are
 jittered grids with too-close trunks thinned, species weighted per setting and grouped
 into stands by slow noise, crowns held inside the green but for a 2 m overhang. Each
-tree stands on the terrain: on the hills' surface, an island's 15 cm, or 0.
+tree stands on the terrain: on the hills' surface, an island's 15 cm, or 0. None stands
+where `paths.npz` (below) forbids it.
 
 ### `trees.bin`
 

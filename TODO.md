@@ -5,7 +5,7 @@ when you find a problem you aren't fixing on the spot; delete it when it's fixed
 knowledge wins: if an item here disagrees with the code, check the code and fix this
 file.
 
-Last reviewed: 2026-12-21.
+Last reviewed: 2026-12-23.
 
 ## Broken
 
@@ -27,6 +27,31 @@ Nothing known. Add it here when you find it.
   GPU culling with indirect draws.
 - [ ] Beyond the shade window (~760 m), the coarse shade map only darkens surfaces within
   ~10 m of the ground, so distant walls beside trees get no shade.
+
+### Footpaths, clearings and benches
+
+- [ ] The paths are flat colour: `fs_world` has no branch for surfaces 4 (earth) and 5 (paving),
+  so there are no ruts, gravel, joints or worn edges, and close up they read as painted ribbons.
+- [ ] The paths end 1.6 m inside the green, short of the street they open toward: no dropped curb, no crossing,
+  and nothing links one park's path to the next across a street.
+- [ ] Clearings are bare grass: no stones, logs or flowers, and no path leads to them on purpose.
+  The forest paths have no benches, and nothing else (bins, lamps, signs) furnishes the parks.
+- [ ] A path's ribbon follows the hills at its vertices (every 3–4 m) and is straight between, so
+  where it crosses a crease of the hills' lattice it may sit a few cm high or low; none seen.
+
+### Street life, seats and the transfer tables
+
+- [ ] Cars don't see one another, the people or the player: each keeps its place on its lane, so cars
+  pass through each other where lanes cross (at roundabout entries and the U-turns at road ends) and
+  through a player standing in the road (who is thrown aside). No traffic lights, no stopping at
+  crossings, no parking or leaving a bay.
+- [ ] People stand still and don't collide; nobody walks. Pigeons don't land, and don't collide.
+- [ ] A few still figures are off the ground: in 52,738 sampled, 6 stood over 15 cm off what is under
+  them (worst 0.60 m), where a curb's face misleads the placement (`physics_check world life`).
+- [ ] The figures have no shadows and no LOD hysteresis; past 450 m there are none at all, so a street seen
+  from a tower is empty.
+- [ ] The transfer table's deck has no collision: one can fall through it to the frame. Nothing stops a
+  player walking off the end of a line past the express's buffers either.
 
 ### Rendering
 
@@ -143,9 +168,6 @@ Designed in `CLAUDE.md` but missing:
   Matyas's "Mystical Ocean Puzzle Game") is licensed on condition that the game itself credits it:
   "Music by Eric Matyas" and "www.soundimage.org" on a credits screen (a store page doesn't count). The
   game has no credits screen yet. Details: `assets/audio/README.md` → "Music".
-- [ ] **The distribution package** (`cmake/package_dist.cmake`) copies the buildings', bridges', maglev's,
-  trains' and trees' models and the sounds, but not `assets/models/stations`, `hub` or `craft`: a packaged
-  game has no stations, hubs or craft drawn.
 - [ ] **Physics beyond the player**: thrown, falling and projectile objects with Coriolis
   (a core mechanic), physics LOD tiers, and water flow.
 - [ ] **The second cylinder**: cylinder transitions, persistent-state snapshots, save

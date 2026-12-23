@@ -190,7 +190,7 @@ Z_PARK = Z_GROUND
 ROAD_DEPTH = 0.12
 Z_ROAD = Z_GROUND - ROAD_DEPTH
 
-COL_GROUND = (0.60, 0.52, 0.39)
+COL_GROUND = (0.71, 0.70, 0.67)     # pavements and plots: light concrete (it was a brown, 0.60, 0.52, 0.39)
 COL_BUILDING = (0.87, 0.81, 0.68)
 COL_ROAD = (0.33, 0.33, 0.34)
 COL_PARK = (0.30, 0.52, 0.20)

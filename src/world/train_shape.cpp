@@ -73,6 +73,12 @@ std::optional<TrainShape> load_train_shape(const std::string& dir)
             c.doors.push_back({number(doors[n]["x"]), number(doors[n]["half"]), side * number(doors[n]["y"]),
                                number(doors[n]["z0"]), number(doors[n]["z1"])});
         }
+        const json::Value& seats = cars[k]["seats"];      // none in an older index: nowhere to sit
+        for (size_t n = 0; n < seats.size(); ++n) {
+            if (seats[n].size() != 5) return bad("a seat isn't five numbers");
+            c.seats.push_back({number(seats[n][0]), number(seats[n][1]), number(seats[n][2]), number(seats[n][3]),
+                               number(seats[n][4])});
+        }
         const json::Value& lods = cars[k]["lods"];
         if (lods.size() != c.glbs.size()) return bad("a car lacks a LOD");
         for (size_t l = 0; l < lods.size(); ++l) c.glbs[l] = lods[l]["glb"].as_string();

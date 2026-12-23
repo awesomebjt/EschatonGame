@@ -25,6 +25,8 @@
 #include "game/craft.h"
 #include "game/player.h"
 #include "game/hubs.h"
+#include "game/seats.h"
+#include "game/street_life.h"
 #include "game/trains.h"
 #include "net/client.h"
 #include "net/dedicated.h"
@@ -38,6 +40,7 @@
 #include "render/shader.h"
 #include "render/bridge_renderer.h"
 #include "render/craft_renderer.h"
+#include "render/figure_renderer.h"
 #include "render/tablet_renderer.h"
 #include "render/hub_renderer.h"
 #include "render/train_renderer.h"
@@ -48,6 +51,7 @@
 #include "world/craft_models.h"
 #include "world/craft_shape.h"
 #include "world/facades.h"
+#include "world/figure_models.h"
 #include "world/hull.h"
 #include "world/hub_interior.h"
 #include "world/train_models.h"
@@ -77,6 +81,10 @@ static render::TreeRenderer  g_trees;
 static render::BridgeRenderer g_bridges;   // their stonework; the roadways are terrain
 static render::BridgeRenderer g_maglev;    // the lines' guideway and pillars
 static render::BridgeRenderer g_stations;  // their platforms, ramps and roofs
+// The transfer tables' decks among the stations' modules: which, the table, and where it was loaded.
+struct TableDeck { size_t type = 0, module = 0; int table = 0; float x = 0; };
+static std::vector<TableDeck> g_table_decks;
+static render::BridgeRenderer g_props;     // the parks' benches
 static render::TrainRenderer g_train_models;
 static render::TabletRenderer g_tablet;    // in the player's left hand (TAB)
 // Views render in id order. The clouds have a view of their own after the world's
@@ -173,6 +181,13 @@ static double                g_net_time = 0;     // seconds, the clock g_net run
 static render::AvatarRenderer g_avatars;
 static std::vector<render::Avatar> g_avatar_list;
 
+// People on the pavements, platforms, benches and in the seats of trains, craft and cars; the cars, parked
+// and moving; the pigeons (game/street_life.h, render/figure_renderer.h).
+static game::StreetLife                    g_life;
+static world::FigureModels                 g_figure_models;
+static render::FigureRenderer              g_figures;
+static std::vector<render::FigureInstance> g_figure_list;
+
 // Sound: the output device, and what plays on it (src/audio/). --mute, and --shot, open no device.
 static audio::Mixer      g_mixer;
 static audio::Soundscape g_sound;
@@ -228,6 +243,36 @@ static BgfxCallback g_bgfx_callback;
 // -----------------------------------------------------------------------
 
 // Loads every chunk of the cylinder and uploads it. Blocking: a few seconds.
+// Which of the stations' modules are the transfer tables' decks, and which table each one is: the one whose
+// middle it stands on (the deck waits on the table's track, as the manifest gives it).
+static void find_table_decks(const world::Manifest& m)
+{
+    g_table_decks.clear();
+    if (!m.platforms) return;
+    for (size_t type = 0; type < m.platforms->types.size(); ++type) {
+        if (m.platforms->types[type].name != "table_deck") continue;
+        const auto& list = g_stations.instances(type);
+        for (size_t k = 0; k < list.size(); ++k) {
+            const world::BridgeInstance& b = list[k];
+            const double x = (b.col + 0.5) * m.chunk_x + b.x, y = (b.row + 0.5) * m.chunk_y + b.y;
+            for (size_t q = 0; q < m.tables.size(); ++q)
+                if (std::fabs(world::wrap_dx(x - m.tables[q].x)) < 1.0 && std::fabs(y - m.tables[q].y) < 1.0)
+                    g_table_decks.push_back({type, k, static_cast<int>(q), b.x});
+        }
+    }
+}
+
+// Slides each deck to where its table is at the trains' clock.
+static void move_table_decks()
+{
+    for (const TableDeck& d : g_table_decks) {
+        if (d.table >= static_cast<int>(g_trains.tables())) continue;
+        const world::TransferTable& g = g_trains.table(d.table);
+        g_stations.instances(d.type)[d.module].x
+            = d.x + static_cast<float>(world::wrap_dx(g_trains.table_x(d.table, g_trains.clock) - g.x));
+    }
+}
+
 static bool load_scene()
 {
     const uint64_t t0 = SDL_GetTicksNS();
@@ -297,6 +342,9 @@ static bool load_scene()
     load_modules(m.bridges, world->bridges, "bridges", g_bridges, 1.0f);
     load_modules(m.maglev, world->maglev, "maglev", g_maglev, 0.0f);
     load_modules(m.platforms, world->platforms, "stations", g_stations, 0.0f);
+    load_modules(m.props, world->props, "props", g_props, 0.0f);
+    g_props.far = 600.0f;   // a bench is under two pixels beyond
+    find_table_decks(m);
     if (m.maglev) {
         const std::string dir = g_assets_dir + "/models/";
         auto shape = world::load_train_shape(dir + "trains");
@@ -341,6 +389,18 @@ static bool load_scene()
     }
     g_debug_host.craft       = &g_craft;
     g_debug_host.craft_clock = &g_craft.clock;
+
+    // Street life: decoration, but the cars collide.
+    g_life.load(g_world_dir, m);
+    if (auto figures = world::load_figure_models(g_assets_dir + "/models/figures")) {
+        g_figure_models = std::move(*figures);
+        const auto size_of = [](const world::FigureModel& f) {
+            return game::CarSize{f.length, f.width, f.height};
+        };
+        g_life.set_sizes(size_of(g_figure_models[world::Figure::Car]), size_of(g_figure_models[world::Figure::Van]));
+        if (!g_figures.create(m.radius, g_figure_models))
+            fprintf(stderr, "load_scene: figure shaders missing; no people, pigeons or cars drawn\n");
+    }
 
     // Clouds are decoration: without them the world still runs.
     if (!g_clouds.create(m.radius, m.map_w, m.map_h))
@@ -403,6 +463,148 @@ static bool load_scene()
             fprintf(stderr, "net: cannot resolve %s\n", g_connect_host.c_str());
     }
     return true;
+}
+
+// -----------------------------------------------------------------------
+// Street life: who and what to draw this frame
+// -----------------------------------------------------------------------
+
+// Someone in a seat of a car: the car's axes, the seat's place on them.
+static void seat_in_car(const render::FigureInstance& car, const world::Seat& q, uint8_t seed)
+{
+    render::FigureInstance f = car;
+    f.kind = world::Figure::Drive;
+    f.seed = seed;
+    const double o[3] = {q.x, q.y, q.z};
+    double d[3];
+    for (int k = 0; k < 3; ++k) d[k] = car.right[k] * o[0] + car.fwd[k] * o[1] + car.up[k] * o[2];
+    f.x   = world::wrap_x(car.x + d[0]);
+    f.y   = car.y + d[1];
+    f.alt = car.alt + d[2];
+    g_figure_list.push_back(f);
+}
+
+static void gather_figures()
+{
+    g_figure_list.clear();
+    if (!g_figures.ready()) return;
+    const double t = g_trains.clock;
+    const auto& car_seats = [](uint8_t kind) -> const std::vector<world::Seat>& {
+        return g_figure_models[kind == 5 ? world::Figure::Van : world::Figure::Car].seats;
+    };
+    const auto rider_seed = [](uint32_t a, uint32_t b) {
+        uint32_t h = a * 2654435761u ^ (b + 0x9E37u) * 40503u;
+        h ^= h >> 13;
+        return static_cast<uint8_t>(h * 0x5bd1e995u >> 24);
+    };
+
+    // Near the floor: the people and cars that stand still, the moving cars and the pigeons.
+    if (g_cam.alt < 400.0) {
+        static std::vector<game::StillFigure> still;
+        static std::vector<game::MovingCar>   cars;
+        static std::vector<game::Pigeon>      birds;
+        still.clear();
+        cars.clear();
+        birds.clear();
+        const double reach = std::sqrt(std::max(0.0, 450.0 * 450.0 - g_cam.alt * g_cam.alt));
+        g_life.still_near(g_cam.x, g_cam.y, reach, still);
+        g_life.cars_near(g_cam.x, g_cam.y, reach, t, cars);
+        for (const game::StillFigure& s : still) {
+            render::FigureInstance f;
+            f.kind = static_cast<world::Figure>(s.kind);
+            f.seed = s.seed;
+            f.x = s.x;
+            f.y = s.y;
+            f.alt = s.alt;
+            f.face(s.yaw);
+            g_figure_list.push_back(f);
+            if ((s.kind == 4 || s.kind == 5) && g_life.parked_rider(s.seed) && !car_seats(s.kind).empty())
+                seat_in_car(f, car_seats(s.kind)[0], rider_seed(s.seed, 1));
+        }
+        for (size_t k = 0; k < cars.size(); ++k) {
+            const game::MovingCar& c = cars[k];
+            render::FigureInstance f;
+            f.kind = static_cast<world::Figure>(c.kind);
+            f.seed = c.seed;
+            f.x = c.x;
+            f.y = c.y;
+            f.alt = c.alt;
+            f.face(c.yaw, c.pitch);
+            g_figure_list.push_back(f);
+            const auto& seats = car_seats(c.kind);
+            for (size_t q = 0; q < seats.size(); ++q)    // a driver, and now and then a passenger or more
+                if (q == 0 || ((c.seed >> q) & 3) == 0) seat_in_car(f, seats[q], rider_seed(c.seed, uint32_t(q) + 7));
+        }
+        g_life.pigeons_near(g_cam.x, g_cam.y, 400.0, t, birds);
+        for (const game::Pigeon& b : birds) {
+            render::FigureInstance f;
+            f.kind = world::Figure::Pigeon;
+            f.seed = b.seed;
+            f.x = b.x;
+            f.y = b.y;
+            f.alt = b.alt;
+            f.face(b.yaw, b.pitch, b.bank);
+            f.flap = b.flap;
+            g_figure_list.push_back(f);
+        }
+    }
+
+    // Riders in the taken seats of the trains near the eyes (game/seats.h: the same seats the player
+    // can't take).
+    if (g_trains.enabled && g_trains.count()) {
+        static std::vector<int> near;
+        near.clear();
+        g_trains.near(g_cam.x, g_cam.y, g_cam.alt, t, 200.0, near);
+        for (int k : near) {
+            const game::TrainState st    = g_trains.state(k, t);
+            const auto&            seats = g_trains.seats(k);
+            for (size_t q = 0; q < seats.size(); ++q) {
+                if (!game::seat_taken(game::train_key(k), static_cast<int>(q), game::k_train_riders)) continue;
+                const world::Seat& s = seats[q];
+                render::FigureInstance f;
+                f.kind = world::Figure::Sit;
+                f.seed = rider_seed(static_cast<uint32_t>(k), static_cast<uint32_t>(q));
+                game::TrainSystem::to_map(st, {s.x, s.y, s.z}, f.x, f.y, f.alt);
+                // Train-local s, t to the map's x, y (TrainSystem::to_map).
+                const double dx = st.axial ? -s.fy : s.fx, dy = st.axial ? s.fx : s.fy;
+                f.face(static_cast<float>(std::atan2(dx, dy)));
+                g_figure_list.push_back(f);
+            }
+        }
+    }
+
+    // And in the craft near the eyes, along the cabin's axes, whatever its attitude.
+    for (size_t c = 0; c < g_craft.count(); ++c) {
+        const int               ci = static_cast<int>(c);
+        const game::CraftPose   p  = g_craft.pose(ci, t);
+        const world::HubFrame&  fr = g_craft.frame();
+        double ox, oy, oalt;
+        fr.to_map({p.o[0], p.o[1], p.o[2]}, ox, oy, oalt);
+        const double dx = world::wrap_dx(ox - g_cam.x), dy = oy - g_cam.y, dz = oalt - g_cam.alt;
+        // Near the axis map distances shrink round the circumference; measure in the hub's frame there.
+        const world::HubPoint e = fr.from_map(g_cam.x, g_cam.y, g_cam.alt);
+        const double hd = std::hypot(std::hypot(e.x - p.o[0], e.y - p.o[1]), e.z - p.o[2]);
+        if (std::min(std::sqrt(dx * dx + dy * dy + dz * dz), hd) > 200.0) continue;
+        const auto& seats = g_craft.shape().seats;
+        for (size_t q = 0; q < seats.size(); ++q) {
+            if (!game::seat_taken(game::craft_key(ci), static_cast<int>(q), game::k_craft_riders)) continue;
+            const world::Seat& s = seats[q];
+            render::FigureInstance f;
+            f.kind = world::Figure::Sit;
+            f.seed = rider_seed(0x40000000u + static_cast<uint32_t>(c), static_cast<uint32_t>(q));
+            const double at[3] = {s.x, s.y, s.z};
+            fr.to_map(game::CraftSystem::to_hub(p, at), f.x, f.y, f.alt);
+            const double axes[3][3] = {{s.fy, -s.fx, 0}, {s.fx, s.fy, 0}, {0, 0, 1}};   // right, forward, up
+            float* out[3] = {f.right, f.fwd, f.up};
+            for (int a = 0; a < 3; ++a) {
+                double h[3], l[3];
+                game::CraftSystem::dir_to_hub(p, axes[a], h);
+                fr.dir_to_local({h[0], h[1], h[2]}, f.x, l);
+                for (int k = 0; k < 3; ++k) out[a][k] = static_cast<float>(l[k]);
+            }
+            g_figure_list.push_back(f);
+        }
+    }
 }
 
 // -----------------------------------------------------------------------
@@ -502,7 +704,7 @@ static void update_player(double dt, bool take_input)
     }
     const int aboard = game::player_craft(g_registry, g_player).craft;
     game::update_player(g_registry, g_player, in, g_collision, g_frame, g_map_h, dt, &g_trains, &g_hub_walk,
-                        &g_craft, g_column_gap);
+                        &g_craft, g_column_gap, &g_life);
     if (const int now = game::player_craft(g_registry, g_player).craft; now != aboard) carry_look(aboard, now);
     g_cam = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
 }
@@ -594,7 +796,8 @@ static void render_scene()
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
     g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                      g_world.tree_shadow);
-    for (render::BridgeRenderer* r : {&g_maglev, &g_stations})
+    move_table_decks();
+    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
@@ -603,6 +806,8 @@ static void render_scene()
                           g_world.cloud_shadow, g_world.tree_shadow, g_craft);
     g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
+    gather_figures();
+    g_figures.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_figure_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
     g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
@@ -749,6 +954,42 @@ static void update_net(bool world_ready)
 static void find_target()
 {
     g_target.reset();
+    if (g_noclip || g_player == entt::null) return;
+    if (game::player_seat(g_registry, g_player) >= 0) {
+        if (game::player_held(g_registry, g_player))
+            g_target = Target{"Seated until the craft docks", {}};
+        else
+            g_target = Target{"[E] stand up", [] { game::stand(g_registry, g_player, &g_trains, &g_craft); }};
+        return;
+    }
+    // The look, along the map's axes (or, in a craft, the cabin's).
+    const double cp = std::cos(g_cam_pitch);
+    const double d[3] = {std::sin(g_cam_yaw) * cp, std::cos(g_cam_yaw) * cp, std::sin(g_cam_pitch)};
+    auto offer = [](int seat) {
+        g_target = Target{"[E] sit down", [seat] {
+                              const float yaw = game::sit(g_registry, g_player, &g_trains, &g_craft, seat);
+                              if (!std::isnan(yaw)) {
+                                  g_cam_yaw   = yaw;
+                                  g_cam_pitch = 0.0f;
+                              }
+                          }};
+    };
+    if (const game::Ride ride = game::player_ride(g_registry, g_player); ride.train >= 0) {
+        const game::TrainState s = g_trains.state(ride.train, g_trains.clock);
+        const game::TrainSystem::Local p = game::TrainSystem::to_local(s, g_cam.x, g_cam.y, g_cam.alt);
+        const double eye[3] = {p.s, p.t, p.z};
+        const double dir[3] = {s.axial ? d[1] : d[0], s.axial ? -d[0] : d[1], d[2]};
+        const int k = game::seat_in_view(g_trains.seats(ride.train), game::train_key(ride.train),
+                                         game::k_train_riders, eye, dir);
+        if (k >= 0) offer(k);
+        return;
+    }
+    if (const int c = riding_craft(); c >= 0) {
+        const game::CraftPlace at = game::player_craft(g_registry, g_player);
+        const double eye[3] = {at.x, at.y, at.z + game::k_eye_height};
+        const int k = game::seat_in_view(g_craft.shape().seats, game::craft_key(c), game::k_craft_riders, eye, d);
+        if (k >= 0) offer(k);
+    }
 }
 
 static void interact()
@@ -818,11 +1059,13 @@ static void draw_craft(uint16_t row)
 static void free_scene()
 {
     g_avatars.destroy();
+    g_figures.destroy();
     g_beacons.destroy();
     g_clouds.destroy();
     g_bridges.destroy();
     g_maglev.destroy();
     g_stations.destroy();
+    g_props.destroy();
     g_train_models.destroy();
     g_hubs.destroy();
     g_hub_walk = {};

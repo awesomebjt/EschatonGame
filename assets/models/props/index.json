@@ -1,0 +1,94 @@
+{
+ "version": 1,
+ "generator": "tools/forma_props.py",
+ "note": "Modelled in Forma. Placement is world/props.bin (paths.py); props are matched by name.",
+ "axes": "glTF Y-up; module-local (x, y, z up) = (x, -z, y) of glTF; see tools/prop_shapes.py",
+ "color": [
+  0.8,
+  0.79,
+  0.76
+ ],
+ "iron": [
+  0.11,
+  0.12,
+  0.12
+ ],
+ "frame": [
+  0.52,
+  0.35,
+  0.2
+ ],
+ "lod_bands": [
+  25.0,
+  80.0,
+  250.0
+ ],
+ "modules": [
+  {
+   "index": 0,
+   "name": "bench",
+   "lods": [
+    {
+     "glb": "00_bench/lod0.glb",
+     "triangles": 216,
+     "vertices": 432,
+     "min": [
+      -0.9,
+      -0.02,
+      0.0
+     ],
+     "max": [
+      0.9,
+      0.56,
+      0.86
+     ]
+    },
+    {
+     "glb": "00_bench/lod1.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -0.865,
+      -0.02,
+      0.0
+     ],
+     "max": [
+      0.865,
+      0.5,
+      0.86
+     ]
+    },
+    {
+     "glb": "00_bench/lod2.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -0.88,
+      0.0,
+      0.0
+     ],
+     "max": [
+      0.88,
+      0.56,
+      0.86
+     ]
+    },
+    {
+     "glb": "00_bench/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.9,
+      0.0,
+      0.0
+     ],
+     "max": [
+      0.9,
+      0.5,
+      0.86
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -93,7 +93,12 @@ SPAN_MIN, SPAN_MAX = 18.0, 47.0     # what a span module stretches to
 LONG_MAX = 120.0            # and a long one, for roads and roundabouts crossed at a slant
 PILLAR_R = 2.4              # clearance of a pillar's middle from a road's edge
 BENT_X = 5.6                # the strips' pillars are pairs of shafts, this far off the middle
-LINE_MODULES = ["span", "long", "pillar", "trio", "triolong", "bent", "stop"]
+# Past each end station the express stops (its buffers at 1.5 spans), and the locals go on two-track
+# under the concourse to a transfer table (station_shapes.py: TABLE_*), which takes a train from one to the
+# other: the locals run round a circuit.
+EXPRESS_END = 1.5 * SPAN    # its last pillar from the end station's middle; its buffers just past it
+LOCALS_END = 88.0           # where the locals' guideway meets the table, from the end station's middle
+LINE_MODULES = ["span", "long", "pillar", "trio", "triolong", "bent", "stop", "duo", "duolong", "stop_mid"]
 
 Road = namedtuple("Road", "a b kind side")      # kind: boulevard, edge, avenue, or works (round the factories and forests)
 
@@ -781,8 +786,13 @@ class Line:
             kind_, nominal = (plain, SPAN) if L <= SPAN_MAX else (long_, LONG_SPAN)
             self.modules.append((kind_, s0 + (p + q) / 2.0, L / nominal, False))
         self.modules += [(post, s0 + p, 1.0, False) for p in pillars]
-        if kind == "axis":          # the tracks end here, with buffers
-            self.modules += [("stop", s0 + pillars[0], 1.0, True), ("stop", s0 + pillars[-1], 1.0, False)]
+        if kind == "axis":
+            # Past the express's buffers the locals go on alone to the tables.
+            lo, hi = s0 + pillars[1], s0 + pillars[-2]
+            self.modules = [(("duo" if m[0] == "trio" else "duolong" if m[0] == "triolong" else m[0]), *m[1:])
+                            if m[0] in ("trio", "triolong") and not lo - 1e-6 < m[1] < hi + 1e-6 else m
+                            for m in self.modules]
+            self.modules += [("stop_mid", lo, 1.0, True), ("stop_mid", hi, 1.0, False)]
         self.start, self.end = s0 + pillars[0], s0 + pillars[-1]
 
     def at(self, s):
@@ -863,8 +873,8 @@ def plan_lines(net):
         a, b = (z.xc, STATION_Y0), (z.xc, STATION_Y0 + STATION_PITCH * (STATIONS - 1))
         box = (z.xc - 40.0, a[1] - 120.0, z.xc + 40.0, b[1] + 120.0)
         polys = _road_polys(net, box)
-        s0, s1 = -1.5 * SPAN, b[1] - a[1] + 1.5 * SPAN      # a train's length past the end stations' middles
-        pillars = [s0, s0 + SPAN]
+        s0, s1 = -EXPRESS_END, b[1] - a[1] + EXPRESS_END    # a train's length past the end stations' middles
+        pillars = [-LOCALS_END, s0, s0 + SPAN]
         feet = [c for u in (-BENT_X, BENT_X)
                 for c in _crossings(polys, (a[0] + u, a[1]), (b[0] + u, b[1]), PILLAR_R)]
         for k in range(STATIONS - 1):
@@ -873,7 +883,7 @@ def plan_lines(net):
             run, bad = place_pillars(q - p, cuts)
             on_roads += bad
             pillars += [p + r for r in run]
-        pillars += [s1 - SPAN, s1]
+        pillars += [s1 - SPAN, s1, b[1] - a[1] + LOCALS_END]
         lines.append(Line("axis", f"axis {z.index}", a, (0.0, 1.0), AXIS_Z, 0.0, pillars))
     order = sorted(zones, key=lambda z: z.xc)
     for k in range(STATIONS):

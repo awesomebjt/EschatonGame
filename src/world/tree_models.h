@@ -34,6 +34,10 @@ struct TreeModels
     std::vector<TreeModel>             species;       // in the manifest's species order
 };
 
+// One mesh of every primitive of a glb with positions, normals and COLOR_0 (as the trees' and figures'
+// are). glTF is Y-up; the model's local axes are Z-up, so local = (x, -z, y), as for the buildings.
+std::optional<TreeMesh> load_vertex_color_glb(const std::string& path);
+
 // The trees modelled by tools/forma_trees.py, from `dir` (normally
 // assets/models/trees/): index.json plus lod0..3.glb per species. Every species
 // the world plants must be there; returns nullopt (with a message) otherwise, and

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "physics/collision_world.h"
+#include "world/formats.h"
 #include "world/train_shape.h"
 
 namespace world { struct Manifest; }
@@ -29,7 +30,12 @@ struct TrainService
     double door_wait  = 0.4;    // s from stopping until the doors move, and from their closing to leaving
     double door_time  = 1.3;    // s to open or close
     double connection = 45.0;   // s from one train's stopping at a crossing to the other's: the walk between, unhurried
-
+    // The transfer tables at a strip's ends: on and off one slowly, across gently, a pause either side
+    // while it locks.
+    double table_speed  = 12.0;     // m/s, between the end station and the table
+    double table_across = 1.5;      // m/s across
+    double table_accel  = 0.25;     // m/s² across, and m/s³ for its jerk
+    double table_pause  = 4.0;      // s
 };
 
 // From a standstill to a standstill over `distance`: jerk-limited acceleration, a coast at
@@ -68,6 +74,7 @@ struct TrainState
     double x = 0, y = 0, alt = 0;   // the train's middle (map metres) on its guideway's running surface
     bool   axial    = false;        // its length lies along the axis (+y), rather than round the cylinder (+x)
     double v = 0, a = 0;            // the way it goes, toward +x, +y or up: local m/s and m/s²
+    double v_across = 0, a_across = 0;  // across its length (toward +x on a strip): on a transfer table
     int    heading = 1;             // the way it goes, or will when it leaves: +1 or −1
     bool   stopped = false;
     int    stop = 0;                // the stop it is at, or is going to, on its track
@@ -76,13 +83,15 @@ struct TrainState
     double radius = 0;              // the cylinder's
 };
 
-// The maglev's trains: cars with doors that go back and forth or round between stops.
+// The maglev's trains: cars with doors that go round between stops, or back and forth.
 //
 // The timetable hangs together. At each crossing of the lines
 //   - the trains round the cylinder stop on both tracks at once. There are as many on a track as it has
 //     stops, evenly spaced and all in step, so whenever one stops they all do;
-//   - a local on one of the strip's tracks stops `connection` seconds after them, and on the other
-//     track that long before them, so one can change either way.
+//   - the locals of a strip run round one circuit, up one local track and down the other, a transfer
+//     table past either end taking each across; there are as many as it has stops, a hop apart, all in
+//     step. At every crossing one stops `connection` seconds after the trains round the cylinder and the
+//     next a hop later, so one can change either way.
 // An express goes from end to end between the locals' tracks.
 //
 // Where a train is is a pure function of time, so everyone in a session who agrees on the time
@@ -109,10 +118,20 @@ public:
     TrainState               state(int train, double time) const;
     // Its doors, train-local: x along it, y > 0 on its left (TrainState::open[0]).
     const std::vector<world::TrainDoor>& doors(int train) const { return m_bodies[kind(train)].doors; }
+    // Its seats, train-local as its doors are.
+    const std::vector<world::Seat>& seats(int train) const { return m_bodies[kind(train)].seats; }
     const TrainRun&          run(int train) const;     // its fastest
     size_t                   stops(int train) const { return track(train).stops.size(); }   // on its track
     double                   cycle(int train) const { return track(train).cycle; }   // s until it is back where it was
     double                   period() const { return m_period; }     // between a crossing's trains round the cylinder
+    double                   hop() const { return 0.5 * m_period; }  // between the locals' stops
+    bool                     circuit(int train) const;    // a local round a strip's circuit
+
+    // The transfer tables (world::Manifest::tables, in its order): where each one's deck is now, map x
+    // of the track it carries. Tables the timetable doesn't use stay where they are.
+    size_t tables() const { return m_tables.size(); }
+    const world::TransferTable& table(int k) const { return m_tables[static_cast<size_t>(k)].geo; }
+    double table_x(int k, double time) const;
 
     static Local to_local(const TrainState& s, double x, double y, double alt);
     static void  to_map(const TrainState& s, const Local& p, double& x, double& y, double& alt);
@@ -147,6 +166,16 @@ private:
     {
         double  at    = 0;      // along the track
         uint8_t sides = 0;      // whose doors open there: bit 0 the left, 1 the right
+        double  across = 0;     // the track's middle there: x on a strip, y round the cylinder
+    };
+    // From an end station onto a transfer table, across to the other track, and back into the station.
+    struct Turn
+    {
+        double   out = 0;           // from the station to where a train stands on the table
+        TrainRun on, side, off;     // onto it, across, back off it
+        double   pause = 0;         // standing on it before and after going across
+        double   leaves = 0;        // s into `off` when the train's last car is off the deck
+        int      table = -1;        // which (m_tables)
     };
     struct Leg
     {
@@ -154,13 +183,16 @@ private:
         double t0   = 0;    // when in the cycle it stops at `from`; it leaves `dwell` later
         int    from = 0, to = 0;
         TrainRun run;
+        int    turn = -1;   // a Turn (m_turns), in place of `run`
+        double held = 0;    // s it had already stood at `from` by t0, the doors open: after a turn
     };
     struct Track
     {
         size_t           body    = 0;
         Service          service = Service::Loop;
         bool             axial = false;
-        double           across = 0, z = 0;   // its own middle: y, or x if axial
+        double           across = 0, z = 0;   // its own middle: y, or x if axial (for a circuit, the first stop's)
+        double           across_lo = 0, across_hi = 0;   // as far as it goes either way
         double           scale = 1;           // map metres per metre along it
         double           dwell = 0;
         std::vector<Stop> stops;
@@ -175,6 +207,7 @@ private:
         world::TrainShape                 shape;
         std::vector<std::array<float, 6>> boxes;   // the whole train's, train-local
         std::vector<world::TrainDoor>     doors;
+        std::vector<world::Seat>          seats;   // train-local: x along it (s), y to its left (t)
     };
 
     const Track& track(int train) const
@@ -182,10 +215,16 @@ private:
         return m_tracks[static_cast<size_t>(m_trains[static_cast<size_t>(train)].track)];
     }
     void       add_body(world::TrainShape shape);
+    // A strip's locals: t's stops are up one track and back down the other; across a table at either end,
+    // a hop from stop to stop and from either end station to the other side of it; a train to a stop, the
+    // first at the first stop at time `at`. False if the strip has no tables or their timing doesn't fit.
+    bool       add_circuit(Track t, double hop, double at);
     // Runs `trains` over t's stops, round or back and forth. `run` makes a leg's of its length, and
     // the first train stops at the first leg's start at time `at`.
     template <typename Run> void add_track(Track t, bool loop, double way, int trains, double at, Run&& run);
-    TrainState place(const Track& t, double along) const;
+    TrainState place(const Track& t, double along, double across) const;
+    // Where in its turn a train is, w s into the turn leg (its dwell included).
+    void       turning(const Track& tk, const Leg& leg, double w, TrainState& s) const;
     // The doors open as far as `opening` and `closing`, s after they start and before they end,
     // allow: the least of the two.
     void open_doors(TrainState& s, const Stop& at, double opening, double closing, double door_time) const;
@@ -195,6 +234,14 @@ private:
     std::vector<Body>  m_bodies;
     std::vector<Track> m_tracks;
     std::vector<Train> m_trains;
+    struct Table
+    {
+        world::TransferTable geo;
+        int    track = -1;      // the circuit that uses it, and its turn leg there
+        size_t leg = 0;
+    };
+    std::vector<Turn>  m_turns;
+    std::vector<Table> m_tables;
 };
 
 } // namespace game

@@ -21,6 +21,16 @@ AI architecture, dialogue tree format, save-game format once chosen.
     which came when called, went with the scaffold: `docs/decisions/0015-hubs-at-the-apexes.md`.)
   - The timetable is laid out in `create`: one beat, the slowest local's run and stop, and every
     leg timed to one or two of them (`TrainRun::timed`). Change a limit and the rest follows.
+  - A strip's locals are one track, a **circuit** (`add_circuit`): its stops up one local track and
+    back down the other, each end's turn a leg of its own (`Leg::turn`, a `Turn`: onto the transfer
+    table, across, off it into the other side of the station). A turn takes a hop, so the circuit stays
+    in step; the train then stands in the station with its doors open (`Leg::held`) until its next
+    leg's dwell is out. Stops carry the track's middle (`Stop::across`), and a track its spread
+    (`across_lo`, `across_hi`) for `near`. On the table `TrainState::v_across`/`a_across` are its
+    motion across, which `carrier_of` passes to a passenger. `table_x(k, t)` is where table k's deck is,
+    following the latest train to start its turn; a table is snapped to its tracks' exact x when bound.
+    Without tables in the manifest, or if a turn doesn't fit a hop, the strip gets two shuttles as
+    before. Rationale: `docs/decisions/0017-circuits-street-life-seats.md`.
   - The player's `Passenger` is the train and the offset (`s`, `t`, `z`) from its middle. Aboard, `Velocity` is
     relative to the train, and `CylindricalPosition` is where that is at `clock`.
   - One gets aboard by standing in a stopped train or landing on a roof (`meet_trains`), and
@@ -60,6 +70,19 @@ AI architecture, dialogue tree format, save-game format once chosen.
     free in flight. `gather_drum`/`gather_map` add the craft's hulls and the bays' leaves and gates
     to what a walker collides with. The look is carried across each handover (`look_in_cabin`,
     `look_from_cabin`, `carry_look` in `main.cpp`).
+- **Seats** (`seats.*`): `seat_taken` says which seats have a rider (a hash of the vehicle and seat;
+  35% in trains, 40% in craft) for the renderer and for sitting; `nearest_free_seat` finds the one a
+  player looks at. `sit` puts the player in `ecs::Seated` with the eye 1 m over the cushion: while
+  seated `update_player` runs no physics on them, keeps them at the seat in the vehicle's frame and
+  leaves the look free; `stand` lets them go in front of it. A rider on a craft in the phases Back,
+  Axis or Dock (until docked) is seated and `held` (`craft_holds_riders`): E does nothing until it
+  docks. `main.cpp` offers the seat or the standing up as `g_target`.
+- **Street life** (`street_life.*`, `game::StreetLife`): loads `people.bin`, `traffic.bin` and the
+  manifest's `pigeons`; `still_near`, `cars_near` and `pigeons_near` give what is near a point at a
+  time (cars and pigeons are pure functions of it), and `gather`/`meet` the cars' collision for
+  `update_player`: boxes solid to the ground, and a moving car throwing the player aside. Car sizes
+  come from the figures' `index.json` (`set_sizes`). `tests/life_check.cpp` (`physics_check world
+  life`) checks they stand where they should and the collision.
 - **Spawn**: in the north hub's reception (`HubSystem::spawn`, from `interior.json`), facing a
   doorway to the gates. Without `interior.json`, or with `--pos`, `find_spawn` rings outward from
   the map centre for a terrain hit below 0.5 m — street or park, never a roof, platform or bridge

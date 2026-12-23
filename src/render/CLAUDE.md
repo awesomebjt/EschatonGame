@@ -212,7 +212,8 @@ lifetime/threading rules.
   `fs_building`'s `wall_finish` draws it: ashlar-like regolith, red brick, plaster or
   concrete, each fading to its average before it nears pixel size.
 - **Terrain surfaces.** The loader puts a `TerrainSurface` in the vertex alpha (0 plain, 1
-  grass, 2 water) and `fs_world` branches on it. Rationale and cost for both:
+  grass, 2 water, 3 bank, 4 earth path, 5 paved path) and `fs_world` branches on it. The paths (4
+  and 5) take no branch yet and are drawn in their flat vertex colour (TODO.md). Rationale and cost for both:
   `docs/decisions/0008-surfaces-and-facades.md`.
   - **Grass** (`grass.sh`, sampler 3): patch numbers are integers counted from the
     camera's honeycomb cell (`u_ground`) and wrapped around the circumference, so there is
@@ -241,11 +242,13 @@ lifetime/threading rules.
   - It is drawn as the buildings' trim (ashlar), and the lines' rails as iron. The colours are
     `u_stone[4]` (stone, paving, iron, paint), from the models' `index.json`: past 0.9 because walls
     only get ~0.4–0.6 of the light. Paving faces the light and has to be darker, or it dazzles.
-  - `g_stations` is one more.
+  - `g_stations` is one more, and `g_props` (the parks' ~14,000 benches) another, the only one
+    with a `far` cut-off (600 m): past it a bench is under a pixel, and without it every bench on
+    the cylinder would be bucketed each frame.
   - Module types list what they shade (`shade`), and `shade_covers` puts those near the camera in the
     trees' shade window with the bridge decks. The clouds' shadow fades out from 1,400 to 1,700 m up
     (`fs_building`, `fs_train`), or anything high up would be dappled by clouds far below it.
-- **Trains** (`train_renderer.*`, `vs_train`/`fs_train`): 180 cars, wherever `TrainSystem` says they
+- **Trains** (`train_renderer.*`, `vs_train`/`fs_train`): 300 cars, wherever `TrainSystem` says they
   are at its clock, with the bridges' scheme of a LOD each and a bucket per (car, LOD). Bands
   are 70 / 300 / 1,300 m, from `index.json`.
   - Near LODs have two draws: everything solid, the inside included, then the glass (last in the
@@ -257,6 +260,23 @@ lifetime/threading rules.
   - The stripe is `u_accent[3]`: round the cylinder, local, express.
   - The inside (materials 5–9) is lit by the car's own lamps, mostly regardless of
     `u_lightColor`, so windows glow at night with nothing drawn for it.
+- **The transfer tables' decks** are station modules (`table_deck`) that move: `main.cpp` finds them at
+  load (`find_table_decks`, by the manifest's `maglev.tables`) and sets each one's x every frame from
+  `TrainSystem::table_x` through `BridgeRenderer::instances`, before the submit.
+- **Figures** (`figure_renderer.*`, `vs_figure`/`fs_figure`): people, pigeons, cars and vans
+  (`world::load_figure_models`, `assets/models/figures/`). `main.cpp`'s `gather_figures` builds a
+  `FigureInstance` list each frame (still ones and moving cars within 450 m, pigeons within 400 m, the
+  riders in train and craft seats within 200 m, the drivers and passengers), and the renderer buckets
+  it by (kind, LOD) into transient buffers, 64 bytes an instance: position (x, y relative, altitude
+  absolute) and scale, then the right, forward and up axes, carrying the wings' flap, a seed and the
+  palette. Orienting by axes, not a yaw, lets a pigeon bank and a craft's rider tilt with the cabin.
+  - `vs_figure` colours a vertex by its alpha code (`tools/figures.py`): the tints from 8-entry
+    palettes picked by a hash of the seed (clothes and trousers, a car's paint), skin, hair, or the
+    plain vertex colour; a wing vertex turns about its root by the flap angle.
+  - `fs_figure` is lit as floor (`column_light`) under `u_lightColor`, then hazed. The wings are
+    two-sided in the mesh, so there is no back-face flip. Cull CW, as the trees.
+  - LOD per instance by distance with the bands from `index.json`, no hysteresis; nothing past
+    `far` (260 m for people, 300 for drivers, 350 for pigeons, 450 for cars).
 - **Hubs** (`hub_renderer.*`, `vs_hub`/`fs_hub`): both ends' shells, drums and spars (the column's
   cap and trusses), from `assets/models/hub/` (`world::load_hub_models`), and the drums' furniture.
   Each part is one rigid draw (`bgfx::setTransform`) from its hub's frame to render space:
@@ -308,7 +328,7 @@ lifetime/threading rules.
   floor of 0.35 under `u_lightColor`, so it never goes dark in one's hands. TAB raises it over
   0.35 s while `main.cpp` lowers the view's pitch by 12° (`view_pitch`); the mouse's pitch is
   untouched. The screen (vertex alpha 128) is dark glass with a sheen; blank until the map.
-- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~4.52M instances, so nothing is
+- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.91M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes
     `bx::mtxMul(view, proj)`); there is no distance cull, the thinning keeps far chunks

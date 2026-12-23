@@ -65,10 +65,11 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 
 - **Urban zones** — Haussmann-style city: boulevards between monumental roundabouts, minor street grids, continuous block frontage
 - **Skyscraper strips** — three, 2 km wide and ~22 km long, a third of the circumference apart: a Manhattan grid of 60–400 m Art Deco towers, their heights in a noisy wave (see "Skyscraper Strips and Maglev" under World Generation)
-- **Maglev lines** — straight viaducts down each strip and round the cylinder, with trains one can ride and a station at each of the 18 crossings (see "Trains and Stations")
+- **Maglev lines** — straight viaducts down each strip and round the cylinder, with trains one can ride and sit in and a station at each of the 18 crossings (see "Trains and Stations")
+- **Street life** — people on the pavements, platforms, benches and in the seats of trains and craft, parked cars at the curbs, traffic on the boulevards, and flocks of pigeons, all of them low-poly figures placed offline (see "Street Life")
 - **Hubs** — at each cap's apex, round a 10 m hatch on the axis, a cylinder 100 m across and 180 m long: a weightless docking bay, a steel wall, and the Control Can, a furnished drum spinning for 0.5 g where the player starts, with a hangar at its end, turning in the open, for six passenger craft that drop out of it through trap doors, fly down to pads at the three north end stations and come back in along the axis, on a timetable (see "Hubs" and "Passenger Craft")
 - **Factories and forest** — a straight belt from strip to strip along every lateral maglev line: 2 km of corrugated steel sheds against each strip, unbroken forest between them (see "Factories and the Forests Between")
-- **Green zones** — 7.5% of city superblocks are parkland mid-map, rising to all of them toward each end (from 3 km out to the forest strip), plus a 500 m forest strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~4.52M trees), the four largest expanses, the end strips and the ground between the factories as dense forest, and the broad expanses rolling in hills up to 20 m (see "Trees" and "Hills" under World Generation)
+- **Green zones** — 7.5% of city superblocks are parkland mid-map, rising to all of them toward each end (from 3 km out to the forest strip), plus a 500 m forest strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~2.91M trees), the four largest expanses, the end strips and the ground between the factories as dense forest, and the broad expanses rolling in hills up to 20 m; earth footpaths and clearings in the forests, paved paths with benches in the parks (see "Trees", "Hills" and "Footpaths, Clearings and Benches" under World Generation)
 - **Mountains** — a ring range at each end, under the end cap (see "Mountains and End Caps" below)
 - **Water features** — a single river making five helical laps of the circumference, 3 m below the ground between sloped concrete banks (lakes and canals not yet generated)
 - **Infrastructure** — Art Deco limestone bridges carrying boulevards and avenues over the river, quay streets along both banks, monument platforms at every roundabout
@@ -168,7 +169,9 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Buildings** — each instance tested against its type's collision shell (`prototypes_collision.bin`, 74–556 triangles) rather than a footprint box or the detail render mesh: 12 cm wall slabs open at every street door (1.6 × 3 m), the 2 m × 3 m carriage passage and between the courtyard pillars, so the player can walk into ground floors and courtyards. Windows are solid (glazed); upper floors are unreachable (no stairs).
 - **Bridges, maglev lines and stations** — the stonework and steel (parapets, spandrels, pillars, abutments; guideway, platforms, ramps, stairs) collides as boxes per module type, from the manifest's `bridges`, `maglev` and `stations` blocks. Parapets stop a walk but not a jump.
 - **Water** — the river lies 3 m down between its banks as a flat **solid** surface for now, so one can walk on it. Swimming comes with the water work.
+- **Cars** — parked and moving, as boxes solid to the ground, from `game::StreetLife` near the player; a moving one throws the player aside. People and pigeons don't collide
 - **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide. Planting keeps 0.8 m of air between trunk colliders, more than the capsule's 0.6 m, so the player can't wedge between two.
+- **Benches** — two boxes each, the seat and the back, from the manifest's `props` block (a module set like the bridges'). The footpaths are terrain.
 - **Factories** — walls, machines and roofs; the halls are open at the doors that are
 - **Trains** — not in the static world: `game::TrainSystem` supplies the boxes of those near the player; the player is simulated in the frame of one they are aboard (see "Trains and Stations")
 - **Hubs** — the Control Cans' floors, walls, glass ceiling, the gates' glass wall and the furniture collide as boxes on a flat map of the drum's own floor (`physics::DrumCollision`, from `interior.json`); the player walks there with the same controller, at the drum's 0.5 g (see "Hubs"). In the north hub the trap doors' leaves and the gates move with the craft, so `game::CraftSystem` supplies them; the south's are static and shut
@@ -238,7 +241,9 @@ LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hyst
 
 **Bridges** use the same four bands. Their stonework is five Forma-modelled modules (`tools/forma_bridges.py`, `assets/models/bridges/`; span 4,092 / 1,148 / 244 / 124 triangles), ~7,100 instances from `bridges.bin`, each with its own LOD (±10% hysteresis) anywhere on the cylinder, culled and drawn in at most 20 draws (`src/render/bridge_renderer.*`). The maglev lines are ~13,000 more modules drawn the same way (`tools/forma_maglev.py`, `assets/models/maglev/`, `maglev.bin`), and the stations ~2,500 more (`tools/forma_stations.py`).
 
-**Trains** are 180 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
+**Trains** are 300 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
+
+**Figures** — people (standing, seated, driving), pigeons, cars and vans, from `tools/figures.py` (`assets/models/figures/`; 84–470 triangles at LOD0, 36–142 at LOD1, bands 40–90 m): ~2.4M still ones and 86k moving cars, picked on the CPU within 450 m of the camera (pigeons 400, riders 200) and drawn in a draw per (kind, LOD), coloured by a hash of each one's seed (`src/render/figure_renderer.*`, `vs_figure`/`fs_figure`).
 
 **Craft** are six, four LODs each (10.4k triangles with the cabin, to 900; bands 70 / 300 / 1,300 m), drawn like the trains, each nose door turned about its hinge (`src/render/craft_renderer.*`). The bays' trap-door leaves, harnesses and gates are drawn by the hub renderer, two LODs each.
 
@@ -342,13 +347,17 @@ Generation order, each pass constraining the next:
 | Factories | 36 rectangles, one each side of each strip at each lateral line: 2 km long, 1,378 m wide over the avenues round them, two rows of sheds either side of the line |
 | Forests between them | 18, one per gap between strips at each lateral line: 2,357 × 1,308 m inside the avenues; no road, street or building in them |
 | Maglev | stations every 4.4 km (y = 5,000 … 27,000), plots 224 × 178 m; lines at 22 m along the strips (three tracks), 17 m round the cylinder (two); ~33 m spans |
-| Stations | platforms 0.45 m over the running surface, 6 m wide, 135 m long; ramps 1 in 13 between the two levels |
+| Stations | platforms 0.45 m over the running surface, 6 m wide, 135 m long; ramps 1 in 13 between the two levels; at the strips' ends a concourse 4.75 m over the running surface (34 × 34 m), with stairs up from the islands and outer platforms and the trains to the tables running under it |
 | Light column | 30 m radius, on the axis; stops 500 m short of each apex (the manifest's `hubs.column`) in a dark cap 32 m across and 20 m deep, held by three trusses 120° apart from the hub's bearing ring (`hub_shapes.CAP_*`, `TRUSS_*`) |
 | Hubs | one at each apex, 100 m across, 180 m long: hatch 10 m across; a fixed shell to 150 m, with a collar 60 m out at its end; docking bay the first 80 m; steel wall 0.5 m; drum (the Control Can) z 80–180, floor radius 48 m, 0.32 rad/s for 0.5 g, hangar its last 30 m, past the shell's end, with six bays (trap doors 19 × 18 m) behind the gates' glass 6 m from the bulkhead, glass end with a 24 m opening, ceiling 8 m over the floor except over the bays; craft up to 15 × 11 × 5 m; nothing but the avenue within 12 m of the axis (`tools/hub_shapes.py`) |
 | Craft | 6, one to a bay of the north hub, two to each north end pad; 15 × 11 m, 4.5 m tall; a day of 651 s, 28 of the drum's turns: drop 2 s, out 187, pad 60, back 212, along the axis 30, docking 70, bay 90; riders feel at most 1.35 g, are never pulled off the floor by more than 0.15 g; ≥ 35 m over buildings, ≥ 12 m from the trusses, 6 m inside the ring (`tools/craft.py`, `tools/craft_routes.py`) |
-| Trains | 45 of 101.5 m; 10 s stops; 1.3 m/s², 0.8 m/s³; 138 km/h round the cylinder (0.65–1.42 of normal weight; the limits are 0.6–1.5), locals 236 km/h, expresses 500 |
+| Trains | 75 of 101.5 m: 36 round the cylinder, 36 locals (12 to a strip's circuit), 3 expresses; 10 s stops; 1.3 m/s², 0.8 m/s³; 138 km/h round the cylinder (0.65–1.42 of normal weight; the limits are 0.6–1.5), locals 236 km/h, expresses 500 |
+| Transfer tables | one past each end of every strip, 88.5–192.5 m from the end station: a 104 m deck sliding 16.4 m from one local track to the other, 1.5 m/s, 0.25 m/s² (`station_shapes.TABLE_*`; the manifest's `maglev.tables`) |
 | Landing pads | at the three north end stations, in the concourse's wide end: 19 m across, 77.75 m from the crossing |
 | Building walls | 1.25 m inside the plot at the sides and back (`BUILDING_INSET`), on the building line at the front; ~2.5 m between neighbours |
+| Pavements | light concrete (material 0, `COL_GROUND` (0.71, 0.70, 0.67)): the ground of the old city and the skyscraper strips between road and walls |
+| Footpaths | forest: earth, 1.8 m; park: paving, 3 m, a bench every 30 m; 5 cm over the ground (`tools/paths.py`) |
+| Clearings | forests only, 20–30 m across, ≥ 500 m apart edge to edge, as many as fit (477) |
 | Facades | 4 finishes, one per block (plots within 8 m): regolith 30%, plaster 27%, brick 25%, concrete 18%; four steel ones for factories, one per shed (`FACADES`) |
 | Courtyards | any side over 60 m; 10 m wings; 2 m × 3 m street passage |
 | River | 5 laps, 50–300 m wide (mean ~180 m), islands in the middle 50 m where over 270 m wide; water at z = −3 |
@@ -373,7 +382,11 @@ The axial ends are closed by hemispheres of the cylinder's own radius, centred o
 
 ### Trees
 
-Planted after the export and the hills from the exported chunks, not by the generator (`tools/place_trees.py`, rerun by `export_chunks.py` after `--all`/`--ends`). Green (park-coloured terrain minus water, at 2.5 m) is split into connected expanses; the **four largest become forest at one tree per 25 m²** (5 m mean spacing), and so does any expanse reaching into an end strip (the river cuts a few pieces off, 0.6 km² in all), so the forest runs at least 500 m out from every mountain foot; so do the forests laid out between the factories (the manifest's `forests`); every other green area gets **one per 2,500 m²** (50 m). On the default seed the forests are the two end strips merged with the parks against them (27 and 30 km²), two parks (1.6 and 1.3 km²) and the 18 between the factories (52 km²): 4.49M forest trees and 30k park trees. Each stands on the hills' surface (`trees.bin` v2 carries its height). Species (`tools/tree_species.py`): English oak, sugar maple, Japanese maple, silver birch, flowering cherry; weighted per setting (forests are mostly oak, maple and birch), grouped into stands by slow noise, scaled 0.78–1.25. Crowns may overhang their green by 2 m. Trunks are thinned so their colliders keep 0.8 m of air (`WALK_GAP`): a forest is always passable. Format: `docs/WORLD_PIPELINE.md` → "Trees". Rationale: `docs/decisions/0004-trees.md`.
+Planted after the export and the hills from the exported chunks, not by the generator (`tools/place_trees.py`, rerun by `export_chunks.py` after `--all`/`--ends`). Green (park-coloured terrain minus water, at 2.5 m) is split into connected expanses; the **four largest become forest at one tree per 39 m²** (6.25 m mean spacing), and so does any expanse reaching into an end strip (the river cuts a few pieces off, 0.6 km² in all), so the forest runs at least 500 m out from every mountain foot; so do the forests laid out between the factories (the manifest's `forests`); every other green area gets **one per 2,500 m²** (50 m). On the default seed the forests are the two end strips merged with the parks against them (27 and 30 km²), two parks (1.6 and 1.3 km²) and the 18 between the factories (52 km²): 2.88M forest trees and 30k park trees. None grows on a footpath, beside a bench or within 2.5 m of a clearing (`paths.npz`, below). Each stands on the hills' surface (`trees.bin` v2 carries its height). Species (`tools/tree_species.py`): English oak, sugar maple, Japanese maple, silver birch, flowering cherry; weighted per setting (forests are mostly oak, maple and birch), grouped into stands by slow noise, scaled 0.78–1.25. Crowns may overhang their green by 2 m. Trunks are thinned so their colliders keep 0.8 m of air (`WALK_GAP`): a forest is always passable. Format: `docs/WORLD_PIPELINE.md` → "Trees". Rationale: `docs/decisions/0004-trees.md`.
+
+### Footpaths, Clearings and Benches
+
+Laid after the hills and before the trees by `tools/paths.py` (rerun by `export_chunks.py` after `--all`/`--ends`; ~1.5 min), on the green as `place_trees.py` splits it into forest and park. Each expanse gets a network: nodes scattered through it, entrances on its edge where a road is close outside, a spanning tree of links plus a third more for loops, each link kept well inside the green, all bent by one shared noise field so they wind and still meet. In the forests the paths are packed earth, 1.8 m wide (~290 km); in the parks paving, 3 m wide (~420 km), with a **bench every 30 m** on alternate sides, facing the path (~14,000). They are terrain triangles 5 cm over the ground or the hills, marked by vertex alpha (252 earth, 251 paving), so the loader gives them surfaces of their own (`k_surface_dirt`, `k_surface_paved`) and a rerun replaces them. **Clearings**: 477 in the forests, 20–30 m across, as many as fit at least 500 m apart edge to edge (`clearings` places them greedily from a random order), free of trunks to 4 m beyond the edge. The benches are prop modules (`props.bin`, the manifest's `props` block; models `tools/forma_props.py`, shapes `tools/prop_shapes.py`). `paths.npz` lists where trees mustn't grow. Rationale: `docs/decisions/0016-footpaths-clearings-benches.md`.
 
 ### Hills
 
@@ -395,11 +408,24 @@ Heights come from `skyline()`: a cosine along the strip cresting at each station
 
 ### Trains and Stations
 
-45 trains, all on one timetable (`TrainService` in `src/game/trains.h`; the beat is a local's run and stop, 129 s). Each track round the cylinder has as many trains as stops, three, evenly spaced and moving in unison, in both directions for ever. Each strip has three tracks: an express in the middle, end to end without a stop, and a local on either side that turns back at the ends and stops at every crossing, one 45 s after the round trains there and the other 45 s before. Speeds follow from what passengers put up with and from keeping in step.
+75 trains, all on one timetable (`TrainService` in `src/game/trains.h`; the beat, a hop, is a local's run and stop, 129 s). Each track round the cylinder has as many trains as stops, three, evenly spaced and moving in unison, in both directions for ever. Each strip has three tracks: an express in the middle, end to end without a stop, and the locals on either side, which make one **circuit**: up the track at +x (keeping right), down the one at −x, a **transfer table** past either end carrying each train across. There are as many locals on a circuit as it has stops, twelve, a hop apart and in step, so every crossing has a local each way every hop, 45 s after the round trains and 84 s before the next. A turn takes a hop: the train runs on past the end station onto the table's deck, which slides it 16.4 m to the other track, and runs back into the station's other side, where it stands with its doors open until it leaves (`TrainSystem::add_circuit`, `turning`, `table_x`; the decks are moved by `main.cpp`). Speeds follow from what passengers put up with and from keeping in step.
 
-At a station the two lines cross 5 m apart, with platforms outside their tracks level with the trains' floors; in each corner a ramp of 1 in 13 joins the two that meet there, so one can change trains without a step. Stairs lead down to the street. At the end stations everything opens onto a concourse; at the north end (+y) its wide end is a landing pad for the passenger craft from the north hub (see "Passenger Craft").
+At a station the two lines cross 5 m apart, with platforms outside their tracks level with the trains' floors; in each corner a ramp of 1 in 13 joins the two that meet there, so one can change trains without a step. Stairs lead down to the street. At the end stations stairs go up from the islands and the outer platforms to a concourse over the tracks' ends, high enough for the trains to the tables to pass under; at the north end (+y) its far end is a landing pad for the passenger craft from the north hub (see "Passenger Craft").
+
+Every seat in a train or craft answers **E**: one sits, the eye 1 m over the cushion, held where the seat goes and free to look round, and E again stands up (`game::sit`, `stand`, `src/game/seats.*`). A share of seats have someone in them already (`seat_taken`: 35% in trains, 40% in craft, a pure function of the seat), which one can't take. On a craft's flight back to the hub a rider is seated and held whatever they do, since the docking turns and rolls too hard to walk through.
 
 `src/game/trains.*` gives each train's place as a pure function of time, the server's in a session. A player aboard is simulated in its frame (`ecs::Passenger`) and is sent as an offset within it. The console's `Trains.board` puts one aboard. Models, collision boxes and sliding doors come from `tools/trains.py`. Rationale: `docs/decisions/0011-factories-and-trains.md`, `docs/decisions/0012-stations-timetable-and-scaffolds.md`.
+
+### Street Life
+
+`tools/street_life.py` (after the export, the paths and the stations; ~2 min) places the people, cars and pigeons, in `world/people.bin`, `world/traffic.bin` and the manifest's `people`, `traffic` and `pigeons` blocks; `tools/figures.py` models them. On the default seed:
+
+- **People** stand on the pavements, 0.5–2.5 m from the curb, about one per 13 m of it (a third in pairs facing each other), 1.3M; on the platforms and the end concourses; on a quarter of the benches.
+- **Parked cars** along the curbs of straight streets in 5.8 m bays, 55% taken, a fifth vans, 1.07M; 8% have someone at the wheel.
+- **Traffic**: 86k cars on 3,054 lanes (9,000 km), each a closed loop along the boulevards, the avenues and the works' roads, keeping right in two lanes a way, counter-clockwise round the roundabouts, turning back where a road ends; a car keeps its place on its loop at 12 m/s, so it is a pure function of the clock like the trains. Cars don't see one another, the people or the player (TODO.md).
+- **Pigeons**: 644 flocks of 10–36, each wheeling round a home 900 m from the next, 45–190 m up and at least 15 m over the roofs, its centre wandering; also a pure function of the clock.
+
+`game::StreetLife` loads them, culls them by chunk and lane, and gives the cars' collision; `main.cpp` (`gather_figures`) adds the drivers and passengers, and the riders in train and craft seats. Format: `docs/WORLD_PIPELINE.md` → "Street Life".
 
 ### Hubs
 
@@ -484,6 +510,13 @@ python3 forma_hub.py
 # the trains (under a second, no forma needed)
 python3 trains.py
 
+# the people, pigeons and cars (under a second, no forma needed; writes assets/models/figures/)
+python3 figures.py
+
+# where they all are (~2 min; writes world/people.bin, traffic.bin and the manifest's people, traffic and
+# pigeons blocks; rerun after anything that changes the streets, stations or benches)
+python3 street_life.py --world ../world
+
 # the passenger craft (needs the `forma` CLI; seconds, writes assets/models/craft/)
 python3 craft.py
 
@@ -500,6 +533,13 @@ python3 export_chunks.py --all --tile 5020 4000 --out assets/world/
 # the hills alone on an existing export (~1 min; rewrites the chunks they touch, writes hills.npz;
 # rerun place_trees.py after, so the trees stand on them)
 python3 hills.py --world assets/world/ --report
+
+# the footpaths, clearings and benches alone on an existing export (~1.5 min; rewrites the chunks with
+# green, writes props.bin, paths.npz and the manifest's paths and props blocks; rerun place_trees.py after)
+python3 paths.py --world assets/world/ --report
+
+# the benches' models (needs the `forma` CLI; seconds, writes assets/models/props/)
+python3 forma_props.py
 
 # the trees alone on an existing export (~1 min, ~45 MB trees.bin + the manifest's trees block)
 python3 place_trees.py --world assets/world/
@@ -535,7 +575,7 @@ Run from `tools/CityGenerator/`. Tiles are generated separately and can place di
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin` and `stations.bin` likewise; and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin` and `props.bin` (the benches) likewise; `people.bin` and `traffic.bin` (street life); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -644,7 +684,7 @@ enum class Action {
 
 Input bindings are stored in a configuration file and are remappable at runtime. Support keyboard+mouse and gamepad from the start.
 
-Not built yet: the keys are read directly in `main.cpp`. **E** is the interact key (nothing answers it yet: `g_target` in `main.cpp` is where the hubs' doors will offer themselves), The console's `Audio.volume`, `Audio.music` and `Audio.mute` set the sound (`--mute` starts without any). **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
+Not built yet: the keys are read directly in `main.cpp`. **E** is the interact key: a seat in a train or craft offers itself when one looks at it nearby, and E sits down or stands up (`g_target` in `main.cpp`, where the hubs' doors will offer themselves too). The console's `Audio.volume`, `Audio.music` and `Audio.mute` set the sound (`--mute` starts without any). **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
 
 ---
 
@@ -777,11 +817,13 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How night darkens the far side and makes the monuments into stars**: `docs/decisions/0006-night-sky.md`
 - **Why the green grows toward the ends, and how the hills are raised**: `docs/decisions/0007-green-ends-and-hills.md`
 - **How the grass, water and facade colours work, and why walls stand inside their plots**: `docs/decisions/0008-surfaces-and-facades.md`
+- **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`
 - **How the factories and forests between the strips are laid out, and what limits the trains' speed**: `docs/decisions/0011-factories-and-trains.md`
 - **How the stations and the timetable work**: `docs/decisions/0012-stations-timetable-and-scaffolds.md` (its scaffolds, and 0013's, are gone)
 - **The hubs at the apexes, the Control Can and the passenger craft**: `docs/decisions/0015-hubs-at-the-apexes.md`
+- **The locals' circuits and transfer tables, street life, seats, and the sparser forests**: `docs/decisions/0017-circuits-street-life-seats.md`
 - **How the tablet's map is baked**: `docs/decisions/0014-tablet-minimap.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius
 - **bgfx documentation**: https://bkaradzic.github.io/bgfx/

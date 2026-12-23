@@ -17,7 +17,7 @@ shuttles and the hatch is superseded by 0013, and that in turn by 0015: there ar
 - **Three tracks along each strip.** The middle one is the express's, from end to end without a
   stop. On either side a local goes back and forth, stopping at every crossing.
 - **Every track round the cylinder has as many trains as stops** (three), evenly spaced, which
-  leave, run and stop together. There are 45 trains in all, where there were 78.
+  leave, run and stop together. There are 45 trains in all, where there were 78. (Since 0017 the locals run round a circuit, 75 in all.)
 - **One timetable.** A round train stops at each station every 258 s. Each local stops at a
   station 45 s after the round trains there, or 45 s before them: one of the two tracks for those
   going up the ramp, the other for those coming down.

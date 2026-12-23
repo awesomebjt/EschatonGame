@@ -297,6 +297,23 @@ class Car:
         rows = [(first + ROW * k, 1.0 if k < n / 2 else -1.0) for k in range(n)]
         return rows, benches
 
+    def seat_list(self):
+        """Every seat: (x, y, z, fx, fy), the middle of its cushion's top and the way one sitting on it
+        faces, car-local. Rows face along the car, two either side of the aisle; benches face across."""
+        rows, benches = self.seats()
+        out = []
+        for x, way in rows:
+            for sg in (-1.0, 1.0):
+                for k in (0.5, 1.5):
+                    out.append((x, sg * (SEAT_T + k * SEAT_W), FLOOR + 0.46, way, 0.0))
+        for x0, x1 in benches:
+            n = int((x1 - x0) / SEAT_W)
+            m = (x0 + x1) / 2.0
+            for sg in (-1.0, 1.0):
+                for k in range(n):
+                    out.append((m + (k + 0.5 - n / 2.0) * SEAT_W, sg * 1.02, FLOOR + 0.46, 0.0, -sg))
+        return [tuple(round(c, 4) for c in s) for s in out]
+
     def poles(self):
         return [(d + sx * 1.02, sy * 0.52) for d in self.doors for sx in (-1.0, 1.0) for sy in (-1.0, 1.0)]
 
@@ -763,7 +780,7 @@ def write(out):
             lods.append(dict(glb=f"{name}_lod{lod}.glb", triangles=mesh.tris))
         car = Car(name)
         index["cars"].append(dict(
-            name=name, length=length, lods=lods, boxes=car.boxes(),
+            name=name, length=length, lods=lods, boxes=car.boxes(), seats=[list(s) for s in car.seat_list()],
             doors=[dict(x=d, side=int(s), half=DOOR_HALF, y=round((OUT[OUT_K[FLOOR]][0] + IN[0][0]) / 2, 3), z0=FLOOR, z1=DOOR_TOP)
                    for d in car.doors for s in (-1, 1)]))
         print(f"  {name:5s} {length:.0f} m  tris {[q['triangles'] for q in lods]}, {len(index['cars'][-1]['boxes'])} boxes, "

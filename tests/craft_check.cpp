@@ -442,7 +442,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw)
                 if (r.craft >= 0) craft.look_in_cabin(r.craft, d, x, clock, pin.yaw, pitch);
                 else pin.yaw = static_cast<float>(std::atan2(d[0], d[1]));
             }
-            if (r.craft >= 0) {
+            if (r.craft >= 0 && game::player_seat(sim.reg, sim.player) < 0) {     // seated, nobody is simulated
                 tris.clear();
                 game::CabinWorld(craft.shape(), craft.pose(r.craft, clock).door).gather(r.x, r.y, r.z, 1.0f, tris);
                 pen = std::max(pen, physics::capsule_penetration(tris, {}));
@@ -532,20 +532,30 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw)
         double to_bay = 0;
         game::CraftPhase ph = craft.phase(c0, clock, &to_bay);
         bool off = false;
+        int  loose = 0, held = 0;      // steps in flight back not seated, and seated
         pen = 0;
         const double until = clock + to_bay + craft.leg(game::CraftPhase::Back) + craft.leg(game::CraftPhase::Axis) +
                              craft.leg(game::CraftPhase::Dock) + 8.0;
         while (clock < until) {
-            run(0.25, 0, 0);
+            // Trying to walk all the way once it is off (on its pad they would walk out at the door): held in a
+            // seat, they go nowhere.
+            run(0.25, game::craft_holds_riders(craft, c0, clock) ? 1.0f : 0.0f, 0.0f);
             if (game::player_craft(sim.reg, sim.player).craft != c0) {
                 off = true;
                 break;
             }
+            if (game::craft_holds_riders(craft, c0, clock))
+                ++(game::player_seat(sim.reg, sim.player) >= 0 && game::player_held(sim.reg, sim.player) ? held : loose);
         }
         ph = craft.phase(c0, clock);
-        std::snprintf(buf, sizeof buf, "%s; penetration %.3f m; now %s, door %.2f, gate %.2f", off ? "thrown out" : "aboard all the way",
-                      pen, phase_name(ph), craft.pose(c0, clock).door, craft.bay(c0, clock).gate);
-        check(!off && pen < 0.02 && ph == game::CraftPhase::Bay, "riding a craft back to its bay", buf);
+        const bool still = game::player_seat(sim.reg, sim.player) >= 0, freed = !game::player_held(sim.reg, sim.player);
+        std::snprintf(buf, sizeof buf, "%s; held in a seat %d of %d steps of the flight back, then %s; penetration %.3f m; "
+                      "now %s, door %.2f, gate %.2f", off ? "thrown out" : "aboard all the way", held, held + loose,
+                      still && freed ? "free to stand" : still ? "still held" : "not seated", pen, phase_name(ph),
+                      craft.pose(c0, clock).door, craft.bay(c0, clock).gate);
+        check(!off && pen < 0.02 && ph == game::CraftPhase::Bay && loose == 0 && held > 100 && still && freed,
+              "riding a craft back to its bay, seated", buf);
+        game::stand(sim.reg, sim.player, nullptr, &craft);
         run(8.0, 1.0f, 0.0f);
         const game::DrumPlace d = sim.in_hub();
         std::snprintf(buf, sizeof buf, "in hub %d at %.2f round, %.2f in (the gate at %.2f)", d.hub, d.x, in * d.y,
