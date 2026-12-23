@@ -220,6 +220,81 @@ struct Mover
 
 MapBounds MapBounds::of_habitat(double map_h, double column_gap) { return {world::kMapW, map_h, true, column_gap}; }
 
+namespace {
+
+// The suit's lift and drag coefficients at angle of attack a. Up to the stall a thin wing's: lift in
+// proportion to a, and the drag of making it. Past it, blended over 4°, the flow breaks away: lift falls to
+// 0.3 sin 2a, under a flat plate's (a stalled body crumples), and drag rises to a plate's, 1.2 sin²a, so
+// that a stalled flyer drops.
+void suit_coefficients(const SuitParams& p, float a, float& cl, float& cd)
+{
+    a = std::clamp(a, -0.5f, 1.5f);
+    const float attached = p.slope * a;
+    const float t = std::clamp((a - p.stall) / 0.07f, 0.0f, 1.0f);
+    const float s = t * t * (3.0f - 2.0f * t);
+    const float sa = std::sin(a);
+    cl = (1.0f - s) * attached + s * 0.3f * std::sin(2.0f * a);
+    cd = p.cd0 + (1.0f - s) * p.induced * attached * attached + s * 1.2f * sa * sa;
+}
+
+// The angle of attack the stick asks for: forward to the dive, back through the most lift (at 70% of its
+// travel) and on into the stall.
+float suit_alpha(const SuitParams& p, float stick)
+{
+    if (stick < 0) return p.trim + stick * (p.trim - p.dive);
+    return p.trim + (p.pull - p.trim) * std::min(stick / 0.7f, 1.0f)
+         + (p.deep - p.pull) * std::max(0.0f, (stick - 0.7f) / 0.3f);
+}
+
+// The stick and the bank follow the keys, and ease back to trim and level when they are let go.
+void steer_suit(Suit& suit, const SuitParams& p, float pitch, float bank, float dt)
+{
+    if (pitch != 0) {
+        const bool back = (pitch > 0) != (suit.stick > 0) && suit.stick != 0;
+        suit.stick = std::clamp(suit.stick + pitch * p.pitch_rate * (back ? 4.0f : 1.0f) * dt, -1.0f, 1.0f);
+    } else {
+        suit.stick *= std::exp(-dt / p.settle);
+    }
+    if (bank != 0)
+        suit.bank = std::clamp(suit.bank + bank * p.bank_rate * dt, -p.bank_max, p.bank_max);
+    else
+        suit.bank *= std::exp(-dt / p.level);
+}
+
+} // namespace
+
+void suit_acceleration(Suit& suit, const SuitParams& p, const float u[3], double rho, double out[3])
+{
+    out[0] = out[1] = out[2] = 0.0;
+    suit.alpha = suit_alpha(p, suit.stick);
+    const double speed = std::hypot(double{u[0]}, double{u[1]}, double{u[2]});
+    if (speed < 0.5) return;
+    const double w[3] = {u[0] / speed, u[1] / speed, u[2] / speed};
+    // The body lies along the flight; falling straight down, it keeps the heading it had, and the lift
+    // then pulls it out along that.
+    const double level = std::hypot(double{u[0]}, double{u[1]});
+    const double turn  = std::clamp((level - 1.0) / 4.0, 0.0, 1.0);
+    if (turn > 0) {
+        const double to = std::atan2(double{u[0]}, double{u[1]});
+        suit.heading = static_cast<float>(suit.heading + turn * std::remainder(to - suit.heading, 6.283185307179586));
+    }
+    // The span: the heading's right, at right angles to the flow.
+    double r[3] = {std::cos(suit.heading), -std::sin(suit.heading), 0.0};
+    const double along = r[0] * w[0] + r[1] * w[1];
+    for (int k = 0; k < 3; ++k) r[k] -= along * w[k];
+    const double rl = std::hypot(r[0], r[1], r[2]);
+    if (rl < 1e-3) return;
+    for (double& c : r) c /= rl;
+    // Lift at right angles to the flow and the span, toward the back (up, flying level), tilted toward the
+    // span by the bank: banked right it pulls the flight round to the right, and holds up less.
+    const double l0[3] = {r[1] * w[2] - r[2] * w[1], r[2] * w[0] - r[0] * w[2], r[0] * w[1] - r[1] * w[0]};
+    const double cb = std::cos(suit.bank), sb = std::sin(suit.bank);
+    float cl, cd;
+    suit_coefficients(p, suit.alpha, cl, cd);
+    const double q = 0.5 * rho * speed * speed * p.area / p.mass;
+    for (int k = 0; k < 3; ++k) out[k] = q * (cl * (cb * l0[k] + sb * r[k]) - cd * w[k]);
+}
+
 void step_character(CharacterBody& body, const MoveIntent& intent, const CapsuleShape& shape,
                     const CharacterParams& params, const RotatingFrame& frame,
                     const StaticWorld& world, const MapBounds& bounds, double dt, std::vector<Tri>& scratch,
@@ -245,6 +320,11 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         const float  lost  = static_cast<float>(per_s * dt / (1.0 + per_s * dt));
         for (int k = 0; k < 3; ++k) body.v[k] -= u[k] * lost;
     };
+
+    // The suit flies only off the ground; on it, it is folded away.
+    if (body.grounded) body.suit.on = false;
+    const bool gliding = body.suit.on;
+    if (gliding) steer_suit(body.suit, params.suit, intent.pitch, intent.bank, fdt);
 
     // -- Velocity: input, jump, pseudoforces, drag --------------------------------
     // Feet hold against a vehicle speeding up or braking:
@@ -274,7 +354,7 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     const float gap = std::hypot(dx, dy);
     // In the air, only steering acts: braking toward a zero wish would cancel the
     // Coriolis drift that a fall or a long jump is supposed to show.
-    const bool steering = body.grounded || intent.wish_x != 0 || intent.wish_y != 0;
+    const bool steering = !gliding && (body.grounded || intent.wish_x != 0 || intent.wish_y != 0);
     if (gap > 0 && steering) {
         const float k = std::min(1.0f, accel / gap);
         body.v[0] += dx * k;
@@ -295,8 +375,17 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     a[0] -= 2.0 * (double{ride.w[1]} * body.v[2] - double{ride.w[2]} * body.v[1]);
     a[1] -= 2.0 * (double{ride.w[2]} * body.v[0] - double{ride.w[0]} * body.v[2]);
     a[2] -= 2.0 * (double{ride.w[0]} * body.v[1] - double{ride.w[1]} * body.v[0]);
+    if (gliding) {
+        // The suit's lift and drag take the place of a falling body's drag.
+        float u[3];
+        for (int k = 0; k < 3; ++k) u[k] = body.v[k] + (ride.inside ? 0.0f : ride.v[k]);
+        double aero[3];
+        suit_acceleration(body.suit, params.suit, u, world::Air::density(body.alt, frame.radius), aero);
+        for (int k = 0; k < 3; ++k) a[k] += aero[k];
+    }
     for (int k = 0; k < 3; ++k) body.v[k] += static_cast<float>(a[k] * dt);
-    if (!body.grounded) drag();
+    if (!body.grounded && !gliding) drag();
+    const float v_in[3] = {body.v[0], body.v[1], body.v[2]};
 
     const double R = frame.radius;
     const V3     d{body.v[0] * fdt, body.v[1] * fdt, body.v[2] * fdt};
@@ -391,6 +480,8 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         body.ground_normal[2] = mover.ground_normal.z;
     }
     if (mover.touched_ceiling && body.v[2] > 0) body.v[2] = 0;
+    body.impact = std::hypot(v_in[0] - body.v[0], v_in[1] - body.v[1], v_in[2] - body.v[2]);
+    if (body.grounded) body.suit.on = false;
 
     // -- Commit -----------------------------------------------------------------
     // Local metres to map metres: circumferential distance scales with radius.

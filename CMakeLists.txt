@@ -313,6 +313,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_lamp_pool.sc
                 ${SHADER_SRC_DIR}/vs_lamp_glow.sc
                 ${SHADER_SRC_DIR}/vs_crt_text.sc
+                ${SHADER_SRC_DIR}/vs_tint.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -339,6 +340,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_beacon.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
                 ${SHADER_SRC_DIR}/fs_crt_text.sc
+                ${SHADER_SRC_DIR}/fs_tint.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -394,6 +396,7 @@ add_executable(eschaton
     src/render/shader.cpp
     src/render/surface_textures.cpp
     src/render/tablet_renderer.cpp
+    src/render/screen_tint.cpp
     src/render/train_renderer.cpp
     src/render/craft_renderer.cpp
     src/render/hub_renderer.cpp
@@ -463,6 +466,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/hub_check.cpp
     tests/craft_check.cpp
     tests/life_check.cpp
+    tests/suit_check.cpp
     tests/audio_check.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp

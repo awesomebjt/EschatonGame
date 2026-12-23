@@ -12,6 +12,7 @@
 #include "ecs/components/spatial.h"
 #include "game/craft.h"
 #include "game/hubs.h"
+#include "game/injury.h"
 #include "game/seats.h"
 #include "game/street_life.h"
 #include "game/trains.h"
@@ -56,6 +57,8 @@ entt::entity spawn_player(entt::registry& reg, double radius, double x, double y
     reg.emplace<ecs::InHub>(e);
     reg.emplace<ecs::InCraft>(e);
     reg.emplace<ecs::Seated>(e);
+    reg.emplace<ecs::Wingsuit>(e);
+    reg.emplace<ecs::Injury>(e);
     return e;
 }
 
@@ -65,6 +68,7 @@ void place_player(entt::registry& reg, entt::entity e, double radius, double x, 
     reg.get<ecs::CylindricalPosition>(e) = to_cylindrical(radius, x, y, feet_alt);
     reg.get<ecs::Velocity>(e)            = {};
     reg.get<ecs::CharacterState>(e)      = {};
+    reg.get<ecs::Wingsuit>(e)            = {};
     auto& pax = reg.get<ecs::Passenger>(e);
     pax       = {};
     reg.get<ecs::InHub>(e) = {};
@@ -93,6 +97,7 @@ void place_in_hub(entt::registry& reg, entt::entity e, double radius, const HubS
     reg.get<ecs::CylindricalPosition>(e) = to_cylindrical(radius, x, y, alt);
     reg.get<ecs::Velocity>(e)            = {};
     reg.get<ecs::CharacterState>(e)      = {};
+    reg.get<ecs::Wingsuit>(e)            = {};
     reg.get<ecs::Passenger>(e)           = {};
     reg.get<ecs::InCraft>(e)             = {};
     reg.get<ecs::Seated>(e)              = {};
@@ -106,6 +111,7 @@ void board_craft(entt::registry& reg, entt::entity e, double radius, const Craft
     reg.get<ecs::CylindricalPosition>(e) = to_cylindrical(radius, x, y, alt);
     reg.get<ecs::Velocity>(e)            = {};
     reg.get<ecs::CharacterState>(e)      = {};
+    reg.get<ecs::Wingsuit>(e)            = {};
     reg.get<ecs::Passenger>(e)           = {};
     reg.get<ecs::InHub>(e)               = {};
     reg.get<ecs::InCraft>(e)             = {at.craft, at.x, at.y, at.z};
@@ -284,6 +290,28 @@ void meet_trains(const TrainSystem& trains, double time, physics::CharacterBody&
 
 } // namespace
 
+bool toggle_suit(entt::registry& reg, entt::entity e, float yaw)
+{
+    auto& suit = reg.get<ecs::Wingsuit>(e);
+    if (suit.on) {
+        suit.on = false;
+        return false;
+    }
+    const bool free = reg.get<ecs::Passenger>(e).train < 0 && reg.get<ecs::InHub>(e).hub < 0
+                   && reg.get<ecs::InCraft>(e).craft < 0 && reg.get<ecs::Seated>(e).seat < 0;
+    if (!free || reg.get<ecs::CharacterState>(e).grounded) return false;
+    suit = {true, yaw, 0.0f, 0.0f, 0.0f};
+    return true;
+}
+
+void launch_suit(entt::registry& reg, entt::entity e, double radius, double x, double y, double feet_alt, float yaw,
+                 float speed)
+{
+    place_player(reg, e, radius, x, y, feet_alt);
+    reg.get<ecs::Velocity>(e) = {speed * std::sin(yaw), speed * std::cos(yaw), 0.0f};
+    reg.get<ecs::Wingsuit>(e) = {true, yaw, 0.0f, 0.0f, 0.0f};
+}
+
 void queue_jump(entt::registry& reg, entt::entity e) { reg.get<ecs::PlayerControl>(e).jump_queued = true; }
 
 void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input,
@@ -299,6 +327,8 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     auto& hub     = reg.get<ecs::InHub>(e);
     auto& aboard  = reg.get<ecs::InCraft>(e);
     auto& seated  = reg.get<ecs::Seated>(e);
+    auto& suit    = reg.get<ecs::Wingsuit>(e);
+    auto& injury  = reg.get<ecs::Injury>(e);
     const auto& capsule = reg.get<ecs::CapsuleCollider>(e);
     if (trains && !trains->enabled) trains = nullptr;
     if (!trains) pax = {};
@@ -334,6 +364,9 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         intent.wish_y /= len;
     }
     intent.sprint = input.sprint;
+    intent.pitch  = input.pitch;
+    intent.bank   = input.bank;
+    float impact  = 0;      // the hardest hit of this frame's steps
 
     static const physics::CharacterParams k_params;
     static std::vector<physics::Tri>      scratch, moving;   // reused across steps
@@ -371,6 +404,9 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         body.v[2] = vel.z;
         body.grounded = state.grounded;
         std::copy(std::begin(state.ground_normal), std::end(state.ground_normal), body.ground_normal);
+        // The suit flies only in the habitat's open air.
+        if (pax.train >= 0 || hub.hub >= 0 || aboard.craft >= 0) suit.on = false;
+        body.suit = {suit.on, suit.heading, suit.stick, suit.bank, suit.alpha};
 
         const physics::CapsuleShape shape{capsule.radius, capsule.height};
         moving.clear();
@@ -477,8 +513,20 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
 
         if (hub.hub < 0 && aboard.craft < 0) pos = to_cylindrical(frame.radius, body.x, body.y, body.alt);
         vel = {body.v[0], body.v[1], body.v[2]};
+        impact = std::max(impact, body.impact);
+        suit = {body.suit.on && pax.train < 0 && hub.hub < 0 && aboard.craft < 0, body.suit.heading,
+                body.suit.stick, body.suit.bank, body.suit.alpha};
         state.grounded = body.grounded;
         std::copy(std::begin(body.ground_normal), std::end(body.ground_normal), state.ground_normal);
+    }
+    // A hit hard enough to hurt. One collision can take a few steps to stop the body (a bounce, a slide
+    // into a corner): within half a second of a hurt only a worse one counts.
+    injury.since += dt;
+    if (const Hurt h = hurt_of(impact); h != Hurt::none && (injury.since > 0.5 || int(h) > injury.level)) {
+        injury.level = static_cast<int>(h);
+        injury.speed = impact;
+        injury.since = 0;
+        ++injury.count;
     }
     // The steps end up to one short of now, and in that time a train goes half a metre: a
     // passenger is drawn where the train is now, or the car would shiver around them.
@@ -509,6 +557,12 @@ PlayerView player_view(const entt::registry& reg, entt::entity e, double radius)
     v.v[1] = vel.y;
     v.v[2] = vel.z;
     v.grounded = reg.get<ecs::CharacterState>(e).grounded;
+    const auto& suit = reg.get<ecs::Wingsuit>(e);
+    v.suit    = suit.on;
+    v.heading = suit.heading;
+    v.bank    = suit.bank;
+    v.alpha   = suit.alpha;
+    v.stick   = suit.stick;
     return v;
 }
 

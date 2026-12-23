@@ -22,9 +22,11 @@
 #include "debug/bindings.h"
 #include "debug/console.h"
 #include "ecs/components/physics.h"
+#include "ecs/components/player.h"
 #include "game/craft.h"
 #include "game/player.h"
 #include "game/hubs.h"
+#include "game/injury.h"
 #include "game/seats.h"
 #include "game/street_life.h"
 #include "game/trains.h"
@@ -43,6 +45,7 @@
 #include "render/craft_renderer.h"
 #include "render/figure_renderer.h"
 #include "render/tablet_renderer.h"
+#include "render/screen_tint.h"
 #include "render/hub_renderer.h"
 #include "render/train_renderer.h"
 #include "render/tree_renderer.h"
@@ -93,6 +96,7 @@ static render::BridgeRenderer g_landmarks; // the roundabouts' statues and domed
 static render::BridgeRenderer g_features;  // the strips' stadiums, park, fairs and zoos
 static render::TrainRenderer g_train_models;
 static render::TabletRenderer g_tablet;    // in the player's left hand (TAB)
+static render::ScreenTint     g_tint;      // red when the player is hurt
 // Views render in id order. The clouds have a view of their own after the world's
 // because bgfx sorts a view's blended draws by program, not by submission, and they
 // must cover the monuments' lights (blended too, in the world's view).
@@ -100,6 +104,7 @@ static constexpr bgfx::ViewId k_view_world       = 0;
 static constexpr bgfx::ViewId k_view_clouds      = 1;   // same camera and target, no clear
 static constexpr bgfx::ViewId k_view_tree_shadow = 2;   // the trees' shade window (render target)
 static constexpr bgfx::ViewId k_view_held        = 3;   // what the player holds, over the world (depth cleared)
+static constexpr bgfx::ViewId k_view_hurt        = 4;   // the red pulse of a hurt, over the world and the tablet
 static constexpr bgfx::ViewId k_view_plate       = 5;   // the plan the river reflects (render target, drawn once)
 static constexpr bgfx::ViewId k_view_ui          = 6;   // the amber title, menu and pause screen, over the world
 static constexpr bgfx::ViewId k_view_console     = 7;   // over everything, the menus included
@@ -133,6 +138,18 @@ static render::CameraPos       g_cam_written;        // camera as the player las
 static float g_cam_yaw              = 0.0f;
 static float g_cam_pitch            = 0.0f;
 static constexpr float k_mouse_sens = 0.002f;          // radians per pixel
+
+// The wingsuit's view (update_player): the heading it last turned with, how long the mouse has been still,
+// and the view's roll, which follows the bank.
+static float  g_suit_heading = 0.0f;
+static bool   g_suit_was     = false;
+static double g_mouse_still  = 0.0;
+static float  g_view_roll    = 0.0f;
+
+// The red pulse of the last hurt (game/injury.h): its level, the time since it, and the injury count seen.
+static int      g_hurt_level = 0;
+static double   g_hurt_time  = 1e9;
+static uint32_t g_hurt_seen  = 0;
 static constexpr float k_pitch_max  = bx::kPiHalf;
 
 // The HUD: F3 shows the numbers along the top; TAB raises the tablet, and the eyes go down to it.
@@ -485,6 +502,7 @@ static bool load_scene()
         fprintf(stderr, "load_scene: avatar shaders missing; other players are invisible\n");
     if (!g_tablet.create())
         fprintf(stderr, "load_scene: held-object shaders missing; no tablet\n");
+    g_tint.init();
 
     // Start in the north hub's reception, waiting for a craft down; or, in a world without hubs, on a
     // street near the middle of the map; or wherever --pos says.
@@ -776,11 +794,45 @@ static void update_player(double dt, bool take_input)
         in.forward = float(keys[SDL_SCANCODE_W]) - float(keys[SDL_SCANCODE_S]);
         in.right   = float(keys[SDL_SCANCODE_D]) - float(keys[SDL_SCANCODE_A]);
         in.sprint  = keys[SDL_SCANCODE_LSHIFT];
+        // The wingsuit's: S pulls up, W dives; D banks right.
+        in.pitch   = -in.forward;
+        in.bank    = in.right;
     }
     const int aboard = game::player_craft(g_registry, g_player).craft;
     game::update_player(g_registry, g_player, in, g_collision, g_frame, g_map_h, dt, &g_trains, &g_hub_walk,
                         &g_craft, g_column_gap, &g_life);
     if (const int now = game::player_craft(g_registry, g_player).craft; now != aboard) carry_look(aboard, now);
+
+    // In the wingsuit the view turns with the heading, rolls with the bank and, once the mouse has been
+    // still for 0.7 s, eases back to look along the flight; the mouse looks round meanwhile.
+    const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
+    const float roll_k = 1.0f - std::exp(-static_cast<float>(dt) / 0.12f);
+    if (pv.suit) {
+        if (!g_suit_was) g_suit_heading = pv.heading;
+        g_cam_yaw = std::remainder(g_cam_yaw + std::remainder(pv.heading - g_suit_heading, bx::kPi2), bx::kPi2);
+        g_suit_heading = pv.heading;
+        g_mouse_still += dt;
+        if (g_mouse_still > 0.7 && !g_shot_path) {
+            const float k    = 1.0f - std::exp(-static_cast<float>(dt) / 0.5f);
+            const float path = std::atan2(pv.v[2], std::hypot(pv.v[0], pv.v[1]));
+            g_cam_yaw   += std::remainder(pv.heading - g_cam_yaw, bx::kPi2) * k;
+            g_cam_pitch += (bx::clamp(0.8f * path, -1.0f, 0.4f) - g_cam_pitch) * k;
+        }
+        g_view_roll += (pv.bank - g_view_roll) * roll_k;
+    } else {
+        g_view_roll -= g_view_roll * roll_k;
+        if (std::fabs(g_view_roll) < 1e-4f) g_view_roll = 0.0f;
+    }
+    g_suit_was = pv.suit;
+
+    // A new hurt: its sound, and the red pulse starts over.
+    const auto& injury = g_registry.get<ecs::Injury>(g_player);
+    if (injury.count != g_hurt_seen) {
+        g_hurt_seen  = injury.count;
+        g_hurt_level = injury.level;
+        g_hurt_time  = 0.0;
+        g_sound.hurt(injury.level, g_trains.clock);
+    }
     g_cam = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
 }
 
@@ -811,6 +863,11 @@ static void view_axes(bx::Vec3& at, bx::Vec3& up)
     // Up is world +Y tilted by pitch, so it stays perpendicular to the look
     // direction and mtxLookAt doesn't degenerate at straight up/down.
     up = {-sp * sy, cp, -sp * cy};
+    // The wingsuit's bank rolls the view about the look: right, the up tilts to the right.
+    if (g_view_roll != 0.0f) {
+        const float cr = bx::cos(g_view_roll), sr = bx::sin(g_view_roll);
+        up = {up.x * cr + cy * sr, up.y * cr, up.z * cr - sy * sr};
+    }
     // Aboard a craft, the look and its up are in the cabin's axes, which turn as it does. Render space at
     // the eye has the local map axes x, z, y.
     if (const int c = riding_craft(); c >= 0) {
@@ -929,6 +986,8 @@ static void update_sound(double dt, bool active)
             s.hub      = game::player_hub(g_registry, g_player).hub;
             s.craft    = riding_craft();
             s.train    = game::player_ride(g_registry, g_player).train;
+            s.airspeed = std::hypot(pv.v[0], pv.v[1], pv.v[2]);
+            s.suit     = pv.suit;
         }
         s.trains    = g_trains.count() ? &g_trains : nullptr;
         s.crafts    = g_craft.enabled() ? &g_craft : nullptr;
@@ -1156,6 +1215,7 @@ static void free_scene()
     g_craft_models.destroy();
     g_craft = {};
     g_tablet.destroy();
+    g_tint.shutdown();
     g_trees.destroy();
     g_world.destroy();
     g_scene_loaded = false;
@@ -1440,6 +1500,9 @@ int main(int argc, char* argv[])
                             g_tablet_up = !g_tablet_up;
                         } else if (sc == SDL_SCANCODE_E && !ev.key.repeat && !g_noclip) {
                             interact();
+                        } else if (sc == SDL_SCANCODE_Q && !ev.key.repeat && !g_noclip
+                                   && g_player != entt::null) {
+                            game::toggle_suit(g_registry, g_player, g_cam_yaw);
                         }
                         break;
                 }
@@ -1447,6 +1510,7 @@ int main(int argc, char* argv[])
             // Mouselook: accumulate relative mouse motion while in-game.
             // --shot frames are scripted; a live mouse must not swing the camera.
             if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && !g_shot_path) {
+                g_mouse_still = 0.0;
                 g_cam_yaw   += ev.motion.xrel * k_mouse_sens;
                 g_cam_pitch -= ev.motion.yrel * k_mouse_sens;
                 g_cam_yaw    = std::remainder(g_cam_yaw, bx::kPi2);   // keep in [-π, π]
@@ -1558,6 +1622,10 @@ int main(int argc, char* argv[])
                     update_net(true);
                     find_target();
                     render_scene();
+                    g_hurt_time += dt;
+                    g_tint.submit(k_view_hurt, 0.6f, 0.0f, 0.02f,
+                                  game::hurt_pulse(static_cast<game::Hurt>(g_hurt_level), g_hurt_time),
+                                  static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height));
 
                     draw_prompt();
                     if (g_telemetry) {
@@ -1584,10 +1652,24 @@ int main(int argc, char* argv[])
                             bgfx::dbgTextPrintf(1, 2, 0x07, "NOCLIP  WASD fly, Space/C up/down, Shift fast, F walk, F3 hide, Esc menu");
                         } else {
                             const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
-                            bgfx::dbgTextPrintf(1, 2, 0x07, "WALK %s %4.1f m/s  WASD move, Space jump, Shift sprint, "
-                                                "E use, Tab tablet, F noclip, F3 hide, Esc menu",
-                                                pv.grounded ? "grounded" : "airborne ",
-                                                std::hypot(pv.v[0], pv.v[1]));
+                            if (pv.suit) {
+                                const float fwd = std::hypot(pv.v[0], pv.v[1]), sink = -pv.v[2];
+                                bgfx::dbgTextPrintf(1, 2, 0x0E, "SUIT %5.1f m/s  forward %5.1f  sink %5.1f  glide %4.1f  "
+                                                    "aoa %5.1f  bank %4.0f  W dive, S pull up, A/D bank, Q off",
+                                                    std::hypot(fwd, sink), fwd, sink, sink > 0.5f ? fwd / sink : 99.0f,
+                                                    bx::toDeg(pv.alpha), bx::toDeg(pv.bank));
+                            } else {
+                                bgfx::dbgTextPrintf(1, 2, 0x07, "WALK %s %4.1f m/s  WASD move, Space jump, Shift sprint, "
+                                                    "E use, Q suit (in the air), Tab tablet, F noclip, F3 hide, Esc menu",
+                                                    pv.grounded ? "grounded" : "airborne ",
+                                                    std::hypot(pv.v[0], pv.v[1]));
+                            }
+                            if (g_hurt_seen > 0) {
+                                const auto& inj = g_registry.get<ecs::Injury>(g_player);
+                                bgfx::dbgTextPrintf(1, 8, 0x0F, "last hurt: %s, %.1f m/s, %.0f s ago",
+                                                    game::hurt_name(static_cast<game::Hurt>(inj.level)), inj.speed,
+                                                    inj.since);
+                            }
                             draw_ride(5);
                             draw_craft(5);
                         }

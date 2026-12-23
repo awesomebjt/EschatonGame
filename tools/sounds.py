@@ -87,6 +87,34 @@ SOURCES = {
         "7a2225cc7fae910af18815f20fdee59e1d577699fb6054a9033733db9ce4c4b8"),
     "pump_01.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/30-cc0-sfx-loops/pump_01.ogg",
         "e2bd71e64889b7471154538b5401692e81dde4df398b72db9ed1dd7496583913"),
+    "pain25.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/warfork-cc0/sounds/players/male/pain25.ogg",
+        "54f090dde2bdf4416572a8b731cedcf39831f7118ff3fe5e5692ebb7fb371505"),
+    "pain50.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/warfork-cc0/sounds/players/male/pain50.ogg",
+        "f66624925e8a1281d9430de51bf2c63d1faa30f88c96218325d4e44c66b1de97"),
+    "pain100.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/warfork-cc0/sounds/players/male/pain100.ogg",
+        "90586403ab54804b8a428141d800e98f758bf547ef188b0d9ea98dbe2e055e72"),
+    "death.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/warfork-cc0/sounds/players/male/death.ogg",
+        "fa303e6afccfdf682c659eb2702f43f18cc9b22e744e9539341871e020796809"),
+    "body-fall-1.ogg": (LIBRARY + "sounds/plinkfx/hit/body-fall-1.ogg",
+        "cfbd7f65b10af73c163d90852ef5d5f871aae27516930af03a98c3ad968151b3"),
+    "body-fall-4.ogg": (LIBRARY + "sounds/plinkfx/hit/body-fall-4.ogg",
+        "58f83dde6070a03eaa7c389530e23e12dbabc2f4e5d032e0cf0fbfde1f1d7535"),
+    "hit-heavy-1.ogg": (LIBRARY + "sounds/plinkfx/hit/hit-heavy-1.ogg",
+        "f685eb3b59e01926fe7dcfc26baa21ce475cb0a09a230a741b972ff6150e804f"),
+    "hit-heavy-2.ogg": (LIBRARY + "sounds/plinkfx/hit/hit-heavy-2.ogg",
+        "253acc0ec795817a2ccdde3e8206722354f9e70c4e24f8d0da83dc299e35932b"),
+    "hit-heavy-3.ogg": (LIBRARY + "sounds/plinkfx/hit/hit-heavy-3.ogg",
+        "1f3a7f9c12306728af850f8a9ec04f2c75a1fee6311bc0f6a3ca430a136478e3"),
+    "crate-break-1.ogg": (LIBRARY + "sounds/plinkfx/world/crate-break-1.ogg",
+        "459d2dfaedc8fa49a57238db9f413adf8aadfca2910323baa8831a448103d9b5"),
+    "wind-loop-1.ogg": (LIBRARY + "sounds/plinkfx/nature/wind-loop-1.ogg",
+        "11d01ca779d98606186e9234f63e645db178da68a74bb2671308b90a2eaa66ca"),
+    "wind-loop-2.ogg": (LIBRARY + "sounds/plinkfx/nature/wind-loop-2.ogg",
+        "043b9b31037419932cd196a9d778fe7239bcbf6fd0a17e5448fe1dc9e6321578"),
+    "wind-loop-3.ogg": (LIBRARY + "sounds/plinkfx/nature/wind-loop-3.ogg",
+        "636c0be67e6c7351bf825ac19a75b20d6ef8130bf47bac7fd3562a37c5883011"),
+    "wind-loop-4.ogg": (LIBRARY + "sounds/plinkfx/nature/wind-loop-4.ogg",
+        "134c71c60dfb03a5f7dc4992cdc8ecb5e358ca16bb4fe59eea8f7b107d99604e"),
     "Forest_Ambience.mp3": ("https://opengameart.org/sites/default/files/Forest_Ambience.mp3",       # TinyWorlds, CC0
         "9850aa1d0d5d66bd9c5daf8bb77c6d852e01f2f4de22f283bd5621e8bed13b75"),
 }
@@ -325,6 +353,39 @@ def mechanisms(b):
     b.write(fade(trap, 0.0, 0.05), "mechanisms/trapdoor_hydraulic.ogg", loudness=-16)
 
 
+def body(b):
+    """The player's own body, mono and never placed: what they hear when they hit something too fast, worse
+    by level (an impact under a voice, each level louder: the impact a thump, a heavy hit, a heavy hit with a
+    crack, everything), and the rush of the air in a wingsuit, a loop the engine raises and pitches with
+    speed."""
+    def part(name, gain=1.0, af=None):
+        x = decode(b.src(name), 1, af=af)
+        return gain * x / (np.abs(x).max() + 1e-12)
+
+    def hurt(parts, seconds):
+        out = np.zeros((int(seconds * SR), 1))
+        for x, at in parts:
+            place(out, x, at)
+        return trim_tail(fade(out, 0.0, 0.05))
+
+    crack = "asetrate=33600,aresample=48000"      # a wooden crate's break, lower: the crack of a bone
+    levels = [
+        ("minor", [(part("body-fall-1.ogg", 0.8), 0.0), (part("pain25.ogg", 0.7), 0.06)], -22),
+        ("medium", [(part("hit-heavy-1.ogg"), 0.0), (part("body-fall-1.ogg", 0.5), 0.02),
+                    (part("pain50.ogg", 0.8), 0.10)], -19),
+        ("serious", [(part("hit-heavy-3.ogg"), 0.0), (part("crate-break-1.ogg", 0.45, crack), 0.01),
+                     (part("pain100.ogg", 0.9), 0.14)], -16),
+        ("fatal", [(part("hit-heavy-2.ogg"), 0.0), (part("body-fall-4.ogg", 0.8), 0.01),
+                   (part("crate-break-1.ogg", 0.6, "asetrate=28800,aresample=48000"), 0.02),
+                   (part("death.ogg", 0.9), 0.18)], -14),
+    ]
+    for name, parts, loudness in levels:
+        b.write(hurt(parts, 2.0), f"body/hurt_{name}.ogg", loudness=loudness)
+    # The glide: four 3 s gusts end to end, then made a seamless 11 s loop.
+    wind = np.concatenate([part(f"wind-loop-{k}.ogg") for k in (1, 2, 3, 4)])
+    b.write(loop(wind, 1.0), "body/glide_wind_loop.ogg", loudness=-20)
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -338,6 +399,7 @@ def main():
     ambience(b)
     vehicles(b)
     mechanisms(b)
+    body(b)
     # No music: music/beat_one_loop.ogg was supplied by hand (attribution required; assets/audio/README.md).
 
 

@@ -62,6 +62,9 @@ bool Soundscape::open(Mixer& mixer, const std::string& dir)
     m_fans  = clip("vehicles/craft_fans_loop.ogg", false);
     m_hum   = clip("vehicles/train_hum_loop.ogg", false);
     m_chime = clip("ambience/terminal_chime.ogg", false);
+    m_wind  = clip("body/glide_wind_loop.ogg", false);
+    const char* hurts[4] = {"minor", "medium", "serious", "fatal"};
+    for (int k = 0; k < 4; ++k) m_hurt[k] = clip("body/hurt_" + std::string(hurts[k]) + ".ogg", false);
     // Long: streamed rather than held decoded (the music alone would be 55 MB).
     m_bed_clip[k_city]     = clip("ambience/city_loop.ogg", true);
     m_bed_clip[k_forest]   = clip("ambience/forest_loop.ogg", true);
@@ -70,6 +73,7 @@ bool Soundscape::open(Mixer& mixer, const std::string& dir)
 
     for (int b = 0; b < k_beds; ++b) m_bed[b] = mixer.start(m_bed_clip[b], Bus::World, true, 0.0f, 1.0f, std::nullopt);
     m_music_voice = mixer.start(m_music, Bus::Music, true, settings.music, 1.0f, std::nullopt);
+    m_wind_voice  = mixer.start(m_wind, Bus::World, true, 0.0f, 1.0f, std::nullopt);
     return true;
 }
 
@@ -149,7 +153,25 @@ void Soundscape::update(const Scene& s, double dt)
         crafts(s, dt, flowing);
         tails(s);
     }
+    wind(s, dt);
     m_mixer->collect();
+}
+
+void Soundscape::wind(const Scene& s, double dt)
+{
+    // The air rushing past: from a long jump's 8 m/s up, full at a glide's 45. A suit's fabric flutters,
+    // so it is louder in one; and faster, higher.
+    const bool  out = s.active && s.walking && !s.grounded && s.hub < 0 && s.craft < 0;
+    const float target = out ? step01(8, 45, s.airspeed) * (s.suit ? 0.9f : 0.6f) : 0.0f;
+    m_wind_gain += (target - m_wind_gain) * static_cast<float>(std::min(1.0, dt / 0.25));
+    m_mixer->set(m_wind_voice, m_wind_gain, 0.8f + 0.5f * step01(10, 70, s.airspeed));
+}
+
+void Soundscape::hurt(int level, double clock)
+{
+    if (!m_mixer || level < 1 || level > 4) return;
+    m_mixer->start(m_hurt[level - 1], Bus::World, false, 1.0f, uniform(0.97f, 1.03f), std::nullopt);
+    cue(Cue::Hurt, level, clock, m_hurt[level - 1] >= 0);
 }
 
 void Soundscape::footsteps(const Scene& s, double dt)
@@ -425,6 +447,7 @@ Soundscape::Levels Soundscape::levels() const
     l.city     = m_bed_gain[k_city];
     l.forest   = m_bed_gain[k_forest];
     l.terminal = m_bed_gain[k_terminal];
+    l.wind     = m_wind_gain;
     for (const TrainVoice& t : m_train) l.trains += t.hum != 0;
     for (const CraftVoice& c : m_craft) l.crafts += c.fans != 0;
     l.voices = m_mixer ? m_mixer->voices() : 0;

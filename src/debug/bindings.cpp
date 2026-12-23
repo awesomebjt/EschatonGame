@@ -200,6 +200,41 @@ mrb_value player_drop(mrb_state* mrb, mrb_value)
     return vec3_value(mrb, px, py, alt);
 }
 
+// Player.suit: the wingsuit is on. Setting it true is Q: only in the air.
+mrb_value player_suit(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    return mrb_bool_value(game::player_view(*g_host->registry, *g_host->player, g_host->radius).suit);
+}
+
+mrb_value player_set_suit(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    require_player(mrb);
+    const bool now = game::player_view(*g_host->registry, *g_host->player, g_host->radius).suit;
+    if (bool(on) != now) game::toggle_suit(*g_host->registry, *g_host->player, *g_host->yaw);
+    return mrb_bool_value(game::player_view(*g_host->registry, *g_host->player, g_host->radius).suit);
+}
+
+// Player.fly(height = 300, speed = 40): in the wingsuit, `height` m over where the player is, flying the way
+// they look.
+mrb_value player_fly(mrb_state* mrb, mrb_value)
+{
+    mrb_float height = 300, speed = 40;
+    mrb_get_args(mrb, "|ff", &height, &speed);
+    require_player(mrb);
+    if (height < 3 || height > 3000) mrb_raise(mrb, E_ARGUMENT_ERROR, "height must be within 3..3000 m");
+    const game::PlayerView v = game::player_view(*g_host->registry, *g_host->player, g_host->radius);
+    const double alt = (*g_host->noclip ? g_host->cam->alt - game::k_eye_height : v.alt) + height;
+    const double x = *g_host->noclip ? g_host->cam->x : v.x, y = *g_host->noclip ? g_host->cam->y : v.y;
+    game::launch_suit(*g_host->registry, *g_host->player, g_host->radius, x, y, alt, *g_host->yaw,
+                      static_cast<float>(speed));
+    *g_host->noclip = false;
+    follow_player();
+    return mrb_nil_value();
+}
+
 // Player.__simulate(seconds, forward, right, sprint, jump): advance the player's
 // physics right now, with the current yaw. Headless testing of movement.
 mrb_value player_simulate(mrb_state* mrb, mrb_value)
@@ -214,6 +249,8 @@ mrb_value player_simulate(mrb_state* mrb, mrb_value)
     in.right   = static_cast<float>(right);
     in.yaw     = *g_host->yaw;
     in.sprint  = sprint;
+    in.pitch   = -in.forward;    // in the wingsuit, as the keys: S pulls up, D banks right
+    in.bank    = in.right;
     if (jump) game::queue_jump(*g_host->registry, *g_host->player);
     // update_player caps a single call's catch-up, so feed it slices.
     for (double left = secs; left > 0; left -= 0.1) {
@@ -847,8 +884,9 @@ mrb_value audio_status(mrb_state* mrb, mrb_value)
     char device[160];
     std::snprintf(device, sizeof device, "%s", g_host->mixer->device_name().c_str());
     char buf[320];
-    std::snprintf(buf, sizeof buf, "%s; beds: city %.2f, forest %.2f, terminal %.2f; %d trains humming, %d craft "
-                  "whining; %zu voices", device, l.city, l.forest, l.terminal, l.trains, l.crafts, l.voices);
+    std::snprintf(buf, sizeof buf, "%s; beds: city %.2f, forest %.2f, terminal %.2f; wind %.2f; %d trains humming, "
+                  "%d craft whining; %zu voices", device, l.city, l.forest, l.terminal, l.wind, l.trains, l.crafts,
+                  l.voices);
     return mrb_str_new_cstr(mrb, buf);
 }
 
@@ -1414,6 +1452,8 @@ def help
     look(yaw, pitch = cur)      orient the camera, degrees (yaw 0 = along +Y)
     Player                      Player.pos .vel (map metres, feet), .grounded?, .noclip (settable; F key)
     Player.drop(x, y)           put the player on the nearest street near (x, y)
+    Player.suit = true          the wingsuit on (Q; only in the air) / off
+    Player.fly(height, speed)   in the wingsuit, height m (300) over here at speed m/s (40), the way one looks
     Player.simulate(secs, forward: 1, right: 0, sprint: false, jump: false)   run physics now
     Fog                         haze; Fog.pressure (atm) .aerosol (per m) .color (settable), .visibility, Fog.reset
     Fog.pressure = 0            clear the air (and Fog.aerosol = 0); 3 for a thick blue haze
@@ -1495,6 +1535,8 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, player, "noclip", player_noclip, player_set_noclip);
     mrb_define_module_function(mrb, player, "drop", player_drop, MRB_ARGS_REQ(2));
     mrb_define_module_function(mrb, player, "__simulate", player_simulate, MRB_ARGS_REQ(5));
+    define_accessor(mrb, player, "suit", player_suit, player_set_suit);
+    mrb_define_module_function(mrb, player, "fly", player_fly, MRB_ARGS_OPT(2));
 
     RClass* clouds = mrb_define_module(mrb, "Clouds");
     define_accessor(mrb, clouds, "coverage", clouds_coverage, clouds_set_coverage);

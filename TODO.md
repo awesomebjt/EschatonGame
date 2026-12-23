@@ -25,6 +25,23 @@ Nothing known. Add it here when you find it.
 - [ ] No lamps along the works' roads, the avenues round the factory belts, or the forests' paths; the
   stations' platforms and the hubs keep their own light (none at night on the platforms yet).
 
+### The wingsuit and hurts
+
+- [ ] **No health system:** a hurt is only a red pulse and a sound. "Fatal" lets the player get up and walk
+  on. When there is health, `ecs::Injury` is where it starts (`docs/decisions/0020-wingsuit-and-injury.md`).
+- [ ] Only collisions in the player's own step hurt. A car that throws the player (`StreetLife::meet`) or a
+  train that throws them off its track doesn't, and neither do the hull or the column's ceiling.
+- [ ] Other players don't see the suit: the network sends the capsule's place, not the heading, bank or
+  stick, and the avatar is the same capsule in the air as on foot. The suit has no model or animation.
+- [ ] The view's roll is about the look, which is right looking ahead; looking aside with the mouse in a
+  steep bank, it tilts the wrong way a little.
+- [ ] A suited flyer can't open a parachute: a landing at glide speed is fatal unless flared. One may want
+  a canopy for long flights.
+- [ ] The suit knows no wind: the cloud layer's spinward wind (`CloudParams::wind`) and the surface breeze
+  aren't modelled in the air the physics flies through.
+- [ ] The red pulse is measured by eye: an impact at the top of a level and one just over its threshold
+  look the same. Scaling within a level would grade it more finely.
+
 ### Trees
 
 - [ ] LOD pops at 40 / 120 / 400 m: no hysteresis or cross-fade (buildings have ±10%
@@ -191,7 +208,7 @@ Designed in `CLAUDE.md` but missing:
   (the air is clear and LOD3 geometry runs to the far side).
 - [ ] **Chunk streaming and eviction**: the whole cylinder loads at once.
 - [ ] **Input layer**: an action map, remappable bindings from a config file, and gamepad
-  support. Input is raw SDL keys in `main.cpp` (E interact, F3 telemetry, TAB tablet).
+  support. Input is raw SDL keys in `main.cpp` (E interact, Q wingsuit, F3 telemetry, TAB tablet).
 - [ ] **The tablet's map**: the tablet (TAB) is blank. The images are baked (`world/minimap/`,
   `docs/decisions/0014-tablet-minimap.md`); the screen, zoom, the player's place and points of
   interest on it are to come. The hand and tablet are boxes, a placeholder.
@@ -199,7 +216,7 @@ Designed in `CLAUDE.md` but missing:
   recording when one turns up. The birdsong repeats every ~3.5 s; single chirps scattered over it would
   hide that. Other players make no sound (no footsteps). No occlusion, reverb or doppler: a train's hum
   carries through buildings, and indoors the outside beds are just turned down. Nothing for the river,
-  wind, crowds in the streets or the factories. The volume settings aren't saved between runs.
+  the weather's wind, crowds in the streets or the factories (the rush of a fall or glide is there). The volume settings aren't saved between runs.
 - [ ] **A credits screen, before any release.** The music (`assets/audio/music/beat_one_loop.ogg`, Eric
   Matyas's "Mystical Ocean Puzzle Game") is licensed on condition that the game itself credits it:
   "Music by Eric Matyas" and "www.soundimage.org" on a credits screen (a store page doesn't count). The

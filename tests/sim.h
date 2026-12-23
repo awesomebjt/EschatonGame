@@ -61,6 +61,8 @@ struct Sim
         in.right   = right;
         in.yaw     = yaw;
         in.sprint  = sprint;
+        in.pitch   = -forward;    // as main.cpp: in the wingsuit S pulls up, D banks right
+        in.bank    = right;
         if (jump) game::queue_jump(reg, player);
         std::vector<physics::Tri> tris;
         for (double t = 0; t < secs - 1e-9; t += 1.0 / 60.0) {
@@ -95,6 +97,9 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw);
 
 // life_check.cpp: the people, cars and pigeons.
 void check_life(const world::Manifest& m, const physics::CollisionWorld& cw);
+
+// suit_check.cpp: the wingsuit, and how hard a collision hurts.
+void check_suit(const world::Manifest& m, const physics::CollisionWorld& cw);
 
 // audio_check.cpp: the sounds, mixed without a device.
 void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw);

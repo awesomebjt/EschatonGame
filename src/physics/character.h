@@ -14,6 +14,43 @@ struct CapsuleShape
     float height = 1.8f;
 };
 
+// A wingsuit (docs/decisions/0020-wingsuit-and-injury.md): worn in the air, it turns the fall into a glide
+// of about 2.4 : 1 at 38–41 m/s forward and 16 down near the floor. Its lift, ½ρ C_L(α) A |u|², stands at
+// right angles to the air's flow past the body, tilted by the bank; its drag runs against it. The air stands
+// still in the habitat's frame, so the rotating frame's pseudoforces come on top as for any fall: facing
+// anti-spinward one is lighter and glides further, facing spinward one sinks faster.
+//
+// The flyer holds an angle of attack rather than a body pitch: the stick sets it, and the body lies at it to
+// the flow. That is what a real flyer does by feel, and it keeps the glide stable hands-off.
+struct SuitParams
+{
+    float mass       = 85.0f;     // kg, flyer and suit
+    float area       = 1.6f;      // m², the suit's planform
+    float cd0        = 0.08f;     // drag with no lift: a body in a suit is no wing
+    float induced    = 0.5f;      // C_D = cd0 + induced · C_L²; with cd0, a best glide of 2.5
+    float slope      = 2.6f;      // dC_L/dα per radian, a wing as long as it is wide
+    float stall      = 0.5f;      // rad: past it the flow breaks away, lift falls and drag climbs
+    float trim       = 0.115f;    // rad, hands-off
+    float dive       = 0.03f;     // rad, the stick full forward
+    float pull       = 0.46f;     // rad, at 70% of the stick back: the most lift short of the stall
+    float deep       = 0.75f;     // rad, the stick held fully back: stalled
+    float pitch_rate = 1.0f;      // the stick's travel a second held, 4 when going back the other way
+    float settle     = 0.35f;     // s, its time constant back to trim on release
+    float bank_max   = 0.87f;     // rad (50°)
+    float bank_rate  = 1.2f;      // rad/s
+    float level      = 0.4f;      // s, the time constant back to level on release
+};
+
+struct Suit
+{
+    bool  on      = false;
+    float heading = 0;     // radians, as the camera's yaw: forward is (sin, cos) in (x, y). Follows the
+                           // flight's direction, and is kept while falling straight down
+    float stick   = 0;     // −1 (dive) … 1 (pulled fully back); 0 is trim
+    float bank    = 0;     // radians, + right
+    float alpha   = 0;     // the angle of attack of the last step
+};
+
 struct CharacterParams
 {
     float step_height  = 0.35f;   // ledges climbed without jumping
@@ -26,6 +63,7 @@ struct CharacterParams
     float air_accel    = 4.0f;    // steering in the air, at the weight one has on the floor
     float fall_speed   = 55.0f;   // m/s, where drag stops a fall speeding up in Earth's air at 1 g: a
                                   // skydiver lying flat. Here, at 1.5 atm, it comes to 42 at the floor
+    SuitParams suit;
 };
 
 // Kinematic character state in map space. Position is the bottom of the capsule;
@@ -36,6 +74,10 @@ struct CharacterBody
     float  v[3] = {0, 0, 0};
     bool   grounded = false;
     float  ground_normal[3] = {0, 0, 1};
+    Suit   suit;
+    // The speed the last step lost to what it ran into (m/s): the change of velocity across the
+    // collision, so a landing's fall speed, or the part of a speed straight into a wall.
+    float  impact = 0;
 };
 
 struct MoveIntent
@@ -43,6 +85,8 @@ struct MoveIntent
     float wish_x = 0, wish_y = 0;   // desired horizontal direction, length <= 1
     bool  sprint = false;
     bool  jump   = false;
+    float pitch  = 0;               // the wingsuit's stick: +1 pulls up (S), −1 dives (W)
+    float bank   = 0;               // +1 banks right (D), −1 left (A)
 };
 
 // A vehicle the character rides in or on: the step is then taken in its frame, with the
@@ -96,6 +140,10 @@ inline void step_character(CharacterBody& body, const MoveIntent& intent, const 
     step_character(body, intent, shape, params, frame, world, MapBounds::of_habitat(map_h, column_gap), dt, scratch,
                    moving, carrier);
 }
+
+// The wingsuit's lift and drag per unit mass (m/s²) for a body moving at `u` through the air of density
+// `rho`, and the angle of attack it flies at, from its stick. Turns the suit's heading toward the flight's.
+void suit_acceleration(Suit& suit, const SuitParams& params, const float u[3], double rho, double out[3]);
 
 // How far around the body a step can touch anything, for gathering `moving`.
 float step_reach(const CharacterBody& body, const CapsuleShape& shape, const CharacterParams& params, double dt);

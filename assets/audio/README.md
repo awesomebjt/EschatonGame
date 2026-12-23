@@ -5,7 +5,7 @@ come out identical, byte for byte. The music is the exception: it was supplied b
 it alone (see "Music" below). The game plays them through miniaudio (`src/audio/`; when and how loud:
 `soundscape.cpp`).
 
-Format: Ogg Vorbis (q5), 48 kHz. Footsteps, vehicles and mechanisms are **mono**, so the engine can place
+Format: Ogg Vorbis (q5), 48 kHz. Footsteps, vehicles, mechanisms and the body's sounds are **mono**, so the engine can place
 them in the world. Ambience and music are **stereo** and play unplaced.
 
 Levels are set so the files start out balanced against each other:
@@ -17,6 +17,8 @@ Levels are set so the files start out balanced against each other:
 | Doors | −20 LUFS |
 | Ramp | −24 LUFS (gentle) |
 | Trap doors | −18 LUFS (louder; their peaks stop them short of −16) |
+| Hurts | −22 / −19 / −18 / −19 LUFS by level (asked −22 / −19 / −16 / −14; the peaks stop the worse two short) |
+| Glide wind | −20 LUFS |
 | Music | −13 LUFS (as supplied, not levelled) |
 | Footsteps | −3 dBFS peak |
 
@@ -38,6 +40,11 @@ Every `_loop` file repeats without a seam.
 | `mechanisms/door_slide_1..4` | The trains' sliding doors | 0.9 s | A swoosh and a latch, one per door, opening or closing |
 | `mechanisms/ramp_hydraulic` | A craft's nose ramp moving, either way | 2.95 s | Matches the 3 s door time: hiss, then a release at the end |
 | `mechanisms/trapdoor_hydraulic` | The bays' trap doors opening or closing | 8.0 s | Matches `k_leaves_time`: a heavy start, a pump whining while the leaves travel, a release and a clunk |
+| `body/hurt_minor` | A minor hurt (`game::Hurt`, a hit at 8–12 m/s) | 0.7 s | A body falling and a grunt; unplaced |
+| `body/hurt_medium` | A medium hurt (12–17 m/s) | 0.8 s | A heavy hit under the fall, a pained cry |
+| `body/hurt_serious` | A serious hurt (17–24 m/s) | 0.9 s | A heavy hit with a crack (a crate's break, pitched down 30%), a scream of pain |
+| `body/hurt_fatal` | A fatal hurt (24 m/s and over) | 1.2 s | A heavy hit, a body falling, a crack pitched down 40%, a death cry |
+| `body/glide_wind_loop` | The air rushing past at speed, loudest in the wingsuit | 11 s | Four 3 s gusts end to end; raised from 8 m/s and pitched up with speed |
 | `music/beat_one_loop` | Background music | 57.3 s | Eric Matyas's "Mystical Ocean Puzzle Game", as supplied (44.1 kHz stereo). Not checked for a seamless loop |
 
 ## Gaps
@@ -67,6 +74,8 @@ own notice); the paths below are within it.
 | `mechanisms/door_slide_*` | `sounds/plinkfx/scifi/door-slide-{1..4}.ogg` | Maximilian Feix (plinkfx) |
 | `mechanisms/ramp_hydraulic` | `sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Misc/ogg/Hydraulic3.ogg` (0.9× pitch, stretched) | The Motion Monkey |
 | `mechanisms/trapdoor_hydraulic` | `…/warfork-cc0/sounds/movers/door_start2.ogg` and `door_stop.ogg`; `…/MMRetroArcadeSoundsPack1_0_5/Misc/ogg/Hydraulic2.ogg` and `Hiss1.ogg`; `…/30-cc0-sfx-loops/pump_01.ogg` (an octave down) | Team Forbidden (Warfork); The Motion Monkey; 30 CC0 SFX Loops |
+| `body/hurt_*` | `…/warfork-cc0/sounds/players/male/pain25.ogg`, `pain50.ogg`, `pain100.ogg`, `death.ogg`; `sounds/plinkfx/hit/body-fall-{1,4}.ogg` and `hit-heavy-{1,2,3}.ogg`; `sounds/plinkfx/world/crate-break-1.ogg` (lowered) | Team Forbidden (Warfork); Maximilian Feix (plinkfx) |
+| `body/glide_wind_loop` | `sounds/plinkfx/nature/wind-loop-{1..4}.ogg` | Maximilian Feix (plinkfx) |
 
 ## Music
 

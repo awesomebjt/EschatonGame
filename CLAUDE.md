@@ -181,7 +181,7 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Craft** — not in the static world either: `game::CraftSystem` supplies the hulls of those near the player (21 boxes each); a rider collides with the cabin's inside in its own frame (see "Passenger Craft")
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
-The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `hubs`, `craft`, `audio`) after it to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
+The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `hubs`, `craft`, `suit`, `life`, `audio`) after it to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
 
 ---
 
@@ -714,7 +714,7 @@ enum class Action {
 
 Input bindings are stored in a configuration file and are remappable at runtime. Support keyboard+mouse and gamepad from the start.
 
-Not built yet: the keys are read directly in `main.cpp`. **E** is the interact key: a seat in a train or craft offers itself when one looks at it nearby, and E sits down or stands up (`g_target` in `main.cpp`, where the hubs' doors will offer themselves too). The console's `Audio.volume`, `Audio.music` and `Audio.mute` set the sound (`--mute` starts without any). **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
+Not built yet: the keys are read directly in `main.cpp`. **Q** puts on a **wingsuit** in the air (falling or jumping, in the habitat; landing takes it off): W dives and S pulls up (the angle of attack; held too long it stalls), A and D bank and so turn, the mouse looks round and the view eases back along the flight. It glides about 2.4 : 1 at 38–41 m/s forward and 16 down, and the frame is felt: anti-spinward one is a third lighter, spinward heavier. Hitting anything hurts by the speed the collision takes away: minor from 8 m/s, medium 12, serious 17, fatal 24 (a fall's on Earth; no health yet: a red pulse and a sound, `game/injury.h`; the console's `Player.fly(height, speed)` and `Player.suit`; `docs/decisions/0020-wingsuit-and-injury.md`). **E** is the interact key: a seat in a train or craft offers itself when one looks at it nearby, and E sits down or stands up (`g_target` in `main.cpp`, where the hubs' doors will offer themselves too). The console's `Audio.volume`, `Audio.music` and `Audio.mute` set the sound (`--mute` starts without any). **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
 
 ---
 
@@ -778,6 +778,7 @@ eschaton/
 │   ├── maglev_check.cpp         # its trains and stations
 │   ├── hub_check.cpp            # the hubs' frame and their drums
 │   ├── craft_check.cpp          # the passenger craft, their flights and riders
+│   ├── suit_check.cpp           # the wingsuit's flight, and how hard a fall hurts
 │   ├── audio_check.cpp          # the sounds, mixed without a device
 │   └── clouds_check.cpp         # cloud coverage and shadow strength (target clouds_check)
 ├── tools/
@@ -846,6 +847,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **Why the air is clear (no fog wall) and what it's made of**: `docs/decisions/0005-clear-air-haze.md`
 - **How night darkens the far side and makes the monuments into stars**: `docs/decisions/0006-night-sky.md`
 - **The street lamps, lit windows, red beacons and the day on the clock**: `docs/decisions/0019-night-lights-and-the-day.md`
+- **The wingsuit's flight model, and how hard a collision hurts**: `docs/decisions/0020-wingsuit-and-injury.md`
 - **Why the green grows toward the ends, and how the hills are raised**: `docs/decisions/0007-green-ends-and-hills.md`
 - **How the grass, water and facade colours work, and why walls stand inside their plots**: `docs/decisions/0008-surfaces-and-facades.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`

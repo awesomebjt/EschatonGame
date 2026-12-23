@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace ecs {
 
 struct PlayerTag {};
@@ -49,6 +51,24 @@ struct Seated
     int   seat = -1;                  // none
     float eye  = 0;
     bool  held = false;               // put there for a flight, and kept there until it ends
+};
+
+// The wingsuit (physics::Suit, docs/decisions/0020-wingsuit-and-injury.md): on only in the air, folded away
+// on landing. Heading in radians as the camera's yaw, the stick −1 (dive) … 1 (stalled), bank + right.
+struct Wingsuit
+{
+    bool  on      = false;
+    float heading = 0, stick = 0, bank = 0, alpha = 0;
+};
+
+// The last time the player hit something hard enough to hurt (game/injury.h). There is no health yet: this
+// is the event, for the screen's red pulse and the sound. `count` goes up with each one.
+struct Injury
+{
+    int      level = 0;               // game::Hurt
+    float    speed = 0;               // m/s lost in the collision
+    uint32_t count = 0;
+    double   since = 1e9;             // seconds since it
 };
 
 } // namespace ecs

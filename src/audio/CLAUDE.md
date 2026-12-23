@@ -8,14 +8,15 @@ Ogg files.
   handles, two buses (world, music), a listener, and placement in **render space** (the camera at the
   origin; `shaders/cylinder.sh`). Nothing outside it includes miniaudio.
 - `soundscape.*` — what plays when, from an `audio::Scene` that `main.cpp` (`update_sound`) fills once a
-  frame: footsteps, the beds, the trains' hums, the craft's fans, and the one-shots of doors, ramps and trap
-  doors.
+  frame: footsteps, the beds, the trains' hums, the craft's fans, the one-shots of doors, ramps and trap
+  doors, and the wind of a fall or a glide (by airspeed, louder in the wingsuit). `hurt(level)` plays a hurt's
+  sound, unplaced, when `main.cpp` sees a new one (`ecs::Injury`).
 
 The console has `Audio.volume`, `Audio.music`, `Audio.mute` and `Audio.status`. `--mute` opens no audio at
 all; `--shot` mixes on an engine with no device and drops the mix, so screenshot runs exercise the sound
 code unheard. `./build-release/physics_check world audio` (`tests/audio_check.cpp`) mixes without a device
 and checks decoding, left/right, falloff, footstep pace and surface, and every craft door, trap door, gate
-and train door cue over a craft's day and a train's stop.
+and train door cue over a craft's day and a train's stop, and the glide's wind and the four hurts.
 
 ## Decisions & Notes
 

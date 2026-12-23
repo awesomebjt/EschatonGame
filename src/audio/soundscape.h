@@ -31,6 +31,8 @@ struct Scene
     float  v[3]     = {0, 0, 0};
     bool   grounded = false;
     int    hub = -1, craft = -1, train = -1;
+    float  airspeed = 0;                       // through the air, which turns with the habitat: the wind one hears
+    bool   suit = false;                       // in the wingsuit
 
     const game::TrainSystem*       trains    = nullptr;   // any may be null: not loaded
     const game::CraftSystem*       crafts    = nullptr;
@@ -48,7 +50,7 @@ struct Settings
 
 // A sound the soundscape set off, for the checks: which kind, of which train, craft or bay, at what clock,
 // and whether it was near enough to play.
-enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime };
+enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt };
 struct CueEvent
 {
     Cue    cue;
@@ -74,6 +76,8 @@ public:
     void close();
 
     void update(const Scene& s, double dt);
+    // The player has been hurt (game::Hurt, 1 minor … 4 fatal): an impact and a voice, unplaced.
+    void hurt(int level, double clock);
 
     Settings               settings;
     std::vector<CueEvent>* log = nullptr;   // when set, every cue is appended to it
@@ -81,7 +85,7 @@ public:
     // For the console's Audio.status.
     struct Levels
     {
-        float  city = 0, forest = 0, terminal = 0;
+        float  city = 0, forest = 0, terminal = 0, wind = 0;
         int    trains = 0, crafts = 0;   // humming, whining
         size_t voices = 0;
     };
@@ -123,6 +127,7 @@ private:
     void   trains(const Scene& s, double dt, bool fresh);
     void   crafts(const Scene& s, double dt, bool fresh);
     void   tails(const Scene& s);
+    void   wind(const Scene& s, double dt);
     float  uniform(float a, float b);
 
     Mixer* m_mixer = nullptr;
@@ -132,7 +137,10 @@ private:
     std::vector<int> m_steps[k_surfaces];
     std::vector<int> m_doors;
     int m_bed_clip[k_beds] = {-1, -1, -1};
-    int m_chime = -1, m_music = -1, m_fans = -1, m_hum = -1, m_ramp = -1, m_trap = -1;
+    int m_chime = -1, m_music = -1, m_fans = -1, m_hum = -1, m_ramp = -1, m_trap = -1, m_wind = -1;
+    int m_hurt[4] = {-1, -1, -1, -1};
+    Voice m_wind_voice = 0;
+    float m_wind_gain = 0;
 
     Voice m_bed[k_beds] = {0, 0, 0};
     float m_bed_gain[k_beds] = {0, 0, 0};

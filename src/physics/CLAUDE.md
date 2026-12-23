@@ -55,6 +55,16 @@ tricks, tuning constants that deviate from the reference formulas and why.
   axis, and `RotatingFrame::acceleration` adds what that does (v²/r outward, and its partner
   along x). At walking speed it is nothing; at a train's 45 m/s it is half of what a passenger's
   weight changes by.
+- **The wingsuit** (`Suit`, `SuitParams`, `suit_acceleration`; `docs/decisions/0020-wingsuit-and-injury.md`).
+  On in the air (`body.suit.on`), its lift and drag replace `drag()`, and air steering is off. The flyer
+  holds an angle of attack set by the stick (`intent.pitch`), not a body pitch, so the glide is stable
+  hands-off; the bank (`intent.bank`) tilts the lift. It comes off whenever the body is grounded, at the
+  start or the end of a step. Heading follows the air-relative velocity once that has 5 m/s across the
+  floor. Explicit integration is fine at 120 Hz: the stiffest case, stalled at 100 m/s, loses 2% of its
+  speed a step.
+- **Impact** (`CharacterBody::impact`): |v before the move − v after it|, the velocity the collisions took
+  away, which `game::hurt_of` grades (`game/injury.h`). Snapping to the ground walking adds only the
+  step's gravity, under 0.1 m/s. The hull clamp and the column ceiling aren't counted.
 - **Moving floors.** `step_character` takes triangles that aren't the world's and a `Carrier`
   (velocity and acceleration of the frame they stand still in). For a passenger the step is done
   in the train's frame, with the pseudoforces of the carrier's motion; `game/player.cpp` does the

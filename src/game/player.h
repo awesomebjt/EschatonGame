@@ -23,6 +23,8 @@ struct PlayerInput
     float forward = 0, right = 0;   // -1..1
     float yaw     = 0;              // radians; 0 looks along +Y (map)
     bool  sprint  = false;
+    float pitch   = 0;              // the wingsuit's: +1 pulls up, −1 dives
+    float bank    = 0;              // +1 right
 };
 
 // Map-space snapshot of the player, feet position. Aboard a train the velocity is relative
@@ -32,6 +34,8 @@ struct PlayerView
     double x = 0, y = 0, alt = 0;
     float  v[3] = {0, 0, 0};
     bool   grounded = false;
+    bool   suit = false;            // the wingsuit is on
+    float  heading = 0, bank = 0, alpha = 0, stick = 0;
 };
 
 entt::entity spawn_player(entt::registry& reg, double radius, double x, double y, double feet_alt);
@@ -81,6 +85,16 @@ bool find_spawn(const physics::CollisionWorld& world, double& x, double& y, doub
                 double search = 400.0);
 
 void queue_jump(entt::registry& reg, entt::entity e);
+
+// Q: puts the wingsuit on, facing `yaw` (the camera's) until the flight has a direction of its own, or takes
+// it off. It goes on only in the air of the habitat (not standing, in a train, a drum or a craft); touching
+// the ground takes it off. Returns whether it is on.
+bool toggle_suit(entt::registry& reg, entt::entity e, float yaw);
+
+// Puts the player in the air at (x, y, feet_alt) in the wingsuit, flying along `yaw` at `speed` m/s, level.
+// For the console's Player.fly and the checks.
+void launch_suit(entt::registry& reg, entt::entity e, double radius, double x, double y, double feet_alt, float yaw,
+                 float speed);
 
 // PlayerMovementSystem + PhysicsSystem for the player: runs fixed 120 Hz steps
 // of the capsule controller for the time elapsed. `trains->clock` is the time at the end of it.

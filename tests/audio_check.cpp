@@ -258,6 +258,35 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
         }
     }
 
+    // -- The wind of a glide, and the hurts ----------------------------------------------------------------
+    {
+        Run run;
+        if (run.open(m)) {
+            audio::Scene s;
+            s.cam_x = 0.5 * m.map_w, s.cam_y = 0.5 * m.map_h, s.cam_alt = 400;
+            s.walking = true, s.feet_x = s.cam_x, s.feet_y = s.cam_y, s.feet_alt = 398;
+            s.grounded = false, s.airspeed = 42, s.suit = true;
+            for (double t = 0; t < 2; t += 1.0 / 30) run.step(s, 1.0 / 30);
+            const float gliding = run.sound.levels().wind;
+            s.grounded = true, s.airspeed = 0, s.suit = false;
+            for (double t = 0; t < 2; t += 1.0 / 30) run.step(s, 1.0 / 30);
+            const float standing = run.sound.levels().wind;
+            const size_t before = run.samples;
+            const double sum_before = run.sum2;
+            for (int k = 1; k <= 4; ++k) {
+                run.sound.hurt(k, 0.0);
+                for (double t = 0; t < 1.5; t += 1.0 / 30) run.step(s, 1.0 / 30);
+            }
+            const double rms = std::sqrt((run.sum2 - sum_before) / std::max<size_t>(1, run.samples - before));
+            std::snprintf(buf, sizeof buf, "wind %.2f gliding at 42 m/s, %.2f standing; 4 hurts heard of 4, rms %.3f",
+                          gliding, standing, rms);
+            check(gliding > 0.7f && standing < 0.05f && run.count(audio::Cue::Hurt, -2, true) == 4 && rms > 0.01
+                      && !run.nan, "the glide's wind and the hurts", buf);
+        } else {
+            check(false, "the glide's wind and the hurts", "no mixer");
+        }
+    }
+
     // -- A craft's day, heard from the terminal -------------------------------------------------------
     const std::string dir = std::string(ASSETS_DIR) + "/models/";
     if (m.hubs && m.hubs->flights) {
