@@ -1263,26 +1263,28 @@ assert len(BUILDING_TYPES) == 20
 # The strips' towers (grid_city.py), shortest first. The least is twice the old city's usual
 # 30 m. Depths: 36 m or less stands back to back with another in a 78 m block, 56 m or less
 # still fits the shallower blocks along a mall. Heights are whole 4 m floors; the shapes are in
-# towers.py. The last two carry a light, as monuments do.
+# towers.py: Slab* thin slabs on a podium, Round* glass drums on a square base, the rest stepped
+# back in tiers, mixed through the heights so every part of the skyline has all three. The last
+# two carry a light, as monuments do.
 TOWER_TYPES = [
     BType("Loft60",       36, 36, 36,  60),
     BType("Slab72",       60, 60, 30,  72),
     BType("Block80",      48, 48, 36,  80),
-    BType("Point92",      30, 30, 30,  92),
+    BType("Round92",      30, 30, 30,  92),
     BType("Slab104",      72, 72, 36, 104),
-    BType("Shaft120",     36, 36, 36, 120),
-    BType("Block136",     54, 54, 36, 136),
+    BType("Round120",     36, 36, 36, 120),
+    BType("Slab136",      54, 54, 36, 136),
     BType("Office152",    60, 60, 48, 152),
-    BType("Point164",     42, 42, 36, 164),
+    BType("Round164",     42, 42, 36, 164),
     BType("Slab180",      78, 78, 42, 180),
-    BType("Shaft196",     42, 42, 42, 196),
+    BType("Round196",     42, 42, 42, 196),
     BType("Ziggurat212",  66, 66, 54, 212),
     BType("Tower224",     48, 48, 48, 224),
     BType("Slab240",      78, 78, 48, 240),
-    BType("Tower260",     54, 54, 54, 260),
+    BType("Round260",     54, 54, 54, 260),
     BType("Block280",     72, 72, 54, 280),
     BType("Tower300",     54, 54, 54, 300),
-    BType("Tower332",     66, 66, 54, 332),
+    BType("Round332",     66, 66, 54, 332),
     BType("Spire364",     54, 54, 54, 364),
     BType("Spire400",     72, 72, 72, 400),
 ]

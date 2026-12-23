@@ -138,7 +138,7 @@ def bake_height_geometry(x0, y0, x1, y1, ppm, out="//height.png", max_h=MAX_HEIG
 
     for T, poly in result["buildings"]:
         # A tower steps back: each tier in turn, by its insets from the plot's corners.
-        for roof, ix, iy in (towers.SHAPES[T.name][0] if T in pc.TOWER_TYPES else ((T.H, 0.0, 0.0),)):
+        for roof, ix, iy, *_ in (towers.SHAPES[T.name][0] if T in pc.TOWER_TYPES else ((T.H, 0.0, 0.0),)):
             p, (a, b) = poly, (ix / T.F, iy / T.D)
             if roof != T.H:
                 p = [pc.add(pc.add(poly[0], pc.mul(pc.sub(poly[1], poly[0]), u)),

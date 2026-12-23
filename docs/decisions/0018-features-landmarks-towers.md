@@ -86,6 +86,20 @@ glass with Gothic and Deco embellishment rather than 1930s New York:
   - `spire`: an octagonal glass lantern and cone under a needle held by four flying ribs.
 - **Finishes:** towers draw from their own four facades (`use="tower"`: limestone, white stone,
   silver, bronze). `world::Facade::use` replaces `factory`, and `k_max_facades` is 12.
+- **Massing:** eleven of the twenty types were the 1930s setback profile under the new skin, so a
+  later pass reshaped them:
+  - Five became slabs (`Slab72`, `Slab104`, `Slab136`, `Slab180`, `Slab240`). Each is a podium
+    the plot's width, then a thin slab 17–21 m deep. One kind is crowned by a glass roof sloping up
+    to the back (`wedge`). The other has a pitched glass roof between stone gables, with a
+    pinnacle on each (`gable`).
+  - Six became round (`Round92` … `Round332`): glass drums on a square stone base, stepping in once
+    or twice. One kind is crowned by a glass dome and a stone lantern (`dome`). The other has a
+    glass cone ringed by pointed fins (`coronet`).
+  - Nine keep their setbacks.
+  - A drum's facets are each a bay wide, with half a fin at either end, so the fins fall on the
+    corners. Its uvs run on round the drum (`_ArcFrame`), so the shader's grid doesn't jump at a
+    facet.
+  - Far LODs use fewer facets: 8 at LOD3.
 
 ## Why
 
@@ -96,6 +110,11 @@ glass with Gothic and Deco embellishment rather than 1930s New York:
   can't give. A per-set palette costs one uniform array and no format change.
 - **Rides as module instances.** Moving them like the transfer tables' decks keeps them in the
   same draws.
+- **Reshaping types, not adding them.** The reshaped types keep the old footprints and heights,
+  so the strips' layout, the instance tables and the factories' indices (40–59) don't move. Only
+  the prototypes and seven names in the manifest changed. The three massings alternate up the
+  height scale, and `fill_block` picks among the three types nearest the height wanted, so
+  neighbours mix.
 - **Statues as modules, not baked terrain.** Baking meant one solid shape per size. Modules give
   any number of figures at four LODs, and they collide.
 

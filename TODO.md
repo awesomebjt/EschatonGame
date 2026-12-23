@@ -96,9 +96,11 @@ Nothing known. Add it here when you find it.
   flat face wider than ~10 m stacked on another needs `Features.flat`-style strips.
 - [ ] Tower glass reflects a guess at the world (haze colour, and the column when looking up),
   not what is really opposite. Fine at a distance; close up the curtain walls look painted.
-- [ ] The towers' setback massing is still the 1930s profile under the new skin. A postmodern
-  mix would also want some slab or cylindrical towers, which would need new tower types
-  (`TOWER_TYPES`, `towers.SHAPES`).
+- [ ] A slab's or drum's massing is fixed per type, and each type has one height, so two towers of
+  a type are identical but for their tint and finish. More variety would mean more types (the
+  catalogue's indices would move: the factories follow the towers) or shapes chosen per instance.
+- [ ] The round towers' drums are polygons of up to 36 facets at LOD0 and 8 at LOD3; their domes
+  and cones are 8-sided far off, which shows as a faceted silhouette from about 1 km.
 
 ### World and physics
 

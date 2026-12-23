@@ -3611,8 +3611,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 3240,
-   "indices": 4860,
+   "vertices": 3334,
+   "indices": 4998,
    "aabb": [
     -28.95,
     -2.2,
@@ -3621,7 +3621,7 @@
     28.95,
     72.0
    ],
-   "triangles": 1620
+   "triangles": 1666
   },
   {
    "type": 21,
@@ -3645,8 +3645,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 2900,
-   "indices": 4350,
+   "vertices": 2930,
+   "indices": 4392,
    "aabb": [
     -28.75,
     0.0,
@@ -3655,7 +3655,7 @@
     28.75,
     72.0
    ],
-   "triangles": 1450
+   "triangles": 1464
   },
   {
    "type": 21,
@@ -3679,8 +3679,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 216,
-   "indices": 324,
+   "vertices": 198,
+   "indices": 294,
    "aabb": [
     -28.75,
     0.0,
@@ -3689,15 +3689,15 @@
     28.75,
     72.0
    ],
-   "triangles": 108
+   "triangles": 98
   },
   {
    "type": 21,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 72,
-   "indices": 108,
+   "vertices": 54,
+   "indices": 78,
    "aabb": [
     -28.75,
     0.0,
@@ -3706,7 +3706,7 @@
     28.75,
     72.0
    ],
-   "triangles": 36
+   "triangles": 26
   },
   {
    "type": 21,
@@ -3883,8 +3883,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 2212,
-   "indices": 3318,
+   "vertices": 2840,
+   "indices": 4308,
    "aabb": [
     -13.95,
     -2.2,
@@ -3893,7 +3893,7 @@
     28.95,
     92.0
    ],
-   "triangles": 1106
+   "triangles": 1436
   },
   {
    "type": 23,
@@ -3917,8 +3917,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 1916,
-   "indices": 2868,
+   "vertices": 2436,
+   "indices": 3702,
    "aabb": [
     -13.75,
     0.0,
@@ -3927,7 +3927,7 @@
     28.75,
     92.0
    ],
-   "triangles": 956
+   "triangles": 1234
   },
   {
    "type": 23,
@@ -3951,8 +3951,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 212,
-   "indices": 312,
+   "vertices": 340,
+   "indices": 522,
    "aabb": [
     -13.75,
     0.0,
@@ -3961,15 +3961,15 @@
     28.75,
     92.0
    ],
-   "triangles": 104
+   "triangles": 174
   },
   {
    "type": 23,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 68,
-   "indices": 96,
+   "vertices": 164,
+   "indices": 258,
    "aabb": [
     -13.75,
     0.0,
@@ -3978,7 +3978,7 @@
     28.75,
     92.0
    ],
-   "triangles": 32
+   "triangles": 86
   },
   {
    "type": 23,
@@ -4002,8 +4002,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 320,
-   "indices": 480,
+   "vertices": 340,
+   "indices": 516,
    "aabb": [
     -13.75,
     0.0,
@@ -4012,15 +4012,15 @@
     28.75,
     92.0
    ],
-   "triangles": 160
+   "triangles": 172
   },
   {
    "type": 24,
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 4776,
-   "indices": 7164,
+   "vertices": 3890,
+   "indices": 5832,
    "aabb": [
     -34.95,
     -2.2,
@@ -4029,7 +4029,7 @@
     34.95,
     104.0
    ],
-   "triangles": 2388
+   "triangles": 1944
   },
   {
    "type": 24,
@@ -4053,8 +4053,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 4276,
-   "indices": 6414,
+   "vertices": 3454,
+   "indices": 5178,
    "aabb": [
     -34.75,
     0.0,
@@ -4063,7 +4063,7 @@
     34.75,
     104.0
    ],
-   "triangles": 2138
+   "triangles": 1726
   },
   {
    "type": 24,
@@ -4087,8 +4087,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 284,
-   "indices": 426,
+   "vertices": 198,
+   "indices": 294,
    "aabb": [
     -34.75,
     0.0,
@@ -4097,15 +4097,15 @@
     34.75,
     104.0
    ],
-   "triangles": 142
+   "triangles": 98
   },
   {
    "type": 24,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 92,
-   "indices": 138,
+   "vertices": 54,
+   "indices": 78,
    "aabb": [
     -34.75,
     0.0,
@@ -4114,7 +4114,7 @@
     34.75,
     104.0
    ],
-   "triangles": 46
+   "triangles": 26
   },
   {
    "type": 24,
@@ -4138,8 +4138,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 436,
-   "indices": 654,
+   "vertices": 416,
+   "indices": 624,
    "aabb": [
     -34.75,
     0.0,
@@ -4148,15 +4148,15 @@
     34.75,
     104.0
    ],
-   "triangles": 218
+   "triangles": 208
   },
   {
    "type": 25,
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 2988,
-   "indices": 4482,
+   "vertices": 3856,
+   "indices": 5838,
    "aabb": [
     -16.95,
     -2.2,
@@ -4165,7 +4165,7 @@
     34.95,
     120.0
    ],
-   "triangles": 1494
+   "triangles": 1946
   },
   {
    "type": 25,
@@ -4189,8 +4189,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 2660,
-   "indices": 3984,
+   "vertices": 3100,
+   "indices": 4704,
    "aabb": [
     -16.75,
     0.0,
@@ -4199,7 +4199,7 @@
     34.75,
     120.0
    ],
-   "triangles": 1328
+   "triangles": 1568
   },
   {
    "type": 25,
@@ -4223,8 +4223,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 280,
-   "indices": 414,
+   "vertices": 408,
+   "indices": 630,
    "aabb": [
     -16.75,
     0.0,
@@ -4233,15 +4233,15 @@
     34.75,
     120.0
    ],
-   "triangles": 138
+   "triangles": 210
   },
   {
    "type": 25,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 88,
-   "indices": 126,
+   "vertices": 148,
+   "indices": 234,
    "aabb": [
     -16.75,
     0.0,
@@ -4250,7 +4250,7 @@
     34.75,
     120.0
    ],
-   "triangles": 42
+   "triangles": 78
   },
   {
    "type": 25,
@@ -4274,8 +4274,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 388,
-   "indices": 582,
+   "vertices": 428,
+   "indices": 654,
    "aabb": [
     -16.75,
     0.0,
@@ -4284,15 +4284,15 @@
     34.75,
     120.0
    ],
-   "triangles": 194
+   "triangles": 218
   },
   {
    "type": 26,
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 4104,
-   "indices": 6156,
+   "vertices": 3186,
+   "indices": 4776,
    "aabb": [
     -25.95,
     -2.2,
@@ -4301,7 +4301,7 @@
     34.95,
     136.0
    ],
-   "triangles": 2052
+   "triangles": 1592
   },
   {
    "type": 26,
@@ -4325,8 +4325,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 3700,
-   "indices": 5550,
+   "vertices": 2814,
+   "indices": 4218,
    "aabb": [
     -25.75,
     0.0,
@@ -4335,7 +4335,7 @@
     34.75,
     136.0
    ],
-   "triangles": 1850
+   "triangles": 1406
   },
   {
    "type": 26,
@@ -4359,8 +4359,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 284,
-   "indices": 426,
+   "vertices": 198,
+   "indices": 294,
    "aabb": [
     -25.75,
     0.0,
@@ -4369,15 +4369,15 @@
     34.75,
     136.0
    ],
-   "triangles": 142
+   "triangles": 98
   },
   {
    "type": 26,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 92,
-   "indices": 138,
+   "vertices": 54,
+   "indices": 78,
    "aabb": [
     -25.75,
     0.0,
@@ -4386,7 +4386,7 @@
     34.75,
     136.0
    ],
-   "triangles": 46
+   "triangles": 26
   },
   {
    "type": 26,
@@ -4410,8 +4410,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 404,
-   "indices": 606,
+   "vertices": 384,
+   "indices": 576,
    "aabb": [
     -25.75,
     0.0,
@@ -4420,7 +4420,7 @@
     34.75,
     136.0
    ],
-   "triangles": 202
+   "triangles": 192
   },
   {
    "type": 27,
@@ -4563,8 +4563,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 3404,
-   "indices": 5106,
+   "vertices": 4164,
+   "indices": 6324,
    "aabb": [
     -19.95,
     -2.2,
@@ -4573,7 +4573,7 @@
     34.95,
     164.0
    ],
-   "triangles": 1702
+   "triangles": 2108
   },
   {
    "type": 28,
@@ -4597,8 +4597,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 3044,
-   "indices": 4560,
+   "vertices": 3536,
+   "indices": 5382,
    "aabb": [
     -19.75,
     0.0,
@@ -4607,7 +4607,7 @@
     34.75,
     164.0
    ],
-   "triangles": 1520
+   "triangles": 1794
   },
   {
    "type": 28,
@@ -4631,8 +4631,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 280,
-   "indices": 414,
+   "vertices": 448,
+   "indices": 696,
    "aabb": [
     -19.75,
     0.0,
@@ -4641,15 +4641,15 @@
     34.75,
     164.0
    ],
-   "triangles": 138
+   "triangles": 232
   },
   {
    "type": 28,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 88,
-   "indices": 126,
+   "vertices": 204,
+   "indices": 324,
    "aabb": [
     -19.75,
     0.0,
@@ -4658,7 +4658,7 @@
     34.75,
     164.0
    ],
-   "triangles": 42
+   "triangles": 108
   },
   {
    "type": 28,
@@ -4682,8 +4682,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 420,
-   "indices": 630,
+   "vertices": 460,
+   "indices": 702,
    "aabb": [
     -19.75,
     0.0,
@@ -4692,15 +4692,15 @@
     34.75,
     164.0
    ],
-   "triangles": 210
+   "triangles": 234
   },
   {
    "type": 29,
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 6124,
-   "indices": 9186,
+   "vertices": 5542,
+   "indices": 8310,
    "aabb": [
     -37.95,
     -2.2,
@@ -4709,7 +4709,7 @@
     40.95,
     180.0
    ],
-   "triangles": 3062
+   "triangles": 2770
   },
   {
    "type": 29,
@@ -4733,8 +4733,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 5528,
-   "indices": 8292,
+   "vertices": 4946,
+   "indices": 7416,
    "aabb": [
     -37.75,
     0.0,
@@ -4743,7 +4743,7 @@
     40.75,
     180.0
    ],
-   "triangles": 2764
+   "triangles": 2472
   },
   {
    "type": 29,
@@ -4767,8 +4767,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 352,
-   "indices": 528,
+   "vertices": 266,
+   "indices": 396,
    "aabb": [
     -37.75,
     0.0,
@@ -4777,15 +4777,15 @@
     40.75,
     180.0
    ],
-   "triangles": 176
+   "triangles": 132
   },
   {
    "type": 29,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 112,
-   "indices": 168,
+   "vertices": 74,
+   "indices": 108,
    "aabb": [
     -37.75,
     0.0,
@@ -4794,7 +4794,7 @@
     40.75,
     180.0
    ],
-   "triangles": 56
+   "triangles": 36
   },
   {
    "type": 29,
@@ -4818,8 +4818,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 456,
-   "indices": 684,
+   "vertices": 436,
+   "indices": 654,
    "aabb": [
     -37.75,
     0.0,
@@ -4828,15 +4828,15 @@
     40.75,
     180.0
    ],
-   "triangles": 228
+   "triangles": 218
   },
   {
    "type": 30,
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 3820,
-   "indices": 5730,
+   "vertices": 4680,
+   "indices": 7086,
    "aabb": [
     -19.95,
     -2.2,
@@ -4845,7 +4845,7 @@
     40.95,
     196.0
    ],
-   "triangles": 1910
+   "triangles": 2362
   },
   {
    "type": 30,
@@ -4869,8 +4869,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 3428,
-   "indices": 5136,
+   "vertices": 3764,
+   "indices": 5712,
    "aabb": [
     -19.75,
     0.0,
@@ -4879,7 +4879,7 @@
     40.75,
     196.0
    ],
-   "triangles": 1712
+   "triangles": 1904
   },
   {
    "type": 30,
@@ -4903,8 +4903,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 280,
-   "indices": 414,
+   "vertices": 512,
+   "indices": 798,
    "aabb": [
     -19.75,
     0.0,
@@ -4913,15 +4913,15 @@
     40.75,
     196.0
    ],
-   "triangles": 138
+   "triangles": 266
   },
   {
    "type": 30,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 88,
-   "indices": 126,
+   "vertices": 148,
+   "indices": 234,
    "aabb": [
     -19.75,
     0.0,
@@ -4930,7 +4930,7 @@
     40.75,
     196.0
    ],
-   "triangles": 42
+   "triangles": 78
   },
   {
    "type": 30,
@@ -4954,8 +4954,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 420,
-   "indices": 630,
+   "vertices": 460,
+   "indices": 702,
    "aabb": [
     -19.75,
     0.0,
@@ -4964,7 +4964,7 @@
     40.75,
     196.0
    ],
-   "triangles": 210
+   "triangles": 234
   },
   {
    "type": 31,
@@ -5243,8 +5243,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 6172,
-   "indices": 9258,
+   "vertices": 5542,
+   "indices": 8310,
    "aabb": [
     -37.95,
     -2.2,
@@ -5253,7 +5253,7 @@
     46.95,
     240.0
    ],
-   "triangles": 3086
+   "triangles": 2770
   },
   {
    "type": 33,
@@ -5277,8 +5277,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 5576,
-   "indices": 8364,
+   "vertices": 4978,
+   "indices": 7464,
    "aabb": [
     -37.75,
     0.0,
@@ -5287,7 +5287,7 @@
     46.75,
     240.0
    ],
-   "triangles": 2788
+   "triangles": 2488
   },
   {
    "type": 33,
@@ -5311,8 +5311,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 352,
-   "indices": 528,
+   "vertices": 266,
+   "indices": 396,
    "aabb": [
     -37.75,
     0.0,
@@ -5321,15 +5321,15 @@
     46.75,
     240.0
    ],
-   "triangles": 176
+   "triangles": 132
   },
   {
    "type": 33,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 112,
-   "indices": 168,
+   "vertices": 74,
+   "indices": 108,
    "aabb": [
     -37.75,
     0.0,
@@ -5338,7 +5338,7 @@
     46.75,
     240.0
    ],
-   "triangles": 56
+   "triangles": 36
   },
   {
    "type": 33,
@@ -5362,8 +5362,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 456,
-   "indices": 684,
+   "vertices": 436,
+   "indices": 654,
    "aabb": [
     -37.75,
     0.0,
@@ -5372,15 +5372,15 @@
     46.75,
     240.0
    ],
-   "triangles": 228
+   "triangles": 218
   },
   {
    "type": 34,
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 5356,
-   "indices": 8034,
+   "vertices": 6736,
+   "indices": 10248,
    "aabb": [
     -25.95,
     -2.2,
@@ -5389,7 +5389,7 @@
     52.95,
     260.0
    ],
-   "triangles": 2678
+   "triangles": 3416
   },
   {
    "type": 34,
@@ -5413,8 +5413,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 4804,
-   "indices": 7200,
+   "vertices": 5660,
+   "indices": 8634,
    "aabb": [
     -25.75,
     0.0,
@@ -5423,7 +5423,7 @@
     52.75,
     260.0
    ],
-   "triangles": 2400
+   "triangles": 2878
   },
   {
    "type": 34,
@@ -5447,8 +5447,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 348,
-   "indices": 516,
+   "vertices": 664,
+   "indices": 1050,
    "aabb": [
     -25.75,
     0.0,
@@ -5457,15 +5457,15 @@
     52.75,
     260.0
    ],
-   "triangles": 172
+   "triangles": 350
   },
   {
    "type": 34,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 108,
-   "indices": 156,
+   "vertices": 244,
+   "indices": 390,
    "aabb": [
     -25.75,
     0.0,
@@ -5474,7 +5474,7 @@
     52.75,
     260.0
    ],
-   "triangles": 52
+   "triangles": 130
   },
   {
    "type": 34,
@@ -5498,8 +5498,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 424,
-   "indices": 636,
+   "vertices": 484,
+   "indices": 744,
    "aabb": [
     -25.75,
     0.0,
@@ -5508,7 +5508,7 @@
     52.75,
     260.0
    ],
-   "triangles": 212
+   "triangles": 248
   },
   {
    "type": 35,
@@ -5787,8 +5787,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 6284,
-   "indices": 9414,
+   "vertices": 6940,
+   "indices": 10524,
    "aabb": [
     -31.95,
     -2.2,
@@ -5797,7 +5797,7 @@
     52.95,
     332.0
    ],
-   "triangles": 3138
+   "triangles": 3508
   },
   {
    "type": 37,
@@ -5821,8 +5821,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 5688,
-   "indices": 8520,
+   "vertices": 5672,
+   "indices": 8622,
    "aabb": [
     -31.75,
     0.0,
@@ -5831,7 +5831,7 @@
     52.75,
     332.0
    ],
-   "triangles": 2840
+   "triangles": 2874
   },
   {
    "type": 37,
@@ -5855,8 +5855,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 388,
-   "indices": 582,
+   "vertices": 656,
+   "indices": 1032,
    "aabb": [
     -31.75,
     0.0,
@@ -5865,15 +5865,15 @@
     52.75,
     332.0
    ],
-   "triangles": 194
+   "triangles": 344
   },
   {
    "type": 37,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 148,
-   "indices": 222,
+   "vertices": 188,
+   "indices": 300,
    "aabb": [
     -31.75,
     0.0,
@@ -5882,7 +5882,7 @@
     52.75,
     332.0
    ],
-   "triangles": 74
+   "triangles": 100
   },
   {
    "type": 37,
@@ -5906,8 +5906,8 @@
    "lod": 0,
    "part": 3,
    "file": "collision",
-   "vertices": 504,
-   "indices": 756,
+   "vertices": 564,
+   "indices": 864,
    "aabb": [
     -31.75,
     0.0,
@@ -5916,7 +5916,7 @@
     52.75,
     332.0
    ],
-   "triangles": 252
+   "triangles": 288
   },
   {
    "type": 38,
@@ -12112,7 +12112,8 @@
       34.75
      ],
      "foot": 0.0,
-     "roof": 44.0
+     "roof": 44.0,
+     "round": false
     },
     {
      "rect": [
@@ -12122,7 +12123,8 @@
       30.75
      ],
      "foot": 44.0,
-     "roof": 56.0
+     "roof": 56.0,
+     "round": false
     }
    ],
    "top": "box",
@@ -12165,20 +12167,22 @@
       28.75
      ],
      "foot": 0.0,
-     "roof": 56.0
+     "roof": 20.0,
+     "round": false
     },
     {
      "rect": [
-      -22.75,
-      4.0,
-      22.75,
-      24.75
+      -25.75,
+      6.0,
+      25.75,
+      22.75
      ],
-     "foot": 56.0,
-     "roof": 68.0
+     "foot": 20.0,
+     "roof": 60.0,
+     "round": false
     }
    ],
-   "top": "box",
+   "top": "wedge",
    "doors": [
     24.75,
     28.75,
@@ -12218,7 +12222,8 @@
       34.75
      ],
      "foot": 0.0,
-     "roof": 52.0
+     "roof": 52.0,
+     "round": false
     },
     {
      "rect": [
@@ -12228,7 +12233,8 @@
       30.75
      ],
      "foot": 52.0,
-     "roof": 68.0
+     "roof": 68.0,
+     "round": false
     },
     {
      "rect": [
@@ -12238,7 +12244,8 @@
       26.75
      ],
      "foot": 68.0,
-     "roof": 76.0
+     "roof": 76.0,
+     "round": false
     }
    ],
    "top": "box",
@@ -12249,7 +12256,7 @@
   },
   {
    "type": 23,
-   "name": "Point92",
+   "name": "Round92",
    "height": 92.0,
    "courtyard": false,
    "tower": true,
@@ -12280,20 +12287,22 @@
       28.75
      ],
      "foot": 0.0,
-     "roof": 68.0
+     "roof": 16.0,
+     "round": false
     },
     {
      "rect": [
-      -10.75,
-      3.0,
-      10.75,
-      25.75
+      -12.25,
+      2.0,
+      12.25,
+      26.75
      ],
-     "foot": 68.0,
-     "roof": 80.0
+     "foot": 16.0,
+     "roof": 80.0,
+     "round": true
     }
    ],
-   "top": "pyramid",
+   "top": "dome",
    "doors": [
     11.75,
     15.75
@@ -12332,30 +12341,22 @@
       34.75
      ],
      "foot": 0.0,
-     "roof": 60.0
+     "roof": 24.0,
+     "round": false
     },
     {
      "rect": [
-      -26.75,
-      0.0,
-      26.75,
-      34.75
+      -30.75,
+      8.0,
+      30.75,
+      26.75
      ],
-     "foot": 60.0,
-     "roof": 84.0
-    },
-    {
-     "rect": [
-      -18.75,
-      5.0,
-      18.75,
-      29.75
-     ],
-     "foot": 84.0,
-     "roof": 96.0
+     "foot": 24.0,
+     "roof": 92.0,
+     "round": false
     }
    ],
-   "top": "box",
+   "top": "gable",
    "doors": [
     32.75,
     36.75
@@ -12363,7 +12364,7 @@
   },
   {
    "type": 25,
-   "name": "Shaft120",
+   "name": "Round120",
    "height": 120.0,
    "courtyard": false,
    "tower": true,
@@ -12394,30 +12395,33 @@
       34.75
      ],
      "foot": 0.0,
-     "roof": 72.0
+     "roof": 20.0,
+     "round": false
     },
     {
      "rect": [
-      -12.75,
-      4.0,
-      12.75,
-      30.75
+      -14.75,
+      2.5,
+      14.75,
+      32.25
      ],
-     "foot": 72.0,
-     "roof": 96.0
+     "foot": 20.0,
+     "roof": 88.0,
+     "round": true
     },
     {
      "rect": [
-      -8.75,
-      8.0,
-      8.75,
-      26.75
+      -11.75,
+      5.5,
+      11.75,
+      29.25
      ],
-     "foot": 96.0,
-     "roof": 108.0
+     "foot": 88.0,
+     "roof": 108.0,
+     "round": true
     }
    ],
-   "top": "pyramid",
+   "top": "coronet",
    "doors": [
     12.75,
     16.75,
@@ -12426,7 +12430,7 @@
   },
   {
    "type": 26,
-   "name": "Block136",
+   "name": "Slab136",
    "height": 136.0,
    "courtyard": false,
    "tower": true,
@@ -12457,30 +12461,22 @@
       34.75
      ],
      "foot": 0.0,
-     "roof": 56.0
+     "roof": 20.0,
+     "round": false
     },
     {
      "rect": [
-      -19.75,
-      0.0,
-      19.75,
-      34.75
+      -22.75,
+      8.0,
+      22.75,
+      26.75
      ],
-     "foot": 56.0,
-     "roof": 96.0
-    },
-    {
-     "rect": [
-      -15.75,
-      5.0,
-      15.75,
-      29.75
-     ],
-     "foot": 96.0,
-     "roof": 124.0
+     "foot": 20.0,
+     "roof": 124.0,
+     "round": false
     }
    ],
-   "top": "box",
+   "top": "wedge",
    "doors": [
     23.75,
     27.75
@@ -12519,7 +12515,8 @@
       46.75
      ],
      "foot": 0.0,
-     "roof": 48.0
+     "roof": 48.0,
+     "round": false
     },
     {
      "rect": [
@@ -12529,7 +12526,8 @@
       41.75
      ],
      "foot": 48.0,
-     "roof": 88.0
+     "roof": 88.0,
+     "round": false
     },
     {
      "rect": [
@@ -12539,7 +12537,8 @@
       37.75
      ],
      "foot": 88.0,
-     "roof": 128.0
+     "roof": 128.0,
+     "round": false
     },
     {
      "rect": [
@@ -12549,7 +12548,8 @@
       33.75
      ],
      "foot": 128.0,
-     "roof": 144.0
+     "roof": 144.0,
+     "round": false
     }
    ],
    "top": "box",
@@ -12561,7 +12561,7 @@
   },
   {
    "type": 28,
-   "name": "Point164",
+   "name": "Round164",
    "height": 164.0,
    "courtyard": false,
    "tower": true,
@@ -12592,30 +12592,33 @@
       34.75
      ],
      "foot": 0.0,
-     "roof": 92.0
+     "roof": 24.0,
+     "round": false
     },
     {
      "rect": [
-      -15.75,
-      4.0,
-      15.75,
-      30.75
+      -17.75,
+      2.5,
+      17.75,
+      32.25
      ],
-     "foot": 92.0,
-     "roof": 132.0
+     "foot": 24.0,
+     "roof": 132.0,
+     "round": true
     },
     {
      "rect": [
-      -11.75,
-      8.0,
-      11.75,
-      26.75
+      -14.75,
+      5.5,
+      14.75,
+      29.25
      ],
      "foot": 132.0,
-     "roof": 148.0
+     "roof": 148.0,
+     "round": true
     }
    ],
-   "top": "pyramid",
+   "top": "dome",
    "doors": [
     15.75,
     19.75,
@@ -12655,40 +12658,33 @@
       40.75
      ],
      "foot": 0.0,
-     "roof": 60.0
+     "roof": 28.0,
+     "round": false
+    },
+    {
+     "rect": [
+      -33.75,
+      10.0,
+      33.75,
+      30.75
+     ],
+     "foot": 28.0,
+     "roof": 148.0,
+     "round": false
     },
     {
      "rect": [
       -27.75,
-      0.0,
-      27.75,
-      40.75
-     ],
-     "foot": 60.0,
-     "roof": 120.0
-    },
-    {
-     "rect": [
-      -19.75,
-      6.0,
-      19.75,
-      34.75
-     ],
-     "foot": 120.0,
-     "roof": 160.0
-    },
-    {
-     "rect": [
-      -13.75,
       10.0,
-      13.75,
+      27.75,
       30.75
      ],
-     "foot": 160.0,
-     "roof": 172.0
+     "foot": 148.0,
+     "roof": 164.0,
+     "round": false
     }
    ],
-   "top": "box",
+   "top": "gable",
    "doors": [
     35.75,
     39.75
@@ -12696,7 +12692,7 @@
   },
   {
    "type": 30,
-   "name": "Shaft196",
+   "name": "Round196",
    "height": 196.0,
    "courtyard": false,
    "tower": true,
@@ -12727,30 +12723,33 @@
       40.75
      ],
      "foot": 0.0,
-     "roof": 108.0
+     "roof": 28.0,
+     "round": false
     },
     {
      "rect": [
-      -15.75,
-      4.0,
-      15.75,
-      36.75
+      -17.75,
+      2.5,
+      17.75,
+      38.25
      ],
-     "foot": 108.0,
-     "roof": 160.0
+     "foot": 28.0,
+     "roof": 156.0,
+     "round": true
     },
     {
      "rect": [
-      -11.75,
-      8.0,
-      11.75,
-      32.75
+      -14.75,
+      5.5,
+      14.75,
+      35.25
      ],
-     "foot": 160.0,
-     "roof": 176.0
+     "foot": 156.0,
+     "roof": 176.0,
+     "round": true
     }
    ],
-   "top": "pyramid",
+   "top": "coronet",
    "doors": [
     15.75,
     19.75,
@@ -12790,7 +12789,8 @@
       52.75
      ],
      "foot": 0.0,
-     "roof": 52.0
+     "roof": 52.0,
+     "round": false
     },
     {
      "rect": [
@@ -12800,7 +12800,8 @@
       47.75
      ],
      "foot": 52.0,
-     "roof": 92.0
+     "roof": 92.0,
+     "round": false
     },
     {
      "rect": [
@@ -12810,7 +12811,8 @@
       43.75
      ],
      "foot": 92.0,
-     "roof": 132.0
+     "roof": 132.0,
+     "round": false
     },
     {
      "rect": [
@@ -12820,7 +12822,8 @@
       39.75
      ],
      "foot": 132.0,
-     "roof": 168.0
+     "roof": 168.0,
+     "round": false
     },
     {
      "rect": [
@@ -12830,7 +12833,8 @@
       35.75
      ],
      "foot": 168.0,
-     "roof": 192.0
+     "roof": 192.0,
+     "round": false
     }
    ],
    "top": "pyramid",
@@ -12873,7 +12877,8 @@
       46.75
      ],
      "foot": 0.0,
-     "roof": 88.0
+     "roof": 88.0,
+     "round": false
     },
     {
      "rect": [
@@ -12883,7 +12888,8 @@
       41.75
      ],
      "foot": 88.0,
-     "roof": 168.0
+     "roof": 168.0,
+     "round": false
     },
     {
      "rect": [
@@ -12893,7 +12899,8 @@
       37.75
      ],
      "foot": 168.0,
-     "roof": 196.0
+     "roof": 196.0,
+     "round": false
     },
     {
      "rect": [
@@ -12903,7 +12910,8 @@
       33.75
      ],
      "foot": 196.0,
-     "roof": 208.0
+     "roof": 208.0,
+     "round": false
     }
    ],
    "top": "pyramid",
@@ -12945,40 +12953,33 @@
       46.75
      ],
      "foot": 0.0,
-     "roof": 72.0
+     "roof": 32.0,
+     "round": false
     },
     {
      "rect": [
-      -27.75,
-      4.0,
-      27.75,
-      42.75
-     ],
-     "foot": 72.0,
-     "roof": 168.0
-    },
-    {
-     "rect": [
-      -19.75,
-      8.0,
-      19.75,
-      38.75
-     ],
-     "foot": 168.0,
-     "roof": 216.0
-    },
-    {
-     "rect": [
-      -13.75,
+      -32.75,
       12.0,
-      13.75,
+      32.75,
       34.75
      ],
-     "foot": 216.0,
-     "roof": 228.0
+     "foot": 32.0,
+     "roof": 208.0,
+     "round": false
+    },
+    {
+     "rect": [
+      -32.75,
+      14.0,
+      32.75,
+      32.75
+     ],
+     "foot": 208.0,
+     "roof": 224.0,
+     "round": false
     }
    ],
-   "top": "box",
+   "top": "wedge",
    "doors": [
     35.75,
     39.75
@@ -12986,7 +12987,7 @@
   },
   {
    "type": 34,
-   "name": "Tower260",
+   "name": "Round260",
    "height": 260.0,
    "courtyard": false,
    "tower": true,
@@ -13017,40 +13018,44 @@
       52.75
      ],
      "foot": 0.0,
-     "roof": 84.0
+     "roof": 32.0,
+     "round": false
     },
     {
      "rect": [
-      -19.75,
-      6.0,
-      19.75,
-      46.75
+      -22.75,
+      3.5,
+      22.75,
+      49.25
      ],
-     "foot": 84.0,
-     "roof": 192.0
+     "foot": 32.0,
+     "roof": 184.0,
+     "round": true
     },
     {
      "rect": [
-      -14.75,
-      11.0,
-      14.75,
-      41.75
+      -18.75,
+      7.5,
+      18.75,
+      45.25
      ],
-     "foot": 192.0,
-     "roof": 232.0
+     "foot": 184.0,
+     "roof": 228.0,
+     "round": true
     },
     {
      "rect": [
-      -10.75,
-      15.0,
-      10.75,
-      37.75
+      -15.75,
+      10.5,
+      15.75,
+      42.25
      ],
-     "foot": 232.0,
-     "roof": 244.0
+     "foot": 228.0,
+     "roof": 240.0,
+     "round": true
     }
    ],
-   "top": "pyramid",
+   "top": "dome",
    "doors": [
     23.75,
     27.75
@@ -13089,7 +13094,8 @@
       52.75
      ],
      "foot": 0.0,
-     "roof": 64.0
+     "roof": 64.0,
+     "round": false
     },
     {
      "rect": [
@@ -13099,7 +13105,8 @@
       48.75
      ],
      "foot": 64.0,
-     "roof": 140.0
+     "roof": 140.0,
+     "round": false
     },
     {
      "rect": [
@@ -13109,7 +13116,8 @@
       43.75
      ],
      "foot": 140.0,
-     "roof": 224.0
+     "roof": 224.0,
+     "round": false
     },
     {
      "rect": [
@@ -13119,7 +13127,8 @@
       38.75
      ],
      "foot": 224.0,
-     "roof": 256.0
+     "roof": 256.0,
+     "round": false
     }
    ],
    "top": "pyramid",
@@ -13161,7 +13170,8 @@
       52.75
      ],
      "foot": 0.0,
-     "roof": 100.0
+     "roof": 100.0,
+     "round": false
     },
     {
      "rect": [
@@ -13171,7 +13181,8 @@
       46.75
      ],
      "foot": 100.0,
-     "roof": 220.0
+     "roof": 220.0,
+     "round": false
     },
     {
      "rect": [
@@ -13181,7 +13192,8 @@
       41.75
      ],
      "foot": 220.0,
-     "roof": 260.0
+     "roof": 260.0,
+     "round": false
     },
     {
      "rect": [
@@ -13191,7 +13203,8 @@
       37.75
      ],
      "foot": 260.0,
-     "roof": 272.0
+     "roof": 272.0,
+     "round": false
     }
    ],
    "top": "spire",
@@ -13202,7 +13215,7 @@
   },
   {
    "type": 37,
-   "name": "Tower332",
+   "name": "Round332",
    "height": 332.0,
    "courtyard": false,
    "tower": true,
@@ -13233,40 +13246,44 @@
       52.75
      ],
      "foot": 0.0,
-     "roof": 72.0
+     "roof": 36.0,
+     "round": false
     },
     {
      "rect": [
-      -25.75,
-      5.0,
-      25.75,
-      47.75
+      -23.75,
+      3.5,
+      23.75,
+      49.25
      ],
-     "foot": 72.0,
-     "roof": 160.0
+     "foot": 36.0,
+     "roof": 240.0,
+     "round": true
     },
     {
      "rect": [
       -19.75,
-      10.0,
+      7.5,
       19.75,
-      42.75
+      45.25
      ],
-     "foot": 160.0,
-     "roof": 264.0
+     "foot": 240.0,
+     "roof": 288.0,
+     "round": true
     },
     {
      "rect": [
-      -14.75,
-      15.0,
-      14.75,
-      37.75
+      -16.75,
+      10.5,
+      16.75,
+      42.25
      ],
-     "foot": 264.0,
-     "roof": 296.0
+     "foot": 288.0,
+     "roof": 304.0,
+     "round": true
     }
    ],
-   "top": "spire",
+   "top": "coronet",
    "doors": [
     27.75,
     31.75,
@@ -13306,7 +13323,8 @@
       52.75
      ],
      "foot": 0.0,
-     "roof": 88.0
+     "roof": 88.0,
+     "round": false
     },
     {
      "rect": [
@@ -13316,7 +13334,8 @@
       47.75
      ],
      "foot": 88.0,
-     "roof": 220.0
+     "roof": 220.0,
+     "round": false
     },
     {
      "rect": [
@@ -13326,7 +13345,8 @@
       42.75
      ],
      "foot": 220.0,
-     "roof": 292.0
+     "roof": 292.0,
+     "round": false
     },
     {
      "rect": [
@@ -13336,7 +13356,8 @@
       38.75
      ],
      "foot": 292.0,
-     "roof": 312.0
+     "roof": 312.0,
+     "round": false
     },
     {
      "rect": [
@@ -13346,7 +13367,8 @@
       34.75
      ],
      "foot": 312.0,
-     "roof": 324.0
+     "roof": 324.0,
+     "round": false
     }
    ],
    "top": "spire",
@@ -13388,7 +13410,8 @@
       70.75
      ],
      "foot": 0.0,
-     "roof": 72.0
+     "roof": 72.0,
+     "round": false
     },
     {
      "rect": [
@@ -13398,7 +13421,8 @@
       63.75
      ],
      "foot": 72.0,
-     "roof": 152.0
+     "roof": 152.0,
+     "round": false
     },
     {
      "rect": [
@@ -13408,7 +13432,8 @@
       56.75
      ],
      "foot": 152.0,
-     "roof": 264.0
+     "roof": 264.0,
+     "round": false
     },
     {
      "rect": [
@@ -13418,7 +13443,8 @@
       50.75
      ],
      "foot": 264.0,
-     "roof": 320.0
+     "roof": 320.0,
+     "round": false
     },
     {
      "rect": [
@@ -13428,7 +13454,8 @@
       46.75
      ],
      "foot": 320.0,
-     "roof": 340.0
+     "roof": 340.0,
+     "round": false
     },
     {
      "rect": [
@@ -13438,7 +13465,8 @@
       42.75
      ],
      "foot": 340.0,
-     "roof": 352.0
+     "roof": 352.0,
+     "round": false
     }
    ],
    "top": "spire",

@@ -195,7 +195,12 @@ Types 20–39 come from `tools/towers.py`, by the same rules but for these:
   and 3 are flat and the shader draws the piers as well.
 - **Parts.** No window glazing (the shader does it), door panes at LOD0–1, and a lobby as the
   interior. The collision part is the tiers, the lobby and its doors.
-- `plans` gives `tiers` (rectangle, foot, roof) and `top` instead of floors and bays.
+- `plans` gives `tiers` (rectangle, foot, roof, `round`) and `top` instead of floors and bays.
+  A round tier is a drum inscribed in its rectangle: a regular polygon of facets a bay wide at
+  LOD0–1, fewer at LOD2–3. Its `u` runs on round the drum and is scaled so every facet is a
+  whole bay at the near LODs. Its collision is its LOD3 polygon. The first tier is always square.
+- **Tops:** `box`, `pyramid` and `spire` on the stepped towers; `wedge` and `gable` on the slabs;
+  `dome` and `coronet` on the round ones.
 
 ### Factories
 

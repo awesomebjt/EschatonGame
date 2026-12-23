@@ -750,7 +750,7 @@
    ]
   },
   {
-   "name": "Point92",
+   "name": "Round92",
    "front": 30,
    "back": 30,
    "depth": 30,
@@ -808,7 +808,7 @@
    ]
   },
   {
-   "name": "Shaft120",
+   "name": "Round120",
    "front": 36,
    "back": 36,
    "depth": 36,
@@ -837,7 +837,7 @@
    ]
   },
   {
-   "name": "Block136",
+   "name": "Slab136",
    "front": 54,
    "back": 54,
    "depth": 36,
@@ -895,7 +895,7 @@
    ]
   },
   {
-   "name": "Point164",
+   "name": "Round164",
    "front": 42,
    "back": 42,
    "depth": 36,
@@ -953,7 +953,7 @@
    ]
   },
   {
-   "name": "Shaft196",
+   "name": "Round196",
    "front": 42,
    "back": 42,
    "depth": 42,
@@ -1069,7 +1069,7 @@
    ]
   },
   {
-   "name": "Tower260",
+   "name": "Round260",
    "front": 54,
    "back": 54,
    "depth": 54,
@@ -1156,7 +1156,7 @@
    ]
   },
   {
-   "name": "Tower332",
+   "name": "Round332",
    "front": 66,
    "back": 66,
    "depth": 54,
