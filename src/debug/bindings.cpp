@@ -17,6 +17,8 @@
 
 #include <entt/entt.hpp>
 
+#include "audio/mixer.h"
+#include "audio/soundscape.h"
 #include "debug/console.h"
 #include "ecs/components/physics.h"
 #include "game/craft.h"
@@ -777,6 +779,62 @@ mrb_value trains_board(mrb_state* mrb, mrb_value)
     return mrb_int_value(mrb, k);
 }
 
+// -- Audio --------------------------------------------------------------------
+
+audio::Settings* sound_settings() { return g_host->sound ? &g_host->sound->settings : nullptr; }
+
+mrb_value audio_volume(mrb_state* mrb, mrb_value)
+{
+    const audio::Settings* s = sound_settings();
+    return s ? mrb_float_value(mrb, s->master) : mrb_nil_value();
+}
+
+mrb_value audio_set_volume(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (audio::Settings* s = sound_settings()) s->master = std::clamp(static_cast<float>(v), 0.0f, 4.0f);
+    return mrb_float_value(mrb, v);
+}
+
+mrb_value audio_music(mrb_state* mrb, mrb_value)
+{
+    const audio::Settings* s = sound_settings();
+    return s ? mrb_float_value(mrb, s->music) : mrb_nil_value();
+}
+
+mrb_value audio_set_music(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (audio::Settings* s = sound_settings()) s->music = std::clamp(static_cast<float>(v), 0.0f, 4.0f);
+    return mrb_float_value(mrb, v);
+}
+
+mrb_value audio_mute(mrb_state*, mrb_value)
+{
+    const audio::Settings* s = sound_settings();
+    return s ? mrb_bool_value(s->mute) : mrb_nil_value();
+}
+
+mrb_value audio_set_mute(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    if (audio::Settings* s = sound_settings()) s->mute = on;
+    return mrb_bool_value(on);
+}
+
+mrb_value audio_status(mrb_state* mrb, mrb_value)
+{
+    if (!g_host->sound || !g_host->mixer) return mrb_str_new_cstr(mrb, "no audio output");
+    const audio::Soundscape::Levels l = g_host->sound->levels();
+    char device[160];
+    std::snprintf(device, sizeof device, "%s", g_host->mixer->device_name().c_str());
+    char buf[320];
+    std::snprintf(buf, sizeof buf, "%s; beds: city %.2f, forest %.2f, terminal %.2f; %d trains humming, %d craft "
+                  "whining; %zu voices", device, l.city, l.forest, l.terminal, l.trains, l.crafts, l.voices);
+    return mrb_str_new_cstr(mrb, buf);
+}
+
 // -- Hud ----------------------------------------------------------------------
 
 mrb_value hud_telemetry(mrb_state*, mrb_value) { return mrb_bool_value(*g_host->telemetry); }
@@ -1361,6 +1419,7 @@ def help
     Craft.show(i, :pad, 10)     the clock to 10 s into craft i's stay on its pad (:drop :out :pad :back :axis :dock :bay)
     Hub.look_at(:north, x, y, z)  look at a point of a hub's frame; Hub.look_at(:north, *Craft.where(i))
     Hud.telemetry  Hud.tablet   the numbers along the top (F3), the tablet in hand (TAB); both settable
+    Audio.volume  Audio.music   everything's loudness (1) and the music's (0.3); Audio.mute = true; Audio.status
     screenshot("file.png")      save the next frame (console included)
     clear                       clear this console      quit    exit the game
     Keys: Enter run, Up/Down history, PgUp/PgDn or wheel scroll, Ctrl+C cancel block,
@@ -1467,6 +1526,12 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, craft, "__times", craft_times, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, craft, "__hub", craft_hub, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, craft, "__pose", craft_pose, MRB_ARGS_REQ(1));
+
+    RClass* sound = mrb_define_module(mrb, "Audio");
+    define_accessor(mrb, sound, "volume", audio_volume, audio_set_volume);
+    define_accessor(mrb, sound, "music", audio_music, audio_set_music);
+    define_accessor(mrb, sound, "mute", audio_mute, audio_set_mute);
+    mrb_define_module_function(mrb, sound, "status", audio_status, MRB_ARGS_NONE());
 
     RClass* hud = mrb_define_module(mrb, "Hud");
     define_accessor(mrb, hud, "telemetry", hud_telemetry, hud_set_telemetry);

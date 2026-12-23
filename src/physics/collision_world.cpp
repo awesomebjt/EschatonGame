@@ -45,9 +45,14 @@ bool CollisionWorld::build(const world::WorldData& w)
     m_terrain.reserve(tri_total * 9);
     m_terrain_chunk.clear();
     m_terrain_chunk.reserve(tri_total);
+    m_terrain_surface.clear();
+    m_terrain_surface.reserve(tri_total);
     for (const world::CollisionChunk& c : w.collision) {
+        const size_t n = c.triangles.size() / 9;
         m_terrain.insert(m_terrain.end(), c.triangles.begin(), c.triangles.end());
-        m_terrain_chunk.insert(m_terrain_chunk.end(), c.triangles.size() / 9, pack_chunk(c.i, c.j));
+        m_terrain_chunk.insert(m_terrain_chunk.end(), n, pack_chunk(c.i, c.j));
+        if (c.surfaces.size() == n) m_terrain_surface.insert(m_terrain_surface.end(), c.surfaces.begin(), c.surfaces.end());
+        else m_terrain_surface.insert(m_terrain_surface.end(), n, uint8_t{0});
     }
 
     m_proto.assign(w.prototypes.size(), {});
@@ -346,7 +351,7 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
     if (empty()) return std::nullopt;
     std::optional<RayHit> best;
 
-    auto test = [&](const Tri& t, bool building) {
+    auto test = [&](const Tri& t, bool building, uint8_t surface) {
         // Vertical line through the origin: 2D point-in-triangle, then the plane's z.
         const float e0x = t.b[0] - t.a[0], e0y = t.b[1] - t.a[1];
         const float e1x = t.c[0] - t.a[0], e1y = t.c[1] - t.a[1];
@@ -358,7 +363,7 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
         if (u < 0 || v < 0 || u + v > 1) return;
         const double z = t.a[2] + u * (t.b[2] - t.a[2]) + v * (t.c[2] - t.a[2]);
         if (z > from_alt + 1e-3) return;
-        if (!best || z > best->alt) best = RayHit{z, building};
+        if (!best || z > best->alt) best = RayHit{z, building, surface};
     };
 
     for_each_in_box(x, y, 0.01, 0.01, [&](Kind kind, size_t id) {
@@ -369,7 +374,7 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
             const float  dy = static_cast<float>((chunk_row(pc) + 0.5) * m_chunk_y - y);
             const float* v  = &m_terrain[id * 9];
             test(Tri{{v[0] + dx, v[1] + dy, v[2]}, {v[3] + dx, v[4] + dy, v[5]}, {v[6] + dx, v[7] + dy, v[8]}},
-                 false);
+                 false, m_terrain_surface[id]);
             return;
         }
         const Building&           bd = m_buildings[id];
@@ -386,10 +391,24 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
                 dst[v][1] = bd.sin_r * x + bd.cos_r * s[1] + dy;
                 dst[v][2] = s[2] + bd.slope * x + bd.z;
             }
-            test(t, bd.type < m_building_types);
+            test(t, bd.type < m_building_types, 0);
         }
     });
     return best;
+}
+
+int CollisionWorld::trees_near(double x, double y, double radius) const
+{
+    if (empty()) return 0;
+    int n = 0;
+    for_each_in_box(x, y, radius, radius, [&](Kind kind, size_t id) {
+        if (kind != Kind::Tree) return;
+        const Tree&  t  = m_trees[id];
+        const double dx = world::wrap_dx((t.chunk_col + 0.5) * m_chunk_x + t.x - x);
+        const double dy = (t.chunk_row + 0.5) * m_chunk_y + t.y - y;
+        n += dx * dx + dy * dy <= radius * radius;
+    });
+    return n;
 }
 
 } // namespace physics

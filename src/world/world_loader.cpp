@@ -264,6 +264,10 @@ std::optional<WorldData> load_world(const std::string& dir)
                     const float* pos = chunk->vertices[index].pos;
                     col.triangles.insert(col.triangles.end(), pos, pos + 3);
                 }
+                // A face is one surface throughout (flat-shaded, or all hill grass), so its first vertex says which.
+                col.surfaces.reserve(chunk->indices.size() / 3);
+                for (size_t k = 0; k + 2 < chunk->indices.size(); k += 3)
+                    col.surfaces.push_back(chunk->vertices[chunk->indices[k]].rgba[3]);
 
                 for (size_t k = 0; k < chunk->buildings.size(); ++k) {
                     const BuildingInst& b = chunk->buildings[k];

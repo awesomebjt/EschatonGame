@@ -81,7 +81,7 @@ Nothing known. Add it here when you find it.
 - [ ] A docked craft's foot pads are flat on curved trap-door leaves and sink 2.5 cm into them at
   their outer corners.
 - [ ] The south hub has no craft: its gates and trap doors stay shut and its harnesses parked.
-- [ ] The craft's fans don't turn and nothing about a craft makes a sound (audio is undecided).
+- [ ] The craft's fans don't turn (they are heard: `src/audio/`).
 - [ ] E does nothing: `g_target` in `main.cpp` waits for something to offer itself.
 - [ ] The light column lights what is beside it no more than the ground: `column_light` treats it as
   an endless line and has no falloff, and it still lights as though it ran to the poles. Only the
@@ -90,8 +90,7 @@ Nothing known. Add it here when you find it.
 - [ ] A tower's upper storeys collide in map metres but are drawn rigid, so 400 m up its walls are
   10% nearer its middle than they look. Nobody walks up there yet; the cure is to collide them in
   the tower's own straight frame, as the scaffold once did and the hubs will.
-- [ ] The trains make no sound, cast no shade, and a train hitting the player
-  only throws them.
+- [ ] The trains cast no shade, and a train hitting the player only throws them.
 - [ ] Factories are empty: no lorries, stacks or pipes in the yards, and nobody at the machines.
 - [ ] The skyscrapers' lobbies are bare rooms with a lift core, and nothing above them can be
   reached. The towers have no Forma models.
@@ -135,7 +134,18 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **The tablet's map**: the tablet (TAB) is blank. The images are baked (`world/minimap/`,
   `docs/decisions/0014-tablet-minimap.md`); the screen, zoom, the player's place and points of
   interest on it are to come. The hand and tablet are boxes, a placeholder.
-- [ ] **Audio**: no middleware chosen; `src/audio/` is empty.
+- [ ] **Audio** (miniaudio, `src/audio/`): the terminal's bed has no voices; it wants a real CC0 walla
+  recording when one turns up. The birdsong repeats every ~3.5 s; single chirps scattered over it would
+  hide that. Other players make no sound (no footsteps). No occlusion, reverb or doppler: a train's hum
+  carries through buildings, and indoors the outside beds are just turned down. Nothing for the river,
+  wind, crowds in the streets or the factories. The volume settings aren't saved between runs.
+- [ ] **A credits screen, before any release.** The music (`assets/audio/music/beat_one_loop.ogg`, Eric
+  Matyas's "Mystical Ocean Puzzle Game") is licensed on condition that the game itself credits it:
+  "Music by Eric Matyas" and "www.soundimage.org" on a credits screen (a store page doesn't count). The
+  game has no credits screen yet. Details: `assets/audio/README.md` → "Music".
+- [ ] **The distribution package** (`cmake/package_dist.cmake`) copies the buildings', bridges', maglev's,
+  trains' and trees' models and the sounds, but not `assets/models/stations`, `hub` or `craft`: a packaged
+  game has no stations, hubs or craft drawn.
 - [ ] **Physics beyond the player**: thrown, falling and projectile objects with Coriolis
   (a core mechanic), physics LOD tiers, and water flow.
 - [ ] **The second cylinder**: cylinder transitions, persistent-state snapshots, save

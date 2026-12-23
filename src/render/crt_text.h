@@ -1,0 +1,61 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <bgfx/bgfx.h>
+
+namespace render {
+
+// Text drawn as if on an amber phosphor screen: the title, the menu and the pause screen. The glyphs
+// are a signed-distance atlas made from a TrueType font at startup, so one atlas draws crisp edges at
+// any size, and the distance past the edge gives the phosphor's glow for nothing. Scan lines are
+// drawn by the shader in screen pixels, so they stay one pitch at every text size.
+class CrtText
+{
+public:
+    bool create(const std::string& font_path);
+    void destroy();
+    bool ready() const { return bgfx::isValid(m_prog); }
+
+    // Width in pixels of `text` at `px` (the font's ascent-to-descent height in pixels).
+    float width(std::string_view text, float px) const;
+
+    // Queues `text` centred on x, its capitals centred on y (pixels from the top left). `level` 0..1
+    // dims it, for a menu's unselected items. Printable ASCII only; anything else is skipped.
+    void print(std::string_view text, float x, float y, float px, float level = 1.0f);
+
+    // Draws a translucent black sheet over everything drawn so far in earlier views (the pause
+    // screen's), then the queued text, and empties the queue. Call once a frame at most.
+    void submit(bgfx::ViewId view, uint16_t width, uint16_t height, float dim = 0.0f);
+
+private:
+    struct Glyph {
+        float u0 = 0, v0 = 0, u1 = 0, v1 = 0;   // atlas rectangle
+        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // quad from the pen, in atlas pixels, y down
+        float advance = 0;                      // in atlas pixels
+    };
+    struct Vertex {
+        float    x, y, z;
+        float    u, v;
+        uint32_t abgr;
+    };
+
+    Glyph                    m_glyphs[95];       // ' ' .. '~'
+    float                    m_base_px  = 0;     // the size the atlas was made at
+    float                    m_cap      = 0;     // capital height, in atlas pixels
+    float                    m_spread   = 0;     // distance field's reach past an edge, atlas pixels
+    std::vector<Vertex>      m_quads;
+    bgfx::TextureHandle      m_atlas    = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle      m_prog     = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle      m_dim_prog = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle      s_glyphs   = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle      u_crt      = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle      u_overlay  = BGFX_INVALID_HANDLE;
+    bgfx::VertexLayout       m_layout;
+    bgfx::VertexLayout       m_dim_layout;
+};
+
+} // namespace render

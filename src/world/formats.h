@@ -404,6 +404,9 @@ struct Manifest
     std::optional<BridgeManifest> platforms;     // the stations' own modules
     std::optional<HubManifest>    hubs;          // absent in worlds from before them
     std::vector<LandingPad>       pads;          // strip by strip
+    // The skyscraper strips, as map rectangles (x0, y0, x1, y1; x within the map, not wrapping). Empty in
+    // worlds from before them.
+    std::vector<std::array<double, 4>> strips;
     // The light column: its radius, and how far short of each apex it stops (0 in worlds from before
     // the hubs, where it ran to the poles).
     float                         column_radius = 30, column_gap = 0;

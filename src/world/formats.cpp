@@ -343,6 +343,11 @@ std::optional<Manifest> load_manifest(const std::string& path)
         m.pads.push_back({pads[k]["x"].as_double(), pads[k]["y"].as_double(),
                           static_cast<float>(pads[k]["alt"].as_double()),
                           static_cast<float>(pads[k]["radius"].as_double())});
+    const json::Value& strips = (*doc)["strips"];
+    for (size_t k = 0; k < strips.size(); ++k) {
+        const json::Value& r = strips[k]["rect"];
+        if (r.size() == 4) m.strips.push_back({r[0].as_double(), r[1].as_double(), r[2].as_double(), r[3].as_double()});
+    }
     const json::Value& stations = (*doc)["maglev"]["stations"];
     for (size_t k = 0; k < stations.size(); ++k)
         m.stations.push_back({stations[k]["x"].as_double(), stations[k]["y"].as_double(),

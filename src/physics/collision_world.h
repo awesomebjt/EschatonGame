@@ -37,8 +37,9 @@ protected:
 
 struct RayHit
 {
-    double alt      = 0;       // map altitude of the hit
-    bool   building = false;   // hit a building rather than terrain
+    double  alt      = 0;       // map altitude of the hit
+    bool    building = false;   // hit a building rather than terrain
+    uint8_t surface  = 0;       // a terrain hit's world::TerrainSurface (grass, water, …); 0, plain, for a building
 };
 
 // Static collision geometry for a whole cylinder, in flat map space: the
@@ -65,6 +66,9 @@ public:
 
     // Highest surface at or below `from_alt` under map point (x, y).
     std::optional<RayHit> raycast_down(double x, double y, double from_alt) const;
+
+    // How many trees stand within `radius` m of map point (x, y): how far into a wood that is.
+    int trees_near(double x, double y, double radius) const;
 
 private:
     // A building, or a module of a bridge, a maglev line or a station: an instance of one of
@@ -98,6 +102,7 @@ private:
     // Terrain: 9 floats per triangle relative to its chunk centre, plus the chunk.
     std::vector<float>   m_terrain;
     std::vector<int32_t> m_terrain_chunk;   // packed col | row << 16
+    std::vector<uint8_t> m_terrain_surface; // world::TerrainSurface
 
     std::vector<Building>           m_buildings;   // and bridge modules
     size_t                          m_building_types = 0;   // types from here on are bridges'

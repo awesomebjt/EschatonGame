@@ -17,6 +17,8 @@
 #include <SDL3/SDL.h>
 #include <entt/entt.hpp>
 
+#include "audio/mixer.h"
+#include "audio/soundscape.h"
 #include "debug/bindings.h"
 #include "debug/console.h"
 #include "ecs/components/physics.h"
@@ -30,6 +32,7 @@
 #include "physics/rotating_frame.h"
 #include "render/avatar_renderer.h"
 #include "render/cloud_renderer.h"
+#include "render/crt_text.h"
 #include "render/light_modes.h"
 #include "render/monument_lights.h"
 #include "render/shader.h"
@@ -83,8 +86,10 @@ static constexpr bgfx::ViewId k_view_world       = 0;
 static constexpr bgfx::ViewId k_view_clouds      = 1;   // same camera and target, no clear
 static constexpr bgfx::ViewId k_view_tree_shadow = 2;   // the trees' shade window (render target)
 static constexpr bgfx::ViewId k_view_held        = 3;   // what the player holds, over the world (depth cleared)
-static constexpr bgfx::ViewId k_view_console     = 4;
 static constexpr bgfx::ViewId k_view_plate       = 5;   // the plan the river reflects (render target, drawn once)
+static constexpr bgfx::ViewId k_view_ui          = 6;   // the amber title, menu and pause screen, over the world
+static constexpr bgfx::ViewId k_view_console     = 7;   // over everything, the menus included
+static render::CrtText        g_crt;                    // their text
 static bool                  g_scene_loaded = false;
 static bool                  g_load_failed  = false;
 static int                   g_load_wait    = 0;   // frames the LOADING card has been up
@@ -168,6 +173,11 @@ static double                g_net_time = 0;     // seconds, the clock g_net run
 static render::AvatarRenderer g_avatars;
 static std::vector<render::Avatar> g_avatar_list;
 
+// Sound: the output device, and what plays on it (src/audio/). --mute, and --shot, open no device.
+static audio::Mixer      g_mixer;
+static audio::Soundscape g_sound;
+static bool              g_mute_arg = false;
+
 // -----------------------------------------------------------------------
 // bgfx callback: forwards traces and writes screenshots as PNG
 // -----------------------------------------------------------------------
@@ -244,6 +254,7 @@ static bool load_scene()
     g_cylinder_radius = m.radius;
     g_map_h           = m.map_h;
     g_column_gap      = m.column_gap;
+    g_sound.set_world(m);
     g_debug_host.radius     = m.radius;
     g_debug_host.map_h      = m.map_h;
     g_debug_host.column_gap = m.column_gap;
@@ -512,22 +523,17 @@ static void set_noclip(bool on)
 // Scene rendering (called each Game frame)
 // -----------------------------------------------------------------------
 
-static void render_scene()
+// The look and its up in render space, for the view and for the ears.
+static void view_axes(bx::Vec3& at, bx::Vec3& up)
 {
-    // The eye is always the render-space origin; the world is built around it.
-    // "Up" is the local direction toward the axis (+Y), so the floor stays down.
-    float view[16];
-    float proj[16];
-
-    const bx::Vec3 eye{0.0f, 0.0f, 0.0f};
-    bx::Vec3 at = cam_forward();
+    at = cam_forward();
     const float sp = bx::sin(view_pitch());
     const float cp = bx::cos(view_pitch());
     const float sy = bx::sin(g_cam_yaw);
     const float cy = bx::cos(g_cam_yaw);
     // Up is world +Y tilted by pitch, so it stays perpendicular to the look
     // direction and mtxLookAt doesn't degenerate at straight up/down.
-    bx::Vec3 up {-sp * sy, cp, -sp * cy};
+    up = {-sp * sy, cp, -sp * cy};
     // Aboard a craft, the look and its up are in the cabin's axes, which turn as it does. Render space at
     // the eye has the local map axes x, z, y.
     if (const int c = riding_craft(); c >= 0) {
@@ -536,6 +542,18 @@ static void render_scene()
         at = {static_cast<float>(f[0]), static_cast<float>(f[2]), static_cast<float>(f[1])};
         up = {static_cast<float>(u[0]), static_cast<float>(u[2]), static_cast<float>(u[1])};
     }
+}
+
+static void render_scene()
+{
+    // The eye is always the render-space origin; the world is built around it.
+    // "Up" is the local direction toward the axis (+Y), so the floor stays down.
+    float view[16];
+    float proj[16];
+
+    const bx::Vec3 eye{0.0f, 0.0f, 0.0f};
+    bx::Vec3 at{0.0f, 0.0f, 1.0f}, up{0.0f, 1.0f, 0.0f};
+    view_axes(at, up);
     bx::mtxLookAt(view, eye, at, up);
 
     // The eye can be a capsule radius (0.3 m) from a wall, so the near plane must be
@@ -593,6 +611,51 @@ static void render_scene()
     const float    up3[3] = {up_eye.x, up_eye.y, up_eye.z};
     g_tablet.submit(k_view_held, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height),
                     !reversed_z, g_tablet_raise, up3, g_world.light);
+}
+
+// -----------------------------------------------------------------------
+// Sound
+// -----------------------------------------------------------------------
+
+// Tells the soundscape where the ears are and what the player is doing. `active`: the world is on
+// screen (not the title or the menu), so it is heard.
+static void update_sound(double dt, bool active)
+{
+    audio::Scene s;
+    s.active = active;
+    if (g_scene_loaded) {
+        bx::Vec3 at{0.0f, 0.0f, 1.0f}, up{0.0f, 1.0f, 0.0f};
+        view_axes(at, up);
+        s.forward  = {at.x, at.y, at.z};
+        s.up       = {up.x, up.y, up.z};
+        s.clock    = g_trains.clock;
+        s.cam_x    = g_cam.x;
+        s.cam_y    = g_cam.y;
+        s.cam_alt  = g_cam.alt;
+        s.daylight = std::max({g_world.light.rgb[0], g_world.light.rgb[1], g_world.light.rgb[2]});
+        if (!g_noclip && g_player != entt::null) {
+            const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
+            s.walking  = true;
+            s.feet_x   = pv.x;
+            s.feet_y   = pv.y;
+            s.feet_alt = pv.alt;
+            std::copy(pv.v, pv.v + 3, s.v);
+            s.grounded = pv.grounded;
+            s.hub      = game::player_hub(g_registry, g_player).hub;
+            s.craft    = riding_craft();
+            s.train    = game::player_ride(g_registry, g_player).train;
+        }
+        s.trains    = g_trains.count() ? &g_trains : nullptr;
+        s.crafts    = g_craft.enabled() ? &g_craft : nullptr;
+        s.hubs      = g_hub_walk.enabled() ? &g_hub_walk : nullptr;
+        s.collision = g_collision.empty() ? nullptr : &g_collision;
+    }
+    g_sound.update(s, dt);
+    if (g_shot_path && g_mixer.ready()) {
+        static std::vector<float> sink;
+        sink.resize(2 * static_cast<size_t>(std::min(dt, 0.25) * g_mixer.sample_rate() + 1));
+        g_mixer.read(sink.data(), sink.size() / 2);
+    }
 }
 
 // -----------------------------------------------------------------------
@@ -779,6 +842,7 @@ static void free_scene()
 //   --pos <x> <y> <alt>       start position in map metres
 //   --view <yaw> <pitch>      start orientation in degrees
 //   --noclip                  start free-flying instead of walking
+//   --mute                    no sound at all (--shot mixes it, but with no device)
 //   --console <ruby>          open the console and run a line (repeatable)
 //   --exec <ruby>             run a line without opening the console (repeatable)
 //   --server [--port <n>]     run headless as a multiplayer server; prints the invite code
@@ -804,6 +868,8 @@ static bool parse_args(int argc, char* argv[])
                                     -k_pitch_max, k_pitch_max);
         } else if (!strcmp(a, "--noclip")) {
             g_noclip = true;
+        } else if (!strcmp(a, "--mute")) {
+            g_mute_arg = true;
         } else if (!strcmp(a, "--console") && i + 1 < argc) {
             g_console_lines.push_back({argv[++i], true});
         } else if (!strcmp(a, "--exec") && i + 1 < argc) {
@@ -834,7 +900,7 @@ static bool parse_args(int argc, char* argv[])
             g_connect_invite = *code;
         } else {
             fprintf(stderr, "usage: %s [--shot file.png] [--pos x y alt] [--view yaw pitch] "
-                            "[--noclip] [--console ruby]... [--exec ruby]...\n"
+                            "[--noclip] [--mute] [--console ruby]... [--exec ruby]...\n"
                             "       [--connect host[:port] invite] [--world dir] [--assets dir] [--shaders dir]\n"
                             "       %s --server [--port n]\n",
                     argv[0], argv[0]);
@@ -952,6 +1018,8 @@ int main(int argc, char* argv[])
     bgfx::setDebug(BGFX_DEBUG_TEXT);
 
     bool running = true;
+    g_crt.create(g_assets_dir + "/fonts/AdwaitaMono-Bold.ttf");   // without it, plain debug text
+
     if (g_console.create()) {
         g_debug_host = {&g_cam, &g_cam_yaw, &g_cam_pitch, k_pitch_max, &g_fly_speed,
                         g_cylinder_radius, g_map_h, &g_world, &running,
@@ -959,6 +1027,14 @@ int main(int argc, char* argv[])
                         &g_net, &g_net_time, &g_trees, &g_light, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
                         &g_telemetry, &g_tablet_up};
         debug::install_bindings(g_console, g_debug_host);
+    }
+
+    // Sound, from the title on (the music; the world's sounds once it has loaded). Without an output the
+    // game runs silent. A --shot run mixes with no device (update_sound pulls the mix and drops it), so
+    // that screenshots exercise the sounds too, unheard.
+    if (!g_mute_arg && g_mixer.init(!g_shot_path) && g_sound.open(g_mixer, g_assets_dir + "/audio")) {
+        g_debug_host.sound = &g_sound;
+        g_debug_host.mixer = &g_mixer;
     }
 
     // ---------------------------------------------------------------
@@ -970,6 +1046,9 @@ int main(int argc, char* argv[])
 
     static const char* k_menu_items[] = { "PLAY", "QUIT" };
     static constexpr int k_menu_count = 2;
+    // Text sizes in pixels (the font's full height; capitals are about 0.6 of it), at 720 lines.
+    static constexpr float k_title_px = 210.0f;
+    static constexpr float k_menu_px  = 46.0f;
 
     // ---------------------------------------------------------------
     // Game loop
@@ -1054,35 +1133,44 @@ int main(int argc, char* argv[])
             screen = Screen::Menu;
 
         // -- Render -------------------------------------------------
+        // Black behind the title, the menu and the loading card; the world sets its own clear.
         bgfx::setViewClear(0,
             BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
-            0x87CEEBff,  // sky-blue, matches fog color
+            0x000000ff,
             1.0f, 0);
         bgfx::setViewRect(0, 0, 0,
             static_cast<uint16_t>(k_width),
             static_cast<uint16_t>(k_height));
         bgfx::touch(0);
         bgfx::dbgTextClear();
+        float menu_dim = 0.0f;   // how far the pause screen darkens the world behind it
 
         switch (screen) {
 
-            case Screen::Title: {
-                const char* txt = "ESCHATON";
-                bgfx::dbgTextPrintf(
-                    cx(static_cast<uint16_t>(strlen(txt))),
-                    k_rows / 2,
-                    0x0F,   // bright white on black
-                    txt);
+            case Screen::Title:
+                if (g_crt.ready())
+                    g_crt.print("ESCHATON", 0.5f * k_width, 0.5f * k_height, k_title_px);
+                else
+                    bgfx::dbgTextPrintf(cx(8), k_rows / 2, 0x0F, "ESCHATON");
                 break;
-            }
 
             case Screen::Menu: {
+                // Paused from the game, the menu lies over the player's view, held where it was and
+                // darkened by half; before the game starts, over black.
+                if (g_scene_loaded) {
+                    render_scene();
+                    menu_dim = 0.5f;
+                }
                 for (int i = 0; i < k_menu_count; ++i) {
-                    bgfx::dbgTextPrintf(
-                        cx(static_cast<uint16_t>(strlen(k_menu_items[i]))),
-                        k_rows / 2 - 1 + i * 2,
-                        (i == menu_sel) ? 0x0F : 0x07, // selected=white, normal=gray
-                        k_menu_items[i]);
+                    const bool sel = i == menu_sel;
+                    if (g_crt.ready()) {
+                        const std::string item = sel ? std::string("> ") + k_menu_items[i] + " <" : k_menu_items[i];
+                        g_crt.print(item, 0.5f * k_width, 0.5f * k_height + (i - 0.5f) * 1.8f * k_menu_px, k_menu_px,
+                                    sel ? 1.0f : 0.5f);
+                    } else {
+                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(k_menu_items[i]))), k_rows / 2 - 1 + i * 2,
+                                            sel ? 0x0F : 0x07, k_menu_items[i]);
+                    }
                 }
                 break;
             }
@@ -1092,7 +1180,10 @@ int main(int argc, char* argv[])
                 // reaches the screen, then load (blocking) on the next one.
                 if (!g_scene_loaded && !g_load_failed) {
                     const char* txt = "LOADING WORLD...";
-                    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), k_rows / 2, 0x0F, txt);
+                    if (g_crt.ready())
+                        g_crt.print(txt, 0.5f * k_width, 0.5f * k_height, k_menu_px);
+                    else
+                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), k_rows / 2, 0x0F, txt);
                     if (++g_load_wait > 2) {
                         g_scene_loaded = load_scene();
                         g_load_failed  = !g_scene_loaded;
@@ -1190,6 +1281,9 @@ int main(int argc, char* argv[])
                 break;
         }
 
+        g_crt.submit(k_view_ui, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height), menu_dim);
+        update_sound(dt, screen == Screen::Game && g_scene_loaded);
+
         // Drawn after the scene, so the console backdrop covers it.
         g_console.draw(k_view_console, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height), k_cols, k_rows);
 
@@ -1200,8 +1294,11 @@ int main(int argc, char* argv[])
     // Shutdown
     // ---------------------------------------------------------------
     g_net.disconnect();
+    g_sound.close();
+    g_mixer.shutdown();
     free_scene();
     g_console.destroy();
+    g_crt.destroy();
     bgfx::shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();

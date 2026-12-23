@@ -103,6 +103,12 @@ public:
     CraftPose  pose(int craft, double t) const;
     CraftPhase phase(int craft, double t, double* left = nullptr) const;   // and the seconds left in it
     BayState   bay(int bay, double t) const;         // bay k is craft k's
+    // How hard a craft's fans run, 0 to 1: up as it drops from its bay, full out and back, down on its pad
+    // (and up again to leave) and once the harness has it. What its sound follows.
+    float      fans(int craft, double t) const;
+    // The middle of bay k's trap door, and of its gate, in the hub's frame at t: they turn with the drum.
+    world::HubPoint trap_point(int bay, double t) const;
+    world::HubPoint gate_point(int bay, double t) const;
 
     // A craft-local point, and a direction, in the hub's frame; its velocity there, in the hub's frame.
     static world::HubPoint to_hub(const CraftPose& p, const double c[3]);

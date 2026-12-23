@@ -62,8 +62,17 @@ lifetime/threading rules.
   theirs per puff in `vs_cloud` (passed in `v_color0`).
 - **Views, in render order:** 0 the world (cleared to the haze colour), 1 the clouds
   (same camera and target, no clear), 2 the trees' shade window (a render target), 3 what the
-  player holds (depth cleared), 4 the console, 5 the plate (a render target, drawn once). The clouds can't share view 0: bgfx sorts a view's blended draws by program,
+  player holds (depth cleared), 5 the plate (a render target, drawn once), 6 the amber title, menu
+  and pause screen, 7 the console, over everything. The clouds can't share view 0: bgfx sorts a view's blended draws by program,
   not submission, and they must cover the monuments' lights, which are blended too.
+- **The title, menu and pause screen** (`crt_text.*`, `vs_crt_text`/`fs_crt_text`): amber text on a
+  phosphor screen. `CrtText` makes a signed-distance atlas from `assets/fonts/AdwaitaMono-Bold.ttf`
+  with stb_truetype at startup (96 px, a 24 px spread, R8, 1024 wide), so one atlas is crisp from the
+  menu's 46 px to the title's 210; the glow is the field past the edge, so it reaches a quarter of the
+  text's size. Scan lines go by `gl_FragCoord.y` at a pitch of height / 240 (3 px at 720 lines).
+  Premultiplied blend: the stroke covers the scene (the pause screen lies over the player's view,
+  frozen and darkened by half with a black sheet), the glow is added. The view is sequential so the
+  sheet goes down before the text. Without the font, the menus fall back to debug text.
 - **`BGFX_CAPS_INSTANCING` no longer exists.** bgfx raised its renderer baseline
   (upstream 8c8b6b569) and removed caps every backend supports; no fallback needed.
 - **`--shot file.png [--pos x y alt] [--view yaw pitch] [--noclip] [--console ruby]... [--exec ruby]...`** renders one frame and exits,

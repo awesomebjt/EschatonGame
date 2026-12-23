@@ -4,6 +4,7 @@
 
 #include <entt/entity/fwd.hpp>
 
+namespace audio { class Mixer; class Soundscape; }
 namespace game { class TrainSystem; class HubSystem; class CraftSystem; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
@@ -60,6 +61,10 @@ struct DebugHost
     // set with it, so that what is asked or placed after a change of clock in the same frame agrees.
     double*                         hub_clock   = nullptr;
     double*                         craft_clock = nullptr;
+
+    // The sounds (Audio), if there is an output to play them on.
+    audio::Soundscape*              sound = nullptr;
+    const audio::Mixer*             mixer = nullptr;
 };
 
 // Defines Camera, Player, Fog, Light, Clouds, Trees, Trains, Hub, Craft, Players, Hud and the top-level helpers (me, teleport,

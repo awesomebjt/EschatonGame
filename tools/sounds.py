@@ -1,0 +1,345 @@
+"""The game's sounds: fetches their sources and builds assets/audio from them.
+
+    python3 sounds.py                     # into ../assets/audio; sources cached in ~/.cache/eschaton-sounds
+    python3 sounds.py --out DIR --sources DIR
+
+The music isn't built here: it was supplied by hand, under its own licence, and is left alone.
+
+Needs ffmpeg (with libvorbis) on the PATH, and numpy. Every source is CC0 or public domain, pinned by its
+SHA-256, so a rebuild comes out the same; the terminal's bed and chime are laid out from fixed seeds. What
+each file is for, and where it came from: assets/audio/README.md.
+
+Everything comes out as Ogg Vorbis at 48 kHz: mono for what the game will place in the world (footsteps,
+vehicles, mechanisms), stereo for ambience. Loops are made seamless (an equal-power crossfade of their
+tail into their head); beds and one-shots are levelled by loudness so that they start out balanced against
+each other."""
+import argparse
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+import numpy as np
+
+SR = 48000
+LIBRARY = "https://raw.githubusercontent.com/Robj1925/free-sfx-library/main/"   # the Free SFX Library, CC0
+
+# file name -> (URL, SHA-256)
+SOURCES = {
+    "footstep_concrete_000.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_000.ogg",
+        "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe"),
+    "footstep_concrete_001.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_001.ogg",
+        "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d"),
+    "footstep_concrete_002.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_002.ogg",
+        "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13"),
+    "footstep_concrete_003.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_003.ogg",
+        "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b"),
+    "footstep_concrete_004.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_004.ogg",
+        "24dd8db2413e5b81ad181e1205c12a1c7801da5f85715d471b92a4b2f632e45e"),
+    "footstep_grass_000.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_000.ogg",
+        "9d49497777405d78d7cf7f2888e28277f3a23192300cfd1d79d54876b20f479f"),
+    "footstep_grass_001.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_001.ogg",
+        "fb28781bd22b2eefdc14077f1adf5c94d7fe9c3a130194633b55f3e0d39d9f04"),
+    "footstep_grass_002.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_002.ogg",
+        "73a520139f5be716a403bfe9c80e0e94d1e61d8e9de04a354b336392164b53dc"),
+    "footstep_grass_003.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_003.ogg",
+        "0546e1d8ab2def714425701a18bd34c5ee2794b12e858e5b595aabcf38a34137"),
+    "footstep_grass_004.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_004.ogg",
+        "086fd4ab3546a507ea5f5c759a9a10e535c95ade13705c238bc0eeffd7d4e8ba"),
+    "step-metal-1.ogg": (LIBRARY + "sounds/plinkfx/footstep/step-metal-1.ogg",
+        "029fc2f46a51ab12a39726f66172b7f7a2e8834aa33901191870f5b27c675778"),
+    "step-metal-2.ogg": (LIBRARY + "sounds/plinkfx/footstep/step-metal-2.ogg",
+        "3d254df533ad6196ef5b58f5ff330274a68e256b1ab1a9b5e9ed813f140eaf5b"),
+    "step-metal-3.ogg": (LIBRARY + "sounds/plinkfx/footstep/step-metal-3.ogg",
+        "cf95126f06bcf2df39958fa561d49eb4da0eb2d25984fa0391e9e49e1122828d"),
+    "step-metal-4.ogg": (LIBRARY + "sounds/plinkfx/footstep/step-metal-4.ogg",
+        "c1ed4e7c891c80ef4bdaf94993406e482afb5385a8254d07f96f7aae3781abfc"),
+    "city_15.ogg": (LIBRARY + "sounds/redeclipse-ambience/city_15.ogg",
+        "210f9c6e6a9ff887d454dbf43a7bea05100d3260875a04e4e01e3ba3fc465758"),
+    "Small Fan.wav": (LIBRARY + "sounds/lavender-cc0-sounds/bb - Fans and Drones (Jul 2021)/Small Fan.wav",
+        "e20bff88c8948ca13784af53e6128af51e906eb06485fce5c8bae22b58fe3cc9"),
+    "Large Fan.wav": (LIBRARY + "sounds/lavender-cc0-sounds/bb - Fans and Drones (Jul 2021)/Large Fan.wav",
+        "b1554aecf0cd5ac2eb78fb28a989f4b26ed35162cb247e660903797671c8ab32"),
+    "Dehumidifier.wav": (LIBRARY + "sounds/lavender-cc0-sounds/bb - Fans and Drones (Jul 2021)/Dehumidifier.wav",
+        "4e01a05f5e867e8570c91ea27c66a19a07ddd2d0ed22392a7973bbc30c6de03a"),
+    "Air Vent.wav": (LIBRARY + "sounds/lavender-cc0-sounds/bb - Fans and Drones (Jul 2021)/Air Vent.wav",
+        "4a0bf4324f9b86d54167c1d2f644f8f1644b89fd5a06b8f4c34320e338fe668d"),
+    "door-slide-1.ogg": (LIBRARY + "sounds/plinkfx/scifi/door-slide-1.ogg",
+        "8ededb010fbe2c6c3b111ea6eb467ea60041666670de85388e9d2ccc4340e79f"),
+    "door-slide-2.ogg": (LIBRARY + "sounds/plinkfx/scifi/door-slide-2.ogg",
+        "ddc55fe4cca2e7b5882d7d3c06040e462a013c5b5be4735fc05c450baa544ce6"),
+    "door-slide-3.ogg": (LIBRARY + "sounds/plinkfx/scifi/door-slide-3.ogg",
+        "2fe260b330ce2b8f60487466e6d5199fe66835cb436d22dd5ef17ac0b8982f42"),
+    "door-slide-4.ogg": (LIBRARY + "sounds/plinkfx/scifi/door-slide-4.ogg",
+        "352d528bb18a0b96324786d3c6a3c4487fb7634a7a502a4b6221ba2bf7c7aaa0"),
+    "Hydraulic2.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Misc/ogg/Hydraulic2.ogg",
+        "266032e7a181ce60c01f7b5e873e9079033f481744d1ae333a8870c65d5d4a4c"),
+    "Hydraulic3.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Misc/ogg/Hydraulic3.ogg",
+        "43ef92f16975066a46f4cfdff7da24c13bc48cd1d4474e09c3ea13f5e354ae4a"),
+    "Hiss1.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Misc/ogg/Hiss1.ogg",
+        "30ed557c37e4aa9e33acdc0935b4619119bfa48675a3242599ce966ae894700e"),
+    "door_start2.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/warfork-cc0/sounds/movers/door_start2.ogg",
+        "88639935411f941494843ac55922964bcf2618267572720f11a728a5dd1e3705"),
+    "door_stop.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/warfork-cc0/sounds/movers/door_stop.ogg",
+        "7a2225cc7fae910af18815f20fdee59e1d577699fb6054a9033733db9ce4c4b8"),
+    "pump_01.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/30-cc0-sfx-loops/pump_01.ogg",
+        "e2bd71e64889b7471154538b5401692e81dde4df398b72db9ed1dd7496583913"),
+    "Forest_Ambience.mp3": ("https://opengameart.org/sites/default/files/Forest_Ambience.mp3",       # TinyWorlds, CC0
+        "9850aa1d0d5d66bd9c5daf8bb77c6d852e01f2f4de22f283bd5621e8bed13b75"),
+}
+
+
+def fetch(name, cache):
+    """The source's path in the cache, downloading it if it isn't there; refuses a file whose checksum is off."""
+    url, sha = SOURCES[name]
+    path = os.path.join(cache, name)
+    if os.path.exists(path) and hashlib.sha256(open(path, "rb").read()).hexdigest() == sha:
+        return path
+    os.makedirs(cache, exist_ok=True)
+    req = urllib.request.Request(urllib.parse.quote(url, safe=":/"), headers={"User-Agent": "eschaton-sounds/1.0"})
+    data = urllib.request.urlopen(req, timeout=120).read()
+    got = hashlib.sha256(data).hexdigest()
+    if got != sha:
+        sys.exit(f"{name}: checksum {got} is not the pinned {sha}; the source has changed, listen to it before re-pinning")
+    with open(path + ".part", "wb") as f:
+        f.write(data)
+    os.replace(path + ".part", path)
+    return path
+
+
+def decode(path, ch, af=None, ss=None, t=None):
+    cmd = ["ffmpeg", "-v", "error"]
+    if ss is not None: cmd += ["-ss", str(ss)]
+    if t is not None: cmd += ["-t", str(t)]
+    cmd += ["-i", path]
+    if af: cmd += ["-af", af]
+    cmd += ["-ac", str(ch), "-ar", str(SR), "-f", "f32le", "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).reshape(-1, ch).astype(np.float64)
+
+
+def lufs(x):
+    """Integrated loudness (EBU R128) by ffmpeg's meter, fed floats so that peaks over full scale aren't clipped."""
+    log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[1]),
+                          "-i", "-", "-af", "ebur128", "-f", "null", "-"],
+                         input=x.astype(np.float32).tobytes(), capture_output=True).stderr.decode()
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
+
+
+def peak_db(x):
+    return 20 * np.log10(np.abs(x).max() + 1e-12)
+
+
+def fade(x, t_in=0.0, t_out=0.0):
+    x = x.copy()
+    n_in, n_out = int(t_in * SR), int(t_out * SR)
+    if n_in: x[:n_in] *= np.linspace(0, 1, n_in)[:, None]
+    if n_out: x[-n_out:] *= np.linspace(1, 0, n_out)[:, None]
+    return x
+
+
+def loop(x, secs):
+    """A seamless loop: drop the first `secs` and crossfade the last `secs` into them (equal power), so the
+    end runs on into what is now the start."""
+    c = int(secs * SR)
+    head, body = x[:c], x[c:].copy()
+    u = np.linspace(0, 1, c)[:, None]
+    body[-c:] = body[-c:] * np.cos(u * np.pi / 2) + head * np.sin(u * np.pi / 2)
+    return body
+
+
+def trim_tail(x, below_db=-60):
+    """Cut trailing quiet more than `below_db` under the peak, with a 10 ms fade so the cut can't click."""
+    env = np.abs(x).max(axis=1)
+    keep = np.nonzero(env > env.max() * 10 ** (below_db / 20))[0]
+    end = min(len(x), keep[-1] + int(0.01 * SR)) if len(keep) else len(x)
+    return fade(x[:end], t_out=0.01)
+
+
+def place(dst, src, at, wrap=False):
+    """Add `src` into `dst` from `at` seconds; with `wrap`, what runs past the end comes in at the start (for loops)."""
+    i = int(at * SR) % len(dst) if wrap else int(at * SR)
+    n = min(len(src), len(dst) - i)
+    dst[i:i + n] += src[:n]
+    if wrap and n < len(src):
+        place(dst, src[n:], 0.0, wrap=True)
+
+
+def hall(seconds=4.0, rt_low=2.6, rt_high=1.2, seed=7):
+    """A stereo impulse response for a big hard hall: decorrelated noise, decaying 60 dB in `rt_low` below
+    about 2 kHz and `rt_high` above it (air and soft furnishings take the highs first), after a 25 ms gap."""
+    rng = np.random.default_rng(seed)
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    noise = rng.standard_normal((n, 2))
+    spec = np.fft.rfft(noise, axis=0)
+    f = np.fft.rfftfreq(n, 1 / SR)[:, None]
+    split = 1 / (1 + (f / 2000.0) ** 4)
+    low = np.fft.irfft(spec * split, n, axis=0)
+    high = np.fft.irfft(spec * (1 - split), n, axis=0)
+    ir = low * np.exp(-6.91 * t / rt_low)[:, None] + high * np.exp(-6.91 * t / rt_high)[:, None]
+    ir = np.concatenate([np.zeros((int(0.025 * SR), 2)), ir])
+    return ir / np.sqrt((ir ** 2).sum(axis=0))
+
+
+def reverb(x, ir, circular=False):
+    """Convolve (mono or stereo `x`) with a stereo IR; `circular` wraps the tail onto the start, so a loop
+    stays seamless (the IR must then be shorter than `x`)."""
+    if x.shape[1] == 1:
+        x = np.repeat(x, 2, axis=1)
+    if circular:
+        assert len(ir) <= len(x)
+        n = N = len(x)
+    else:
+        n = len(x) + len(ir) - 1
+        N = 1 << int(np.ceil(np.log2(n)))
+    y = np.fft.irfft(np.fft.rfft(x, N, axis=0) * np.fft.rfft(ir, N, axis=0), N, axis=0)
+    return y[:n]
+
+
+def pan(x, p):
+    """A mono signal to stereo, constant power, p from -1 (left) to 1 (right); p may be an array per sample."""
+    a = (np.asarray(p) + 1) * np.pi / 4
+    return np.stack([x[:, 0] * np.cos(a), x[:, 0] * np.sin(a)], axis=1)
+
+
+class Builder:
+    def __init__(self, out, cache):
+        self.out, self.cache = out, cache
+
+    def src(self, name):
+        return fetch(name, self.cache)
+
+    def write(self, x, rel, loudness=None, peak=None):
+        """Level to an integrated loudness (LUFS; never past -1 dBFS peak) or to a peak (dBFS), and encode."""
+        top = np.abs(x).max() + 1e-12
+        if loudness is not None:
+            g = min(10 ** ((loudness - lufs(x)) / 20), 10 ** (-1 / 20) / top)
+        else:
+            g = 10 ** (peak / 20) / top
+        x = x * g
+        path = os.path.join(self.out, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[1]), "-i", "-",
+                        "-c:a", "libvorbis", "-q:a", "5", "-fflags", "+bitexact", "-flags:a", "+bitexact", path],
+                       input=x.astype(np.float32).tobytes(), check=True)      # bitexact: no random Ogg serial
+        level = f"{lufs(x):6.1f} LUFS" if len(x) > SR // 2 else "     -     "
+        print(f"{rel:<36} {len(x) / SR:7.2f} s  {x.shape[1]} ch  {level}  peak {peak_db(x):5.1f} dBFS")
+
+
+def footsteps(b):
+    """One-shots for the engine to pick from at random, one a step, by the surface underfoot."""
+    for k in range(5):
+        b.write(trim_tail(decode(b.src(f"footstep_concrete_{k:03d}.ogg"), 1)), f"footsteps/concrete_{k + 1}.ogg", peak=-3)
+        b.write(trim_tail(decode(b.src(f"footstep_grass_{k:03d}.ogg"), 1)), f"footsteps/grass_{k + 1}.ogg", peak=-3)
+    for k in range(4):
+        b.write(trim_tail(decode(b.src(f"step-metal-{k + 1}.ogg"), 1)), f"footsteps/metal_{k + 1}.ogg", peak=-3)
+
+
+def ambience(b):
+    b.write(loop(decode(b.src("city_15.ogg"), 2), 3.0), "ambience/city_loop.ogg", loudness=-20)
+    # The recording is quiet (about -50 dBFS); levelled up with the rest, its hiss stays well under the birds.
+    b.write(loop(decode(b.src("Forest_Ambience.mp3"), 2), 2.0), "ambience/forest_loop.ogg", loudness=-20)
+    terminal(b)
+
+
+def terminal(b):
+    """The passenger terminal. The library has no recording of a crowd or a concourse, so this one is built: a
+    big building's air handling, and people walking across a hard-floored hall at a distance, heard mostly
+    through its reverberation, with a sliding door now and then. No voices; a real walla recording would
+    replace it. Laid out on a circle, the reverberation wrapped round, so it loops without a seam."""
+    rng = np.random.default_rng(2026)
+    bed = loop(decode(b.src("Air Vent.wav"), 2), 3.0)
+    L = len(bed)
+    ir = hall()
+    steps = [trim_tail(decode(b.src(f"footstep_concrete_{k:03d}.ogg"), 1)) for k in range(5)]
+    doors = [trim_tail(decode(b.src(f"door-slide-{k + 1}.ogg"), 1)) for k in range(4)]
+    dry = np.zeros((L, 2))
+    send = np.zeros((L, 1))
+    for _ in range(26):                                   # walkers
+        d = rng.uniform(6, 45)                            # metres away
+        t0 = rng.uniform(0, L / SR)
+        dur = rng.uniform(4, 16)
+        rate = rng.uniform(1.7, 2.1)                      # steps a second
+        p0, p1 = rng.uniform(-1, 1, 2)
+        level = rng.uniform(0.6, 1.0)
+        for i in range(int(dur * rate)):
+            t = t0 + i / rate + rng.normal(0, 0.012)
+            g = level * 10 ** (rng.normal(0, 2) / 20) * (0.85 if i % 2 else 1.0)
+            s = steps[rng.integers(5)] * g
+            place(dry, pan(s, p0 + (p1 - p0) * i / max(1, dur * rate)) * (4 / d), t, wrap=True)
+            place(send, s * 0.35, t, wrap=True)           # the hall's field hardly falls off with distance
+    for _ in range(3):                                    # distant doors
+        place(send, doors[rng.integers(4)] * 0.25, rng.uniform(0, L / SR), wrap=True)
+    people = dry + reverb(send, ir, circular=True)
+    bed = bed / np.sqrt(np.mean(bed ** 2))
+    people = people / np.sqrt(np.mean(people ** 2))
+    b.write(bed * 0.6 + people * 0.8, "ambience/terminal_loop.ogg", loudness=-22)
+
+    # A three-note chime for the announcements, for the engine to play now and then: vibraphone-like bars
+    # (partials at 1, 4 and 10 times the note, the higher dying faster) rising through a major triad, in the hall.
+    t = np.arange(int(3.4 * SR)) / SR                    # long enough to die away 35 dB before the fade
+    chime = np.zeros((int(4.5 * SR), 1))
+    for k, f in enumerate((523.25, 659.26, 783.99)):      # C5, E5, G5
+        bar = (np.sin(2 * np.pi * f * t) * np.exp(-t / 0.9) + 0.2 * np.sin(2 * np.pi * 4 * f * t) * np.exp(-t / 0.25)
+               + 0.05 * np.sin(2 * np.pi * 10 * f * t) * np.exp(-t / 0.08)) * (1 + 0.15 * np.sin(2 * np.pi * 5.5 * t))
+        bar *= np.minimum(1, t / 0.004) * np.minimum(1, (t[-1] - t) / 0.05)
+        place(chime, bar[:, None] * 0.6, 0.1 + 0.42 * k)
+    wet = reverb(chime, hall(rt_low=2.2, rt_high=1.4, seed=11))[: len(chime)]
+    b.write(fade(np.repeat(chime, 2, axis=1) + 0.5 * wet / np.abs(wet).max() * np.abs(chime).max(), 0, 0.3),
+            "ambience/terminal_chime.ogg", loudness=-22)
+
+
+def vehicles(b):
+    """Loops for the engine to fade in and pitch up with speed."""
+    # The craft's ducted fans: a small fan's blade tones an octave up (242 and 840 Hz become 484 and 1,680),
+    # over a large fan's rush a little raised.
+    whine = decode(b.src("Small Fan.wav"), 1, af="asetrate=88200,aresample=48000", ss=2, t=44)[: 20 * SR]
+    rush = decode(b.src("Large Fan.wav"), 1, af="asetrate=55125,aresample=48000", ss=5, t=30)[: 20 * SR]
+    fans = whine / np.abs(whine).max() + 0.45 * rush / np.abs(rush).max()
+    b.write(loop(fans, 2.0), "vehicles/craft_fans_loop.ogg", loudness=-20)
+    # The train: a dehumidifier's steady 86 Hz hum.
+    b.write(loop(decode(b.src("Dehumidifier.wav"), 1, ss=10, t=33), 3.0), "vehicles/train_hum_loop.ogg", loudness=-20)
+
+
+def mechanisms(b):
+    """One-shots, levelled by loudness: the doors at -20 LUFS, the ramp gentler, the trap doors louder."""
+    for k in range(4):
+        b.write(trim_tail(decode(b.src(f"door-slide-{k + 1}.ogg"), 1)), f"mechanisms/door_slide_{k + 1}.ogg", loudness=-20)
+    # The craft's ramp, 3 s each way: a hydraulic hiss and its release, a little lower and stretched to 3 s.
+    ramp = decode(b.src("Hydraulic3.ogg"), 1, af="asetrate=39690,aresample=48000,atempo=0.6,atempo=0.6")
+    b.write(fade(ramp[: 3 * SR], 0.03, 0.25), "mechanisms/ramp_hydraulic.ogg", loudness=-24)
+    # The trap doors, 8 s each way: a heavy mechanism starting, a hydraulic hiss, a pump's whine an octave down
+    # while the leaves travel, a release and the stop.
+    trap = np.zeros((8 * SR, 1))
+    place(trap, decode(b.src("door_start2.ogg"), 1), 0.0)
+    place(trap, 0.5 * decode(b.src("Hydraulic2.ogg"), 1), 0.15)
+    pump = decode(b.src("pump_01.ogg"), 1, af="asetrate=24000,aresample=48000")       # 3.1 s, now 6.2 s
+    pump = 0.7 * pump / np.abs(pump).max() * np.abs(trap).max()
+    place(trap, fade(pump[: int(6.1 * SR)], 0.5, 0.5), 0.9)
+    place(trap, 0.4 * decode(b.src("Hiss1.ogg"), 1), 6.6)
+    place(trap, decode(b.src("door_stop.ogg"), 1), 7.0)
+    b.write(fade(trap, 0.0, 0.05), "mechanisms/trapdoor_hydraulic.ogg", loudness=-16)
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", default=os.path.join(here, "..", "assets", "audio"))
+    ap.add_argument("--sources", default=os.path.join(os.path.expanduser("~"), ".cache", "eschaton-sounds"))
+    args = ap.parse_args()
+    b = Builder(os.path.normpath(args.out), args.sources)
+    for name in SOURCES:
+        b.src(name)
+    footsteps(b)
+    ambience(b)
+    vehicles(b)
+    mechanisms(b)
+    # No music: music/beat_one_loop.ogg was supplied by hand (attribution required; assets/audio/README.md).
+
+
+if __name__ == "__main__":
+    main()

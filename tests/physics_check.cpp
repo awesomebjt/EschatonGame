@@ -4,8 +4,8 @@
 //
 //   ./build/physics_check [world dir] [part]
 //
-// (default: the source tree's world/, and every part: "world", "trains", "hubs" or "craft"; they can run side
-// by side)
+// (default: the source tree's world/, and every part: "world", "trains", "hubs", "craft" or "audio"; they can
+// run side by side)
 
 #include <algorithm>
 #include <chrono>
@@ -63,6 +63,15 @@ int main(int argc, char** argv)
     char buf[512];
 
     const std::string part = argc > 2 ? argv[2] : "";
+
+    // -- The sounds (audio_check.cpp) -------------------------------------------------
+    if (part.empty() || part == "audio") {
+        check_audio(m, cw);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
 
     // -- The passenger craft (craft_check.cpp) ------------------------------------------
     if (part.empty() || part == "craft") {

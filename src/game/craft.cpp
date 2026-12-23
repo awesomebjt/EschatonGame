@@ -674,6 +674,37 @@ CraftPose CraftSystem::pose(int craft, double t) const
     return out;
 }
 
+float CraftSystem::fans(int craft, double t) const
+{
+    constexpr double k_spool = 4.0;   // s for the fans to wind up or down
+    double left = 0;
+    const CraftPhase ph  = phase(craft, t, &left);
+    const double     len = leg(ph), u = len - left;
+    switch (ph) {
+    case CraftPhase::Bay:  return 0.0f;
+    case CraftPhase::Drop: return static_cast<float>(smooth(u / len));
+    case CraftPhase::Pad:  return static_cast<float>(std::max(1.0 - smooth(u / k_spool), smooth((k_spool - left) / k_spool)));
+    case CraftPhase::Dock: {
+        // Flown aside and out under its harness, then held by it: the clamps close here.
+        const double clamped = k_aside_time + k_out_time + k_aside_time;
+        return static_cast<float>(1.0 - smooth((u - clamped) / k_spool));
+    }
+    default: return 1.0f;
+    }
+}
+
+world::HubPoint CraftSystem::trap_point(int bay, double t) const
+{
+    const double phi = bay_angle(bay, t), z = 0.5 * (m_hangar.trap_z[0] + m_hangar.trap_z[1]);
+    return {m_hangar.rest * std::cos(phi), m_hangar.rest * std::sin(phi), z};
+}
+
+world::HubPoint CraftSystem::gate_point(int bay, double t) const
+{
+    const double phi = bay_angle(bay, t), rho = m_drum.floor_radius - 0.5 * m_hangar.gate_h;
+    return {rho * std::cos(phi), rho * std::sin(phi), m_hangar.gate_z};
+}
+
 BayState CraftSystem::bay(int bay, double t) const
 {
     BayState s;

@@ -8,6 +8,8 @@
 #   <DIST_DIR>/assets/models/bridges/     bridge stonework (index.json, */lod*.glb)
 #   <DIST_DIR>/assets/models/maglev/      the maglev lines' guideway, likewise
 #   <DIST_DIR>/assets/models/trains/      the trains, likewise; without them none run
+#   <DIST_DIR>/assets/audio/              the sounds (*/*.ogg); without them the game is silent
+#   <DIST_DIR>/assets/fonts/              the menus' font and its licence; without it they are plain text
 #
 # plus <DIST_DIR>.tar.gz beside it (.zip for a Windows build). The executable
 # finds world/, assets/ and shaders/ next to itself (resolve_data_dirs in main.cpp). Run
@@ -61,6 +63,17 @@ endforeach()
 if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/trees/index.json")
     file(COPY "${ASSETS_DIR}/models/trees/" DESTINATION "${DIST_DIR}/assets/models/trees"
          FILES_MATCHING PATTERN "index.json" PATTERN "lod*.glb")
+endif()
+
+# The sounds: without them the game runs silent. tools/sounds.py's README stays behind.
+if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/audio/music")
+    file(COPY "${ASSETS_DIR}/audio/" DESTINATION "${DIST_DIR}/assets/audio" FILES_MATCHING PATTERN "*.ogg")
+endif()
+
+# The menus' font, with the licence that has to travel with it.
+if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/fonts")
+    file(COPY "${ASSETS_DIR}/fonts/" DESTINATION "${DIST_DIR}/assets/fonts"
+         FILES_MATCHING PATTERN "*.ttf" PATTERN "*LICENSE*")
 endif()
 
 list(LENGTH world_files n_world)

@@ -107,6 +107,8 @@ public:
     Service                  service_of(int train) const { return track(train).service; }
     const TrainService&      service() const { return m_service; }
     TrainState               state(int train, double time) const;
+    // Its doors, train-local: x along it, y > 0 on its left (TrainState::open[0]).
+    const std::vector<world::TrainDoor>& doors(int train) const { return m_bodies[kind(train)].doors; }
     const TrainRun&          run(int train) const;     // its fastest
     size_t                   stops(int train) const { return track(train).stops.size(); }   // on its track
     double                   cycle(int train) const { return track(train).cycle; }   // s until it is back where it was

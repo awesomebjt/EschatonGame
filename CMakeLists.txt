@@ -181,6 +181,37 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(cgltf)
 
+# --- stb_truetype (the menus' font) -------------------------------------------
+# One public-domain header; src/render/crt_text.cpp compiles it, and turns assets/fonts/ into a
+# distance-field atlas at startup. stb has no CMakeLists, so MakeAvailable only downloads it.
+FetchContent_Declare(
+    stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG        21866938dc8288aec83f31bb02e655a0d3847cd7
+)
+FetchContent_MakeAvailable(stb)
+
+# --- miniaudio (audio output, mixing, 3D positioning) -------------------------
+# One C header (public domain or MIT-0), compiled with the stb_vorbis in its extras, which decodes
+# the game's Ogg Vorbis sounds (assets/audio/), in src/audio/miniaudio.c. Its own CMakeLists isn't
+# used: SOURCE_SUBDIR names a folder without one, so MakeAvailable only downloads it. It opens the
+# system's sound server (PulseAudio, PipeWire, ALSA; WASAPI on Windows) at run time, so building
+# needs no audio headers or libraries.
+enable_language(C)
+FetchContent_Declare(
+    miniaudio
+    GIT_REPOSITORY https://github.com/mackron/miniaudio.git
+    GIT_TAG        0.11.26
+    GIT_SHALLOW    TRUE
+    SOURCE_SUBDIR  none
+)
+FetchContent_MakeAvailable(miniaudio)
+add_library(miniaudio STATIC src/audio/miniaudio.c)
+target_include_directories(miniaudio SYSTEM PUBLIC ${miniaudio_SOURCE_DIR})
+# Public: the header must be read with the same options as the implementation was built with.
+target_compile_definitions(miniaudio PUBLIC MA_NO_ENCODING MA_NO_FLAC MA_NO_MP3)
+target_link_libraries(miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS} $<$<NOT:$<PLATFORM_ID:Windows>>:m>)
+
 # --- mruby (embedded Ruby for the debug console) ----------------------------
 # mruby builds with its own rake toolchain, not CMake, so fetch the source only
 # and drive rake from a custom command. Requires ruby and rake on the host.
@@ -278,6 +309,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_hub.sc
                 ${SHADER_SRC_DIR}/vs_craft.sc
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
+                ${SHADER_SRC_DIR}/vs_crt_text.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -301,6 +333,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_shade_cover.sc
                 ${SHADER_SRC_DIR}/fs_beacon.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
+                ${SHADER_SRC_DIR}/fs_crt_text.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -328,6 +361,8 @@ add_custom_target(compile_shaders ALL DEPENDS ${VS_OUTPUT_FILES} ${FS_OUTPUT_FIL
 # ---------------------------------------------------------------------------
 add_executable(eschaton
     src/main.cpp
+    src/audio/mixer.cpp
+    src/audio/soundscape.cpp
     src/core/json.cpp
     src/debug/bindings.cpp
     src/debug/console.cpp
@@ -345,6 +380,7 @@ add_executable(eschaton
     src/render/avatar_renderer.cpp
     src/render/bridge_renderer.cpp
     src/render/cloud_renderer.cpp
+    src/render/crt_text.cpp
     src/render/light_modes.cpp
     src/render/monument_lights.cpp
     src/render/shader.cpp
@@ -399,11 +435,13 @@ target_link_libraries(eschaton PRIVATE
     bimg
     mruby
     enet
+    miniaudio
 )
 
 target_include_directories(eschaton PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${cgltf_SOURCE_DIR}
+    ${stb_SOURCE_DIR}
 )
 
 # ---------------------------------------------------------------------------
@@ -414,6 +452,9 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/maglev_check.cpp
     tests/hub_check.cpp
     tests/craft_check.cpp
+    tests/audio_check.cpp
+    src/audio/mixer.cpp
+    src/audio/soundscape.cpp
     src/core/json.cpp
     src/game/craft.cpp
     src/game/hubs.cpp
@@ -432,8 +473,9 @@ add_executable(physics_check EXCLUDE_FROM_ALL
 target_compile_definitions(physics_check PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/world"
                                                  ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
 target_include_directories(physics_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
-# bgfx only for headers (CameraPos lives beside the renderer).
-target_link_libraries(physics_check PRIVATE Threads::Threads EnTT::EnTT bgfx)
+# bgfx only for headers (CameraPos lives beside the renderer); miniaudio for the sounds, mixed
+# without a device.
+target_link_libraries(physics_check PRIVATE Threads::Threads EnTT::EnTT bgfx miniaudio)
 
 add_executable(clouds_check EXCLUDE_FROM_ALL tests/clouds_check.cpp src/world/clouds.cpp)
 target_include_directories(clouds_check PRIVATE ${CMAKE_SOURCE_DIR}/src)

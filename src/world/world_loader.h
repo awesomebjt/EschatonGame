@@ -79,7 +79,8 @@ struct TreeSet
 struct CollisionChunk
 {
     int                i = 0, j = 0;
-    std::vector<float> triangles;   // 9 floats per triangle, relative to the chunk centre
+    std::vector<float>   triangles;   // 9 floats per triangle, relative to the chunk centre
+    std::vector<uint8_t> surfaces;    // per triangle: its TerrainSurface (world/formats.h), for footsteps
 };
 
 // One building type's meshes. Exterior exists at every LOD; glazing and door

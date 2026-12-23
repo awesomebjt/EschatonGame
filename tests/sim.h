@@ -90,3 +90,6 @@ void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw)
 
 // craft_check.cpp: the passenger craft, their flights, and riding them.
 void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw);
+
+// audio_check.cpp: the sounds, mixed without a device.
+void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw);

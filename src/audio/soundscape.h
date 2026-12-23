@@ -1,0 +1,158 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "audio/mixer.h"
+
+namespace game { class TrainSystem; class CraftSystem; class HubSystem; }
+namespace physics { class CollisionWorld; }
+namespace world { struct Manifest; struct HubPoint; }
+
+namespace audio {
+
+// What the soundscape is told about the game each frame.
+struct Scene
+{
+    double clock = 0;                          // the trains' (and the drums' and craft's) clock
+    double cam_x = 0, cam_y = 0, cam_alt = 0;  // the ears: the camera, in map space
+    Vec3   forward{0, 0, 1}, up{0, 1, 0};      // the look and its up, in render space
+    bool   active   = true;                    // false in the menu: the world falls quiet and nothing starts
+    float  daylight = 1;                       // the light column's brightest channel: 1 by day, 0.25 at night
+
+    // The player, walking rather than free-flying: their feet on the map; their velocity relative to what
+    // they stand in, along its axes (x and y across its floor); whether they are on the ground; and the
+    // hub's drum, craft or train they are in (−1: none).
+    bool   walking = false;
+    double feet_x = 0, feet_y = 0, feet_alt = 0;
+    float  v[3]     = {0, 0, 0};
+    bool   grounded = false;
+    int    hub = -1, craft = -1, train = -1;
+
+    const game::TrainSystem*       trains    = nullptr;   // any may be null: not loaded
+    const game::CraftSystem*       crafts    = nullptr;
+    const game::HubSystem*         hubs      = nullptr;
+    const physics::CollisionWorld* collision = nullptr;
+};
+
+// What the console sets (Audio.volume, Audio.music, Audio.mute).
+struct Settings
+{
+    float master = 1.0f;
+    float music  = 0.3f;
+    bool  mute   = false;
+};
+
+// A sound the soundscape set off, for the checks: which kind, of which train, craft or bay, at what clock,
+// and whether it was near enough to play.
+enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime };
+struct CueEvent
+{
+    Cue    cue;
+    int    which;
+    double clock;
+    bool   heard;
+};
+
+// The game's sounds (assets/audio/README.md says what each is): the player's footsteps by what they walk
+// on; a bed for where they are (the skyscraper strips, among trees, the passenger terminal); a hum on every
+// train and a whine on every craft while they move; a slide when train doors or a bay's gate move, hydraulics
+// when a craft's ramp or a bay's trap door does; and the music. Doors, ramps and trap doors are pure functions
+// of the clock, so the soundscape sets their sounds off when it sees them start to move, and every player in a
+// session hears them at the same moment.
+class Soundscape
+{
+public:
+    // Loads assets/audio's clips into the mixer and starts the music; the beds start silent. False if the
+    // mixer has no output or the clips can't be read.
+    bool open(Mixer& mixer, const std::string& audio_dir);
+    // The world: its radius, and where the skyscraper strips are.
+    void set_world(const world::Manifest& m);
+    void close();
+
+    void update(const Scene& s, double dt);
+
+    Settings               settings;
+    std::vector<CueEvent>* log = nullptr;   // when set, every cue is appended to it
+
+    // For the console's Audio.status.
+    struct Levels
+    {
+        float  city = 0, forest = 0, terminal = 0;
+        int    trains = 0, crafts = 0;   // humming, whining
+        size_t voices = 0;
+    };
+    Levels levels() const;
+
+private:
+    enum Surface { k_concrete, k_grass, k_metal, k_surfaces };
+    enum Bed { k_city, k_forest, k_terminal, k_beds };
+    enum class Follow : uint8_t { Map, Trap, Gate, Ramp };
+
+    struct TrainVoice
+    {
+        Voice hum = 0;
+        float gain = 0;
+        float open[2] = {0, 0};
+        bool  moving[2] = {false, false};
+    };
+    struct CraftVoice
+    {
+        Voice fans = 0;
+        float gain = 0;
+        float door = 0, leaves = 0, gate = 0;
+        bool  door_moving = false, leaves_moving = false, gate_moving = false;
+    };
+    // A one-shot that follows something as it plays: a fixed map point, or a bay or craft that moves.
+    struct Tail
+    {
+        Voice  voice;
+        Follow follow;
+        int    which;
+        double x, y, alt;
+    };
+
+    Vec3   at_map(const Scene& s, double x, double y, double alt) const;
+    Vec3   at_hub(const Scene& s, const world::HubPoint& p) const;
+    void   cue(Cue c, int which, double clock, bool heard);
+    void   footsteps(const Scene& s, double dt);
+    void   beds(const Scene& s, double dt);
+    void   trains(const Scene& s, double dt, bool fresh);
+    void   crafts(const Scene& s, double dt, bool fresh);
+    void   tails(const Scene& s);
+    float  uniform(float a, float b);
+
+    Mixer* m_mixer = nullptr;
+    double m_radius = 0;
+    std::vector<std::array<double, 4>> m_strips;
+
+    std::vector<int> m_steps[k_surfaces];
+    std::vector<int> m_doors;
+    int m_bed_clip[k_beds] = {-1, -1, -1};
+    int m_chime = -1, m_music = -1, m_fans = -1, m_hum = -1, m_ramp = -1, m_trap = -1;
+
+    Voice m_bed[k_beds] = {0, 0, 0};
+    float m_bed_gain[k_beds] = {0, 0, 0};
+    Voice m_music_voice = 0;
+    bool  m_world_on = true;
+
+    double m_stride_left = 0, m_air = 0;
+    bool   m_was_grounded = true;
+    int    m_last_step = -1;
+    double m_tree_wait = 0;
+    int    m_trees = 0;
+    double m_chime_in = 30;
+
+    std::vector<TrainVoice> m_train;
+    std::vector<CraftVoice> m_craft;
+    std::vector<Tail>       m_tails;
+
+    double       m_clock = 0;
+    bool         m_have_clock = false;
+    std::mt19937 m_rng{20261222u};
+};
+
+} // namespace audio

@@ -19,7 +19,7 @@ Scope: the Shift+` drop-down console (`console.*`) and the Ruby commands it expo
 - **No C++ object with a destructor may be live across `mrb_get_args`/`mrb_raise`.**
   mruby unwinds with longjmp. `safe_inspect` uses `mrb_protect_error` because a
   user-defined `#inspect` can raise.
-- **Drawing:** backdrop is one alpha-blended quad on view 1 (`vs_overlay`/`fs_overlay`);
+- **Drawing:** backdrop is one alpha-blended quad on the last view, `k_view_console` in `main.cpp` (`vs_overlay`/`fs_overlay`), so it covers the menus too;
   text is bgfx debug text, every row padded to full width to blank the HUD underneath.
   The debug font is CP437, so non-ASCII is shown as `?`.
 - **Input:** the console sees every SDL event first and swallows keyboard/mouse while
