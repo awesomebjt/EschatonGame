@@ -53,7 +53,8 @@ AI architecture, dialogue tree format, save-game format once chosen.
   renderer and anything else that reads the habitat's coordinates need nothing new. The network
   sends drum coordinates with the hub's index (`PlayerState::hub`).
 - **Craft** (`craft.*`, `game::CraftSystem`; `docs/decisions/0015-hubs-at-the-apexes.md` → "How the
-  craft fly"): six, each a pure function of `clock` (the trains', copied by `main.cpp` each frame and
+  craft fly"): eighteen, three to a bay (`bay_of`; `in_bay` says whose doings a bay shows), each a
+  pure function of `clock` (the trains', copied by `main.cpp` each frame and
   by the console's `Trains.clock` setter). `pose(craft, t)` is its place and axes in the north hub's
   frame, its phase, door and whether it stands in its bay or on its pad; `bay(k, t)` the bay's
   leaves, harness and gate; `carrier` what a rider at a cabin point feels. The flight's attitude is

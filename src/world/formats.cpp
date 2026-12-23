@@ -96,6 +96,12 @@ bool parse_modules(const json::Value& block, const char* what, std::optional<Bri
             t.axle_z = static_cast<float>(spin["z"].as_double());
             t.orbit  = static_cast<float>(spin["orbit"].as_double());
         }
+        const json::Value& glow = types[k]["glow"];
+        if (glow.size() == 3) {
+            for (size_t c = 0; c < 3; ++c) t.glow[c] = static_cast<float>(glow[c].as_double());
+            t.reach = static_cast<float>(types[k]["reach"].as_double());
+            t.power = static_cast<float>(types[k]["power"].as_double());
+        }
         b.types.push_back(std::move(t));
     }
     if (b.file.empty() || b.types.empty()) {
@@ -230,7 +236,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
         || !parse_modules((*doc)["stations"], "stations", m.platforms)
         || !parse_modules((*doc)["props"], "props", m.props)
         || !parse_modules((*doc)["landmarks"], "landmarks", m.landmarks)
-        || !parse_modules((*doc)["features"], "features", m.features))
+        || !parse_modules((*doc)["features"], "features", m.features)
+        || !parse_modules((*doc)["lamps"], "lamps", m.lamps))
         return std::nullopt;
     const json::Value& lines = (*doc)["maglev"]["lines"];
     for (size_t k = 0; k < lines.size(); ++k) {

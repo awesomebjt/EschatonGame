@@ -15,8 +15,8 @@ struct CameraPos;
 struct FogParams;
 struct LightParams;
 
-// The monuments' lights at night, and those on the skyscrapers of the two tallest types: a
-// bright point with a soft halo above every one, painted after the opaque world (additive, depth-tested so nearer
+// The monuments' lights at night, and the small red beacons blinking softly on the skyscrapers of
+// the two tallest types: a bright point with a soft halo above every one, painted after the opaque world (additive, depth-tested so nearer
 // buildings hide them, never written). Not lights in the lighting sense: they light
 // nothing. Seen overhead across the darkened far side they read as stars, the 32
 // large domes the brightest, and they twinkle a little through kilometres of air.

@@ -266,6 +266,10 @@ struct BridgeType
     // A wheel's car: it goes round with the wheel it was placed at (same origin and heading), `orbit` m out
     // from its axle at `axle_z`, at that wheel's `spin`, from the angle in its record's slope, hanging level.
     float orbit = 0;
+    // A lamp (the manifest's lamps block, tools/lamp_shapes.py): where its light is, module-local, the
+    // radius its pool of light reaches and how bright that is at its middle. power 0: not a light.
+    std::array<float, 3> glow{};
+    float reach = 0, power = 0;
 };
 
 struct BridgeManifest
@@ -425,6 +429,7 @@ struct Manifest
     std::optional<BridgeManifest> props;         // the parks' benches (tools/paths.py); absent in older worlds
     std::optional<BridgeManifest> landmarks;     // the roundabouts' statues and domed halls; likewise
     std::optional<BridgeManifest> features;      // the strips' stadiums, park, fairs and zoos; likewise
+    std::optional<BridgeManifest> lamps;         // the street and park lamps (tools/street_lamps.py); likewise
     std::optional<HubManifest>    hubs;          // absent in worlds from before them
     std::vector<LandingPad>       pads;          // strip by strip
     std::vector<TransferTable>    tables;        // two to a strip; none in worlds from before them

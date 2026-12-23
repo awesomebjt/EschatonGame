@@ -13,6 +13,18 @@ Nothing known. Add it here when you find it.
 
 ## Rough edges
 
+### Night lights
+
+- [ ] The street lamps don't light the river: `water.sh` takes the column's light only, so a quay at
+  night has lit banks over dark water with no reflections of the lamps.
+- [ ] People and parked cars were placed before the lamps (`street_life.py` doesn't know them), so
+  now and then someone stands in a lamp post. Rerun `street_life.py` with the lamps as keep-outs.
+- [ ] A lamp's pool lights a wall whichever way it faces: inside 16 m of a kerb, a courtyard's walls
+  and a building's back get lamplight too. The maps carry no direction.
+- [ ] The day runs on the trains' clock, so `Trains.clock = …` and `Craft.show` jump the light with it.
+- [ ] No lamps along the works' roads, the avenues round the factory belts, or the forests' paths; the
+  stations' platforms and the hubs keep their own light (none at night on the platforms yet).
+
 ### Trees
 
 - [ ] LOD pops at 40 / 120 / 400 m: no hysteresis or cross-fade (buildings have ±10%

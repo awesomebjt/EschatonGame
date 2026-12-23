@@ -475,6 +475,19 @@ The glbs are Y-up like the rest. TEXCOORD_0 is metric; TEXCOORD_1 is how far the
 when its door is open and on which side of the car that is: ±1 for the leaves, which move along
 the car.
 
+## Street Lamps
+
+`tools/street_lamps.py` (`export_chunks.py` runs it after the paths; ~1 min) writes **`lamps.bin`**,
+in `bridges.bin`'s format and module transform (stretch 1, slope 0, `bridge` 0): a `street_lamp` every
+34 m along every kerb of the old city and the skyscraper strips (none in the factory belts and the
+forests between them, none on a bridge, none within 4 m of a corner or in front of a door), 0.45 m
+back from the kerb's top edge with its arm (module −y) out over the road; and a `park_lamp` at the end
+of every second bench along the parks' paved paths. The manifest's `lamps` block has `file`, `modules`,
+`width` (0), `street`, `park` and `types`: each with its collision (base and column) and its light,
+`glow` (the lantern's middle, module-local metres), `reach` (the pool's radius, m) and `power` (its
+brightness at the middle, 0..1). Shapes `tools/lamp_shapes.py`; models `assets/models/lamps/`
+(`tools/forma_lamps.py`, four LODs; `iron` and the lanterns' glass `p0`).
+
 ## Street Life
 
 `tools/street_life.py` writes two files and three manifest blocks; `tools/figures.py` the models,

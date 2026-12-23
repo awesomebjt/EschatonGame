@@ -31,7 +31,8 @@ void TreeShadowUniforms::destroy()
 void TreeShadowUniforms::bind(const TreeShadowBinding& b, const CameraPos& cam, const float cloud_uv[2],
                               double map_w, double map_h) const
 {
-    const bool on = b.strength > 0 && bgfx::isValid(b.far_texture);
+    // The maps carry the lamps' light as well as the shade: bound for either.
+    const bool on = (b.strength > 0 || b.lamps > 0) && bgfx::isValid(b.far_texture);
     const bool near = on && bgfx::isValid(b.near_texture) && b.fade_end > 0;
     const double rx = world::wrap_dx(cam.x - b.near_x);
     const double ry = cam.y - b.near_y;
@@ -43,7 +44,8 @@ void TreeShadowUniforms::bind(const TreeShadowBinding& b, const CameraPos& cam, 
     const float far[4] = {static_cast<float>(world::wrap_x(cam.x) / map_w - cloud_uv[0]),
                           static_cast<float>(cam.y / map_h - cloud_uv[1]),
                           near ? b.fade_start : -2.0f, near ? b.fade_end : -1.0f};   // no window: far map only
-    const float map[4] = {static_cast<float>(map_w), static_cast<float>(map_h), b.altitude_unit, 0.0f};
+    const float map[4] = {static_cast<float>(map_w), static_cast<float>(map_h), b.altitude_unit,
+                          on ? b.lamps : 0.0f};
     bgfx::setUniform(u_tree_shadow, window);
     bgfx::setUniform(u_tree_shadow_far, far);
     bgfx::setUniform(u_tree_shadow_map, map);

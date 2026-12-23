@@ -26,7 +26,7 @@ void main()
     float trees  = tree_shadow(v_shadowUv, alt) * (1.0 - u_material.x);
     float light  = column_light_shaded(n, up, shadow, trees);
     // The column shows its glow (LightParams::glow), not the light it gives.
-    vec3 lit = mix(light * u_lightColor.rgb, u_material.yzw, u_material.x);
+    vec3 lit = mix(light * u_lightColor.rgb + lamp_light(v_shadowUv, alt), u_material.yzw, u_material.x);
 
     // The surface rides in the vertex alpha (world::TerrainSurface), one for the whole face.
     float surface = floor(v_color0.a * 255.0 + 0.5);

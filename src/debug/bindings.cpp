@@ -420,7 +420,24 @@ mrb_value light_set_beacons(mrb_state* mrb, mrb_value)
     return light_set_field(mrb, &render::LightParams::beacons, "beacons", 4.0);
 }
 
+mrb_value light_lamps(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->world->light.lamps); }
+mrb_value light_set_lamps(mrb_state* mrb, mrb_value)
+{
+    return light_set_field(mrb, &render::LightParams::lamps, "lamps", 4.0);
+}
+
 mrb_value light_fade_left(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->light->fade_left()); }
+
+// Light.cycle: the day's length in seconds on the world clock, 0 if it is stopped (a mode or a fade
+// stops it). Light.cycle = 1200 runs it again; noon falls on the clock's every multiple of it.
+mrb_value light_cycle(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->light->cycle_period()); }
+mrb_value light_set_cycle(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (v < 0 || (v > 0 && v < 4)) mrb_raise(mrb, E_ARGUMENT_ERROR, "cycle must be 0 (stopped) or at least 4 s");
+    g_host->light->cycle(v);
+    return mrb_float_value(mrb, v);
+}
 
 // -- Beacons -------------------------------------------------------------------
 
@@ -1406,6 +1423,8 @@ def help
     Light.kelvin(2700, 0.6)     a custom colour temperature and strength (6600 K at 1 is day's white)
     Light.color = "#ffb070"     the column's colour directly (tints everything); Light.saturation (night 0.5)
     Light.mist  .air  .beacons  night mist (per m), air glow (night 0.1), monument lights (night 1)
+    Light.lamps                 street lamps and lit windows (night 1, dusk 0.5, dawn 0.25, day 0)
+    Light.cycle = 1200          the day on the world clock, s (noon at 0, 300 s fades); 0 or any mode stops it
     Beacons                     the monuments' and tallest towers' lights: .enabled, .scale (on top of Light.beacons), .drawn
     Clouds                      .coverage .alt .lean .seed (regenerate), .shadow .enabled, .set_wind(x, y)
     Trees                       .enabled, .thin (m; distant forests thinned past it), .spread, .shadow
@@ -1456,12 +1475,14 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, light, "mist", light_mist, light_set_mist);
     define_accessor(mrb, light, "air", light_air, light_set_air);
     define_accessor(mrb, light, "beacons", light_beacons, light_set_beacons);
+    define_accessor(mrb, light, "lamps", light_lamps, light_set_lamps);
     mrb_define_module_function(mrb, light, "reset", light_reset, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, light, "mode", light_mode, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, light, "modes", light_modes, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, light, "fade_to", light_fade_to, MRB_ARGS_ARG(1, 1));
     mrb_define_module_function(mrb, light, "kelvin", light_kelvin, MRB_ARGS_ARG(1, 2));
     mrb_define_module_function(mrb, light, "fade_left", light_fade_left, MRB_ARGS_NONE());
+    define_accessor(mrb, light, "cycle", light_cycle, light_set_cycle);
 
     mrb_define_method(mrb, mrb->kernel_module, "screenshot", screenshot, MRB_ARGS_REQ(1));
     mrb_define_method(mrb, mrb->kernel_module, "quit", quit, MRB_ARGS_NONE());

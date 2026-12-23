@@ -1,0 +1,162 @@
+{
+ "version": 1,
+ "generator": "tools/forma_lamps.py",
+ "note": "Modelled in Forma. Placement is world/lamps.bin (street_lamps.py); lamps are matched by name.",
+ "axes": "glTF Y-up; module-local (x, y, z up) = (x, -z, y) of glTF; see tools/lamp_shapes.py",
+ "color": [
+  0.8,
+  0.79,
+  0.76
+ ],
+ "iron": [
+  0.1,
+  0.13,
+  0.12
+ ],
+ "palette": [
+  [
+   0.96,
+   0.9,
+   0.74
+  ]
+ ],
+ "lod_bands": [
+  20.0,
+  70.0,
+  220.0
+ ],
+ "modules": [
+  {
+   "index": 0,
+   "name": "street_lamp",
+   "lods": [
+    {
+     "glb": "00_street_lamp/lod0.glb",
+     "triangles": 894,
+     "vertices": 1829,
+     "min": [
+      -0.26,
+      -1.86,
+      0.0
+     ],
+     "max": [
+      0.26,
+      0.22,
+      7.581
+     ]
+    },
+    {
+     "glb": "00_street_lamp/lod1.glb",
+     "triangles": 224,
+     "vertices": 344,
+     "min": [
+      -0.26,
+      -1.86,
+      0.0
+     ],
+     "max": [
+      0.26,
+      0.22,
+      7.331
+     ]
+    },
+    {
+     "glb": "00_street_lamp/lod2.glb",
+     "triangles": 60,
+     "vertices": 120,
+     "min": [
+      -0.21,
+      -1.81,
+      0.0
+     ],
+     "max": [
+      0.21,
+      0.176,
+      7.3
+     ]
+    },
+    {
+     "glb": "00_street_lamp/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.14,
+      -1.6,
+      0.0
+     ],
+     "max": [
+      0.14,
+      0.14,
+      7.4
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "name": "park_lamp",
+   "lods": [
+    {
+     "glb": "01_park_lamp/lod0.glb",
+     "triangles": 526,
+     "vertices": 848,
+     "min": [
+      -0.211,
+      -0.211,
+      0.0
+     ],
+     "max": [
+      0.211,
+      0.211,
+      4.037
+     ]
+    },
+    {
+     "glb": "01_park_lamp/lod1.glb",
+     "triangles": 184,
+     "vertices": 274,
+     "min": [
+      -0.211,
+      -0.211,
+      0.0
+     ],
+     "max": [
+      0.211,
+      0.211,
+      3.817
+     ]
+    },
+    {
+     "glb": "01_park_lamp/lod2.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -0.17,
+      -0.17,
+      0.0
+     ],
+     "max": [
+      0.17,
+      0.17,
+      3.63
+     ]
+    },
+    {
+     "glb": "01_park_lamp/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.14,
+      -0.14,
+      0.0
+     ],
+     "max": [
+      0.14,
+      0.14,
+      3.7
+     ]
+    }
+   ]
+  }
+ ]
+}

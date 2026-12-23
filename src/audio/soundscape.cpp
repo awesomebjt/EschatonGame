@@ -380,7 +380,9 @@ void Soundscape::crafts(const Scene& s, double dt, bool flowing)
             const double hinge[3] = {0, shape.hinge[0], shape.hinge[1]};
             play(Cue::Ramp, m_ramp, k_ramp_falloff, Follow::Ramp, at_hub(s, game::CraftSystem::to_hub(p, hinge)), 1.0f);
         }
-        // Its bay's trap door and gate.
+        // Bay c's trap door and gate, once for the bay however many craft take turns in it (the
+        // first `bays` craft's slots keep their state).
+        if (c >= cs.bays()) continue;
         const game::BayState b = cs.bay(c, s.clock);
         if (starts(b.leaves, cv.leaves, cv.leaves_moving))
             play(Cue::TrapDoor, m_trap, k_trap_falloff, Follow::Trap, at_hub(s, cs.trap_point(c, s.clock)), 1.0f);

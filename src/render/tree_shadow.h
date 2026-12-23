@@ -20,6 +20,7 @@ struct TreeShadowBinding
     float               fade_end      = 0;        //   between these distances from the camera
     float               altitude_unit = 64;       // metres per unit of the window's alpha
     float               strength      = 0;        // 0: no trees
+    float               lamps         = 0;        // the street lamps' strength (LightParams::lamps; 0 by day)
 };
 
 // Uniforms and samplers for TreeShadowBinding; every renderer that draws lit,

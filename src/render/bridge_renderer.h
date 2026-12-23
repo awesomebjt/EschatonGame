@@ -77,7 +77,12 @@ private:
         float                                  mid = 0, radius = 0;   // bounding sphere over the origin
         float                                  spin_z = -1;   // >= 0: turned about its x axis at this height
         std::array<std::vector<world::BridgeInstance>, world::k_bridge_lods> bucket;   // per frame
+        // With `far`: the instances' indices by chunk, chunk (col, row - m_row0) from first[col * m_rows + row]
+        // to the next, so a frame visits only the chunks within reach (387,000 lamps).
+        std::vector<uint32_t> first, order;
     };
+    void index_chunks();
+    int m_row0 = 0, m_rows = 0;
 
     std::vector<Type>                           m_types;
     std::array<float, world::k_bridge_lods - 1> m_bands{};

@@ -90,6 +90,7 @@ bool TreeRenderer::create(const world::Manifest& m, world::TreeSet trees, const 
     m_prog        = load_program("vs_tree.sc", "fs_tree.sc");
     m_shadow_prog = load_program("vs_tree_shadow.sc", "fs_tree_shadow.sc");
     m_cover_prog  = load_program("vs_shade_cover.sc", "fs_shade_cover.sc");
+    m_lamp_prog   = load_program("vs_lamp_pool.sc", "fs_lamp_pool.sc");
     if (!bgfx::isValid(m_prog) || !bgfx::isValid(m_shadow_prog) || !bgfx::isValid(m_cover_prog)) {
         std::fprintf(stderr, "trees: shaders missing; no trees drawn\n");
         destroy();
@@ -146,10 +147,9 @@ bool TreeRenderer::create(const world::Manifest& m, world::TreeSet trees, const 
     m_window_list.assign(S, {});
     m_window_done.assign(S, {});
     m_have_window = m_pending = m_swap_next = false;
-    build_far_shadow();
 
+    // The far map waits for the lamps (main.cpp loads them after the trees): update_shadow builds it.
     m_binding               = {};
-    m_binding.far_texture   = m_far_shadow;
     m_binding.near_extent   = k_window_extent;
     // The camera strays up to k_window_move from the window's centre before it is
     // redrawn, so the window reaches at least half its side less that.
@@ -216,14 +216,86 @@ void TreeRenderer::build_far_shadow()
             }
         }
     }
-    const bgfx::Memory* mem = bgfx::alloc(static_cast<uint32_t>(2 * depth.size()));
+    // B: the lamps' light, each pool's whole light ((1 - (d/r)^2)^2 over its disc, a third of the disc's
+    // area) deposited bilinearly at the lamp and spread by one blur, as the average over a texel.
+    std::vector<float> lit(depth.size(), 0.0f);
+    for (const LampPool& l : lamps) {
+        const double u = world::wrap_x(l.x) / tx - 0.5, v = l.y / ty - 0.5;
+        const double u0 = std::floor(u), v0 = std::floor(v);
+        const double fu = u - u0, fv = v - v0;
+        const double amount = l.power * 3.14159265 * l.reach * l.reach / 3.0 / texel_area;
+        const int    iu = static_cast<int>(u0), iv = static_cast<int>(v0);
+        for (int b = 0; b < 2; ++b) {
+            const int row = iv + b;
+            if (row < 0 || row >= k_far_h) continue;
+            for (int a = 0; a < 2; ++a) {
+                const int col = ((iu + a) % k_far_w + k_far_w) % k_far_w;
+                lit[static_cast<size_t>(row) * k_far_w + col] +=
+                    static_cast<float>(amount * (b ? fv : 1 - fv) * (a ? fu : 1 - fu));
+            }
+        }
+    }
+    if (!lamps.empty()) {
+        for (int y = 0; y < k_far_h; ++y) {
+            const float* r = &lit[static_cast<size_t>(y) * k_far_w];
+            float*       o = &tmp[static_cast<size_t>(y) * k_far_w];
+            for (int x = 0; x < k_far_w; ++x)
+                o[x] = 0.25f * (r[(x + k_far_w - 1) % k_far_w] + 2 * r[x] + r[(x + 1) % k_far_w]);
+        }
+        for (int y = 0; y < k_far_h; ++y) {
+            const float* up = &tmp[static_cast<size_t>(std::max(y - 1, 0)) * k_far_w];
+            const float* r  = &tmp[static_cast<size_t>(y) * k_far_w];
+            const float* dn = &tmp[static_cast<size_t>(std::min(y + 1, k_far_h - 1)) * k_far_w];
+            float*       o  = &lit[static_cast<size_t>(y) * k_far_w];
+            for (int x = 0; x < k_far_w; ++x) o[x] = 0.25f * (up[x] + 2 * r[x] + dn[x]);
+        }
+    }
+    const bgfx::Memory* mem = bgfx::alloc(static_cast<uint32_t>(4 * depth.size()));
     for (size_t k = 0; k < depth.size(); ++k) {
         const float ground = depth[k] > 1e-6f ? foot[k] / depth[k] : 0.0f;
-        mem->data[2 * k]     = static_cast<uint8_t>(std::lround(255.0f * k_far_max * (1.0f - std::exp(-depth[k]))));
-        mem->data[2 * k + 1] = static_cast<uint8_t>(std::lround(255.0f * std::clamp(ground / k_far_ground, 0.0f, 1.0f)));
+        mem->data[4 * k]     = static_cast<uint8_t>(std::lround(255.0f * k_far_max * (1.0f - std::exp(-depth[k]))));
+        mem->data[4 * k + 1] = static_cast<uint8_t>(std::lround(255.0f * std::clamp(ground / k_far_ground, 0.0f, 1.0f)));
+        mem->data[4 * k + 2] = static_cast<uint8_t>(std::lround(255.0f * std::clamp(lit[k], 0.0f, 1.0f)));
+        mem->data[4 * k + 3] = 0;
     }
-    m_far_shadow = bgfx::createTexture2D(k_far_w, k_far_h, false, 1, bgfx::TextureFormat::RG8,
+    m_far_shadow = bgfx::createTexture2D(k_far_w, k_far_h, false, 1, bgfx::TextureFormat::RGBA8,
                                          BGFX_SAMPLER_V_CLAMP, mem);
+    m_binding.far_texture = m_far_shadow;
+}
+
+void TreeRenderer::draw_lamps(bgfx::ViewId view)
+{
+    struct PoolVertex { float x, y, top, u, v, power, pad; };
+    bgfx::VertexLayout layout;
+    layout.begin()
+        .add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
+        .add(bgfx::Attrib::Color0,   4, bgfx::AttribType::Float)
+        .end();
+    std::vector<PoolVertex> v;
+    const double half = 0.5 * k_window_extent;
+    for (const LampPool& l : lamps) {
+        const double dx = world::wrap_dx(l.x - m_pending_x), dy = l.y - m_pending_y;
+        if (std::fabs(dx) > half + l.reach || std::fabs(dy) > half + l.reach) continue;
+        const float x = static_cast<float>(dx), y = static_cast<float>(dy), r = l.reach;
+        const float top = l.top / k_altitude_unit;
+        const PoolVertex q[4] = {{x - r, y - r, top, -1, -1, l.power, 0}, {x + r, y - r, top, 1, -1, l.power, 0},
+                                 {x + r, y + r, top, 1, 1, l.power, 0},   {x - r, y + r, top, -1, 1, l.power, 0}};
+        for (int k : {0, 1, 2, 0, 2, 3}) v.push_back(q[k]);
+    }
+    const uint32_t n = static_cast<uint32_t>(v.size());
+    if (n == 0 || !bgfx::isValid(m_lamp_prog) || bgfx::getAvailTransientVertexBuffer(n, layout) < n) return;
+    bgfx::TransientVertexBuffer tvb;
+    bgfx::allocTransientVertexBuffer(&tvb, n, layout);
+    std::memcpy(tvb.data, v.data(), v.size() * sizeof(PoolVertex));
+    const float window[4] = {static_cast<float>(2.0 / k_window_extent),
+                             bgfx::getCaps()->originBottomLeft ? 1.0f : -1.0f, 1.0f / k_altitude_unit, 0};
+    bgfx::setUniform(u_tree_window, window);
+    bgfx::setVertexBuffer(0, &tvb);
+    // The brighter of overlapping pools, and the higher of their lamps.
+    bgfx::setState(BGFX_STATE_WRITE_G | BGFX_STATE_WRITE_B
+                   | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_ONE)
+                   | BGFX_STATE_BLEND_EQUATION(BGFX_STATE_BLEND_EQUATION_MAX));
+    bgfx::submit(view, m_lamp_prog);
 }
 
 void TreeRenderer::destroy()
@@ -239,6 +311,7 @@ void TreeRenderer::destroy()
     destroy_handle(m_prog);
     destroy_handle(m_shadow_prog);
     destroy_handle(m_cover_prog);
+    destroy_handle(m_lamp_prog);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_cam_chunk, &u_grid, &u_fog, &u_fog_color, &u_shadow_uv,
                                    &u_cloud_shadow, &s_cloud_shadow, &u_light_color, &u_tree, &u_tree_window,
                                    &u_tree_opacity})
@@ -319,6 +392,7 @@ void TreeRenderer::draw_covers(bgfx::ViewId view, uint64_t state)
 void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
 {
     if (!ready()) return;
+    if (!bgfx::isValid(m_far_shadow)) build_far_shadow();
     m_binding.strength = shadow_strength;
     if (m_swap_next) {
         m_front = 1 - m_front;
@@ -383,6 +457,7 @@ void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
     if (first_slice) {
         bgfx::setUniform(u_tree_window, window);
         draw_covers(view, state);
+        draw_lamps(view);
     }
     size_t budget = std::max<uint32_t>(shadow_slice, 1000);
     bool   done   = true;

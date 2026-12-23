@@ -65,6 +65,17 @@ public:
 
     // Shades the window as well; set before the first update_shadow.
     std::vector<ShadeCover> covers;
+    // The street lamps' pools of light, drawn into the window's g (how bright) and b (the lamp's height,
+    // over which it lights nothing) and the far map's b (tree_shadow.sh's lamp_light). Set before the
+    // first update_shadow, which builds the far map.
+    struct LampPool
+    {
+        double x = 0, y = 0;     // map metres
+        float  top   = 0;        // the lantern's altitude
+        float  reach = 0;        // m to the pool's edge
+        float  power = 0;        // at its middle, 0..1
+    };
+    std::vector<LampPool> lamps;
 
     // What the lit world shaders sample; WorldRenderer::tree_shadow takes a copy each frame.
     const TreeShadowBinding& shadow() const { return m_binding; }
@@ -102,6 +113,7 @@ private:
 
     void build_far_shadow();
     void draw_covers(bgfx::ViewId view, uint64_t state);   // into the pending window
+    void draw_lamps(bgfx::ViewId view);                     // likewise
     // Instanced draw of list[first, first + count); returns how many the transient
     // pool had room for.
     uint32_t draw(bgfx::ViewId view, bgfx::ProgramHandle prog, const Mesh& mesh, const Bucket& list, size_t first,
@@ -128,12 +140,13 @@ private:
     double m_pending_x = 0, m_pending_y = 0;
     std::vector<std::array<Bucket, 2>> m_window_list;   // [species][LOD2, LOD3]
     std::vector<std::array<size_t, 2>> m_window_done;
-    bgfx::TextureHandle m_far_shadow = BGFX_INVALID_HANDLE;   // whole floor, R8
+    bgfx::TextureHandle m_far_shadow = BGFX_INVALID_HANDLE;   // whole floor, RGBA8: shade, ground, lamps
     TreeShadowBinding   m_binding;
 
     bgfx::ProgramHandle m_prog         = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_shadow_prog  = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_cover_prog   = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_lamp_prog    = BGFX_INVALID_HANDLE;   // the lamps' pools into the window
     bgfx::UniformHandle u_cylinder     = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_cam_chunk    = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_grid         = BGFX_INVALID_HANDLE;

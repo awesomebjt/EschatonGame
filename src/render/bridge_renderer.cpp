@@ -101,6 +101,34 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
     return true;
 }
 
+void BridgeRenderer::index_chunks()
+{
+    int lo = 0, hi = 0;
+    bool any = false;
+    for (const Type& t : m_types)
+        for (const world::BridgeInstance& b : t.instances) {
+            const int row = static_cast<int>(b.row);
+            lo  = any ? std::min(lo, row) : row;
+            hi  = any ? std::max(hi, row) : row;
+            any = true;
+        }
+    m_row0 = lo;
+    m_rows = hi - lo + 1;
+    const size_t cells = static_cast<size_t>(m_columns) * m_rows;
+    for (Type& t : m_types) {
+        t.first.assign(cells + 1, 0);
+        t.order.resize(t.instances.size());
+        const auto cell = [&](const world::BridgeInstance& b) {
+            const int col = ((static_cast<int>(b.col) % m_columns) + m_columns) % m_columns;
+            return static_cast<size_t>(col) * m_rows + (static_cast<int>(b.row) - m_row0);
+        };
+        for (const world::BridgeInstance& b : t.instances) ++t.first[cell(b) + 1];
+        for (size_t c = 0; c < cells; ++c) t.first[c + 1] += t.first[c];
+        std::vector<uint32_t> fill(t.first.begin(), t.first.end() - 1);
+        for (size_t k = 0; k < t.instances.size(); ++k) t.order[fill[cell(t.instances[k])]++] = static_cast<uint32_t>(k);
+    }
+}
+
 void BridgeRenderer::spin(size_t type, float z)
 {
     if (type >= m_types.size()) return;
@@ -178,20 +206,42 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
         coarser[e] *= coarser[e];
     }
 
+    if (far > 0 && m_rows == 0) index_chunks();
+    // With `far`, the chunks within reach of the camera: columns c0 .. c1 (wrapping), rows r0 .. r1.
+    int c0 = 0, c1 = m_columns - 1, r0 = 0, r1 = m_rows - 1;
+    if (far > 0) {
+        const double reach = far + 0.5 * std::max(m_chunk_x, m_chunk_y);
+        c0 = static_cast<int>(std::floor((cam.x - reach) / m_chunk_x));
+        c1 = static_cast<int>(std::floor((cam.x + reach) / m_chunk_x));
+        if (c1 - c0 + 1 > m_columns) c0 = 0, c1 = m_columns - 1;
+        r0 = std::max(0, static_cast<int>(std::floor((cam.y - reach) / m_chunk_y)) - m_row0);
+        r1 = std::min(m_rows - 1, static_cast<int>(std::floor((cam.y + reach) / m_chunk_y)) - m_row0);
+    }
     for (Type& t : m_types) {
         for (auto& b : t.bucket) b.clear();
-        for (size_t k = 0; k < t.instances.size(); ++k) {
+        const auto visit = [&](size_t k) {
             const world::BridgeInstance& b = t.instances[k];
             const double dx = world::wrap_dx((b.col + 0.5) * m_chunk_x + b.x - cam.x);
             const double dy = (b.row + 0.5) * m_chunk_y + b.y - cam.y;
             float p[3];
             cyl_position(m_radius, cam.alt, dx, dy, b.z + t.mid, p);
             const float d2  = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
-            if (far > 0 && d2 > far * far) continue;
+            if (far > 0 && d2 > far * far) return;
             uint8_t&    lod = t.lod[k];
             while (lod > 0 && d2 < finer[lod - 1u]) --lod;
             while (lod < m_bands.size() && d2 > coarser[lod]) ++lod;
             if (sphere_visible(planes, p, t.radius)) t.bucket[lod].push_back(b);
+        };
+        if (t.order.empty()) {
+            for (size_t k = 0; k < t.instances.size(); ++k) visit(k);
+            continue;
+        }
+        for (int c = c0; c <= c1; ++c) {
+            const int col = ((c % m_columns) + m_columns) % m_columns;
+            for (int r = r0; r <= r1; ++r) {
+                const size_t at = static_cast<size_t>(col) * m_rows + r;
+                for (uint32_t k = t.first[at]; k < t.first[at + 1]; ++k) visit(t.order[k]);
+            }
         }
     }
 

@@ -160,6 +160,24 @@ scaffolds. The flying craft are still to come.
   turn, so a whole number of turns brings it there at the same moment of every cycle (the least that
   leaves 75 s in the bay). The six releases are spread through the cycle as evenly as that allows;
   craft k flies to pad k mod 3.
+- **Later: three craft to a bay.** Six craft left the bays empty three quarters of the time, so there
+  are now eighteen, three taking turns in each bay. The limits that set the numbers:
+  - A craft is away from its bay for its flight and its stay on the pad, and in the bay for the rest
+    of the cycle. So k craft fit one bay only if the cycle is at most k/(k − 1) of the time away.
+  - Four to a bay would put eight on each pad. Coming in, a craft then meets the last one taking off,
+    because the route off a pad is nearly the route onto it backwards: two craft 56 s apart pass
+    20 m apart, and their boxes need 21.
+  - With three to a bay, the stay on a pad is 40 s (it was 60), and the cycle is 27 turns (628 s).
+    Each pad then takes a craft every 105 s, with 65 s between one taking off and the next landing.
+  - Releases are spread exactly evenly, 35 s apart. Bays and pads lie on a grid of angles, so each
+    place in the spread takes the bay that comes round to its pad's route at that moment
+    (`CraftSystem::bay_of`). A bay's three craft are then a whole number of turns apart.
+  - The hangar takes its craft in single file along the axis, so consecutive arrivals dock in
+    neighbouring bays 35 s apart. A craft coming in moves aside away from the last one's bay
+    (`m_aside`, worked out at load). The other way round, the two pass 20.7 m apart.
+  - A 30-turn cycle would space them further, but its even spread falls on only three of the bays.
+  - Each bay shows the doings of one craft at a time (`in_bay`): the one just gone until its doors are
+    shut and its harness up, then the one coming in.
 - **Routes planned offline, the rest at load.** `tools/craft_routes.py` plans three routes for the
   first pad, in the hub's frame (which turns with the habitat): out from the drop's end, back from
   the pad to the axis 320 m in by the gap between two trusses, and along the axis into the hangar.

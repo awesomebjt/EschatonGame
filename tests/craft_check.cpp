@@ -91,7 +91,8 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw)
         const double turns = made ? craft.cycle() / turn : 0.0;
         std::snprintf(buf, sizeof buf, "%zu craft, a cycle of %.1f s, %.4f of the drum's turns on the habitat",
                       made ? craft.count() : 0, made ? craft.cycle() : 0.0, turns);
-        check(made && craft.count() == static_cast<size_t>(h.hangar.bays) && std::fabs(turns - std::round(turns)) < 1e-6,
+        check(made && craft.count() >= static_cast<size_t>(h.hangar.bays) && craft.count() % h.hangar.bays == 0
+                  && std::fabs(turns - std::round(turns)) < 1e-6,
               "the craft's timetable", buf);
     }
     if (!made) return;
@@ -226,9 +227,10 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw)
             for (double u = 0; u < cycle; u += 0.02) {
                 const double t = t0 + u;
                 const game::CraftPose p = craft.pose(c, t);
-                const game::BayState  bs = craft.bay(c, t);
+                const int             bay = craft.bay_of(c);
+                const game::BayState  bs = craft.bay(bay, t);
                 const double drum = world::drum_angle(h.spin, omega, in, t);
-                const double bay_phi = drum + in * 2.0 * k_pi * c / h.hangar.bays;
+                const double bay_phi = drum + in * 2.0 * k_pi * bay / h.hangar.bays;
                 for (const V3& q : hull_points(s, p)) {
                     const double rho = std::hypot(q.x, q.y);
                     if (q.z < h.drum_z0 + 70.5 && rho < collar) ++bad_shell;   // the shell, its collar, the bulkhead
@@ -567,7 +569,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw)
         const double t_out = craft.release(1) + 30.0;       // craft 1 flying out: its gate shut
         clock = t_out;
         hubs.clock = craft.clock = clock;
-        const double x1 = hubs.wrap(north) / h.hangar.bays;
+        const double x1 = hubs.wrap(north) * craft.bay_of(1) / h.hangar.bays;
         game::place_in_hub(sim.reg, sim.player, m.radius, hubs, {north, x1, in * (h.hangar.gate_z - 3.0), 0.0});
         run(0.5, 0, 0);
         run(4.0, 1.0f, static_cast<float>(deeper_yaw));
@@ -580,7 +582,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw)
     // Left in a bay when its craft goes: out through the trap door with it.
     {
         const int c = 2;
-        const double x2 = hubs.wrap(north) * c / h.hangar.bays + 7.5;    // on a leaf, beside the craft
+        const double x2 = hubs.wrap(north) * craft.bay_of(c) / h.hangar.bays + 7.5;    // on a leaf, beside the craft
         clock = craft.release(c) - 11.0;
         hubs.clock = craft.clock = clock;
         game::place_in_hub(sim.reg, sim.player, m.radius, hubs, {north, x2, in * h.hangar.middle, 0.0});

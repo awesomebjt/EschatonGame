@@ -149,6 +149,9 @@ lifetime/threading rules.
     than a grey one. Together they take the far side overhead nearly to black at night
     (`docs/decisions/0006-night-sky.md`); 26% at 1 km, 3% at 100 m.
   - `beacons` (night 1, dusk 0.5, dawn 0.2, day 0): the monuments' lights.
+  - `lamps` (night 1, dusk 0.5, dawn 0.25, day 0): the street lamps' glow and pools, and the lit
+    windows (below). Anything lit brightly enough keeps its colour through `saturation`: `haze_apply`
+    brings it back between luminance 0.1 and 0.4, as the eye's cones take over.
 - **Light modes** (`light_modes.{h,cpp}`): dawn 4,200 K at 0.8, day 6,600 K (white) at
   1, dusk 3,500 K at 0.7, night 9,000 K at 0.25 with saturation 0.5 and the mist, in one
   table (with each mode's mist, air and beacons; a fade blends all of them).
@@ -159,8 +162,12 @@ lifetime/threading rules.
   smoothstep. Console: `Light.mode = :night`, `Light.dusk(30)` (fade over 30 s),
   `Light.fade_to(:dawn, 30)`, `Light.kelvin(k, intensity, seconds)`, `Light.color`,
   `Light.saturation`, `Light.mist`, `Light.air`, `Light.beacons`, `Light.modes`,
-  `Light.reset`. No clock drives it yet, and it is per client (not synced in
-  multiplayer).
+  `Light.reset`, `Light.lamps`.
+  - **The day** (`light_cycle`): a pure function of the clock, noon at 0, then each preset fading
+    into the next (day, dusk, night, dawn) over a quarter of the period, smoothstepped. `main.cpp`
+    starts it at load (`k_day_length`, 1,200 s) and passes `TrainSystem::clock`, the server's in a
+    session, to `LightControl::update`, so players share the sky. Any `set` (a mode, a fade, a
+    field from the console) stops it; `Light.cycle = 1200` starts it again, `0` stops it.
 - **Monument lights** (`monument_lights.*`, `vs_beacon`/`fs_beacon`; `g_beacons` in
   `main.cpp`): a painted light above each of the 547 monuments and each skyscraper of the two
   tallest types (`BuildingType::light`), which at night read as stars across the darkened far
@@ -179,7 +186,8 @@ lifetime/threading rules.
     A building within that reach in front of the light won't hide it: 6 core radii, 30 m
     for a near dome, ~190 m for one 8 km away (seen from below there, nothing is in front).
   - Per size (S, M, L): gold, gold, warm white; the domes' level is 1.8, which saturates
-    the core and brightens the halo, so they read as the brightest stars. Towers are 1.1.
+    the core and brightens the halo, so they read as the brightest stars. Towers carry small red
+    beacons (level 1.4), pulsing smoothly over 2.8 s from 8% to full, each at its own phase.
   - They light nothing. Console: `Beacons.enabled`, `Beacons.scale`, `Beacons.drawn`.
 - **Beyond the ends** there are no clouds (`CloudRenderer::submit` skips clouds whose
   centre is past y = 0 / map_h; the field itself repeats) and no cloud shadow
@@ -247,9 +255,12 @@ lifetime/threading rules.
   - It is drawn as the buildings' trim (ashlar), and the lines' rails as iron. The colours are
     `u_stone[4]` (stone, paving, iron, paint), from the models' `index.json`: past 0.9 because walls
     only get ~0.4–0.6 of the light. Paving faces the light and has to be darker, or it dazzles.
-  - `g_stations` is one more, and `g_props` (the parks' ~14,000 benches) another, the only one
+  - `g_stations` is one more, and `g_props` (the parks' ~14,000 benches) another,
     with a `far` cut-off (600 m): past it a bench is under a pixel, and without it every bench on
     the cylinder would be bucketed each frame.
+  - `g_lamps` (the ~386,000 street and park lamps) has `far` 450 m too, and with it the renderer
+    indexes a set's instances by chunk at the first submit (`index_chunks`), so a frame visits
+    only the chunks within `far`; without the index every lamp would be bucketed each frame.
   - `g_landmarks` (the roundabouts' statues and domed halls) and `g_features` (the strips' stadium,
     fairs and zoo) are two more. Their models' `index.json` has a `palette` of up to 16 colours:
     materials `p0`–`p15` (5 + k in the tangent's w) take `u_palette[k]` in `vs_bridge` and are drawn as
@@ -335,7 +346,7 @@ lifetime/threading rules.
     clock: the leaves turned round the floor, the harness along the bay's radius, the gates apart.
     Gates are drawn only at the hub's LOD0 and LOD1. A hub without craft has them shut, the harness
     parked at the top of its travel.
-- **Craft** (`craft_renderer.*`, `vs_craft` with `fs_train`): six, wherever
+- **Craft** (`craft_renderer.*`, `vs_craft` with `fs_train`): eighteen, wherever
   `game::CraftSystem::pose` says at its clock, one rigid draw each (`u_model[0]`, built from the pose
   through `world::hub_basis`), a LOD each with ±10% hysteresis (bands 70 / 300 / 1,300 m from
   `index.json`), sphere-culled; solid, then glass blended, as the trains. The nose door is a part of
@@ -387,7 +398,8 @@ lifetime/threading rules.
     `shadow_slice` (60k) trees a frame. It is swapped in a frame after the last slice,
     because view 2 renders after view 0 within a frame. `--shot` waits for
     `shadow_settled()`.
-  - **Far map.** An RG8 3138 × 4000 map (~8 m), splatted bilinearly at load and blurred
+  - **Far map.** An RGBA8 3138 × 4000 map (~8 m), splatted bilinearly at the first
+    `update_shadow` (so the lamps, loaded after the trees, are in it) and blurred
     twice with [1 2 1]: R the crowns' optical depth, G the height of the ground under
     them (each tree's foot weighted by its shade, / 64 m), because on the hills
     (`tools/hills.py`, up to 20 m) "near the ground" isn't near the floor's level. It
@@ -400,4 +412,29 @@ lifetime/threading rules.
   - **Uniforms.** `v_shadowUv` became a vec4: xy is the cloud uv (the far map is that plus
     `u_treeShadowFar.xy`), zw the window uv. Samplers 1 and 2. `WorldRenderer::tree_shadow`
     takes `TreeRenderer::shadow()` each frame; the default binding (strength 0, 1×1
-    textures) means no trees. The console's `Trees.enabled = false` drops the shade too.
+    textures) means no trees. The console's `Trees.enabled = false` drops the shade too,
+    but not the lamps' light, which the same maps carry.
+- **Street lamps' light** (`lamp_lights.*`; `docs/decisions/0019-night-lights-and-the-day.md`):
+  - **Glows** (`LampLights`, `vs_lamp_glow` with `fs_beacon`): a camera-facing quad at every
+    lantern, from a static instance buffer (`setInstanceDataBuffer` from a vertex buffer: x, y in
+    map metres, altitude, core radius), one draw, additive, after the opaque world in view 0. The
+    vertex shader wraps x against `u_lampCam`, takes the clear air's transmittance and the least
+    size in pixels as `vs_beacon` does, but keeps only core_m / core of a far lamp's light (at least
+    7%), so the far side isn't a sheet of light; a lamp too faint to see is collapsed. Skipped by
+    day.
+  - **Pools** ride on the tree shade maps. In the near window `TreeRenderer::draw_lamps` draws
+    each lamp within it (`TreeRenderer::lamps`, from `LampLights::pools`) as a quad
+    (`vs_lamp_pool`/`fs_lamp_pool`): G the light, (1 − (d/r)²)² × power, and B the lantern's
+    altitude / 64 m, both blended MAX, written only to G and B. The far map's B is each pool's whole
+    light averaged over the texel, blurred once. `lamp_light()` in `tree_shadow.sh` returns
+    `LAMP_RGB × LAMP_LEVEL × light × u_treeShadowMap.w` (`TreeShadowBinding::lamps`, set from
+    `LightParams::lamps` in `main.cpp`): near, lighting nothing more than 1–7 m above the lantern;
+    far, within 8–20 m of the ground. `fs_world` and `fs_tree` add it to the column's light;
+    `fs_building` multiplies its colour (which already holds `light`) by
+    `u_lightColor + 0.75 lamp / max(light, 0.25)`.
+- **Lit windows** (`window_glow` in `fs_building`): light, not colour, added after the column's
+  light times `u_treeShadowMap.w`. A window cell (old city: uv / bay, as `room()` and
+  `window_mask` cut them; towers: `tower_strip`'s storey cells) is lit if a hash of it and the
+  instance's seed is under 16–40% (by the seed): warm mostly, a fifth office white, each its own
+  level. Far off (`window_mask`'s fade, or the tower's) it fades to the share × 0.6, so the
+  average stays. Towers' shops are lit throughout; factories aren't.

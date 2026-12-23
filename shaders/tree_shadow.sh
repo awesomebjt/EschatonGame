@@ -12,12 +12,16 @@
 //         trees' positions, for whatever is beyond the window and near the ground:
 //         r the shade, g the ground's height there (the trees' feet; / 64 m, as
 //         k_far_ground in tree_renderer.cpp), so it follows the hills.
+// The same two maps carry the street lamps' light (lamp_light, below): the window's g and b, the far
+// map's b.
+//
 // v_shadowUv.xy is the cloud map's uv (the far map is that plus an offset), .zw
 // the near window's.
 
 uniform vec4 u_treeShadow;      // xy: camera's uv in the near window, z: uv per metre, w: strength (0 = no trees)
 uniform vec4 u_treeShadowFar;   // xy: far uv minus cloud uv, z: near fade start, w: near fade end (m from the camera)
-uniform vec4 u_treeShadowMap;   // xy: map width and length (m), z: metres per unit of the near map's a
+uniform vec4 u_treeShadowMap;   // xy: map width and length (m), z: metres per unit of the near map's a,
+                                // w: the street lamps' strength (LightParams::lamps, 0 by day)
 SAMPLER2D(s_treeShadow, 1);
 SAMPLER2D(s_treeShadowFar, 2);
 
@@ -67,4 +71,24 @@ float tree_shadow(vec4 uv, float alt)
     vec2  far = texture2D(s_treeShadowFar, far_uv).rg;
     float s_far = far.r * (1.0 - smoothstep(4.0, 10.0, alt - far.g * 64.0));
     return clamp(mix(s_far, s_near, near), 0.0, 1.0) * u_treeShadow.w;
+}
+
+// The street lamps' light (TreeRenderer::lamps) on a fragment `alt` m over the floor: colour times
+// strength, added to the column's (0 by day). Near the camera each lamp's own pool, from the window: g
+// how bright, b the lantern's altitude, so walls are lit up to a little over it and roofs aren't.
+// Beyond, the far map's average over 8 m, on whatever is within a storey or two of the ground.
+#define LAMP_RGB vec3(1.0, 0.72, 0.42)
+#define LAMP_LEVEL 1.15
+vec3 lamp_light(vec4 uv, float alt)
+{
+    if (u_treeShadowMap.w <= 0.0)
+        return vec3(0.0, 0.0, 0.0);
+    vec2  rel    = (uv.zw - u_treeShadow.xy) / u_treeShadow.z;
+    float near   = 1.0 - smoothstep(u_treeShadowFar.z, u_treeShadowFar.w, length(rel));
+    vec4  s      = texture2D(s_treeShadow, uv.zw);
+    float top    = s.b * u_treeShadowMap.z;
+    float l_near = s.g * (1.0 - smoothstep(top + 1.0, top + 7.0, alt));
+    vec3  far    = texture2D(s_treeShadowFar, uv.xy + u_treeShadowFar.xy).rgb;
+    float l_far  = far.b * (1.0 - smoothstep(8.0, 20.0, alt - far.g * 64.0));
+    return LAMP_RGB * (LAMP_LEVEL * mix(l_far, l_near, near) * u_treeShadowMap.w);
 }

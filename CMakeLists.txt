@@ -310,6 +310,8 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_hub.sc
                 ${SHADER_SRC_DIR}/vs_craft.sc
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
+                ${SHADER_SRC_DIR}/vs_lamp_pool.sc
+                ${SHADER_SRC_DIR}/vs_lamp_glow.sc
                 ${SHADER_SRC_DIR}/vs_crt_text.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
@@ -333,6 +335,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_tree.sc
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
                 ${SHADER_SRC_DIR}/fs_shade_cover.sc
+                ${SHADER_SRC_DIR}/fs_lamp_pool.sc
                 ${SHADER_SRC_DIR}/fs_beacon.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
                 ${SHADER_SRC_DIR}/fs_crt_text.sc
@@ -387,6 +390,7 @@ add_executable(eschaton
     src/render/crt_text.cpp
     src/render/light_modes.cpp
     src/render/monument_lights.cpp
+    src/render/lamp_lights.cpp
     src/render/shader.cpp
     src/render/surface_textures.cpp
     src/render/tablet_renderer.cpp

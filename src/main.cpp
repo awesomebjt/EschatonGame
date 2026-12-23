@@ -37,6 +37,7 @@
 #include "render/crt_text.h"
 #include "render/light_modes.h"
 #include "render/monument_lights.h"
+#include "render/lamp_lights.h"
 #include "render/shader.h"
 #include "render/bridge_renderer.h"
 #include "render/craft_renderer.h"
@@ -75,6 +76,7 @@ enum class Screen { Title, Menu, Game };
 // Scene state — created once on first Game entry, destroyed on shutdown.
 static render::WorldRenderer g_world;
 static render::CloudRenderer g_clouds;
+static constexpr double     k_day_length = 1200.0;   // s: the light's day, noon to noon
 static render::LightControl  g_light;    // the column's mode and fades; drives g_world.light
 static render::MonumentLights g_beacons; // the monuments' lights at night
 static render::TreeRenderer  g_trees;
@@ -85,6 +87,8 @@ static render::BridgeRenderer g_stations;  // their platforms, ramps and roofs
 struct TableDeck { size_t type = 0, module = 0; int table = 0; float x = 0; };
 static std::vector<TableDeck> g_table_decks;
 static render::BridgeRenderer g_props;     // the parks' benches
+static render::BridgeRenderer g_lamps;     // the street and park lamps' posts
+static render::LampLights     g_lamp_lights;   // their glow at night (and their pools, via g_trees)
 static render::BridgeRenderer g_landmarks; // the roundabouts' statues and domed halls
 static render::BridgeRenderer g_features;  // the strips' stadiums, park, fairs and zoos
 static render::TrainRenderer g_train_models;
@@ -400,6 +404,12 @@ static bool load_scene()
     load_modules(m.platforms, world->platforms, "stations", g_stations, 0.0f);
     load_modules(m.props, world->props, "props", g_props, 0.0f);
     g_props.far = 600.0f;   // a bench is under two pixels beyond
+    if (m.lamps && g_lamp_lights.create(m, *m.lamps, world->lamps)) {
+        g_trees.lamps = g_lamp_lights.pools();
+        printf("lamps: %u lights\n", g_lamp_lights.count());
+    }
+    load_modules(m.lamps, world->lamps, "lamps", g_lamps, 0.0f);
+    g_lamps.far = 450.0f;   // a post is a pixel wide beyond; the glow goes on
     load_modules(m.landmarks, world->landmarks, "landmarks", g_landmarks, 0.0f);
     load_modules(m.features, world->features, "features", g_features, 0.0f);
     find_rides(m);
@@ -466,6 +476,9 @@ static bool load_scene()
         fprintf(stderr, "load_scene: cloud shaders missing; no clouds\n");
     if (!g_beacons.create(*world))
         fprintf(stderr, "load_scene: beacon shaders missing; no monument lights\n");
+    // The day: noon when the clock starts, then dusk, night, dawn and noon again, fading for 300 s
+    // into each (Light.cycle; a mode set from the console stops it).
+    g_light.cycle(k_day_length);
     const uint64_t t4 = SDL_GetTicksNS();
     const ecs::CapsuleCollider capsule;   // other players are drawn as the same capsule
     if (!g_avatars.create(m.radius, capsule.radius, capsule.height))
@@ -848,8 +861,11 @@ static void render_scene()
                                                      : bgfx::TextureHandle BGFX_INVALID_HANDLE;
     g_world.cloud_shadow.offset_x = g_clouds.offset_x();
     g_world.cloud_shadow.offset_y = g_clouds.offset_y();
-    if (g_trees.enabled) g_trees.update_shadow(k_view_tree_shadow, g_cam);
-    g_world.tree_shadow = g_trees.enabled ? g_trees.shadow() : render::TreeShadowBinding{};
+    g_trees.update_shadow(k_view_tree_shadow, g_cam);
+    // The maps carry the lamps' pools as well as the crowns' shade, so with the trees off they stay.
+    g_world.tree_shadow = g_trees.shadow();
+    if (!g_trees.enabled) g_world.tree_shadow.strength = 0;
+    g_world.tree_shadow.lamps = g_world.light.lamps;
     g_world.time = SDL_GetTicksNS() * 1e-9;
     g_world.update_plate(k_view_plate);
     g_world.submit(k_view_world, g_cam, reversed_z);
@@ -860,7 +876,7 @@ static void render_scene()
                      g_world.tree_shadow);
     move_table_decks();
     move_rides();
-    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_landmarks, &g_features})
+    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
@@ -873,6 +889,7 @@ static void render_scene()
     g_figures.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_figure_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
+    g_lamp_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
     g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
     // The light comes from the axis: render space's +Y, in eye space.
     const bx::Vec3 up_eye = bx::mulXyz0({0.0f, 1.0f, 0.0f}, view);
@@ -1129,6 +1146,8 @@ static void free_scene()
     g_maglev.destroy();
     g_stations.destroy();
     g_props.destroy();
+    g_lamps.destroy();
+    g_lamp_lights.destroy();
     g_landmarks.destroy();
     g_features.destroy();
     g_train_models.destroy();
@@ -1519,10 +1538,11 @@ int main(int argc, char* argv[])
                         }
                     }
                     g_clouds.update(dt);
-                    g_light.update(dt, g_world.light);
                     g_beacons.update(dt);
                     // Before the player, who may be aboard one.
                     g_trains.advance(dt, g_net.server_time(SDL_GetTicksNS() * 1e-9));
+                    // The day runs on the trains' clock, the server's in a session.
+                    g_light.update(dt, g_world.light, g_trains.clock);
                     g_hub_walk.clock = g_trains.clock;    // the drums turn by it
                     g_craft.clock    = g_trains.clock;    // and the craft fly
                     g_tablet_raise = bx::clamp(g_tablet_raise + (g_tablet_up ? 1.0f : -1.0f) * float(dt) / k_tablet_time, 0.0f, 1.0f);
@@ -1577,12 +1597,28 @@ int main(int argc, char* argv[])
                     // render thread to hand the image back, then exit.
                     if (g_shot_path && g_startup_done && g_trees.shadow_settled()) {
                         ++shot_frame;
-                        if (shot_frame == 4) {
+                        // ESCHATON_SHOT_FRAMES=n: draw n frames before the capture and print their mean
+                        // cost (from the frame after the shadows settle), a benchmark of the view.
+                        static const int  settle = [] {
+                            const char* e = std::getenv("ESCHATON_SHOT_FRAMES");
+                            return e ? std::max(4, std::atoi(e)) : 4;
+                        }();
+                        static double cpu_sum = 0, gpu_sum = 0;
+                        if (settle > 4 && shot_frame > 2 && shot_frame < settle) {
+                            const bgfx::Stats* st = bgfx::getStats();
+                            cpu_sum += st->cpuTimerFreq ? 1000.0 * double(st->cpuTimeFrame) / double(st->cpuTimerFreq) : 0.0;
+                            gpu_sum += st->gpuTimerFreq
+                                ? 1000.0 * double(st->gpuTimeEnd - st->gpuTimeBegin) / double(st->gpuTimerFreq) : 0.0;
+                            if (shot_frame == settle - 1)
+                                printf("frames: %d, cpu %.2f ms, gpu %.2f ms a frame\n", settle - 3,
+                                       cpu_sum / (settle - 3), gpu_sum / (settle - 3));
+                        }
+                        if (shot_frame == settle) {
                             bgfx::requestScreenShot(bgfx::FrameBufferHandle BGFX_INVALID_HANDLE, g_shot_path);
                             // Time runs while the shadows settle: what the clock reads in the picture.
                             printf("screenshot at clock %.2f s\n", g_trains.clock);
                         }
-                        if (g_bgfx_callback.shot_done || shot_frame > 60)
+                        if (g_bgfx_callback.shot_done || shot_frame > settle + 56)
                             running = false;
                     }
                 }

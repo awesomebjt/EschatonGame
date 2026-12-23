@@ -49,6 +49,7 @@ world/hills.npz             the rolling hills on the large green expanses, via h
                             --ends; --region doesn't: rerun hills.py, then place_trees.py)
 world/props.bin, paths.npz  the footpaths through the green (laid into the chunks), the forests'
                             clearings and the parks' benches, via paths.py, after the hills
+world/lamps.bin             the street lamps along the kerbs and by the benches, via street_lamps.py
                             and before the trees (after --all and --ends; --region doesn't)
 world/trees.bin             the park and forest trees, via place_trees.py, replanted after
                             --all and --ends, on the hills (the green changes with the
@@ -103,6 +104,7 @@ import grid_city
 import maglev_shapes
 import hills
 import paths
+import street_lamps
 import place_trees
 import resolve_overlaps
 import prototypes
@@ -535,6 +537,8 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
     hills.apply(out_dir, jobs=jobs)
     # The paths lie on the hills, and the trees keep off them.
     paths.apply(out_dir)
+    # Lamps along the kerbs, and by the benches the paths placed.
+    street_lamps.apply(out_dir, jobs=jobs)
     if trees:
         # Plants from the chunks just written (every chunk, since the four largest
         # green expanses decide where the forests go), so it runs after the manifest.

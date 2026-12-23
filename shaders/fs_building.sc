@@ -48,6 +48,22 @@ float window_mask(vec2 uv, float aa)
     return mix(m, mean, smoothstep(0.08 * bay, 0.3 * bay, aa));
 }
 
+// At night some windows are lit from inside: a pattern of the building's own (seed) by window `cell`,
+// most of them warm lamplight, a few a cooler office white. `far` (0 near, 1 where a window is under a
+// few pixels) fades it to its average, which is what the far side shows. Light, not colour: added
+// after the column's light, times the city's lights (u_treeShadowMap.w).
+vec3 window_glow(vec2 cell, float seed, float far)
+{
+    float share = 0.16 + 0.24 * fract(seed * 7.31);
+    float h     = hash12(cell * 1.37 + seed * 211.0);
+    float cool  = step(0.78, hash12(cell.yx * 0.71 + seed * 17.0));
+    vec3  warm  = vec3(1.0, 0.68, 0.36);
+    vec3  white = vec3(0.80, 0.86, 0.95);
+    vec3  c     = mix(mix(warm, white, cool), mix(warm, white, 0.22), far);
+    float level = 0.45 + 0.35 * hash12(cell + seed * 5.0);
+    return c * mix(step(h, share) * level, share * 0.6, far);
+}
+
 // Dressed stone (the LOD0 models' trim): large ashlar blocks with fine joints.
 vec3 ashlar(vec3 base, vec2 uv, float aa)
 {
@@ -224,7 +240,8 @@ vec3 room(vec2 uv, vec3 dir, float seed, vec2 size)
 // seed. LOD0 and 1 have real fins standing in front; the uvs put the painted ones exactly behind.
 // On the flat LODs (`relief` over 0) the fins' flanks are drawn too, as wide as a view from this
 // angle would show: without them every tower would turn darker where it changes LOD.
-vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, float seed, float relief)
+vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, float seed, float relief,
+                 out vec3 emit)
 {
     float bay = u_tower[0].x;
     float hp  = 0.5 * u_tower[0].y;
@@ -297,6 +314,10 @@ vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, f
     // Spandrels: the same glass, opaque and darker, so the wall reads as one sheet.
     vec3 spandrel = mix(tint * 0.55 * light, sky * 0.6, 0.6 * fres);
     vec3 between  = mix(spandrel, mix(glass, metal, frame), window);
+    // At night: offices lit here and there, the shops nearly all.
+    float far = smoothstep(0.2, 0.9, max(w.x / bay, w.y / storey));
+    emit = (shop ? vec3(1.0, 0.80, 0.55) * 0.8 : window_glow(cell, seed, far))
+         * window * (1.0 - frame) * (1.0 - flank) * (1.0 - pier);
     return mix(mix(between, wall * flank_light, flank), wall * light, pier);
 }
 
@@ -315,6 +336,8 @@ void main()
     float shadow = min(texture2D(s_cloudShadow, v_shadowUv.xy).r * u_cloudShadow.x, 1.0) * (1.0 - smoothstep(1400.0, 1700.0, alt));
     float trees  = tree_shadow(v_shadowUv, alt);
     float light  = column_light_shaded(n, up, shadow, trees);
+    vec3  lamp   = lamp_light(v_shadowUv, alt);
+    vec3  emit   = vec3(0.0, 0.0, 0.0);   // lit windows, at night
     float aa     = max(length(fwidth(uv)), 1e-4);
     vec3  base   = v_color0.rgb;
     // Window glass seen from far off: the average of what the rooms show.
@@ -340,13 +363,14 @@ void main()
         // Glazing: the view ray in the wall's frame (x along, y up, z into the room).
         vec3 dir  = vec3(dot(view, t), dot(view, up), -dot(view, n));
         col = room(uv, dir, v_color0.a, u_facade.xx) * (0.6 + 0.4 * light);
+        emit = window_glow(floor(uv / u_facade.xx), v_color0.a, 0.0);
         float fres = 0.04 + 0.96 * pow(1.0 - clamp(dir.z, 0.0, 1.0), 5.0);
         col = mix(col, u_fogColor.rgb * 0.8, 0.5 * fres);
     } else if (mat < -9.5) {
         vec3 dir = vec3(dot(view, t), dot(view, up), -dot(view, n));
         float flank = column_light_shaded(dir.x > 0.0 ? -t : t, up, shadow, trees);
         col = tower_strip(wall_finish(base, uv, aa, mat + 10.0), uv, dir, light, flank, v_color0.a,
-                          mode > 0.5 ? u_tower[2].x : 0.0);
+                          mode > 0.5 ? u_tower[2].x : 0.0, emit);
     } else if (mat > 0.5) {
         // The LOD0 models' detail materials. Only ever drawn as masonry mode.
         if (mat < 1.5)      col = ashlar(base, uv, aa);
@@ -378,10 +402,14 @@ void main()
             } else {
                 col = mix(col, glass, hole);
             }
+            float bay = u_facade.x;
+            emit = window_glow(floor(uv / bay), v_color0.a, smoothstep(0.08 * bay, 0.3 * bay, aa)) * hole;
         }
         col *= light;
     }
 
-    col *= u_lightColor.rgb;
+    // The lamps' light on what col has the column's on: col is the surface's colour times `light`.
+    col *= u_lightColor.rgb + lamp * 0.75 / max(light, 0.25);
+    col += emit * u_treeShadowMap.w;
     gl_FragColor = vec4(haze(col, v_relPos), 1.0);
 }

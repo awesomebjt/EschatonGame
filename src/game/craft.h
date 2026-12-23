@@ -64,16 +64,18 @@ private:
     float                    m_door;
 };
 
-// The passenger craft (docs/decisions/0015-hubs-at-the-apexes.md): six, one to a bay of the north hub's
-// hangar, each flying to one of the three pads at the north end stations and back, for ever, on a
-// timetable that, as the trains', is a pure function of the clock (the server's in a session).
+// The passenger craft (docs/decisions/0015-hubs-at-the-apexes.md): k_per_bay to each bay of the north
+// hub's hangar, taking turns in it, each flying to one of the three pads at the north end stations and
+// back, for ever, on a timetable that, as the trains', is a pure function of the clock (the server's in a
+// session). Releases are evenly spread, each place given the bay that comes round to its pad's route
+// then (bay_of), so a bay's craft are a whole number of the drum's turns apart.
 //
 // The routes are the manifest's (tools/craft_routes.py): out of the drop and down to the first pad, off
 // it and back to the axis, and along the axis into the hangar, turned about the hub's axis for the other
 // pads. What the routes leave out is worked out here at load:
 //   - the timetable: a cycle of a whole number of the drum's turns on the habitat, so that every bay
 //     comes round to where its craft must fall from at the same moment of every cycle; the craft's
-//     releases spread through it;
+//     releases spread evenly through it, a bay's a share of the cycle apart, and every pad's alike;
 //   - the drop: a craft falls free, as anything let go of in a spinning drum does, straight on as seen
 //     from outside, turning with the drum still;
 //   - its attitude in flight: its up follows the specific force (what its fans give, per kg), so that a
@@ -97,12 +99,17 @@ public:
     const world::CraftShape& shape() const { return m_shape; }
     const world::HubFrame&   frame() const { return m_frame; }
     int                      pad(int craft) const { return m_craft[static_cast<size_t>(craft)].pad; }
+    int                      bay_of(int craft) const { return m_craft[static_cast<size_t>(craft)].bay; }
+    int                      bays() const { return m_hangar.bays; }
+    // The craft whose doings bay k shows at t: one just gone from it (its doors shutting, its harness
+    // going up), else one coming into it or standing in it, else the last to leave.
+    int                      in_bay(int bay, double t) const;
     double                   release(int craft) const { return m_craft[static_cast<size_t>(craft)].release; }
 
     double     leg(CraftPhase p) const;              // its length, s: the same for every craft
     CraftPose  pose(int craft, double t) const;
     CraftPhase phase(int craft, double t, double* left = nullptr) const;   // and the seconds left in it
-    BayState   bay(int bay, double t) const;         // bay k is craft k's
+    BayState   bay(int bay, double t) const;         // as its craft in_bay(bay, t) leaves it
     // How hard a craft's fans run, 0 to 1: up as it drops from its bay, full out and back, down on its pad
     // (and up again to leave) and once the harness has it. What its sound follows.
     float      fans(int craft, double t) const;
@@ -167,6 +174,7 @@ private:
     };
     struct Craft
     {
+        int    bay = 0;
         int    pad = 0;
         double release = 0;                 // its first release after 0, mod the cycle
         double turn = 0;                    // its pad's angle on the first pad's, about the hub's z
@@ -201,6 +209,7 @@ private:
     // The legs' lengths, s.
     double m_out = 0, m_pad_dwell = 0, m_back = 0, m_axis = 0, m_dock = 0, m_bay = 0;
     double m_drum_sign = 1, m_pad_sign = 1;
+    double m_aside = 0;                            // m round the floor a docking craft moves aside, and which way
 };
 
 } // namespace game

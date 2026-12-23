@@ -89,6 +89,9 @@ struct LightParams
     float air = 1.0f;
     // Strength of the monuments' lights (MonumentLights): 0 by day, 1 at night.
     float beacons = 0.0f;
+    // Strength of the city's own lights: the street lamps (their glow and their pools of light) and the
+    // lit windows. 0 by day, 1 at night; they come on through dusk and go off through dawn.
+    float lamps = 0.0f;
 
     void color(float out[4]) const
     {

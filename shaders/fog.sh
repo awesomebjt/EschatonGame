@@ -60,7 +60,10 @@ vec3 haze_apply(vec3 col, vec3 t)
     vec3  w    = vec3(0.2126, 0.7152, 0.0722);
     vec3  c    = col * t + u_fogColor.rgb * (1.0 - t);
     vec3  tint = u_fogColor.rgb / max(dot(u_fogColor.rgb, w), 1e-4);
-    return mix(dot(c, w) * tint, c, u_fogColor.w);
+    // What the street lamps and lit windows light is bright enough for the eye's cones: it keeps its
+    // colour, as a lamplit street does on a moonlit night.
+    float sat  = mix(u_fogColor.w, 1.0, smoothstep(0.10, 0.40, dot(c, w)));
+    return mix(dot(c, w) * tint, c, sat);
 }
 
 vec3 haze(vec3 col, vec3 p)

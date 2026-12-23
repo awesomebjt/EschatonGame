@@ -12,10 +12,10 @@ namespace render {
 
 namespace {
 
-// Per monument size (S, M, L), then the skyscrapers. The gold cylinders give a gold light,
+// Per monument size (S, M, L), then the skyscrapers. The statues give a gold light,
 // the off-white domes a warm white one, the brightest and largest: they are the landmarks. A
-// lit skyscraper is between the two, so the strips are clusters of bright stars that don't
-// outshine the domes.
+// tall skyscraper carries a small red beacon, blinking softly (k_blink), so the strips are
+// clusters of slow red stars that don't outshine the domes.
 // lift: metres above the top (clear of the dome's apex); core_m: the core's radius
 // in metres up close; core_px: its least radius in pixels, which is what a far one
 // shows; level: peak brightness at full strength (over 1 saturates the core and
@@ -29,8 +29,9 @@ constexpr LightClass k_class[4] = {
     {1.0f, 0.5f, 1.00f, 0.55f, {1.00f, 0.80f, 0.52f}},
     {1.5f, 0.9f, 1.25f, 0.85f, {1.00f, 0.85f, 0.60f}},
     {3.0f, 5.0f, 2.00f, 1.80f, {1.00f, 0.94f, 0.84f}},
-    {1.0f, 1.6f, 1.45f, 1.10f, {1.00f, 0.92f, 0.80f}},
+    {1.5f, 0.5f, 1.10f, 1.40f, {1.00f, 0.10f, 0.05f}},
 };
+constexpr float k_blink = 2.8f;   // s: a beacon's slow pulse, each tower at its own phase
 
 struct LightInstance
 {
@@ -143,7 +144,12 @@ void MonumentLights::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
         const double twinkle = 1.0 + w * (0.5 * std::sin(t * 5.1 + l.phase) + 0.3 * std::sin(t * 8.7 + 2.3 * l.phase)
                                           + 0.2 * std::sin(t * 13.9 + 4.1 * l.phase));
         const LightClass& c = k_class[l.kind];
-        const double b = strength * c.level * twinkle;
+        double b = strength * c.level * twinkle;
+        if (l.kind == 3) {
+            // Rising and falling smoothly, never quite out.
+            const double s = 0.5 + 0.5 * std::sin(6.283185307 * t / k_blink + l.phase);
+            b *= 0.08 + 0.92 * s * s * s;
+        }
         float rgb[3];
         for (int k = 0; k < 3; ++k) rgb[k] = static_cast<float>(c.rgb[k] * b * std::exp(-beta[k] * air));
         if (std::max({rgb[0], rgb[1], rgb[2]}) < 0.004f) continue;
