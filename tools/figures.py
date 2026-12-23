@@ -5,7 +5,7 @@ vehicles and the air.
     python3 figures.py [--out ../assets/models/figures]
 
 No Forma: every model is a handful of boxes, prisms and flat fans, written straight to glb, two LODs
-each. Model-local metres are laid out as map space is: x to the right, y forward, z up.
+each (three for standing people, cars and vans, whose last is a few blocks for far off). Model-local metres are laid out as map space is: x to the right, y forward, z up.
 
     person_stand    standing, origin between the feet
     person_sit      sitting upright (train, craft and park seats), origin on the seat under the hips,
@@ -137,6 +137,12 @@ def head(m, cx, cy, z0, lod, lean=0.0):
 
 def person_stand(lod):
     m = Mesh()
+    if lod == 2:
+        # Far off, three blocks: legs, coat and head, which is what a few pixels can show.
+        m.box((-0.15, -0.08, 0.0), (0.15, 0.08, 0.86), (0, 0, 0), TINT_B, skip="b")
+        m.box((-0.21, -0.11, 0.86), (0.21, 0.11, 1.46), (0, 0, 0), TINT_A, skip="b")
+        m.box((-0.10, -0.10, 1.46), (0.10, 0.10, 1.74), (0, 0, 0), SKIN, skip="b")
+        return m
     if lod == 0:
         for sx in (-1, 1):
             x0, x1 = sorted((sx * 0.025, sx * 0.155))
@@ -265,6 +271,12 @@ def car(spec, lod):
     belt, roof = spec["belt"], spec["roof"]
     yf, yb = L / 2, -L / 2
     clear = 0.20
+    if lod == 2:
+        # Far off: the body as a box in its paint and the cabin as dark glass on it, no wheels.
+        m.box((-hw, yb, 0.08), (hw, yf, belt), (0, 0, 0), TINT_A, skip="b")
+        m.frustum((-hw + 0.04, spec["back"] - 0.12, belt), (hw - 0.04, spec["front"] + 0.35, roof), GLASS_EDGE, PLAIN,
+                  top=(-hw + 0.10, spec["back"] + 0.15, hw - 0.10, spec["front"] - 0.35), skip="b")
+        return m
     # The body's side profile (y, z), nose to tail, extruded across.
     prof = [(yf, clear + 0.12), (yf, belt - 0.18), (yf - 0.25, belt - 0.05), (spec["front"] + 0.35, belt),
             (yb + 0.25, belt), (yb, belt - 0.12), (yb, clear + 0.10), (yb + 0.2, clear), (yf - 0.2, clear)]
@@ -354,12 +366,12 @@ def write_glb(path, mesh, name):
 
 
 MODELS = [
-    ("person_stand", person_stand, [60.0]),
+    ("person_stand", person_stand, [60.0, 180.0]),
     ("person_sit", lambda lod: person_sit(lod), [60.0]),
     ("person_drive", lambda lod: person_sit(lod, drive=True), [60.0]),
     ("pigeon", pigeon, [40.0]),
-    ("car", lambda lod: car(CAR, lod), [90.0]),
-    ("van", lambda lod: car(VAN, lod), [90.0]),
+    ("car", lambda lod: car(CAR, lod), [90.0, 260.0]),
+    ("van", lambda lod: car(VAN, lod), [90.0, 260.0]),
 ]
 
 

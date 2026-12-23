@@ -162,11 +162,11 @@ lifetime/threading rules.
   `Light.reset`. No clock drives it yet, and it is per client (not synced in
   multiplayer).
 - **Monument lights** (`monument_lights.*`, `vs_beacon`/`fs_beacon`; `g_beacons` in
-  `main.cpp`): a painted light above each of the 461 monuments and each skyscraper of the two
+  `main.cpp`): a painted light above each of the 547 monuments and each skyscraper of the two
   tallest types (`BuildingType::light`), which at night read as stars across the darkened far
   side (`docs/decisions/0006-night-sky.md`). Positions come
   from the chunks' monument tables (`WorldData::monuments`, absolute map metres), heights
-  from the manifest (`Manifest::monument_top`: 6.5 / 11.5 / 106.5 m) plus a small lift; a
+  from the manifest (`Manifest::monument_top`: 6.8 / 11.6 / 106.5 m: a statue's head, a hall's finial) plus a small lift; a
   tower's is over the middle of its plot at the type's height.
   - Each frame the CPU builds 32-byte instances: the camera-relative position (x
     wrapped), the core's radius in metres and its least radius in pixels, and the colour
@@ -193,14 +193,18 @@ lifetime/threading rules.
   doesn't change colour at the LOD0 → LOD1 handover. `v_tangent` became a vec4 for
   this; the avatar shaders carry their visor position in `.xyz`.
 - **Skyscrapers** (`tools/towers.py`; types with `BuildingType::tower`) draw like any building,
-  with one more material, `k_mat_strip`: the walls between the piers. `vs_building` passes it as
+  with one more material, `k_mat_strip`: the glass between the fins, and the glass crowns. `vs_building` passes it as
   `v_tangent.w = -10 - finish`, and `tower_strip` in `fs_building` draws the storeys from
   `u_tower` (`prototypes.json`'s `tower_facade`), so a tower of 100 storeys is ~2–5k triangles.
   - Its patterns are `stripes()`, the exact average of a stripe pattern over a pixel's width:
     nothing to fade by hand, and nothing shimmers.
   - LOD2 and 3 have no modelled piers, so it draws them, and their flanks as wide as the angle
     of view would show. Without the flanks towers turn darker at the LOD1 handover.
-  - Near LODs show rooms behind the glass (`room()`, as the old city's glazing does).
+  - The glass is tinted by the instance's seed (`v_color0.a`: sea green, grey, bronze or deep blue),
+    reflects the haze and, looking up the wall, the column; spandrels are the same glass, opaque and
+    darker; frames silver or bronze. Every twelfth pair of storeys (offset by the seed) is a double
+    storey of equilateral lancets, fading to the plain grid before it nears a pixel.
+  - Near LODs show rooms faintly behind the tint (`room()`, as the old city's glazing does).
   - A building's LOD goes by the distance to the nearest height of it, not to its foot, or a
     camera at a tower's top would see the coarse one.
 - **Factories** (`tools/factories.py`; types with `BuildingType::factory`) are buildings with the
@@ -208,7 +212,8 @@ lifetime/threading rules.
   rooflights, each fading to its average. `k_mat_glass` is glass at every LOD. A shed can be
   300 m long, so its LOD goes by the distance to its footprint, not to its origin.
 - **Facade finishes.** `BuildingInstance::facade` picks one of the manifest's `facades`
-  (up to 8). `vs_building` passes wall fragments' finish as `v_tangent.w = -finish`, and
+  (up to 12, `u_facades` in `vs_building` and `vs_plate_building`), among those of its `use`: the
+  city's, the factories' or the towers'. `vs_building` passes wall fragments' finish as `v_tangent.w = -finish`, and
   `fs_building`'s `wall_finish` draws it: ashlar-like regolith, red brick, plaster or
   concrete, each fading to its average before it nears pixel size.
 - **Terrain surfaces.** The loader puts a `TerrainSurface` in the vertex alpha (0 plain, 1
@@ -245,6 +250,20 @@ lifetime/threading rules.
   - `g_stations` is one more, and `g_props` (the parks' ~14,000 benches) another, the only one
     with a `far` cut-off (600 m): past it a bench is under a pixel, and without it every bench on
     the cylinder would be bucketed each frame.
+  - `g_landmarks` (the roundabouts' statues and domed halls) and `g_features` (the strips' stadium,
+    fairs and zoo) are two more. Their models' `index.json` has a `palette` of up to 16 colours:
+    materials `p0`–`p15` (5 + k in the tangent's w) take `u_palette[k]` in `vs_bridge` and are drawn as
+    paint.
+  - **Rides.** A feature type with a `spin` turns. `main.cpp` (`find_rides`, `move_rides`) keeps each
+    instance's loaded place and sets it from `TrainSystem::clock` every frame, as the table decks are:
+    - about z: through the heading;
+    - a wheel about its x axis: through the slope, which `vs_bridge` reads as an angle when
+      `BridgeRenderer::spin(type, axle_z)` has set `u_spin` for the type;
+    - a wheel's cars: moved round the axle, level.
+  - **Wide flat faces rise.** A module bent vertex by vertex turns a flat face into a chord,
+    c²/8R higher in its middle (0.24 m over 88 m), so a wider slab laid under a narrower one rises
+    through it. The stadium's pitch was hidden by its surround until both were cut into 4 m strips
+    (`forma_features.Features.flat`).
   - Module types list what they shade (`shade`), and `shade_covers` puts those near the camera in the
     trees' shade window with the bridge decks. The clouds' shadow fades out from 1,400 to 1,700 m up
     (`fs_building`, `fs_train`), or anything high up would be dappled by clouds far below it.
@@ -265,8 +284,9 @@ lifetime/threading rules.
   `TrainSystem::table_x` through `BridgeRenderer::instances`, before the submit.
 - **Figures** (`figure_renderer.*`, `vs_figure`/`fs_figure`): people, pigeons, cars and vans
   (`world::load_figure_models`, `assets/models/figures/`). `main.cpp`'s `gather_figures` builds a
-  `FigureInstance` list each frame (still ones and moving cars within 450 m, pigeons within 400 m, the
-  riders in train and craft seats within 200 m, the drivers and passengers), and the renderer buckets
+  `FigureInstance` list each frame (still ones and moving cars within 1.1 km, nothing from higher than
+  that, pigeons within 500 m, the riders in train and craft seats within 200 m, the drivers and
+  passengers), and the renderer buckets
   it by (kind, LOD) into transient buffers, 64 bytes an instance: position (x, y relative, altitude
   absolute) and scale, then the right, forward and up axes, carrying the wings' flap, a seed and the
   palette. Orienting by axes, not a yaw, lets a pigeon bank and a craft's rider tilt with the cabin.
@@ -276,7 +296,9 @@ lifetime/threading rules.
   - `fs_figure` is lit as floor (`column_light`) under `u_lightColor`, then hazed. The wings are
     two-sided in the mesh, so there is no back-face flip. Cull CW, as the trees.
   - LOD per instance by distance with the bands from `index.json`, no hysteresis; nothing past
-    `far` (260 m for people, 300 for drivers, 350 for pigeons, 450 for cars).
+    `far` (650 m for people standing, 300 seated, 250 for drivers, 450 for pigeons, 1,100 for cars and
+    vans). LOD2 for people, cars and vans is a few boxes (30, 20 triangles), so the far ones cost
+    little.
 - **Hubs** (`hub_renderer.*`, `vs_hub`/`fs_hub`): both ends' shells, drums and spars (the column's
   cap and trusses), from `assets/models/hub/` (`world::load_hub_models`), and the drums' furniture.
   Each part is one rigid draw (`bgfx::setTransform`) from its hub's frame to render space:
@@ -328,7 +350,7 @@ lifetime/threading rules.
   floor of 0.35 under `u_lightColor`, so it never goes dark in one's hands. TAB raises it over
   0.35 s while `main.cpp` lowers the view's pitch by 12° (`view_pitch`); the mouse's pitch is
   untouched. The screen (vertex alpha 128) is dark glass with a sheen; blank until the map.
-- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.91M instances, so nothing is
+- **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.03M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes
     `bx::mtxMul(view, proj)`); there is no distance cull, the thinning keeps far chunks

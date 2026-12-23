@@ -55,14 +55,14 @@
  },
  "tower_facade": {
   "bay": 4.0,
-  "pier": 1.2,
+  "pier": 0.6,
   "floor": 4.0,
   "ground": 8.0,
   "sill": 0.9,
   "head": 3.5,
   "shop_sill": 0.5,
   "shop_head": 6.6,
-  "relief": 0.5
+  "relief": 0.35
  },
  "files": {
   "shell": "prototypes.bin",
@@ -3475,8 +3475,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 2816,
-   "indices": 4224,
+   "vertices": 2504,
+   "indices": 3756,
    "aabb": [
     -16.95,
     -2.2,
@@ -3485,7 +3485,7 @@
     34.95,
     60.0
    ],
-   "triangles": 1408
+   "triangles": 1252
   },
   {
    "type": 20,
@@ -3509,8 +3509,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 2540,
-   "indices": 3810,
+   "vertices": 2228,
+   "indices": 3342,
    "aabb": [
     -16.75,
     0.0,
@@ -3519,7 +3519,7 @@
     34.75,
     60.0
    ],
-   "triangles": 1270
+   "triangles": 1114
   },
   {
    "type": 20,
@@ -3543,8 +3543,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 204,
-   "indices": 306,
+   "vertices": 216,
+   "indices": 324,
    "aabb": [
     -16.75,
     0.0,
@@ -3553,15 +3553,15 @@
     34.75,
     60.0
    ],
-   "triangles": 102
+   "triangles": 108
   },
   {
    "type": 20,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 60,
-   "indices": 90,
+   "vertices": 72,
+   "indices": 108,
    "aabb": [
     -16.75,
     0.0,
@@ -3570,7 +3570,7 @@
     34.75,
     60.0
    ],
-   "triangles": 30
+   "triangles": 36
   },
   {
    "type": 20,
@@ -3611,8 +3611,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 3728,
-   "indices": 5592,
+   "vertices": 3240,
+   "indices": 4860,
    "aabb": [
     -28.95,
     -2.2,
@@ -3621,7 +3621,7 @@
     28.95,
     72.0
    ],
-   "triangles": 1864
+   "triangles": 1620
   },
   {
    "type": 21,
@@ -3645,8 +3645,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 3452,
-   "indices": 5178,
+   "vertices": 2900,
+   "indices": 4350,
    "aabb": [
     -28.75,
     0.0,
@@ -3655,7 +3655,7 @@
     28.75,
     72.0
    ],
-   "triangles": 1726
+   "triangles": 1450
   },
   {
    "type": 21,
@@ -3679,8 +3679,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 204,
-   "indices": 306,
+   "vertices": 216,
+   "indices": 324,
    "aabb": [
     -28.75,
     0.0,
@@ -3689,15 +3689,15 @@
     28.75,
     72.0
    ],
-   "triangles": 102
+   "triangles": 108
   },
   {
    "type": 21,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 60,
-   "indices": 90,
+   "vertices": 72,
+   "indices": 108,
    "aabb": [
     -28.75,
     0.0,
@@ -3706,7 +3706,7 @@
     28.75,
     72.0
    ],
-   "triangles": 30
+   "triangles": 36
   },
   {
    "type": 21,
@@ -3747,8 +3747,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 4024,
-   "indices": 6036,
+   "vertices": 3544,
+   "indices": 5316,
    "aabb": [
     -22.95,
     -2.2,
@@ -3757,7 +3757,7 @@
     34.95,
     80.0
    ],
-   "triangles": 2012
+   "triangles": 1772
   },
   {
    "type": 22,
@@ -3781,8 +3781,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 3716,
-   "indices": 5574,
+   "vertices": 3172,
+   "indices": 4758,
    "aabb": [
     -22.75,
     0.0,
@@ -3791,7 +3791,7 @@
     34.75,
     80.0
    ],
-   "triangles": 1858
+   "triangles": 1586
   },
   {
    "type": 22,
@@ -3815,8 +3815,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 272,
-   "indices": 408,
+   "vertices": 284,
+   "indices": 426,
    "aabb": [
     -22.75,
     0.0,
@@ -3825,15 +3825,15 @@
     34.75,
     80.0
    ],
-   "triangles": 136
+   "triangles": 142
   },
   {
    "type": 22,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 80,
-   "indices": 120,
+   "vertices": 92,
+   "indices": 138,
    "aabb": [
     -22.75,
     0.0,
@@ -3842,7 +3842,7 @@
     34.75,
     80.0
    ],
-   "triangles": 40
+   "triangles": 46
   },
   {
    "type": 22,
@@ -3883,8 +3883,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 2516,
-   "indices": 3774,
+   "vertices": 2212,
+   "indices": 3318,
    "aabb": [
     -13.95,
     -2.2,
@@ -3893,7 +3893,7 @@
     28.95,
     92.0
    ],
-   "triangles": 1258
+   "triangles": 1106
   },
   {
    "type": 23,
@@ -3917,8 +3917,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 2220,
-   "indices": 3324,
+   "vertices": 1916,
+   "indices": 2868,
    "aabb": [
     -13.75,
     0.0,
@@ -3927,7 +3927,7 @@
     28.75,
     92.0
    ],
-   "triangles": 1108
+   "triangles": 956
   },
   {
    "type": 23,
@@ -4019,8 +4019,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 5488,
-   "indices": 8232,
+   "vertices": 4776,
+   "indices": 7164,
    "aabb": [
     -34.95,
     -2.2,
@@ -4029,7 +4029,7 @@
     34.95,
     104.0
    ],
-   "triangles": 2744
+   "triangles": 2388
   },
   {
    "type": 24,
@@ -4053,8 +4053,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 5180,
-   "indices": 7770,
+   "vertices": 4276,
+   "indices": 6414,
    "aabb": [
     -34.75,
     0.0,
@@ -4063,7 +4063,7 @@
     34.75,
     104.0
    ],
-   "triangles": 2590
+   "triangles": 2138
   },
   {
    "type": 24,
@@ -4087,8 +4087,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 272,
-   "indices": 408,
+   "vertices": 284,
+   "indices": 426,
    "aabb": [
     -34.75,
     0.0,
@@ -4097,15 +4097,15 @@
     34.75,
     104.0
    ],
-   "triangles": 136
+   "triangles": 142
   },
   {
    "type": 24,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 80,
-   "indices": 120,
+   "vertices": 92,
+   "indices": 138,
    "aabb": [
     -34.75,
     0.0,
@@ -4114,7 +4114,7 @@
     34.75,
     104.0
    ],
-   "triangles": 40
+   "triangles": 46
   },
   {
    "type": 24,
@@ -4155,8 +4155,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 3324,
-   "indices": 4986,
+   "vertices": 2988,
+   "indices": 4482,
    "aabb": [
     -16.95,
     -2.2,
@@ -4165,7 +4165,7 @@
     34.95,
     120.0
    ],
-   "triangles": 1662
+   "triangles": 1494
   },
   {
    "type": 25,
@@ -4189,8 +4189,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 2996,
-   "indices": 4488,
+   "vertices": 2660,
+   "indices": 3984,
    "aabb": [
     -16.75,
     0.0,
@@ -4199,7 +4199,7 @@
     34.75,
     120.0
    ],
-   "triangles": 1496
+   "triangles": 1328
   },
   {
    "type": 25,
@@ -4291,8 +4291,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 4712,
-   "indices": 7068,
+   "vertices": 4104,
+   "indices": 6156,
    "aabb": [
     -25.95,
     -2.2,
@@ -4301,7 +4301,7 @@
     34.95,
     136.0
    ],
-   "triangles": 2356
+   "triangles": 2052
   },
   {
    "type": 26,
@@ -4325,8 +4325,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 4404,
-   "indices": 6606,
+   "vertices": 3700,
+   "indices": 5550,
    "aabb": [
     -25.75,
     0.0,
@@ -4335,7 +4335,7 @@
     34.75,
     136.0
    ],
-   "triangles": 2202
+   "triangles": 1850
   },
   {
    "type": 26,
@@ -4359,8 +4359,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 272,
-   "indices": 408,
+   "vertices": 284,
+   "indices": 426,
    "aabb": [
     -25.75,
     0.0,
@@ -4369,15 +4369,15 @@
     34.75,
     136.0
    ],
-   "triangles": 136
+   "triangles": 142
   },
   {
    "type": 26,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 80,
-   "indices": 120,
+   "vertices": 92,
+   "indices": 138,
    "aabb": [
     -25.75,
     0.0,
@@ -4386,7 +4386,7 @@
     34.75,
     136.0
    ],
-   "triangles": 40
+   "triangles": 46
   },
   {
    "type": 26,
@@ -4427,8 +4427,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 6184,
-   "indices": 9276,
+   "vertices": 5328,
+   "indices": 7992,
    "aabb": [
     -28.95,
     -2.2,
@@ -4437,7 +4437,7 @@
     46.95,
     152.0
    ],
-   "triangles": 3092
+   "triangles": 2664
   },
   {
    "type": 27,
@@ -4461,8 +4461,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 5844,
-   "indices": 8766,
+   "vertices": 4828,
+   "indices": 7242,
    "aabb": [
     -28.75,
     0.0,
@@ -4471,7 +4471,7 @@
     46.75,
     152.0
    ],
-   "triangles": 2922
+   "triangles": 2414
   },
   {
    "type": 27,
@@ -4495,8 +4495,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 340,
-   "indices": 510,
+   "vertices": 352,
+   "indices": 528,
    "aabb": [
     -28.75,
     0.0,
@@ -4505,15 +4505,15 @@
     46.75,
     152.0
    ],
-   "triangles": 170
+   "triangles": 176
   },
   {
    "type": 27,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 100,
-   "indices": 150,
+   "vertices": 112,
+   "indices": 168,
    "aabb": [
     -28.75,
     0.0,
@@ -4522,7 +4522,7 @@
     46.75,
     152.0
    ],
-   "triangles": 50
+   "triangles": 56
   },
   {
    "type": 27,
@@ -4563,8 +4563,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 3828,
-   "indices": 5742,
+   "vertices": 3404,
+   "indices": 5106,
    "aabb": [
     -19.95,
     -2.2,
@@ -4573,7 +4573,7 @@
     34.95,
     164.0
    ],
-   "triangles": 1914
+   "triangles": 1702
   },
   {
    "type": 28,
@@ -4597,8 +4597,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 3500,
-   "indices": 5244,
+   "vertices": 3044,
+   "indices": 4560,
    "aabb": [
     -19.75,
     0.0,
@@ -4607,7 +4607,7 @@
     34.75,
     164.0
    ],
-   "triangles": 1748
+   "triangles": 1520
   },
   {
    "type": 28,
@@ -4699,8 +4699,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 7084,
-   "indices": 10626,
+   "vertices": 6124,
+   "indices": 9186,
    "aabb": [
     -37.95,
     -2.2,
@@ -4709,7 +4709,7 @@
     40.95,
     180.0
    ],
-   "triangles": 3542
+   "triangles": 3062
   },
   {
    "type": 29,
@@ -4733,8 +4733,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 6744,
-   "indices": 10116,
+   "vertices": 5528,
+   "indices": 8292,
    "aabb": [
     -37.75,
     0.0,
@@ -4743,7 +4743,7 @@
     40.75,
     180.0
    ],
-   "triangles": 3372
+   "triangles": 2764
   },
   {
    "type": 29,
@@ -4767,8 +4767,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 340,
-   "indices": 510,
+   "vertices": 352,
+   "indices": 528,
    "aabb": [
     -37.75,
     0.0,
@@ -4777,15 +4777,15 @@
     40.75,
     180.0
    ],
-   "triangles": 170
+   "triangles": 176
   },
   {
    "type": 29,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 100,
-   "indices": 150,
+   "vertices": 112,
+   "indices": 168,
    "aabb": [
     -37.75,
     0.0,
@@ -4794,7 +4794,7 @@
     40.75,
     180.0
    ],
-   "triangles": 50
+   "triangles": 56
   },
   {
    "type": 29,
@@ -4835,8 +4835,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 4332,
-   "indices": 6498,
+   "vertices": 3820,
+   "indices": 5730,
    "aabb": [
     -19.95,
     -2.2,
@@ -4845,7 +4845,7 @@
     40.95,
     196.0
    ],
-   "triangles": 2166
+   "triangles": 1910
   },
   {
    "type": 30,
@@ -4869,8 +4869,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 4004,
-   "indices": 6000,
+   "vertices": 3428,
+   "indices": 5136,
    "aabb": [
     -19.75,
     0.0,
@@ -4879,7 +4879,7 @@
     40.75,
     196.0
    ],
-   "triangles": 2000
+   "triangles": 1712
   },
   {
    "type": 30,
@@ -4971,8 +4971,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 7932,
-   "indices": 11898,
+   "vertices": 6868,
+   "indices": 10302,
    "aabb": [
     -31.95,
     -2.2,
@@ -4981,7 +4981,7 @@
     52.95,
     212.0
    ],
-   "triangles": 3966
+   "triangles": 3434
   },
   {
    "type": 31,
@@ -5005,8 +5005,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 7540,
-   "indices": 11304,
+   "vertices": 6220,
+   "indices": 9324,
    "aabb": [
     -31.75,
     0.0,
@@ -5015,7 +5015,7 @@
     52.75,
     212.0
    ],
-   "triangles": 3768
+   "triangles": 3108
   },
   {
    "type": 31,
@@ -5107,8 +5107,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 5612,
-   "indices": 8418,
+   "vertices": 4812,
+   "indices": 7218,
    "aabb": [
     -22.95,
     -2.2,
@@ -5117,7 +5117,7 @@
     46.95,
     224.0
    ],
-   "triangles": 2806
+   "triangles": 2406
   },
   {
    "type": 32,
@@ -5141,8 +5141,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 5252,
-   "indices": 7872,
+   "vertices": 4324,
+   "indices": 6480,
    "aabb": [
     -22.75,
     0.0,
@@ -5151,7 +5151,7 @@
     46.75,
     224.0
    ],
-   "triangles": 2624
+   "triangles": 2160
   },
   {
    "type": 32,
@@ -5243,8 +5243,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 7172,
-   "indices": 10758,
+   "vertices": 6172,
+   "indices": 9258,
    "aabb": [
     -37.95,
     -2.2,
@@ -5253,7 +5253,7 @@
     46.95,
     240.0
    ],
-   "triangles": 3586
+   "triangles": 3086
   },
   {
    "type": 33,
@@ -5277,8 +5277,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 6832,
-   "indices": 10248,
+   "vertices": 5576,
+   "indices": 8364,
    "aabb": [
     -37.75,
     0.0,
@@ -5287,7 +5287,7 @@
     46.75,
     240.0
    ],
-   "triangles": 3416
+   "triangles": 2788
   },
   {
    "type": 33,
@@ -5311,8 +5311,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 340,
-   "indices": 510,
+   "vertices": 352,
+   "indices": 528,
    "aabb": [
     -37.75,
     0.0,
@@ -5321,15 +5321,15 @@
     46.75,
     240.0
    ],
-   "triangles": 170
+   "triangles": 176
   },
   {
    "type": 33,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 100,
-   "indices": 150,
+   "vertices": 112,
+   "indices": 168,
    "aabb": [
     -37.75,
     0.0,
@@ -5338,7 +5338,7 @@
     46.75,
     240.0
    ],
-   "triangles": 50
+   "triangles": 56
   },
   {
    "type": 33,
@@ -5379,8 +5379,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 6172,
-   "indices": 9258,
+   "vertices": 5356,
+   "indices": 8034,
    "aabb": [
     -25.95,
     -2.2,
@@ -5389,7 +5389,7 @@
     52.95,
     260.0
    ],
-   "triangles": 3086
+   "triangles": 2678
   },
   {
    "type": 34,
@@ -5413,8 +5413,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 5812,
-   "indices": 8712,
+   "vertices": 4804,
+   "indices": 7200,
    "aabb": [
     -25.75,
     0.0,
@@ -5423,7 +5423,7 @@
     52.75,
     260.0
    ],
-   "triangles": 2904
+   "triangles": 2400
   },
   {
    "type": 34,
@@ -5515,8 +5515,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 7548,
-   "indices": 11322,
+   "vertices": 6508,
+   "indices": 9762,
    "aabb": [
     -34.95,
     -2.2,
@@ -5525,7 +5525,7 @@
     52.95,
     280.0
    ],
-   "triangles": 3774
+   "triangles": 3254
   },
   {
    "type": 35,
@@ -5549,8 +5549,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 7188,
-   "indices": 10776,
+   "vertices": 5860,
+   "indices": 8784,
    "aabb": [
     -34.75,
     0.0,
@@ -5559,7 +5559,7 @@
     52.75,
     280.0
    ],
-   "triangles": 3592
+   "triangles": 2928
   },
   {
    "type": 35,
@@ -5651,8 +5651,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 6276,
-   "indices": 9426,
+   "vertices": 5480,
+   "indices": 8208,
    "aabb": [
     -25.95,
     -2.2,
@@ -5661,7 +5661,7 @@
     52.95,
     300.0
    ],
-   "triangles": 3142
+   "triangles": 2736
   },
   {
    "type": 36,
@@ -5685,8 +5685,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 5936,
-   "indices": 8916,
+   "vertices": 4948,
+   "indices": 7410,
    "aabb": [
     -25.75,
     0.0,
@@ -5695,7 +5695,7 @@
     52.75,
     300.0
    ],
-   "triangles": 2972
+   "triangles": 2470
   },
   {
    "type": 36,
@@ -5719,8 +5719,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 392,
-   "indices": 588,
+   "vertices": 388,
+   "indices": 582,
    "aabb": [
     -25.75,
     0.0,
@@ -5729,15 +5729,15 @@
     52.75,
     300.0
    ],
-   "triangles": 196
+   "triangles": 194
   },
   {
    "type": 36,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 152,
-   "indices": 228,
+   "vertices": 148,
+   "indices": 222,
    "aabb": [
     -25.75,
     0.0,
@@ -5746,7 +5746,7 @@
     52.75,
     300.0
    ],
-   "triangles": 76
+   "triangles": 74
   },
   {
    "type": 36,
@@ -5787,8 +5787,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 7216,
-   "indices": 10836,
+   "vertices": 6284,
+   "indices": 9414,
    "aabb": [
     -31.95,
     -2.2,
@@ -5797,7 +5797,7 @@
     52.95,
     332.0
    ],
-   "triangles": 3612
+   "triangles": 3138
   },
   {
    "type": 37,
@@ -5821,8 +5821,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 6876,
-   "indices": 10326,
+   "vertices": 5688,
+   "indices": 8520,
    "aabb": [
     -31.75,
     0.0,
@@ -5831,7 +5831,7 @@
     52.75,
     332.0
    ],
-   "triangles": 3442
+   "triangles": 2840
   },
   {
    "type": 37,
@@ -5855,8 +5855,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 392,
-   "indices": 588,
+   "vertices": 388,
+   "indices": 582,
    "aabb": [
     -31.75,
     0.0,
@@ -5865,15 +5865,15 @@
     52.75,
     332.0
    ],
-   "triangles": 196
+   "triangles": 194
   },
   {
    "type": 37,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 152,
-   "indices": 228,
+   "vertices": 148,
+   "indices": 222,
    "aabb": [
     -31.75,
     0.0,
@@ -5882,7 +5882,7 @@
     52.75,
     332.0
    ],
-   "triangles": 76
+   "triangles": 74
   },
   {
    "type": 37,
@@ -5923,8 +5923,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 6968,
-   "indices": 10464,
+   "vertices": 6140,
+   "indices": 9198,
    "aabb": [
     -25.95,
     -2.2,
@@ -5933,7 +5933,7 @@
     52.95,
     364.0
    ],
-   "triangles": 3488
+   "triangles": 3066
   },
   {
    "type": 38,
@@ -5957,8 +5957,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 6596,
-   "indices": 9906,
+   "vertices": 5576,
+   "indices": 8352,
    "aabb": [
     -25.75,
     0.0,
@@ -5967,7 +5967,7 @@
     52.75,
     364.0
    ],
-   "triangles": 3302
+   "triangles": 2784
   },
   {
    "type": 38,
@@ -5991,8 +5991,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 460,
-   "indices": 690,
+   "vertices": 456,
+   "indices": 684,
    "aabb": [
     -25.75,
     0.0,
@@ -6001,15 +6001,15 @@
     52.75,
     364.0
    ],
-   "triangles": 230
+   "triangles": 228
   },
   {
    "type": 38,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 172,
-   "indices": 258,
+   "vertices": 168,
+   "indices": 252,
    "aabb": [
     -25.75,
     0.0,
@@ -6018,7 +6018,7 @@
     52.75,
     364.0
    ],
-   "triangles": 86
+   "triangles": 84
   },
   {
    "type": 38,
@@ -6059,8 +6059,8 @@
    "lod": 0,
    "part": 0,
    "file": "shell",
-   "vertices": 9468,
-   "indices": 14214,
+   "vertices": 8240,
+   "indices": 12348,
    "aabb": [
     -34.95,
     -2.2,
@@ -6069,7 +6069,7 @@
     70.95,
     400.0
    ],
-   "triangles": 4738
+   "triangles": 4116
   },
   {
    "type": 39,
@@ -6093,8 +6093,8 @@
    "lod": 1,
    "part": 0,
    "file": "shell",
-   "vertices": 9064,
-   "indices": 13608,
+   "vertices": 7452,
+   "indices": 11166,
    "aabb": [
     -34.75,
     0.0,
@@ -6103,7 +6103,7 @@
     70.75,
     400.0
    ],
-   "triangles": 4536
+   "triangles": 3722
   },
   {
    "type": 39,
@@ -6127,8 +6127,8 @@
    "lod": 2,
    "part": 0,
    "file": "shell",
-   "vertices": 528,
-   "indices": 792,
+   "vertices": 524,
+   "indices": 786,
    "aabb": [
     -34.75,
     0.0,
@@ -6137,15 +6137,15 @@
     70.75,
     400.0
    ],
-   "triangles": 264
+   "triangles": 262
   },
   {
    "type": 39,
    "lod": 3,
    "part": 0,
    "file": "shell",
-   "vertices": 192,
-   "indices": 288,
+   "vertices": 188,
+   "indices": 282,
    "aabb": [
     -34.75,
     0.0,
@@ -6154,7 +6154,7 @@
     70.75,
     400.0
    ],
-   "triangles": 96
+   "triangles": 94
   },
   {
    "type": 39,

@@ -84,7 +84,8 @@ bool CollisionWorld::build(const world::WorldData& w)
     m_building_types = m_proto.size();
     m_buildings.clear();
     for (const auto& [block, modules] : {std::pair{&m.bridges, &w.bridges}, std::pair{&m.maglev, &w.maglev},
-                                         std::pair{&m.platforms, &w.platforms}, std::pair{&m.props, &w.props}}) {
+                                         std::pair{&m.platforms, &w.platforms}, std::pair{&m.props, &w.props},
+                                         std::pair{&m.landmarks, &w.landmarks}, std::pair{&m.features, &w.features}}) {
         if (!*block) continue;
         const size_t first = m_proto.size();
         for (const world::BridgeType& t : (*block)->types) {

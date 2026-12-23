@@ -151,9 +151,12 @@ ROUNDABOUT_MULTIPLE = 50    # hub count is trimmed to a multiple of this so the 
 ROUNDABOUT_RADIUS = 45.0    # smallest type; used for hub placement clearance
 PLATFORM_HEIGHT = 1.5
 LARGE_MIN_SEPARATION = 2500.0
-MONUMENT_S = (1.5, 5.0)     # gold cylinder: radius, height
-MONUMENT_M = (3.0, 10.0)
-MONUMENT_L = (65.0, 40.0)   # off-white drum, plus a 65 m hemisphere on top (~105 m total)
+# What stands on the platforms is landmark_shapes.py's, placed as modules (landmarks.bin), not baked into the
+# terrain: a bronze statue on a pedestal (S and M), a domed hall (L). Their reach and height, for what keeps
+# clear of them (the pigeons, the lights, the backdrop's height map):
+MONUMENT_S = (1.45, 5.3)    # radius, height
+MONUMENT_M = (2.7, 10.1)
+MONUMENT_L = (65.0, 40.0)   # the hall's drum, plus its pointed dome (105 m to the finial)
 
 # Green zones
 GREEN_ZONE_SHARE = 0.075    # fraction of superblocks left entirely as parkland, mid-map
@@ -203,7 +206,7 @@ MAT_BUILDING = 7
 # finish picks the surface pattern in fs_building.sc; trim is the dressed stone of the
 # LOD0 models. The first is COL_BUILDING, the colour of anything without a block.
 # Colours may pass 1: the column is overhead, so a wall gets only ~0.4-0.6 of its light,
-# and plaster at 0.93 would look grey. vs_building.sc has room for eight (world::k_max_facades).
+# and plaster at 0.93 would look grey. vs_building.sc has room for twelve (world::k_max_facades).
 FACADES = [
     dict(name="regolith", finish="regolith", share=0.30, color=COL_BUILDING, trim=(0.88, 0.84, 0.75)),
     dict(name="plaster", finish="plaster", share=0.27, color=(1.34, 1.32, 1.26), trim=(1.08, 1.06, 1.00)),
@@ -214,6 +217,12 @@ FACADES = [
     dict(name="blue steel", finish="steel", use="factory", share=0.22, color=(0.38, 0.51, 0.64), trim=(0.80, 0.79, 0.76)),
     dict(name="red oxide", finish="steel", use="factory", share=0.20, color=(0.62, 0.30, 0.22), trim=(0.80, 0.79, 0.76)),
     dict(name="green steel", finish="steel", use="factory", share=0.18, color=(0.42, 0.55, 0.45), trim=(0.80, 0.79, 0.76)),
+    # The skyscrapers' fins and ground storeys (their glass is tinted in fs_building's tower_strip):
+    # pale limestone, white stone, silver and bronze metal.
+    dict(name="limestone", finish="regolith", use="tower", share=0.30, color=(1.12, 1.08, 0.98), trim=(1.06, 1.02, 0.93)),
+    dict(name="white stone", finish="plaster", use="tower", share=0.25, color=(1.36, 1.35, 1.32), trim=(1.12, 1.10, 1.05)),
+    dict(name="silver", finish="concrete", use="tower", share=0.27, color=(0.86, 0.90, 0.95), trim=(0.92, 0.93, 0.94)),
+    dict(name="bronze", finish="concrete", use="tower", share=0.18, color=(0.52, 0.42, 0.31), trim=(0.88, 0.84, 0.76)),
 ]
 MAT_CURB = 8
 COL_CURB = (0.58, 0.57, 0.54)
@@ -1507,21 +1516,6 @@ def add_dome(acc, c, r, z0, mat=0, segs=24, rings=6):
         prev = cur
 
 
-def add_monument(acc, centre, size, gold_mat, stone_mat):
-    """Whatever stands on the platform of an S / M / L roundabout."""
-    z = PLATFORM_HEIGHT
-    if size == 0:
-        r, h = MONUMENT_S
-        add_prism(acc, circle_poly(centre, r, 12), h, gold_mat, z0=z)
-    elif size == 1:
-        r, h = MONUMENT_M
-        add_prism(acc, circle_poly(centre, r, 16), h, gold_mat, z0=z)
-    else:
-        r, h = MONUMENT_L
-        add_prism(acc, circle_poly(centre, r, 48), h, stone_mat, z0=z)
-        add_dome(acc, centre, r, z + h, stone_mat, segs=48, rings=8)
-
-
 def inset_quad(q, w):
     """The quad with each edge (i to i + 1) moved inward by w, a number or one per edge."""
     ws = w if isinstance(w, (tuple, list)) else (w,) * 4
@@ -1825,8 +1819,12 @@ def generate(seed=SEED, region=REGION, network=None):
              and reg[1] <= sum(q[1] for q in p) / 4 < reg[3]]
     print(f"  {len(works)} factories")
     buildings += works
+    import feature_shapes
     for z, sh in strips:
         grid_parks += [(x0 + sh, y0, x1 + sh, y1) for x0, y0, x1, y1 in grid_city.lawns(z)]
+        # The features' green (a park, a zoo's enclosures); their car parks are asphalt, laid as roads.
+        grid_parks += [(x0 + sh, y0, x1 + sh, y1) for x0, y0, x1, y1 in feature_shapes.green(z)]
+        grid_streets.extend((shift_x(a, sh), shift_x(b, sh), half) for a, b, half in feature_shapes.paving(z))
     for f, sh in forests:
         x0, y0, x1, y1 = f.ground()
         grid_parks.append((x0 + sh, y0, x1 + sh, y1))
@@ -2476,7 +2474,7 @@ def build_chunk_meshes(r, include_buildings=True):
     exporter can call it too. Returns (terrain, lod0, lod1, monuments, bridge_count)."""
     reg = r["region"]
     river = r["river"]
-    R, PL, GOLD, MON = MAT_ROAD, MAT_PLATFORM, MAT_GOLD, MAT_MONUMENT
+    R, PL = MAT_ROAD, MAT_PLATFORM
 
     ci0, cj0 = int(reg[0] // CHUNK_X), int(reg[1] // CHUNK_Y)
     ci1, cj1 = int(math.ceil(reg[2] / CHUNK_X)), int(math.ceil(reg[3] / CHUNK_Y))
@@ -2620,7 +2618,6 @@ def build_chunk_meshes(r, include_buildings=True):
                 continue
             # the platform stands on the sunken roadway, so its kerb starts at Z_ROAD
             add_prism(acc, circle_poly(p, plat_r, 32), PLATFORM_HEIGHT - Z_ROAD, PL, z0=Z_ROAD)
-            add_monument(acc, p, size, GOLD, MON)
             monuments.append((p, size))
 
     cut_terrain(terrain, park_rects, flat_polys, sloped, channel)

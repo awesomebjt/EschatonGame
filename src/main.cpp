@@ -85,6 +85,8 @@ static render::BridgeRenderer g_stations;  // their platforms, ramps and roofs
 struct TableDeck { size_t type = 0, module = 0; int table = 0; float x = 0; };
 static std::vector<TableDeck> g_table_decks;
 static render::BridgeRenderer g_props;     // the parks' benches
+static render::BridgeRenderer g_landmarks; // the roundabouts' statues and domed halls
+static render::BridgeRenderer g_features;  // the strips' stadiums, park, fairs and zoos
 static render::TrainRenderer g_train_models;
 static render::TabletRenderer g_tablet;    // in the player's left hand (TAB)
 // Views render in id order. The clouds have a view of their own after the world's
@@ -273,6 +275,60 @@ static void move_table_decks()
     }
 }
 
+// The fairs' rides (features of type with a `spin`): each instance's heading, wheel angle or place as it was
+// loaded, which the clock turns from.
+struct Ride
+{
+    size_t                type;
+    float                 spin, axle_z, orbit;
+    bool                  axle;
+    std::vector<std::array<float, 5>> base;   // x, y, z, rot, slope (a car's angle round its wheel)
+};
+static std::vector<Ride> g_rides;
+
+static void find_rides(const world::Manifest& m)
+{
+    g_rides.clear();
+    if (!m.features || !g_features.ready()) return;
+    for (size_t t = 0; t < m.features->types.size(); ++t) {
+        const world::BridgeType& bt = m.features->types[t];
+        if (bt.spin == 0) continue;
+        Ride r{t, bt.spin, bt.axle_z, bt.orbit, bt.axle, {}};
+        for (world::BridgeInstance& b : g_features.instances(t)) {
+            r.base.push_back({b.x, b.y, b.z, b.rot, b.slope});
+            if (bt.orbit > 0) b.slope = 0;   // a car hangs level: its slope is its angle, not a shear
+        }
+        if (bt.axle && bt.orbit == 0) g_features.spin(t, bt.axle_z);
+        g_rides.push_back(std::move(r));
+    }
+}
+
+// Every ride turned to the clock: a pure function of it, so everyone in a session sees the same.
+static void move_rides()
+{
+    const double t = g_trains.clock;
+    for (const Ride& r : g_rides) {
+        std::vector<world::BridgeInstance>& list = g_features.instances(r.type);
+        const double turn = std::fmod(r.spin * t, 2.0 * 3.14159265358979);
+        for (size_t k = 0; k < list.size() && k < r.base.size(); ++k) {
+            const auto& b = r.base[k];
+            world::BridgeInstance& in = list[k];
+            if (r.orbit > 0) {
+                // Round the axle in the wheel's plane (module y, z), the car hanging under its pivot.
+                const double a = b[4] + turn;
+                const double oy = r.orbit * std::cos(a);
+                in.x = static_cast<float>(b[0] - std::sin(b[3]) * oy);
+                in.y = static_cast<float>(b[1] + std::cos(b[3]) * oy);
+                in.z = static_cast<float>(b[2] + r.axle_z + r.orbit * std::sin(a));
+            } else if (r.axle) {
+                in.slope = static_cast<float>(b[4] + turn);
+            } else {
+                in.rot = static_cast<float>(b[3] + turn);
+            }
+        }
+    }
+}
+
 static bool load_scene()
 {
     const uint64_t t0 = SDL_GetTicksNS();
@@ -344,6 +400,9 @@ static bool load_scene()
     load_modules(m.platforms, world->platforms, "stations", g_stations, 0.0f);
     load_modules(m.props, world->props, "props", g_props, 0.0f);
     g_props.far = 600.0f;   // a bench is under two pixels beyond
+    load_modules(m.landmarks, world->landmarks, "landmarks", g_landmarks, 0.0f);
+    load_modules(m.features, world->features, "features", g_features, 0.0f);
+    find_rides(m);
     find_table_decks(m);
     if (m.maglev) {
         const std::string dir = g_assets_dir + "/models/";
@@ -499,14 +558,17 @@ static void gather_figures()
     };
 
     // Near the floor: the people and cars that stand still, the moving cars and the pigeons.
-    if (g_cam.alt < 400.0) {
+    // As far as a car can be seen (FigureRenderer::far): from a tower's roof or a craft coming in, the
+    // streets below are full.
+    constexpr double k_reach = 1100.0;
+    if (g_cam.alt < k_reach) {
         static std::vector<game::StillFigure> still;
         static std::vector<game::MovingCar>   cars;
         static std::vector<game::Pigeon>      birds;
         still.clear();
         cars.clear();
         birds.clear();
-        const double reach = std::sqrt(std::max(0.0, 450.0 * 450.0 - g_cam.alt * g_cam.alt));
+        const double reach = std::sqrt(std::max(0.0, k_reach * k_reach - g_cam.alt * g_cam.alt));
         g_life.still_near(g_cam.x, g_cam.y, reach, still);
         g_life.cars_near(g_cam.x, g_cam.y, reach, t, cars);
         for (const game::StillFigure& s : still) {
@@ -535,7 +597,7 @@ static void gather_figures()
             for (size_t q = 0; q < seats.size(); ++q)    // a driver, and now and then a passenger or more
                 if (q == 0 || ((c.seed >> q) & 3) == 0) seat_in_car(f, seats[q], rider_seed(c.seed, uint32_t(q) + 7));
         }
-        g_life.pigeons_near(g_cam.x, g_cam.y, 400.0, t, birds);
+        g_life.pigeons_near(g_cam.x, g_cam.y, 500.0, t, birds);
         for (const game::Pigeon& b : birds) {
             render::FigureInstance f;
             f.kind = world::Figure::Pigeon;
@@ -797,7 +859,8 @@ static void render_scene()
     g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                      g_world.tree_shadow);
     move_table_decks();
-    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props})
+    move_rides();
+    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_landmarks, &g_features})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
@@ -1066,6 +1129,8 @@ static void free_scene()
     g_maglev.destroy();
     g_stations.destroy();
     g_props.destroy();
+    g_landmarks.destroy();
+    g_features.destroy();
     g_train_models.destroy();
     g_hubs.destroy();
     g_hub_walk = {};

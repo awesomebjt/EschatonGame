@@ -211,11 +211,12 @@ struct Facade
     std::string  name;
     FacadeFinish finish  = k_finish_regolith;
     float        share   = 1;             // of the blocks, relative to the others with its use
-    bool         factory = false;         // its use: the factories', or everything else's
+    int          use     = 0;             // whose it is: k_use_city, k_use_factory or k_use_tower
     float        rgb[3]  = {1, 1, 1};
     float        trim[3] = {1, 1, 1};     // dressed stone on the LOD0 models
 };
-inline constexpr size_t k_max_facades = 8;   // u_facades in vs_building.sc
+inline constexpr size_t k_max_facades = 12;  // u_facades in vs_building.sc and vs_plate_building.sc
+inline constexpr int k_use_city = 0, k_use_factory = 1, k_use_tower = 2;   // Facade::use
 
 // One tree species as the manifest's trees block lists it. The models are matched
 // by name (assets/models/trees/index.json); these numbers are what the world
@@ -257,6 +258,14 @@ struct BridgeType
     std::vector<std::array<float, 9>> tris;    // ... and what isn't square: a triangle's corners
     // What keeps the light off the ground: (x0, y0, x1, y1), its underside at x0 and at x1.
     std::vector<std::array<float, 6>> shade;
+    // A ride that turns (the features' carousels and wheels), rad/s: about its own z axis, or with
+    // `axle` about its x axis at height `axle_z`. 0: it stands still.
+    float spin = 0;
+    bool  axle = false;
+    float axle_z = 0;
+    // A wheel's car: it goes round with the wheel it was placed at (same origin and heading), `orbit` m out
+    // from its axle at `axle_z`, at that wheel's `spin`, from the angle in its record's slope, hanging level.
+    float orbit = 0;
 };
 
 struct BridgeManifest
@@ -414,6 +423,8 @@ struct Manifest
     std::vector<MaglevLine>       lines;     // where the trains run (game/trains.h)
     std::optional<BridgeManifest> platforms;     // the stations' own modules
     std::optional<BridgeManifest> props;         // the parks' benches (tools/paths.py); absent in older worlds
+    std::optional<BridgeManifest> landmarks;     // the roundabouts' statues and domed halls; likewise
+    std::optional<BridgeManifest> features;      // the strips' stadiums, park, fairs and zoos; likewise
     std::optional<HubManifest>    hubs;          // absent in worlds from before them
     std::vector<LandingPad>       pads;          // strip by strip
     std::vector<TransferTable>    tables;        // two to a strip; none in worlds from before them

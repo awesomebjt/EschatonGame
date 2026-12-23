@@ -21,6 +21,8 @@ assets/world/
 ├── maglev.bin               every module of the maglev lines, in the same format
 ├── stations.bin             ... of their stations
 ├── props.bin                every park bench (tools/paths.py), in bridges.bin's format
+├── landmarks.bin            the roundabouts' statues and domed halls, in the same format
+├── features.bin             the strips' stadium, fairs and zoo, in the same format
 ├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
 ├── traffic.bin              the traffic's lanes and cars (tools/street_life.py)
 ├── paths.npz                where the footpaths, benches and clearings keep trees off (tools/paths.py)
@@ -59,7 +61,7 @@ assets/models/trees/
 width), the material colour palette, the building catalogue with exact plots
 (`footprint`: what the generator packs edge to edge) and heights, how far inside them the
 walls stand (`building_inset`, sides and back), the facade finishes (`facades`: name,
-finish, share, colour, trim, and `use`: `factory` for the steel ones), roundabout specs (S/M/L radii and counts), the skyscraper
+finish, share, colour, trim, and `use`: `factory` for the steel ones, `tower` for the skyscrapers' fins; the engine has room for 12), roundabout specs (S/M/L radii and counts), the skyscraper
 strips (`strips`: axis, rectangle, station and street pitch), the factory districts (`works`:
 the strip, lateral line and side each is on, and its rectangle `[x0, y0, x1, y1]`, whose x may
 pass 0 or the map's width), the forests between them (`forests`: rectangles likewise, which
@@ -183,10 +185,12 @@ courtyard, the colonnade as square pillars, and the roof. Windows are solid.
 Types 20–39 come from `tools/towers.py`, by the same rules but for these:
 
 - **Materials.** The tangent's `w` is 1 + `world::BuildingMaterial` on these meshes too, not
-  always 1: facade, trim, roof, iron, and `k_mat_strip` (5) for the walls between the piers.
+  always 1: facade, trim, roof, iron, and `k_mat_strip` (5) for the glass between the fins
+  (and the glass crowns).
 - **Walls.** A strip is one quad to the top of its tier; `fs_building` draws the storeys on it
-  from `tower_facade` in `prototypes.json` (bay 4 m, pier 1.2 m, storey 4 m, ground storey
-  8 m, sills, heads, relief). `u` is a whole number of bays at the middle of every pier, `v`
+  from `tower_facade` in `prototypes.json` (bay 4 m, pier (fin) 0.6 m, storey 4 m, ground storey
+  8 m, sills, heads, relief 0.35 m): tinted glass by the tower's seed, glass spandrels, and every
+  twelfth pair of storeys a double storey of lancets. `u` is a whole number of bays at the middle of every pier, `v`
   the height above the ground. LOD0 and 1 have modelled piers in front of the strips; LOD2
   and 3 are flat and the shader draws the piers as well.
 - **Parts.** No window glazing (the shader does it), door panes at LOD0–1, and a lobby as the
@@ -294,6 +298,33 @@ themselves are terrain (above, "Footpaths"); besides them it writes:
   setting (`forest`, `park`) its `width` and network figures (`nodes`, `entrances`, `links`,
   `tree`, `length_km`), `triangles`, `benches`, `bench_pitch` (30) and `clearings`
   ([x, y, diameter] each).
+
+## Statues, Domed Halls and the Strips' Features
+
+`export_chunks.py` writes both with the manifest (any export; `--maglev` too), in
+`bridges.bin`'s format and module transform. The module-local frame puts a building's or
+statue's front toward −y.
+
+- **`landmarks.bin`**: one module on every roundabout's platform (`z` 1.5), from
+  `tools/landmark_shapes.py` (`plan`). The S and M sizes are `<who>_s` and `<who>_m`, with who
+  being goddard, edison, einstein, astronaut or engineer; L is `dome_hall`. The `bridge` field
+  is the roundabout's index. The manifest's `landmarks` block has `file`, `modules` and `types`
+  (collision boxes; the hall also has `triangles` for its drum and dome).
+- **`features.bin`**: the stadium, fair and zoo modules (`tools/feature_shapes.py`, `plan`).
+  The `bridge` field is the site's index in the block's `sites`.
+- The manifest's **`features`** block has `file`, `modules` and `types` (collision boxes), and
+  `sites`. Each site has `kind` (`stadium`, `park`, `fair`, `zoo`), `zone`, `side` and `rect`
+  (`[x0, y0, x1, y1]`, building line to building line). A stadium's site also has `stadium`
+  and `parking`, its two columns.
+  - A type that turns has `spin`: `axis` (`z`: about its own up, through the instance's
+    heading; `x`: about its x axis at height `z`, through `u_spin`), `rate` (rad/s) and, for a
+    wheel's car, `orbit`, the radius it goes round at; a car record's `slope` is its starting
+    angle round the wheel.
+  - `place_trees.clear_mask` keeps hills, paths and trees off every site but a park's. The
+    park's ground is green and is planted as `grove`.
+- **Models**: `assets/models/landmarks/` and `assets/models/features/`, laid out as the
+  bridges' (`tools/forma_landmarks.py`, `tools/forma_features.py`). Their `index.json` adds
+  `palette`: up to 16 colours, the materials `p0`–`p15` (`world::BridgeModels::palette`).
 
 ## Maglev Lines and Stations
 

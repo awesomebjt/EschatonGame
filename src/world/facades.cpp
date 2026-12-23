@@ -21,7 +21,7 @@ struct Plot
     float             p[4][2];    // corners from the centre
     float             radius;
     bool              alone;      // a block of its own: a skyscraper or a factory
-    bool              factory;
+    int               use;        // which finishes it draws from (world::Facade::use)
     BuildingInstance* building;
 };
 
@@ -96,8 +96,8 @@ size_t assign_facades(WorldData& w)
             }
             p.x = wrap_x((b.col + 0.5) * m.chunk_x + b.x + mx);
             p.y = (b.row + 0.5) * m.chunk_y + b.y + my;
-            p.factory = m.building_types[t].factory;
-            p.alone   = p.factory || m.building_types[t].tower;
+            p.use   = m.building_types[t].factory ? k_use_factory : m.building_types[t].tower ? k_use_tower : k_use_city;
+            p.alone = p.use != k_use_city;
             p.building = &b;
             max_radius = std::max(max_radius, p.radius);
             plots.push_back(p);
@@ -146,9 +146,10 @@ size_t assign_facades(WorldData& w)
         }
     }
 
-    // Shares are of the finishes with the same use: [0] the city's, [1] the factories'.
-    float total[2] = {0, 0};
-    for (const Facade& f : m.facades) total[f.factory] += f.share;
+    // Shares are of the finishes with the same use: the city's, the factories', the towers'. A use
+    // with none of its own (an older world's towers) takes the city's.
+    float total[3] = {0, 0, 0};
+    for (const Facade& f : m.facades) total[f.use] += f.share;
     size_t blocks = 0;
     for (uint32_t k = 0; k < plots.size(); ++k) {
         const uint32_t root = find_root(parent, k);
@@ -157,11 +158,11 @@ size_t assign_facades(WorldData& w)
             continue;
         }
         ++blocks;
-        const bool factory = plots[k].factory && total[1] > 0;
-        float  pick = total[factory] * hash01(static_cast<int32_t>(plots[k].x), static_cast<int32_t>(plots[k].y));
+        const int use = total[plots[k].use] > 0 ? plots[k].use : k_use_city;
+        float  pick = total[use] * hash01(static_cast<int32_t>(plots[k].x), static_cast<int32_t>(plots[k].y));
         size_t chosen = 0;
         for (size_t f = 0; f < m.facades.size(); ++f) {
-            if (m.facades[f].factory != factory) continue;
+            if (m.facades[f].use != use) continue;
             chosen = f;
             if (pick < m.facades[f].share) break;
             pick -= m.facades[f].share;

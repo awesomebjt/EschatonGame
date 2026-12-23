@@ -54,6 +54,11 @@ public:
         return type < m_types.size() ? m_types[type].instances : none;
     }
 
+    // Makes a type turn about its own x axis, at height `z` over its origin, by each instance's `slope` in
+    // radians (which then shears nothing): a Ferris wheel, whose angle main.cpp sets every frame. Its
+    // bounding sphere grows to hold every angle.
+    void spin(size_t type, float z);
+
     bool  enabled = true;
     float far     = 0;   // m: none drawn farther (0: no limit); the benches stop where they'd be a pixel
 
@@ -70,12 +75,14 @@ private:
         std::vector<world::BridgeInstance>     instances;
         std::vector<uint8_t>                   lod;      // each one's current LOD, for hysteresis
         float                                  mid = 0, radius = 0;   // bounding sphere over the origin
+        float                                  spin_z = -1;   // >= 0: turned about its x axis at this height
         std::array<std::vector<world::BridgeInstance>, world::k_bridge_lods> bucket;   // per frame
     };
 
     std::vector<Type>                           m_types;
     std::array<float, world::k_bridge_lods - 1> m_bands{};
     std::array<float, 16>                       m_stone{};   // u_stone: the stone's colour, the paving's, the iron's, the paint's
+    std::array<float, 4 * world::k_palette>     m_palette{}; // u_palette: index.json's palette
     double m_radius = 0, m_map_w = 0, m_map_h = 0, m_chunk_x = 0, m_chunk_y = 0;
     int    m_columns = 0;
     BridgeStats m_stats;
@@ -93,6 +100,8 @@ private:
     bgfx::UniformHandle s_cloud_shadow = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_light_color  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_stone        = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_palette      = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_spin         = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle m_no_cloud     = BGFX_INVALID_HANDLE;
 };
 

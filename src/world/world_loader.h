@@ -117,6 +117,8 @@ struct WorldData
     std::vector<std::vector<BridgeInstance>>   maglev;       // by Manifest::maglev->types, likewise
     std::vector<std::vector<BridgeInstance>>   platforms;    // and so on
     std::vector<std::vector<BridgeInstance>>   props;        // the benches
+    std::vector<std::vector<BridgeInstance>>   landmarks;    // the statues and domed halls
+    std::vector<std::vector<BridgeInstance>>   features;     // the strips' stadiums, park, fairs and zoos
     // Building colour by BuildingMaterial. load_world sets every entry to the
     // manifest's building material; load_building_models sets the detail materials.
     std::array<std::array<float, 3>, k_mat_count> material_rgb{};

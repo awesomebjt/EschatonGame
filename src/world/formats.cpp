@@ -89,6 +89,13 @@ bool parse_modules(const json::Value& block, const char* what, std::optional<Bri
             for (size_t c = 0; c < 6; ++c) r[c] = static_cast<float>(shade[n][c].as_double());
             t.shade.push_back(r);
         }
+        const json::Value& spin = types[k]["spin"];
+        if (spin.is_object()) {
+            t.spin   = static_cast<float>(spin["rate"].as_double());
+            t.axle   = spin["axis"].as_string() == "x";
+            t.axle_z = static_cast<float>(spin["z"].as_double());
+            t.orbit  = static_cast<float>(spin["orbit"].as_double());
+        }
         b.types.push_back(std::move(t));
     }
     if (b.file.empty() || b.types.empty()) {
@@ -181,7 +188,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
                  : finish == "concrete" ? k_finish_concrete
                  : finish == "brick" ? k_finish_brick
                  : finish == "steel" ? k_finish_steel : k_finish_regolith;
-        f.factory = e["use"].as_string() == "factory";
+        const std::string use = e["use"].as_string();
+        f.use = use == "factory" ? k_use_factory : use == "tower" ? k_use_tower : k_use_city;
         if (e["color"].size() != 3 || e["trim"].size() != 3 || !(f.share >= 0)) {
             std::fprintf(stderr, "world: manifest facade %zu is malformed\n", i);
             return std::nullopt;
@@ -220,7 +228,9 @@ std::optional<Manifest> load_manifest(const std::string& path)
     if (!parse_modules((*doc)["bridges"], "bridges", m.bridges)
         || !parse_modules((*doc)["maglev"], "maglev", m.maglev)
         || !parse_modules((*doc)["stations"], "stations", m.platforms)
-        || !parse_modules((*doc)["props"], "props", m.props))
+        || !parse_modules((*doc)["props"], "props", m.props)
+        || !parse_modules((*doc)["landmarks"], "landmarks", m.landmarks)
+        || !parse_modules((*doc)["features"], "features", m.features))
         return std::nullopt;
     const json::Value& lines = (*doc)["maglev"]["lines"];
     for (size_t k = 0; k < lines.size(); ++k) {

@@ -7,7 +7,7 @@ $output v_color0
 // much as roofs, so they are drawn as half of each.
 uniform vec4 u_plate;
 uniform vec4 u_grid;          // xy: chunk size in metres
-uniform vec4 u_facades[8];    // rgb: wall colour, w: finish
+uniform vec4 u_facades[12];    // rgb: wall colour, w: finish
 uniform vec4 u_palette[5];
 
 void main()

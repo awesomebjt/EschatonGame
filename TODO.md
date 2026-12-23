@@ -65,7 +65,7 @@ Nothing known. Add it here when you find it.
   silver. Window lights must stay dimmer and sparser than the monuments' or the stars
   overhead are lost among them (`docs/decisions/0006-night-sky.md`).
 - [ ] The monuments' night lights are painted points: they light nothing, not even the
-  dome or plaza under them. A building within a light's halo reach in front of it (30 m
+  statue, hall or plaza under them. A building within a light's halo reach in front of it (30 m
   for a near dome, growing with distance) doesn't hide it.
 - [ ] No building shadows (box proxies are planned).
 - [ ] The river doesn't reflect the buildings, trees and bridges over it: it reads a plan view
@@ -78,6 +78,27 @@ Nothing known. Add it here when you find it.
   didn't change; the far trees and all ~5k cloud puffs are new).
 - [ ] Distant clouds over the far side, seen from above, still read as soft white puffs
   rather than cumulus tops; real self-shadowing (or volumetrics) would fix it.
+
+### Strip features, statues and towers
+
+- [ ] The features are sketches. No one is in the stadium's stands, the fair or the zoo
+  (`street_life.py` peoples pavements, platforms and benches only), the animals stand still, and
+  the stadium has no entrances, concourse or turnstiles: the bowl is solid to its facade.
+- [ ] The fair's layout is a fixed 3 × 3 grid, so a shuffled big ride can land close to a
+  neighbour's booths. Booths are placed without checking each other or the rides; none seen
+  overlapping badly, but nothing prevents it. The coaster's track is one tube at LOD1 and
+  beyond, and reads as a red line from 70 m up.
+- [ ] Rides collide only where they don't turn: their bases. The wheel's cars, the swings and
+  the coaster track are walk-through. Nothing can be ridden.
+- [ ] A feature's empty ground is pavement concrete: the fair and zoo walks have no
+  paving pattern, and the stadium's column has no plaza or trees.
+- [ ] Module faces are chords (`vs_bridge` bends vertex by vertex): any future module with a
+  flat face wider than ~10 m stacked on another needs `Features.flat`-style strips.
+- [ ] Tower glass reflects a guess at the world (haze colour, and the column when looking up),
+  not what is really opposite. Fine at a distance; close up the curtain walls look painted.
+- [ ] The towers' setback massing is still the 1930s profile under the new skin. A postmodern
+  mix would also want some slab or cylindrical towers, which would need new tower types
+  (`TOWER_TYPES`, `towers.SHAPES`).
 
 ### World and physics
 
@@ -134,7 +155,8 @@ Nothing known. Add it here when you find it.
   ~1.25 m jump. `physics_check` doesn't cover them
   (`WorldData::monuments` now gives their positions).
 - [ ] Monument positions are loaded (`WorldData::monuments`) but only the night lights
-  use them (the monuments are baked into the terrain): no scripted landmarks yet.
+  use them: no scripted landmarks yet. The domed halls can't be entered (their portals
+  are painted doors on a solid drum) and the statues have no plaques.
 - [ ] Tile seams show the odd narrow gap in a frontage. `resolve_overlaps.py` drops one
   of each pair of buildings two tiles placed inside each other and refills the plot,
   but about a quarter of a dropped plot stays empty: slivers where two streets'

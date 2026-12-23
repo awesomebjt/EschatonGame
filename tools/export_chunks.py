@@ -40,6 +40,10 @@ world/maglev.bin            the maglev lines' modules (grid_city.plan_lines), li
                             are forma_maglev.py's
 world/stations.bin          the maglev's stations (station_shapes.plan), likewise;
                             forma_stations.py has the models
+world/landmarks.bin         what stands on the roundabouts: statues and domed halls
+                            (landmark_shapes.plan), likewise; forma_landmarks.py has the models
+world/features.bin          the strips' stadiums, fairs and zoos (feature_shapes.plan), likewise;
+                            forma_features.py has the models
 world/hills.npz             the rolling hills on the large green expanses, via hills.py,
                             which raises them in the chunks just written (after --all and
                             --ends; --region doesn't: rerun hills.py, then place_trees.py)
@@ -70,7 +74,7 @@ chunk_<i>_<j>.bin
     buildings  { u16 type; u16 lod_hint; f32 x, y, z; f32 rot }   20 bytes each
     monuments  { u16 size; u16 pad;      f32 x, y, z }            16 bytes each
 
-bridges.bin, maglev.bin, stations.bin
+bridges.bin, maglev.bin, stations.bin, landmarks.bin, features.bin
     magic      char[4]  "BRDG"
     version    u32      1
     count      u32
@@ -105,6 +109,8 @@ import prototypes
 import craft_routes
 import hub_shapes
 import station_shapes
+import landmark_shapes
+import feature_shapes
 
 pc.bpy = None                      # make sure the generator stays on the pure-Python path
 
@@ -307,6 +313,29 @@ def write_stations(out_dir, network):
                 types=module_types(names, station_shapes.collision(), station_shapes.shade()))
 
 
+def write_landmarks(out_dir, network):
+    """landmarks.bin: a statue or a domed hall on every roundabout. Returns the manifest's block."""
+    rows = landmark_shapes.plan(network["hubs"], network["sizes"], pc.PLATFORM_HEIGHT, pc.SEED)
+    names = landmark_shapes.LANDMARKS
+    write_modules(os.path.join(out_dir, "landmarks.bin"), names, rows)
+    return dict(file="landmarks.bin", modules=len(rows), types=module_types(names, landmark_shapes.collision()))
+
+
+def write_features(out_dir, network):
+    """features.bin: the stadiums, fairs and zoos in the strips (feature_shapes.plan). Returns the
+    manifest's block, which also lists every site (the park's included, which has no modules)."""
+    rows = feature_shapes.plan(network["zones"])
+    names = feature_shapes.FEATURES
+    write_modules(os.path.join(out_dir, "features.bin"), names, rows)
+    types = module_types(names, feature_shapes.collision())
+    spin = feature_shapes.spin()
+    for t in types:
+        if t["name"] in spin:
+            t["spin"] = spin[t["name"]]
+    sites = [f.as_dict() for z in network["zones"] for f in z.features]
+    return dict(file="features.bin", modules=len(rows), sites=sites, types=types)
+
+
 def write_maglev_only(out_dir):
     """The maglev alone, into an existing export."""
     path = os.path.join(out_dir, "manifest.json")
@@ -319,6 +348,8 @@ def write_maglev_only(out_dir):
         sys.exit("the lines have moved: the ground under them needs a full export (--all)")
     manifest["maglev"] = block
     manifest["stations"] = write_stations(out_dir, network)
+    manifest["landmarks"] = write_landmarks(out_dir, network)
+    manifest["features"] = write_features(out_dir, network)
     manifest.pop("scaffold", None)
     manifest["hubs"] = hub_shapes.block()
     manifest["hubs"]["flights"] = craft_routes.plan(manifest["hubs"], block["pads"], hub_shapes.R, pc.MAP_H)
@@ -331,6 +362,8 @@ def write_manifest(out_dir, chunk_list, network):
     bridge_block = write_bridges(out_dir, network["bridges"])
     maglev_block = write_maglev(out_dir, network)
     station_block = write_stations(out_dir, network)
+    landmark_block = write_landmarks(out_dir, network)
+    feature_block = write_features(out_dir, network)
     manifest_path = os.path.join(out_dir, "manifest.json")
     manifest = {}
     if os.path.exists(manifest_path):
@@ -376,6 +409,8 @@ def write_manifest(out_dir, chunk_list, network):
         bridges=bridge_block,
         maglev=maglev_block,
         stations=station_block,
+        landmarks=landmark_block,
+        features=feature_block,
         hubs=dict(hub_shapes.block(), flights=craft_routes.plan(hub_shapes.block(), maglev_block["pads"],
                                                                 hub_shapes.R, pc.MAP_H)),
         # the skyscraper strips: outer edge to outer edge of their edge avenues

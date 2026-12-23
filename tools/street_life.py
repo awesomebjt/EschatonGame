@@ -79,10 +79,10 @@ SPEED = 12.0                    # m/s
 GAP = (35.0, 170.0)             # m between cars on a lane
 STEP = 3.0                      # m between a lane's points
 # Pigeons
-FLOCK_PITCH = 900.0             # m between candidate homes
+FLOCK_PITCH = 450.0             # m between candidate homes: one is nearly always in sight (450 m, FigureRenderer::far)
 FLOCK_ALT = (45.0, 190.0)       # within 200 m of the ground, over the trees on the hills, the maglev and stations
 ROOF_CLEAR = 15.0               # m over the tallest roof where a flock roams
-WANDER = 260.0                  # m a flock's middle wanders from its home
+WANDER = 160.0                  # m a flock's middle wanders from its home
 LOOP = (50.0, 140.0)            # m, the radius of the circles it flies
 BIRDS = (10, 36)
 
@@ -555,8 +555,8 @@ def traffic(world, manifest, rng):
 # --------------------------------------------------------------------------- #
 def flocks(world, manifest, rng):
     """Flocks' homes, and how high each may fly: over the tallest roof within its reach by ROOF_CLEAR, and
-    under FLOCK_ALT[1]. Homes in the skyscraper strips, under the end caps, or with less than 40 m between
-    the two are dropped."""
+    under FLOCK_ALT[1]. Homes under the end caps, or with less than 40 m between the two (among the
+    taller towers), are dropped."""
     m = manifest["map"]
     types = manifest["building_types"]
     W, H = m["width"], m["height"]
@@ -599,9 +599,6 @@ def flocks(world, manifest, rng):
             hx, hy = x + rng.uniform(0, FLOCK_PITCH), y + rng.uniform(0, FLOCK_PITCH)
             if hy > H - 1500.0:
                 continue
-            if any(z["rect"][0] - 100 < hx < z["rect"][2] + 100 and z["rect"][1] - 100 < hy < z["rect"][3] + 100
-                   for z in manifest["strips"]):
-                continue
             ix, iy = int(hx / cell), int(hy / cell)
             ys = np.arange(iy - reach, iy + reach + 1)
             xs = np.arange(ix - reach, ix + reach + 1) % nx
@@ -613,6 +610,30 @@ def flocks(world, manifest, rng):
             out.append(dict(x=round(hx % W, 1), y=round(hy, 1), wander=WANDER, loop=round(float(rng.uniform(*LOOP)), 1),
                             alt=[round(lo, 1), FLOCK_ALT[1]], birds=int(rng.integers(BIRDS[0], BIRDS[1] + 1)),
                             seed=int(rng.integers(1 << 30))))
+    return out
+
+
+def car_parks(manifest, rng):
+    """The stadiums' car parks (the manifest's features block), in double rows across them, nose to nose:
+    bays 2.6 m wide and 5.2 deep, 7 m aisles between, two cars in three taken. The curbs round the edge
+    have their own, from chunk_life."""
+    out = []
+    for site in manifest.get("features", {}).get("sites", ()):
+        if "parking" not in site:
+            continue
+        x0, y0, x1, y1 = site["parking"]
+        x0, x1, y0, y1 = x0 + 14.0, x1 - 14.0, y0 + 14.0, y1 - 14.0
+        x = x0
+        while x + 2 * 5.2 <= x1:
+            for side, yaw in ((0, math.pi / 2), (1, -math.pi / 2)):     # facing the double row's middle
+                cx = x + 2.6 + side * 5.2
+                y = y0 + 1.3
+                while y <= y1 - 1.3:
+                    if rng.random() < 2 / 3:
+                        kind = VAN if rng.random() < VAN_SHARE else CAR
+                        out.append((kind, cx, y, 0.0, yaw, int(rng.integers(256))))
+                    y += 2.6
+            x += 2 * 5.2 + 7.0
     return out
 
 
@@ -635,6 +656,7 @@ def run(world, jobs, report=False, seed=None):
     t1 = time.time()
     rows += platform_people(manifest, rng)
     rows += bench_people(world, manifest, rng)
+    rows += car_parks(manifest, rng)
     counts = write_people(world, manifest, rows)
     lanes_n, cars_n, km = traffic(world, manifest, rng)
     t2 = time.time()

@@ -1,0 +1,766 @@
+{
+ "version": 1,
+ "generator": "tools/forma_landmarks.py",
+ "note": "Modelled in Forma. Placement is world/landmarks.bin (export_chunks.py); matched by name.",
+ "axes": "glTF Y-up; module-local (x, y, z up) = (x, -z, y) of glTF; see tools/landmark_shapes.py",
+ "color": [
+  0.93,
+  0.91,
+  0.86
+ ],
+ "palette": [
+  [
+   0.5,
+   0.36,
+   0.21
+  ],
+  [
+   0.3,
+   0.22,
+   0.14
+  ],
+  [
+   0.13,
+   0.15,
+   0.18
+  ],
+  [
+   0.83,
+   0.66,
+   0.24
+  ]
+ ],
+ "lod_bands": [
+  80.0,
+  300.0,
+  1200.0
+ ],
+ "modules": [
+  {
+   "index": 0,
+   "name": "goddard_s",
+   "lods": [
+    {
+     "glb": "00_goddard_s/lod0.glb",
+     "triangles": 838,
+     "vertices": 1799,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.284
+     ]
+    },
+    {
+     "glb": "00_goddard_s/lod1.glb",
+     "triangles": 634,
+     "vertices": 1343,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.284
+     ]
+    },
+    {
+     "glb": "00_goddard_s/lod2.glb",
+     "triangles": 138,
+     "vertices": 268,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.293
+     ]
+    },
+    {
+     "glb": "00_goddard_s/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.33
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "name": "edison_s",
+   "lods": [
+    {
+     "glb": "01_edison_s/lod0.glb",
+     "triangles": 936,
+     "vertices": 2004,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.76
+     ]
+    },
+    {
+     "glb": "01_edison_s/lod1.glb",
+     "triangles": 784,
+     "vertices": 1672,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.76
+     ]
+    },
+    {
+     "glb": "01_edison_s/lod2.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.737
+     ]
+    },
+    {
+     "glb": "01_edison_s/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.33
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "name": "einstein_s",
+   "lods": [
+    {
+     "glb": "02_einstein_s/lod0.glb",
+     "triangles": 2148,
+     "vertices": 5570,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.356
+     ]
+    },
+    {
+     "glb": "02_einstein_s/lod1.glb",
+     "triangles": 1464,
+     "vertices": 3593,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.356
+     ]
+    },
+    {
+     "glb": "02_einstein_s/lod2.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.293
+     ]
+    },
+    {
+     "glb": "02_einstein_s/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.33
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "name": "astronaut_s",
+   "lods": [
+    {
+     "glb": "03_astronaut_s/lod0.glb",
+     "triangles": 1216,
+     "vertices": 2660,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.284
+     ]
+    },
+    {
+     "glb": "03_astronaut_s/lod1.glb",
+     "triangles": 916,
+     "vertices": 1950,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.284
+     ]
+    },
+    {
+     "glb": "03_astronaut_s/lod2.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.293
+     ]
+    },
+    {
+     "glb": "03_astronaut_s/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.33
+     ]
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "name": "engineer_s",
+   "lods": [
+    {
+     "glb": "04_engineer_s/lod0.glb",
+     "triangles": 932,
+     "vertices": 1948,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.284
+     ]
+    },
+    {
+     "glb": "04_engineer_s/lod1.glb",
+     "triangles": 680,
+     "vertices": 1448,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.284
+     ]
+    },
+    {
+     "glb": "04_engineer_s/lod2.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.293
+     ]
+    },
+    {
+     "glb": "04_engineer_s/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -1.45,
+      -1.45,
+      0.0
+     ],
+     "max": [
+      1.45,
+      1.45,
+      5.33
+     ]
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "name": "goddard_m",
+   "lods": [
+    {
+     "glb": "05_goddard_m/lod0.glb",
+     "triangles": 838,
+     "vertices": 1792,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      9.99
+     ]
+    },
+    {
+     "glb": "05_goddard_m/lod1.glb",
+     "triangles": 634,
+     "vertices": 1336,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      9.99
+     ]
+    },
+    {
+     "glb": "05_goddard_m/lod2.glb",
+     "triangles": 138,
+     "vertices": 268,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.008
+     ]
+    },
+    {
+     "glb": "05_goddard_m/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.08
+     ]
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "name": "edison_m",
+   "lods": [
+    {
+     "glb": "06_edison_m/lod0.glb",
+     "triangles": 936,
+     "vertices": 1999,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.917
+     ]
+    },
+    {
+     "glb": "06_edison_m/lod1.glb",
+     "triangles": 784,
+     "vertices": 1667,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.917
+     ]
+    },
+    {
+     "glb": "06_edison_m/lod2.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.872
+     ]
+    },
+    {
+     "glb": "06_edison_m/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.08
+     ]
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "name": "einstein_m",
+   "lods": [
+    {
+     "glb": "07_einstein_m/lod0.glb",
+     "triangles": 2148,
+     "vertices": 5570,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.13
+     ]
+    },
+    {
+     "glb": "07_einstein_m/lod1.glb",
+     "triangles": 1464,
+     "vertices": 3590,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.13
+     ]
+    },
+    {
+     "glb": "07_einstein_m/lod2.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.008
+     ]
+    },
+    {
+     "glb": "07_einstein_m/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.08
+     ]
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "name": "astronaut_m",
+   "lods": [
+    {
+     "glb": "08_astronaut_m/lod0.glb",
+     "triangles": 1216,
+     "vertices": 2653,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      9.99
+     ]
+    },
+    {
+     "glb": "08_astronaut_m/lod1.glb",
+     "triangles": 916,
+     "vertices": 1947,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      9.99
+     ]
+    },
+    {
+     "glb": "08_astronaut_m/lod2.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.008
+     ]
+    },
+    {
+     "glb": "08_astronaut_m/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.08
+     ]
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "name": "engineer_m",
+   "lods": [
+    {
+     "glb": "09_engineer_m/lod0.glb",
+     "triangles": 932,
+     "vertices": 1945,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      9.99
+     ]
+    },
+    {
+     "glb": "09_engineer_m/lod1.glb",
+     "triangles": 680,
+     "vertices": 1445,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      9.99
+     ]
+    },
+    {
+     "glb": "09_engineer_m/lod2.glb",
+     "triangles": 96,
+     "vertices": 192,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.008
+     ]
+    },
+    {
+     "glb": "09_engineer_m/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -2.7,
+      -2.7,
+      0.0
+     ],
+     "max": [
+      2.7,
+      2.7,
+      10.08
+     ]
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "name": "dome_hall",
+   "lods": [
+    {
+     "glb": "10_dome_hall/lod0.glb",
+     "triangles": 6550,
+     "vertices": 14108,
+     "min": [
+      -65.0,
+      -65.0,
+      0.0
+     ],
+     "max": [
+      65.0,
+      65.0,
+      105.0
+     ]
+    },
+    {
+     "glb": "10_dome_hall/lod1.glb",
+     "triangles": 5326,
+     "vertices": 11437,
+     "min": [
+      -65.0,
+      -65.0,
+      0.0
+     ],
+     "max": [
+      65.0,
+      65.0,
+      105.0
+     ]
+    },
+    {
+     "glb": "10_dome_hall/lod2.glb",
+     "triangles": 1680,
+     "vertices": 3007,
+     "min": [
+      -65.0,
+      -65.0,
+      0.0
+     ],
+     "max": [
+      65.0,
+      65.0,
+      104.1
+     ]
+    },
+    {
+     "glb": "10_dome_hall/lod3.glb",
+     "triangles": 1064,
+     "vertices": 1835,
+     "min": [
+      -65.0,
+      -65.0,
+      0.0
+     ],
+     "max": [
+      65.0,
+      65.0,
+      104.1
+     ]
+    }
+   ]
+  }
+ ]
+}

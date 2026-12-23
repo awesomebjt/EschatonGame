@@ -45,6 +45,17 @@ std::optional<BridgeModels> load_bridge_models(const std::string& dir, const std
     for (size_t k = 0; k < 3 && frame.size() == 3; ++k) out.frame[k] = static_cast<float>(frame[k].as_double());
     for (size_t k = 0; k < 3 && floor.size() == 3; ++k) out.floor[k] = static_cast<float>(floor[k].as_double());
 
+    const json::Value& palette = (*doc)["palette"];
+    for (size_t k = 0; k < palette.size() && k < k_palette; ++k)
+        for (size_t c = 0; c < 3 && palette[k].size() == 3; ++c)
+            out.palette[k][c] = static_cast<float>(palette[k][c].as_double());
+    // The buildings' five materials by name, then the palette's.
+    static const std::vector<std::string> materials = [] {
+        std::vector<std::string> names = {"facade", "trim", "roof", "iron", "frame"};
+        for (int k = 0; k < k_palette; ++k) names.push_back("p" + std::to_string(k));
+        return names;
+    }();
+
     const json::Value& modules = (*doc)["modules"];
     for (const BridgeType& t : types) {
         const json::Value* found = nullptr;
@@ -58,8 +69,8 @@ std::optional<BridgeModels> load_bridge_models(const std::string& dir, const std
         BridgeModel model;
         model.name = t.name;
         for (int l = 0; l < k_bridge_lods; ++l) {
-            auto mesh = load_stone_glb(dir + "/" + (*found)["lods"][static_cast<size_t>(l)]["glb"].as_string(),
-                                       what);
+            auto mesh = load_model_glb(dir + "/" + (*found)["lods"][static_cast<size_t>(l)]["glb"].as_string(),
+                                       what, materials);
             if (!mesh) return std::nullopt;
             mesh->lod = static_cast<uint16_t>(l);
             model.lods[static_cast<size_t>(l)] = std::move(*mesh);

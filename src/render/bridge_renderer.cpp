@@ -43,6 +43,8 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
     m_bands   = models.lod_bands;
     m_stone   = {models.rgb[0],  models.rgb[1],  models.rgb[2],  0, models.floor[0], models.floor[1], models.floor[2], 0,
                  models.iron[0], models.iron[1], models.iron[2], 0, models.frame[0], models.frame[1], models.frame[2], 0};
+    for (int k = 0; k < world::k_palette; ++k)
+        for (int c = 0; c < 3; ++c) m_palette[static_cast<size_t>(4 * k + c)] = models.palette[static_cast<size_t>(k)][static_cast<size_t>(c)];
     m_stats   = {};
     if (modules.empty() || modules.size() != models.types.size()) return false;
 
@@ -60,6 +62,8 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
     s_cloud_shadow = bgfx::createUniform("s_cloudShadow", bgfx::UniformType::Sampler);
     u_light_color  = bgfx::createUniform("u_lightColor",  bgfx::UniformType::Vec4);
     u_stone        = bgfx::createUniform("u_stone",       bgfx::UniformType::Vec4, 4);
+    u_palette      = bgfx::createUniform("u_palette",     bgfx::UniformType::Vec4, world::k_palette);
+    u_spin         = bgfx::createUniform("u_spin",        bgfx::UniformType::Vec4);
     const uint8_t zero = 0;
     m_no_cloud = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::R8, 0, bgfx::copy(&zero, 1));
     m_shade.create();
@@ -95,6 +99,17 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
         m_types.push_back(std::move(out));
     }
     return true;
+}
+
+void BridgeRenderer::spin(size_t type, float z)
+{
+    if (type >= m_types.size()) return;
+    Type& t = m_types[type];
+    t.spin_z = z;
+    // A wheel's rim is a circle about the axis already; its spokes and cars stay inside the one sphere at
+    // any angle, but its height range is about z now.
+    t.radius += std::fabs(t.mid - z);
+    t.mid = z;
 }
 
 void BridgeRenderer::shade_covers(const world::Manifest& m, const world::BridgeManifest& block,
@@ -138,7 +153,7 @@ void BridgeRenderer::destroy()
     m_types.clear();
     destroy_handle(m_prog);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_cam_chunk, &u_grid, &u_material, &u_fog, &u_fog_color,
-                                   &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow, &u_light_color, &u_stone})
+                                   &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow, &u_light_color, &u_stone, &u_palette, &u_spin})
         destroy_handle(*h);
     destroy_handle(m_no_cloud);
     m_shade.destroy();
@@ -217,6 +232,9 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             bgfx::setUniform(u_fog_color, fog_color);
             bgfx::setUniform(u_light_color, light_color);
             bgfx::setUniform(u_stone, m_stone.data(), 4);
+            bgfx::setUniform(u_palette, m_palette.data(), world::k_palette);
+            const float spin[4] = {t.spin_z >= 0 ? 1.0f : 0.0f, t.spin_z, 0, 0};
+            bgfx::setUniform(u_spin, spin);
             bgfx::setUniform(u_shadow_uv, shadow_uv);
             bgfx::setUniform(u_cloud_shadow, cloud_k);
             bgfx::setTexture(0, s_cloud_shadow, has_cloud ? cloud.texture : m_no_cloud);

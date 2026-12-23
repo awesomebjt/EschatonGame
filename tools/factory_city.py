@@ -2,10 +2,10 @@
 factory_city.py  --  the factories and forests along the lateral maglev lines.
 
 From one skyscraper strip (grid_city.py) to the next, a lateral line runs up the middle of one
-straight belt, 1.35 km wide: 2 km of factories against the first strip, then unbroken forest,
+straight belt, 0.7 km wide: 2 km of factories against the first strip, then unbroken forest,
 then 2 km of factories against the second. The factories are long sheds of corrugated steel,
 20 to 100 m wide, 100 to 300 m long and at most 15 m high, all lying along the cylinder's
-axis, two rows deep on either side of the line.
+axis, one row deep on either side of the line: one block each side.
 
     line      up the middle: the lateral line. In the factories it has a freight road either
               side, in line with the strip's mall; in the forest, a cutting (grid_city.CORRIDOR)
@@ -37,7 +37,7 @@ import paris_city as pc  # noqa: E402
 # CONFIG
 # --------------------------------------------------------------------------- #
 LENGTH = 2000.0             # out from the strip's edge
-ROWS = 2                    # of sheds, either side of the line
+ROWS = 1                    # of sheds, either side of the line: one block each side
 SHED_MAX = 300.0            # a row's depth: the longest shed
 ROAD, WALK = gc.STREET_ROAD, gc.STREET_WALK
 OUTLINE_ROAD, OUTLINE_WALK = pc.MAJOR_WIDTH, gc.AVENUE_WALK

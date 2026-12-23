@@ -100,6 +100,18 @@ EXPRESS_END = 1.5 * SPAN    # its last pillar from the end station's middle; its
 LOCALS_END = 88.0           # where the locals' guideway meets the table, from the end station's middle
 LINE_MODULES = ["span", "long", "pillar", "trio", "triolong", "bent", "stop", "duo", "duolong", "stop_mid"]
 
+# The features: where the strips' towers are lowest, a few stretches of blocks are given over to something
+# else (plan_features). Each kind takes columns c0 .. c1 of blocks on one side of the axis (counted from the
+# mall, 0 .. COLUMNS - 1) and `rows` blocks along it, centred midway between two stations, where the
+# skyline's wave is at its trough; `avenue`: whether the avenue between its columns stays.
+FEATURE_KINDS = {
+    "stadium": dict(c0=1, c1=2, rows=3, avenue=True),     # the stadium in column 1, its car park across the avenue
+    "park": dict(c0=1, c1=2, rows=20, avenue=False),      # a Central Park: 2 km of hilly green
+    "fair": dict(c0=1, c1=2, rows=4, avenue=False),       # an amusement park
+    "zoo": dict(c0=1, c1=2, rows=6, avenue=False),
+}
+FEATURE_SITES = 6           # every kind once, and two more drawn by the seed
+
 Road = namedtuple("Road", "a b kind side")      # kind: boulevard, edge, avenue, or works (round the factories and forests)
 
 
@@ -114,6 +126,7 @@ class Zone:
         self.first, self.last = first, last             # the end avenues' street numbers
         self.y0, self.y1 = street_y(first), street_y(last)
         self.works, self.forests = [], []               # factory_city's, set by plan_zones
+        self.features = []                              # Sites, set by plan_zones
 
     @property
     def rect(self):
@@ -152,6 +165,108 @@ def wrap(dx):
     return dx - pc.MAP_W * np.round(dx / pc.MAP_W)
 
 
+class Site:
+    """A feature on one side (sg) of a strip's axis: the blocks of columns c0 .. c1 between streets j0 and
+    j1, and the streets (and, but for a stadium, the avenue) among them."""
+
+    def __init__(self, kind, zone, sg, j0, j1, score):
+        k = FEATURE_KINDS[kind]
+        self.kind, self.zone, self.sg, self.j0, self.j1, self.score = kind, zone.index, sg, j0, j1, score
+        self.c0, self.c1, self.keep_avenue = k["c0"], k["c1"], k["avenue"]
+        self.xc = zone.xc
+        # Building lines: from column c0's inner edge to c1's outer one, from street j0's far kerb's walk to
+        # street j1's.
+        pitch = BLOCK_U + AVENUE_ROAD + 2 * AVENUE_WALK
+        self.u0 = MALL_HALF + self.c0 * pitch
+        self.u1 = MALL_HALF + self.c1 * pitch + BLOCK_U
+        self.v0 = STREET_PITCH * j0 + STREET_ROAD / 2.0 + STREET_WALK
+        self.v1 = STREET_PITCH * j1 - STREET_ROAD / 2.0 - STREET_WALK
+        # The roads round it: the avenues either side, the streets at its ends.
+        self.cut_u = (AVENUES_U[self.c0 - 1], AVENUES_U[self.c1])
+
+    def rect(self, grow=0.0):
+        """Map rectangle (x0, y0, x1, y1) of the building lines, grown by `grow`; x of the strip's own."""
+        xa, xb = self.xc + self.sg * (self.u0 - grow), self.xc + self.sg * (self.u1 + grow)
+        return (min(xa, xb), STATION_Y0 + self.v0 - grow, max(xa, xb), STATION_Y0 + self.v1 + grow)
+
+    def column_rect(self, c):
+        """One column's blocks, as one rectangle (the stadium's or its car park's)."""
+        pitch = BLOCK_U + AVENUE_ROAD + 2 * AVENUE_WALK
+        u0 = MALL_HALF + c * pitch
+        xa, xb = self.xc + self.sg * u0, self.xc + self.sg * (u0 + BLOCK_U)
+        return (min(xa, xb), STATION_Y0 + self.v0, max(xa, xb), STATION_Y0 + self.v1)
+
+    def holds_block(self, j, col):
+        c = col - COLUMNS if self.sg > 0 else COLUMNS - 1 - col
+        if (col >= COLUMNS) != (self.sg > 0):
+            return False
+        return self.j0 <= j < self.j1 and self.c0 <= c <= self.c1
+
+    def as_dict(self):
+        out = dict(kind=self.kind, zone=self.zone, side=self.sg, rect=[round(v, 2) for v in self.rect()])
+        if self.kind == "stadium":
+            out["stadium"] = [round(v, 2) for v in self.column_rect(self.c0)]
+            out["parking"] = [round(v, 2) for v in self.column_rect(self.c1)]
+        return out
+
+
+def plan_features(zones, river):
+    """The features: the FEATURE_SITES stretches of the strips with the lowest towers, at most one between
+    any two stations, every kind once and the rest drawn by the seed. Judged on a park's footprint (the
+    largest) midway between each two stations on either side, by the skyline() its blocks would aim for; any
+    the river comes near is passed over."""
+    big = FEATURE_KINDS["park"]
+    cands = []
+    for z in zones:
+        for k in range(STATIONS - 1):
+            mid = k * STREETS_PER_STATION + STREETS_PER_STATION // 2
+            for sg in (-1.0, 1.0):
+                site = Site("park", z, sg, mid - big["rows"] // 2, mid - big["rows"] // 2 + big["rows"], 0.0)
+                if rect_river_gap(river, *site.rect(QUAY_CLEAR + 20.0)) < 0.0:
+                    continue
+                hs = [skyline(z.index, u, v) for u in np.linspace(site.u0, site.u1, 6)
+                      for v in np.linspace(site.v0, site.v1, 21)]
+                cands.append((float(np.mean(hs)), z.index, k, sg))
+    cands.sort()
+    rng = pc.sub_rng("features")
+    kinds = list(FEATURE_KINDS) + [rng.choice(list(FEATURE_KINDS)) for _ in range(FEATURE_SITES - len(FEATURE_KINDS))]
+    rng.shuffle(kinds)
+    taken, out = set(), []
+    for score, zi, k, sg in cands:
+        if (zi, k) in taken or len(out) == len(kinds):
+            continue
+        taken.add((zi, k))
+        kind = kinds[len(out)]
+        rows = FEATURE_KINDS[kind]["rows"]
+        mid = k * STREETS_PER_STATION + STREETS_PER_STATION // 2
+        z = zones[zi]
+        site = Site(kind, z, sg, mid - rows // 2, mid - rows // 2 + rows, score)
+        z.features.append(site)
+        out.append(site)
+    return out
+
+
+def street_gaps(zone, j):
+    """Where a street across the strip numbered j is left out, as u intervals on either side (signed)."""
+    out = []
+    for f in zone.features:
+        if f.j0 < j < f.j1:
+            a, b = f.cut_u
+            out.append((min(f.sg * a, f.sg * b), max(f.sg * a, f.sg * b)))
+    return out
+
+
+def avenue_gaps(zone, u):
+    """Where the avenue at signed u is left out, as y intervals (between the middles of two streets)."""
+    out = []
+    for f in zone.features:
+        if f.keep_avenue or u * f.sg <= 0:
+            continue
+        if any(abs(abs(u) - AVENUES_U[c]) < 1.0 for c in range(f.c0, f.c1)):
+            out.append((street_y(f.j0), street_y(f.j1)))
+    return out
+
+
 def plan_zones(river):
     """The strips. One ends END_BLOCKS past its last stations, or as near that as leaves its
     end avenue clear of the river."""
@@ -176,6 +291,7 @@ def plan_zones(river):
     import factory_city
     for z in zones:
         z.works, z.forests = factory_city.plan(z)
+    plan_features(zones, river)
     return zones
 
 
@@ -220,7 +336,12 @@ def avenue_roads(river, zones):
                  ((z.xc + EDGE_U, z.y1), (z.xc - EDGE_U, z.y1), "edge", 3)]
         for u in AVENUES_U:
             for sg in (-1.0, 1.0):
-                lines.append(((z.xc + sg * u, z.y0), (z.xc + sg * u, z.y1), "avenue", 0))
+                # Where a feature takes the avenue away it stops at the feature's end streets.
+                y = z.y0
+                for g0, g1 in sorted(avenue_gaps(z, sg * u)):
+                    lines.append(((z.xc + sg * u, y), (z.xc + sg * u, g0), "avenue", 0))
+                    y = g1
+                lines.append(((z.xc + sg * u, y), (z.xc + sg * u, z.y1), "avenue", 0))
         for a, b, kind, side in lines:
             t, L = pc.unit(pc.sub(b, a)), math.dist(a, b)
             hits = [s for s, _ in river.bank_crossings(a, b)]
@@ -546,7 +667,11 @@ def streets(river, zone, y0, y1):
                 lines.append(((x + sg * PLOT_STREET_U, y - STREET_PITCH), (x + sg * PLOT_STREET_U, y + STREET_PITCH),
                               STREET_ROAD / 2.0))
         else:
-            lines.append(((x - EDGE_U, y), (x + EDGE_U, y), STREET_ROAD / 2.0))
+            u = -EDGE_U
+            for g0, g1 in sorted(street_gaps(zone, j)):
+                lines.append(((x + u, y), (x + g0, y), STREET_ROAD / 2.0))
+                u = g1
+            lines.append(((x + u, y), (x + EDGE_U, y), STREET_ROAD / 2.0))
     for ja, jb in axis_runs(zone):                       # the axis, between the plots
         ya, yb = max(street_y(ja), y0 - 600.0), min(street_y(jb), y1 + 600.0)
         if yb - ya < 1.0:
@@ -726,6 +851,8 @@ def fill_region(river, zones, reg):
         for block in blocks(z, reg[1], reg[3]):
             if z.xc + block[4] + sh < reg[0] or z.xc + block[2] + sh > reg[2]:
                 continue
+            if any(f.holds_block(block[0], block[1]) for f in z.features):
+                continue                                # a feature's, not towers'
             t, p = fill_block(river, z, block)
             towers += [(T, [(x + sh, y) for x, y in poly]) for T, poly in t]
             parks += [(x0 + sh, y0, x1 + sh, y1) for x0, y0, x1, y1 in p]

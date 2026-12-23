@@ -39,7 +39,10 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
 - **Bridges, maglev lines, stations and props** (`load_modules`, `bridge_models.cpp`): optional,
   like the trees. They share a record, a manifest block type and a loader; `WorldData::maglev` and
   `Manifest::maglev` are the lines', `platforms` the stations', `props` the parks' benches
-  (`props.bin`, `assets/models/props/`).
+  (`props.bin`, `assets/models/props/`), `landmarks` the roundabouts' statues and halls and
+  `features` the strips' stadium, fairs and zoo. A module type may carry `spin` (`BridgeType::spin`,
+  `axle`, `axle_z`, `orbit`): how a ride turns. `bridge_models.cpp` reads the glbs' materials by name,
+  the five building materials then `p0`–`p15`, and the `palette` from `index.json`.
   `Manifest::stations` has the plots and `lines` where the lines run and what goes on each of their
   tracks; `game::TrainSystem` goes by both.
   `WorldData::bridges` has one instance list per module type, in the manifest's order;
@@ -65,13 +68,15 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   `k_block_gap` (8 m) makes the blocks (a skyscraper is always its own), and each takes one finish by position hash and the
   manifest's shares: about 10,000 blocks of the old city on the default seed. Uses `BuildingType::plot`, the
   generator's plot, not the walls, which stand 1.25 m inside it.
-  Factories take only the `use: factory` finishes, one to a shed, and the rest never do.
+  Factories take only the `use: factory` finishes, one to a shed, towers only the `use: tower` ones
+  (or the city's, in a world without them), and the old city neither (`Facade::use`).
 - **Trains** (`train_shape.*`, `train_models.*`): the shape (cars, collision boxes, doors)
   is separate from the glbs because physics and the timetable need nothing else. The glbs go
   through the buildings' reader (`load_model_glb`), whose second uv set carries the doors'
   motion.
-- **Monument instance tables are not drawn**: the monuments are already baked into the
-  terrain mesh by `build_chunk_meshes`. The tables are counted and kept for scripting.
+- **Monument instance tables are not drawn**: what stands on the platforms is the `landmarks`
+  module set (statues and domed halls, `landmarks.bin`); the tables are kept for the lights and
+  scripting.
 - **LOD0 building models** (`building_models.cpp`): after `load_world`, `main.cpp` calls
   `load_building_models(<assets>/models/buildings)`, which swaps each type's
   (LOD 0, exterior) prototype mesh for the Forma-modelled glb named in `index.json`.

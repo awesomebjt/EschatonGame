@@ -14,7 +14,7 @@ export and needs no regeneration: export_chunks.py calls it after --all and
    circumference. Gaps of one cell are bridged first: no road or river is that
    narrow, so such a gap is a rasterising sliver where two green faces meet.
 3. The four largest expanses become forest, at a mean spacing of FOREST_SPACING
-   (one tree per 39 m^2), and so does any expanse that reaches into the green strip in
+   (one tree per 43 m^2), and so does any expanse that reaches into the green strip in
    front of either end's mountains (the river can cut a piece of a strip off from the
    rest, and the strips are all forest), and so do the forests the generator lays out
    between the factories (the manifest's "forests"); everywhere else gets one per PARK_SPACING^2
@@ -68,14 +68,16 @@ from tree_species import SPECIES  # noqa: E402
 
 CELL = 2.5                  # raster cell, m (the generator's PARK_CELL)
 PARK_SPACING = 50.0         # mean spacing in ordinary green: one tree per 2,500 m^2
-FOREST_SPACING = 5.0 / math.sqrt(0.64)  # mean spacing in the forests: 6.25 m, one tree per 39 m^2,
-                                        # thinned twice by a fifth from the one per 25 m^2 they were
-                                        # first planted at
+FOREST_SPACING = 5.0 / math.sqrt(0.64 * 0.9)  # mean spacing in the forests: 6.59 m, one tree per
+                                              # 43 m^2, thinned twice by a fifth and once by a tenth
+                                              # from the one per 25 m^2 they were first planted at
 FORESTS = 4                 # the largest green expanses become forest (with the end strips')
 EDGE_CELLS = 1              # trunks stand at least this many cells inside the green
 DIST_CAP = 6                # edge distance is measured out to this many cells (15 m)
 CROWN_OVERHANG = 2.0        # m a crown may reach past the edge of its green
 STAND_WAVELENGTH = 400.0    # m; size of the species stands
+GROVE_SPACING = 9.0         # m; a strip's park (feature_shapes, `park`) is planted at this spacing,
+GROVE_WAVELENGTH = 260.0    # then thinned by noise of this size, from thick wood to open meadow
 TRUNK_MARGIN = 1.15         # trunks collide this much wider (physics/collision_world.cpp)
 WALK_GAP = 0.8              # m of air between trunk colliders: the 0.6 m capsule and 0.2 m spare
 SEED_SALT = 0x7EE5
@@ -198,8 +200,15 @@ def rasterise(world, manifest, cell=CELL, roads=False):
 
 
 def clear_mask(manifest, shape, cell=CELL):
-    """Cells the manifest keeps clear: under the maglev lines, and the stations' plots."""
-    return rect_mask(manifest.get("maglev", {}).get("clear", ()), shape, cell)
+    """Cells the manifest keeps clear: under the maglev lines, the stations' plots, and the strips'
+    stadiums, fairs and zoos (whose models stand on flat ground; the zoo's enclosures are lawn)."""
+    sites = [s["rect"] for s in manifest.get("features", {}).get("sites", ()) if s["kind"] != "park"]
+    return rect_mask(list(manifest.get("maglev", {}).get("clear", ())) + sites, shape, cell)
+
+
+def grove_rects(manifest):
+    """The strips' parks: green that is neither forest nor ordinary park, planted from wood to meadow."""
+    return [s["rect"] for s in manifest.get("features", {}).get("sites", ()) if s["kind"] == "park"]
 
 
 def rect_mask(rects, shape, cell=CELL):
@@ -344,7 +353,7 @@ def separate(x, y, r, gap, width):
     return keep
 
 
-def plant(green, island, forest_mask, dist, manifest, seed, keepout=None):
+def plant(green, island, forest_mask, dist, manifest, seed, keepout=None, groves=None):
     """Both settings, one 500 m band of chunk rows at a time (the whole map at forest
     density is tens of millions of candidates). Returns one dict per setting."""
     m = manifest["map"]
@@ -397,11 +406,14 @@ def plant(green, island, forest_mask, dist, manifest, seed, keepout=None):
             keep[sel[tot <= 0]] = False
         return px[keep], py[keep], sp[keep], scale[keep]
 
+    if groves is None:
+        groves = np.zeros_like(forest_mask)
     for setting_id, (setting, step, weights) in enumerate(
             (("forest", FOREST_SPACING, [s.forest_weight for s in SPECIES]),
-             ("park", PARK_SPACING, [s.park_weight for s in SPECIES]))):
+             ("park", PARK_SPACING, [s.park_weight for s in SPECIES]),
+             ("grove", GROVE_SPACING, [s.forest_weight + s.park_weight for s in SPECIES]))):
         base_w = np.array(weights, float)
-        area_mask = forest_mask if setting == "forest" else (green & ~forest_mask)
+        area_mask = {"forest": forest_mask, "park": green & ~forest_mask & ~groves, "grove": groves}[setting]
         area = area_mask.sum() * CELL * CELL
         if area == 0:
             continue
@@ -420,6 +432,12 @@ def plant(green, island, forest_mask, dist, manifest, seed, keepout=None):
             n = int(keep.sum())
             if attempt == 0 and n:
                 step_eff *= math.sqrt(n / want)
+        if setting == "grove":
+            # From thick wood to open meadow: kept with a chance rising steeply with slow noise, so
+            # about a third of it is bare lawn and a quarter close wood.
+            n = value_noise(px, py, seed + 7, W, GROVE_WAVELENGTH)
+            t = np.clip((n - 0.3) / 0.5, 0.0, 1.0)
+            keep &= np.random.default_rng([seed, 77]).random(len(px)) < t * t * (3 - 2 * t)
         px, py, sp, scale = px[keep], py[keep], sp[keep], scale[keep]
         iy, ix = cells(px, py)
         out.append(dict(setting=setting, x=px, y=py, species=sp, scale=scale,
@@ -475,7 +493,9 @@ def classify(manifest, green):
     joined = bridge_gaps(green) & ~clear_mask(manifest, green.shape)
     # The forests between the factories are the generator's, and don't count among the expanses.
     planned = rect_mask(manifest.get("forests", ()), green.shape) & joined
-    row, start, end, labels = label_runs(joined & ~planned)
+    # The strips' parks are planted their own way (plant()), so they aren't expanses either.
+    groves = rect_mask(grove_rects(manifest), green.shape) & joined
+    row, start, end, labels = label_runs(joined & ~planned & ~groves)
     sizes = np.bincount(labels, weights=(end - start).astype(np.float64)) * CELL * CELL
     roots = np.nonzero(sizes)[0]
     biggest = roots[np.argsort(-sizes[roots])][:FORESTS]
@@ -492,7 +512,7 @@ def classify(manifest, green):
     for r, s, e in zip(row[sel], start[sel], end[sel]):
         forest_mask[r, s:e] = True
     forest_mask &= joined
-    return dict(joined=joined, planned=planned, forest=forest_mask, row=row, start=start, end=end,
+    return dict(joined=joined, planned=planned, forest=forest_mask, groves=groves, row=row, start=start, end=end,
                 labels=labels, sizes=sizes, roots=roots, biggest=biggest, strip=strip, forests_at=forests_at)
 
 
@@ -554,7 +574,7 @@ def place(world, report=False, seed=None):
 
     dist = edge_distance(joined)
     keepout = KeepOut.load(os.path.join(world, "paths.npz"), manifest)
-    plantings = plant(joined, island, forest_mask, dist, manifest, seed, keepout)
+    plantings = plant(joined, island, forest_mask, dist, manifest, seed, keepout, c["groves"])
     hills_path = os.path.join(world, "hills.npz")
     if os.path.exists(hills_path):
         import hills                     # here: hills.py imports this module

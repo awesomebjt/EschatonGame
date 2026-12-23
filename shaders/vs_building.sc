@@ -11,8 +11,8 @@ uniform vec4 u_grid;        // xy: chunk size in metres, z: column count
 uniform vec4 u_shadowUv;    // xy: camera's cloud-shadow uv, zw: uv per map metre
 uniform vec4 u_treeShadow;  // xy: camera's uv in the tree shade window, z: uv per map metre
 uniform vec4 u_ring;        // x: near ring radius in chunks; y: 1 = drop instances inside it
-uniform vec4 u_facades[8];     // per facade (world::Facade), rgb: wall colour, w: finish
-uniform vec4 u_facadeTrim[8];  // rgb: its dressed stone
+uniform vec4 u_facades[12];     // per facade (world::Facade), rgb: wall colour, w: finish
+uniform vec4 u_facadeTrim[12];  // rgb: its dressed stone
 uniform vec4 u_palette[5];     // rgb per material (facade, trim, roof, iron, frame); first two unused
 
 void main()

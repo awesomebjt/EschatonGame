@@ -1,12 +1,15 @@
 """
 towers.py  --  the skyscrapers' prototypes, for prototypes.py.
 
-A tower is a stack of tiers, each set back from the one below (Art Deco, after New York's
-setbacks), on a ground storey of dressed stone, with a box, a pyramid or a spire on top.
+A tower is a stack of tiers, each set back from the one below, on a ground storey of dressed
+stone, and crowned in glass: a hipped lantern, a steep pointed spire, or an octagonal lantern
+under a needle held by flying ribs. Postmodern: curtain walls of tinted glass between slim
+stone or metal fins, with Gothic pinnacles at every setback's corners and finials along its
+parapet, and every so often a double storey of lancets (fs_building's tower_strip draws those).
 Every LOD band, the lobby and the collision shell come from the one TowerPlan.
 
-    walls     piers a bay apart run up the whole tier, and between them, set back, is a strip
-              of windows. LOD0 and 1 have the piers; the strip is one quad to the top of the
+    walls     fins a bay apart run up the whole tier, and between them, set back, is a strip
+              of glass. LOD0 and 1 have the piers; the strip is one quad to the top of the
               tier, on which the shader draws the floors (fs_building's tower_strip). So a
               hundred storeys cost no more than one. LOD2 and 3 are flat, and the shader
               draws the piers too, from the same uvs.
@@ -23,12 +26,12 @@ import paris_city as pc
 import prototypes as pt
 
 BAY = 4.0               # pier to pier
-PIER = 1.2              # a pier's width
+PIER = 0.6              # a fin's width: the walls are mostly glass
 FLOOR = 4.0
 GROUND = 8.0            # the ground storey: shopfronts and the lobby
 SILL, HEAD = 0.9, 3.5   # of the windows, above each floor
 SHOP_SILL, SHOP_HEAD = 0.5, 6.6
-RELIEF = 0.5            # how far the strips lie behind the piers
+RELIEF = 0.35           # how far the strips lie behind the fins
 RELIEF_GROUND = 0.25    # less there: the player collides with the piers' plane
 PARAPET = 1.4           # above a tier's roof
 CORNER = 1.5            # least width of a corner pier
@@ -238,12 +241,28 @@ def _tier_wall(shell, frame, L, z0, z1, lod, doors=(), door_glass=None):
         _quad(door_glass, frame, d0, 0.0, d1, DOOR_H, back - 0.1, M_FACADE)
 
 
-def _fins(shell, frame, L, z):
-    """Every other pier stands up over the parapet."""
+def _finials(shell, frame, L, z, lod, room):
+    """Every fourth fin runs on over the parapet into a slim finial, the same from both ends."""
+    if lod or room < 3.2:
+        return
     n, m = TowerPlan.layout(L)
-    for k in range(0, n + 1, 2):
-        u = m + (k if n % 2 == 0 or k <= n // 2 else k - 1) * BAY       # the same from both ends
-        _block(shell, frame, u - PIER / 2, u + PIER / 2, z, z + 1.6, -0.7, 0.0, M_FACADE, back=True)
+    for k in range(4, n - 3, 4):
+        u = m + (k if n % 2 == 0 or k <= n // 2 else k - 1) * BAY
+        c = frame.xyz(u, z, -PIER / 2)
+        _mast(shell, c[0], c[1], PIER * 0.6, z, 0.04, z + 3.2, 4, M_FACADE)
+
+
+def _pinnacles(shell, rect, z, room, lod):
+    """A Gothic pinnacle at each of a tier's corners, standing on the parapet: a shaft, then a
+    tall pointed cap. `room`: how high it may go before it would pass the tower's top."""
+    if lod >= 2 or room < 2.0:
+        return
+    x0, y0, x1, y1 = rect
+    h = min(max(0.05 * min(x1 - x0, y1 - y0), 4.0), 9.0, room)
+    r = 0.9 if h > 5.0 else 0.6
+    for cx, cy in ((x0 + r, y0 + r), (x1 - r, y0 + r), (x1 - r, y1 - r), (x0 + r, y1 - r)):
+        _mast(shell, cx, cy, r, z, r, z + 0.35 * h, 4, M_TRIM)
+        _mast(shell, cx, cy, r * 1.15, z + 0.35 * h, 0.03, z + h, 4, M_TRIM)
 
 
 def _roof(shell, rect, z, lod):
@@ -272,35 +291,55 @@ def _top(shell, plan, lod):
     def box(k, za, zb, mat, roof=True):
         r = (cx - hx * k, cy - hy * k, cx + hx * k, cy + hy * k)
         for w in _walls(r):
-            _quad(shell, w["frame"], 0.0, za, w["length"], zb, 0.0, mat, plain=lod >= 2)
+            _quad(shell, w["frame"], 0.0, za, w["length"], zb, 0.0, mat, plain=lod >= 2 and mat != M_STRIP)
         if roof:
             _plate(shell, r, zb, M_ROOF)
         return r
 
-    if plan.top == "box":                       # lift motors and tanks
-        box(0.55, foot, H, M_FACADE)
-        if lod < 2:
-            box(0.62, foot, foot + (H - foot) * 0.55, M_TRIM)
+    def at(k):
+        return (cx - hx * k, cy - hy * k, cx + hx * k, cy + hy * k)
+
+    s = H - z
+    if plan.top == "box":
+        # A glass lantern under a hipped glass roof, a ridge along the longer side.
+        r = box(0.70, foot, z + 0.45 * s, M_STRIP, roof=False)
+        ridge = (cx - hx * 0.45, cy - 0.02, cx + hx * 0.45, cy + 0.02) if hx > hy else \
+                (cx - 0.02, cy - hy * 0.45, cx + 0.02, cy + hy * 0.45)
+        _pyramid(shell, r, z + 0.45 * s, ridge, H, M_STRIP)
     elif plan.top == "pyramid":
-        r = box(0.78, foot, z + 2.6, M_TRIM, roof=False)
-        tip = 0.0 if lod else 0.06
-        _pyramid(shell, r, z + 2.6, (cx - hx * tip, cy - hy * tip, cx + hx * tip, cy + hy * tip), H if lod else H - 1.6, M_ROOF)
-        if not lod:
-            _mast(shell, cx, cy, 0.25, H - 1.8, 0.05, H, 4, M_IRON)
-    else:                                       # steps, then a mast of three lengths
-        s = H - z
-        box(0.72, foot, z + 0.14 * s, M_TRIM)
-        box(0.46, z + 0.14 * s, z + 0.27 * s, M_TRIM)
-        r = min(hx, hy) * 0.30
-        sides = 8 if lod < 2 else 4
-        _mast(shell, cx, cy, r, z + 0.27 * s, r * 0.55, z + 0.52 * s, sides, M_TRIM)
-        if lod < 2:
-            _mast(shell, cx, cy, r * 0.42, z + 0.52 * s, r * 0.24, z + 0.78 * s, sides, M_IRON)
-            _mast(shell, cx, cy, r * 0.14, z + 0.78 * s, 0.06, H, sides, M_IRON)
-            _disc(shell, cx, cy, r * 0.55, z + 0.52 * s, sides, M_ROOF)
-            _disc(shell, cx, cy, r * 0.24, z + 0.78 * s, sides, M_ROOF)
+        # A steep pointed spire of glass on a short stone drum, with a metal tip.
+        r = box(0.80, foot, z + 2.6, M_TRIM, roof=False)
+        if lod:
+            _pyramid(shell, r, z + 2.6, at(0.0), H, M_STRIP)
         else:
-            _mast(shell, cx, cy, r * 0.42, z + 0.52 * s, 0.1, H, sides, M_IRON)
+            _pyramid(shell, r, z + 2.6, at(0.05), H - 2.4, M_STRIP)
+            _mast(shell, cx, cy, min(hx, hy) * 0.05 * 1.4, H - 2.4, 0.04, H, 4, M_IRON)
+    else:
+        # A stone step, an octagonal glass lantern, a glass cone, and a needle held by four ribs.
+        box(0.74, foot, z + 0.10 * s, M_TRIM)
+        rl = min(hx, hy) * 0.55
+        sides = 8 if lod < 2 else 4
+        _mast(shell, cx, cy, rl, z + 0.10 * s, rl, z + 0.34 * s, sides, M_STRIP)
+        _mast(shell, cx, cy, rl * 1.04, z + 0.34 * s, rl * 0.30, z + 0.55 * s, sides, M_STRIP)
+        if lod < 2:
+            _mast(shell, cx, cy, rl * 0.30, z + 0.55 * s, rl * 0.10, z + 0.80 * s, sides, M_IRON)
+            _mast(shell, cx, cy, rl * 0.10, z + 0.80 * s, 0.05, H, sides, M_IRON)
+            # The ribs: thin triangles from the step's corners up to the needle.
+            for kx, ky in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                bx, by = cx + kx * hx * 0.70, cy + ky * hy * 0.70
+                tx, ty = cx + kx * rl * 0.12, cy + ky * rl * 0.12
+                zb, zt = z + 0.10 * s, z + 0.70 * s
+                d = pt.norm3((-(ty - by), tx - bx, 0.0))
+                for sg in (1.0, -1.0):
+                    o = (d[0] * 0.12 * sg, d[1] * 0.12 * sg)
+                    pts = [(bx + o[0], by + o[1], zb), (bx + o[0] + (tx - bx) * 0.15, by + o[1] + (ty - by) * 0.15, zb),
+                           (tx + o[0], ty + o[1], zt)]
+                    e = pt.cross3([pts[1][q] - pts[0][q] for q in range(3)], [pts[2][q] - pts[0][q] for q in range(3)])
+                    if e[0] * d[0] * sg + e[1] * d[1] * sg < 0.0:
+                        pts = pts[::-1]
+                    shell.poly(pts, (d[0] * sg, d[1] * sg, 0.0), _tan((d[1], -d[0]), M_IRON), [(q[0], q[2]) for q in pts])
+        else:
+            _mast(shell, cx, cy, rl * 0.30, z + 0.55 * s, 0.1, H, sides, M_IRON)
 
 
 def _disc(mesh, cx, cy, r, z, sides, mat):
@@ -335,11 +374,14 @@ def emit_exterior(plan, lod):
             elif lod:
                 foot = z0 + PARAPET             # from the roof as this LOD has it
             _tier_wall(shell, f, L, foot, z1, lod)
-            if lod < 2:
-                _fins(shell, f, L, z1 + PARAPET)
+            room = plan.height - z1 - PARAPET - 0.5 if k == len(plan.tiers) - 1 else 12.0
+            _finials(shell, f, L, z1 + PARAPET, lod, room)
             if k == 0 and wi == 0 and lod == 0:
                 _portal(shell, plan, f)
         _roof(shell, rect, z1, lod)
+        # The last tier's pinnacles must stay under the crown's top.
+        room = plan.height - z1 - PARAPET - 0.5 if k == len(plan.tiers) - 1 else 12.0
+        _pinnacles(shell, rect, z1 + PARAPET, room, lod)
     _top(shell, plan, lod)
     return shell, door_glass
 

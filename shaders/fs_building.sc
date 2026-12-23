@@ -217,20 +217,22 @@ vec3 room(vec2 uv, vec3 dir, float seed, vec2 size)
     return mix(col * lit * 0.8, vec3(0.78, 0.72, 0.60) * 0.6, blind);
 }
 
-// A skyscraper's wall: piers in the wall's own finish running up all of it, and between
-// them bronze spandrels and a window to every storey. LOD0 and 1 have real piers standing in
-// front of theirs; the uvs put the painted ones exactly behind. On the flat LODs (`relief`
-// over 0) the piers' flanks are drawn too, as wide as a view from this angle would show:
-// without them every tower would turn darker where it changes LOD.
+// A skyscraper's wall: slim fins in the wall's own finish running up all of it, and between them a
+// curtain wall of tinted glass, a storey to a pane, its spandrels glass too (opaque, darker), in
+// metal frames. Every twelfth pair of storeys, from a place of the tower's own, is one double storey
+// of Gothic lancets. Each tower's glass has its own tint and its frames their own metal, from its
+// seed. LOD0 and 1 have real fins standing in front; the uvs put the painted ones exactly behind.
+// On the flat LODs (`relief` over 0) the fins' flanks are drawn too, as wide as a view from this
+// angle would show: without them every tower would turn darker where it changes LOD.
 vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, float seed, float relief)
 {
     float bay = u_tower[0].x;
     float hp  = 0.5 * u_tower[0].y;
     vec2  w   = max(1.4 * fwidth(uv), vec2(0.002, 0.002));
 
-    float along = relief * dir.x / max(dir.z, 0.05);     // from the piers' plane to the windows'
+    float along = relief * dir.x / max(dir.z, 0.05);     // from the fins' plane to the glass
     float hides = min(abs(along), bay - 2.0 * hp);
-    float ahead = dir.x > 0.0 ? uv.x + hp : hp - uv.x;   // the next pier along the view is at `bay`
+    float ahead = dir.x > 0.0 ? uv.x + hp : hp - uv.x;   // the next fin along the view is at `bay`
     float flank = relief > 0.0 ? stripes(ahead, bay, bay - hides, bay, w.x) : 0.0;
     uv.x += along;
 
@@ -243,30 +245,58 @@ vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, f
     float pier   = stripes(uv.x - along + hp, bay, 0.0, 2.0 * hp, w.x);
     float window = stripes(v, storey, sh.x, sh.y, w.y);
     // Frames: jambs and a mullion, sill and head rails, a transom over the shopfronts.
-    float bars = stripes(uv.x - hp, bay, 0.0, 0.07, w.x) + stripes(uv.x + hp, bay, bay - 0.07, bay, w.x)
-               + stripes(uv.x, bay, 0.5 * bay - 0.04, 0.5 * bay + 0.04, w.x);
-    float rails = stripes(v, storey, sh.x, sh.x + 0.07, w.y) + stripes(v, storey, sh.y - 0.07, sh.y, w.y);
+    float bars = stripes(uv.x - hp, bay, 0.0, 0.06, w.x) + stripes(uv.x + hp, bay, bay - 0.06, bay, w.x)
+               + stripes(uv.x, bay, 0.5 * bay - 0.03, 0.5 * bay + 0.03, w.x);
+    float rails = stripes(v, storey, sh.x, sh.x + 0.06, w.y) + stripes(v, storey, sh.y - 0.06, sh.y, w.y);
     if (shop)
         rails += stripes(v, storey, sh.x + 0.62 * (sh.y - sh.x), sh.x + 0.62 * (sh.y - sh.x) + 0.10, w.y);
+
+    // The lancets: a double storey, each bay one pointed (equilateral) arch on a centre mullion.
+    float k     = floor(v / storey);
+    float band  = mod(k + floor(fract(seed * 7.13) * 12.0), 12.0);
+    float fine  = 1.0 - smoothstep(0.15, 0.6, max(w.x, w.y));   // fades to the plain grid far off
+    if (!shop && band > 9.5 && fine > 0.0) {
+        float vb  = v - (k - (band - 10.0)) * storey;          // up from the double storey's floor
+        float x   = uv.x - bay * floor(uv.x / bay) - 0.5 * bay; // from the bay's middle
+        float hw  = 0.5 * bay - hp - 0.2;
+        float top = storey + sh.y;
+        float spring = top - 1.732 * hw;
+        float r   = length(vec2(abs(x) + hw, max(vb - spring, 0.0)));
+        float in_ = min(min(hw - abs(x), 2.0 * hw - r), vb - sh.x);
+        float lan = smoothstep(-w.x, w.x, in_);
+        float tracery = (1.0 - smoothstep(0.05, 0.05 + w.x, abs(x))) * step(sh.x, vb)
+                      + (1.0 - smoothstep(0.07, 0.07 + w.x, abs(in_))) * step(sh.x, vb);
+        window = mix(window, lan, fine);
+        bars   = mix(bars, tracery * lan + (1.0 - smoothstep(0.07, 0.07 + w.x, abs(in_))), fine);
+        rails  = mix(rails, 0.0, fine);
+    }
     float frame = clamp(bars + rails, 0.0, 1.0);
+
+    // The glass's tint and the frames' metal, the tower's own.
+    float g = fract(seed * 13.7 + 0.31);
+    vec3 tint = g < 0.30 ? vec3(0.13, 0.21, 0.24)       // sea green
+              : g < 0.55 ? vec3(0.17, 0.19, 0.23)       // grey
+              : g < 0.78 ? vec3(0.23, 0.19, 0.14)       // bronze
+                         : vec3(0.10, 0.14, 0.22);      // deep blue
+    vec3 metal = (fract(seed * 5.3) < 0.6 ? vec3(0.50, 0.52, 0.53) : vec3(0.30, 0.24, 0.17)) * light;
 
     vec2  cell  = floor(vec2(uv.x / bay, v / storey + (shop ? 0.0 : 8.0)));
     float tone  = mix(hash12(cell + seed * 61.0), 0.5, smoothstep(0.2, 0.9, max(w.x / bay, w.y / storey)));
-    vec3  glass = vec3(0.17, 0.20, 0.23) * (0.55 + 0.9 * tone) * (0.45 + 0.55 * light);
-    if (relief <= 0.0) {
+    vec3  glass = tint * (0.80 + 0.4 * tone) * (0.45 + 0.55 * light);
+    if (relief <= 0.0 && !(band > 9.5 && !shop)) {
+        // Near: the rooms show a little through the tint.
         vec3 inside = room(vec2(uv.x, v + (shop ? 0.0 : 8.0 * storey)), dir, seed, vec2(bay, storey))
-                    * (0.55 + 0.4 * light);
-        glass = mix(inside, glass, smoothstep(0.04, 0.16, max(w.x, w.y)));
+                    * (0.55 + 0.4 * light) * (shop ? 1.0 : 0.45);
+        glass = mix(glass + inside * 0.6, glass, smoothstep(0.04, 0.16, max(w.x, w.y)));
     }
-    float fres = 0.05 + 0.95 * pow(1.0 - clamp(dir.z, 0.0, 1.0), 5.0);
-    glass = mix(glass, u_fogColor.rgb * 0.85, 0.55 * fres);
+    // Reflective: the far side's haze, and the bright column when the view looks up the wall.
+    float fres = 0.18 + 0.82 * pow(1.0 - clamp(dir.z, 0.0, 1.0), 4.0);
+    vec3  sky  = mix(u_fogColor.rgb * 0.85, vec3(0.75, 0.74, 0.70) * light, clamp(dir.y, 0.0, 1.0));
+    glass = mix(glass, sky, (shop ? 0.4 : 0.7) * fres);
 
-    // Spandrels: ribbed terracotta a few shades under the wall, in bronze frames.
-    vec3  bronze   = vec3(0.20, 0.165, 0.125);
-    float rib      = stripes(uv.x, 0.5, 0.0, 0.25, w.x);
-    vec3  spandrel = mix(bronze, wall * 0.62, 0.55) * (0.88 + 0.24 * rib) * light;
-    vec3  metal    = bronze * 0.8 * light;
-    vec3  between  = mix(spandrel, mix(glass, metal, frame), window);
+    // Spandrels: the same glass, opaque and darker, so the wall reads as one sheet.
+    vec3 spandrel = mix(tint * 0.55 * light, sky * 0.6, 0.6 * fres);
+    vec3 between  = mix(spandrel, mix(glass, metal, frame), window);
     return mix(mix(between, wall * flank_light, flank), wall * light, pier);
 }
 

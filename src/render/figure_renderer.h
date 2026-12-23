@@ -40,8 +40,9 @@ public:
     void destroy();
     bool ready() const { return bgfx::isValid(m_prog); }
 
-    // How far each model is drawn, m.
-    std::array<float, world::k_figures> far{{260, 260, 300, 350, 450, 450}};
+    // How far each model is drawn, m: about where it shrinks under two pixels (a standing person at 650 m,
+    // a car at 1.1 km), and nearer for those hidden inside something (a seated rider, a driver).
+    std::array<float, world::k_figures> far{{650, 300, 250, 450, 1100, 1100}};
 
     void submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
                 const LightParams& light, const std::vector<FigureInstance>& figures);
