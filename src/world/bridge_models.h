@@ -14,6 +14,10 @@ constexpr int k_bridge_lods = 4;
 // isn't stone or iron: the statues' bronze, the rides' paint, the stadium's seats.
 constexpr int k_palette = 16;
 
+// Colours of which each instance of a set that lists `accents` in its index.json takes one, for the palette's
+// first two (p0 and p1): the shops' signs. Which one is in its heading (vs_bridge).
+constexpr int k_accents = 8;
+
 constexpr int k_glass = 5 + k_palette;  // the material `glass`, past the palette: drawn blended, after the rest
 
 struct Lattice
@@ -38,6 +42,8 @@ struct BridgeModels
     std::array<float, 3>                 floor{1, 1, 1};   // paving (likewise)
     std::array<std::array<float, 4>, k_palette> palette{};  // index.json's "palette", if it has one; the fourth
                                                             // number is the colour's own light (0 if not given)
+    bool                                 accented = false;
+    std::array<std::array<float, 4>, k_accents> accents{};
     std::vector<BridgeModel>             types;            // in the manifest's order
 };
 

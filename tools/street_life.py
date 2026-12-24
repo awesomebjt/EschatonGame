@@ -71,6 +71,8 @@ PARKED_RIDERS = 0.08            # share of parked cars with someone in them (see
 # Platforms and benches
 PLATFORM_PEOPLE = 14            # on each platform of a station, on average
 BENCH_SITTERS = 0.25            # share of benches someone sits on
+EATERY_GUESTS = 0.36              # share of the seats taken in the skyscrapers' restaurants, tables outside included
+HALL_SITTERS, HALL_VISITORS = 0.35, 0.55    # in the office buildings' halls: of the sofas' seats, of those on foot
 DINER_GUESTS = dict(diner_room=0.38, diner_terrace=0.30)    # share of a diner's seats taken
 
 # Traffic
@@ -299,6 +301,48 @@ def diner_people(world, manifest, rows, rng):
             p = ds.turn((x + rng.uniform(-1.5, 1.5), y), deg, (px, py))
             out.append((STAND, p[0] % W, p[1], 0.02, math.radians(180.0 - deg), int(rng.integers(256))))
     return [r for r, g in zip(rows, gone) if not g], out
+
+
+def ground_people(world, manifest, rows, rng):
+    """Who is in the skyscrapers' ground floors: the restaurants' guests and staff, and the visitors of the
+    office buildings' halls (the shopkeepers and the porters are part of the models); and `rows` without
+    whoever stood on the pavement where the restaurants' tables are."""
+    import ground_floors as gf
+    import ground_shapes as gs
+    W, out = manifest["map"]["width"], []
+
+    def add(kind, x, y, z, h, at):
+        px, py, pz, rot = at
+        p = gs.turn((x, y), math.degrees(rot), (px, py))
+        out.append((kind, p[0] % W, p[1], pz + z, math.radians(90.0 - h) - rot, int(rng.integers(256))))
+    places = gf.find(world, manifest, "eateries")
+    who = [k for k, r in enumerate(rows) if r[0] == STAND]
+    tree = shapely.STRtree(shapely.points(np.array([(rows[k][1] % W, rows[k][2]) for k in who])))
+    gone = set()
+    for name, x, y, _, rot in places:
+        hw, back = gs.BAY * gs.EATERIES[name] / 2 + 0.3, 0.5
+        spot = shapely.Polygon([gs.turn(p, math.degrees(rot), (x, y)) for p in
+                                ((-hw, -gs.CAFE_TABLES - 0.65), (hw, -gs.CAFE_TABLES - 0.65), (hw, back), (-hw, back))])
+        gone.update(who[k] for k in tree.query(spot, "intersects"))
+    seats = {k: gs.eatery_seats(k) for k in gs.EATERIES}
+    for name, *at in places:
+        for (x, y, z, h), u in zip(seats[name], rng.random(len(seats[name]))):
+            if u < EATERY_GUESTS:
+                add(SIT, x, y, z, h, at)
+        for x, y in gs.eatery_staff(name):
+            add(STAND, x + rng.uniform(-0.6, 0.6), y, 0.02, -90.0, at)
+    halls = {k: gs.hall_people(T) for k, T in gs.HALLS.items()}
+    for name, *at in gf.find(world, manifest, "lobbies"):
+        if name not in halls:
+            continue
+        sit, stand = halls[name]
+        for (x, y, z, h), u in zip(sit, rng.random(len(sit))):
+            if u < HALL_SITTERS:
+                add(SIT, x, y, z, h, at)
+        for k, ((x, y, h), u) in enumerate(zip(stand, rng.random(len(stand)))):
+            if k == 0 or u < HALL_VISITORS:
+                add(STAND, x, y, 0.02, h + rng.uniform(-25.0, 25.0), at)
+    return [r for k, r in enumerate(rows) if k not in gone], out
 
 
 def write_people(world, manifest, rows_all):
@@ -696,6 +740,8 @@ def run(world, jobs, report=False, seed=None):
     rows += car_parks(manifest, rng)
     rows, guests = diner_people(world, manifest, rows, np.random.default_rng([seed, SEED_SALT, 0xD1E]))
     rows += guests
+    rows, guests = ground_people(world, manifest, rows, np.random.default_rng([seed, SEED_SALT, 0x10B]))
+    rows += guests
     counts = write_people(world, manifest, rows)
     lanes_n, cars_n, km = traffic(world, manifest, rng)
     t2 = time.time()
@@ -711,7 +757,7 @@ def run(world, jobs, report=False, seed=None):
     with open(tmp, "w") as fh:
         json.dump(manifest, fh, indent=1)
     os.replace(tmp, manifest_path)
-    print(f"street life: {counts[STAND]} standing, {counts[SIT]} on benches and in diners, {counts[CAR] + counts[VAN]} parked cars; "
+    print(f"street life: {counts[STAND]} standing, {counts[SIT]} on benches, in diners, restaurants and lobbies, {counts[CAR] + counts[VAN]} parked cars; "
           f"{cars_n} cars moving on {lanes_n} lanes ({km:.0f} km); {len(fl)} flocks of pigeons, "
           f"{manifest['pigeons']['birds']} birds ({t3 - t0:.0f} s: pavements {t1 - t0:.0f}, traffic {t2 - t1:.0f}, "
           f"flocks {t3 - t2:.0f})")

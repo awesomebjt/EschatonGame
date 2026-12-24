@@ -428,6 +428,9 @@ struct Manifest
     std::optional<BridgeManifest> platforms;     // the stations' own modules
     std::optional<BridgeManifest> props;         // the parks' benches (tools/paths.py); absent in older worlds
     std::optional<BridgeManifest> diners;        // the corner diners (tools/diners.py); likewise
+    // The skyscrapers' ground floors (tools/ground_floors.py); likewise. A shop's heading is up to
+    // k_accents - 1 whole turns too large, which is its colour.
+    std::optional<BridgeManifest> shops, eateries, lobbies;
     std::optional<BridgeManifest> landmarks;     // the roundabouts' statues and domed halls; likewise
     std::optional<BridgeManifest> features;      // the strips' stadiums, park, fairs and zoos; likewise
     std::optional<BridgeManifest> lamps;         // the street and park lamps (tools/street_lamps.py); likewise

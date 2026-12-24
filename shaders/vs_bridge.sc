@@ -16,6 +16,8 @@ uniform vec4 u_treeShadow;  // xy: camera's uv in the tree shade window, z: uv p
 uniform vec4 u_stone[4];    // rgb: its colour, its paving's, its ironwork's and its paint's
 uniform vec4 u_palette[16]; // rgb: the module set's own colours (glTF materials p0 .. p15, after the five),
                             // w: how much light of its own each gives, day and night
+uniform vec4 u_accents[8];  // rgb: colours for p0 and p1, if u_spin.z is 1: which one is the number of whole
+                            // turns in the heading (tools/ground_floors.py)
 uniform vec4 u_spin;        // x: 1 if the module turns about its x axis at height y, by i_data1.w radians
 
 void main()
@@ -62,6 +64,8 @@ void main()
         // A palette colour, drawn as paint, with its own light if it has any. (Glass, past the palette, is
         // drawn by fs_pane, which has no use for it.)
         v_color0 = u_palette[int(clamp(mat - 5.0, 0.0, 15.0))];
+        if (u_spin.z > 0.5 && mat < 6.5)
+            v_color0.rgb = u_accents[int(clamp(floor((i_data0.w + 0.3) / 6.2831853), 0.0, 7.0))].rgb;
         mat = 4.0;
     }
     // Paving is stone too, not a zinc roof.

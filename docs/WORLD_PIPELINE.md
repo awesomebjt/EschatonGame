@@ -22,6 +22,7 @@ assets/world/
 ├── stations.bin             ... of their stations
 ├── props.bin                every park bench (tools/paths.py), in bridges.bin's format
 ├── diners.bin               the corner diners' rooms, fronts and terraces (tools/diners.py), likewise
+├── shops.bin, eateries.bin, lobbies.bin   the skyscrapers' ground floors (tools/ground_floors.py), likewise
 ├── landmarks.bin            the roundabouts' statues and domed halls, in the same format
 ├── features.bin             the strips' stadium, fairs and zoo, in the same format
 ├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
@@ -38,6 +39,7 @@ assets/models/maglev/        the maglev lines' modules, laid out likewise (tools
 assets/models/stations/      the stations' (tools/forma_stations.py)
 assets/models/props/         the benches' (tools/forma_props.py)
 assets/models/diner/         the corner diners' (tools/forma_diner.py)
+assets/models/shops/, eateries/, lobbies/   the skyscrapers' ground floors' (tools/forma_shops.py and so on)
 
 assets/models/hub/
 ├── index.json               part → glb per LOD, LOD bands, materials (colours) in order, props
@@ -196,8 +198,9 @@ Types 20–39 come from `tools/towers.py`, by the same rules but for these:
   twelfth pair of storeys a double storey of lancets. `u` is a whole number of bays at the middle of every pier, `v`
   the height above the ground. LOD0 and 1 have modelled piers in front of the strips; LOD2
   and 3 are flat and the shader draws the piers as well.
-- **Parts.** No window glazing (the shader does it), door panes at LOD0–1, and a lobby as the
-  interior. The collision part is the tiers, the lobby and its doors.
+- **Parts.** No window glazing (the shader does it), no door panes and no interior: at LOD0–1 the ground
+  storey's bays are open, for the modules of "Skyscraper Ground Floors". The collision part is the tiers, less the
+  ground storey's bays up to 7.2 m.
 - `plans` gives `tiers` (rectangle, foot, roof, `round`) and `top` instead of floors and bays.
   A round tier is a drum inscribed in its rectangle: a regular polygon of facets a bay wide at
   LOD0–1, fewer at LOD2–3. Its `u` runs on round the drum and is scaled so every facet is a
@@ -504,6 +507,19 @@ for the front and terrace, their light on the pavement as the lamps' (`glow`, `r
 Models: `assets/models/diner/`, laid out as the bridges'. A `palette` entry may have a fourth number, the
 colour's own light: 0 none, under 1 a lit room's surface, 1 and over a neon tube or a lamp. The material
 `glass`, last in the index buffer, is drawn blended.
+
+## Skyscraper Ground Floors
+
+`tools/ground_floors.py` (`export_chunks.py` runs it after `diners.py`; ~6 s) writes **`shops.bin`**,
+**`eateries.bin`** and **`lobbies.bin`**, in `bridges.bin`'s format and module transform (stretch 1, slope 0), and a
+manifest block for each: `file`, `modules`, `width` (0) and `types` with their collision boxes and, for
+restaurants and lobbies, the light they throw on the pavement (`glow`, `reach`, `power`). A unit's origin is the middle of its bays in
+the face of the piers, x along the wall as seen from the street, y into the building; a `hall_<tower>`'s is the
+middle of the tower's floor.
+
+A module in `shops.bin` has 0 to 7 whole turns added to its heading, which runs from -0.3: turns = floor((heading +
+0.3) / 2π) is its colour, one of the 8 `accents` in `assets/models/shops/index.json`, which replaces the
+palette's `p0` and `p1` (their own light stays). Anything that only takes the heading's sine and cosine can ignore it.
 
 ## Street Life
 

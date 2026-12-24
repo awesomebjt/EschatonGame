@@ -45,6 +45,9 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
                  models.iron[0], models.iron[1], models.iron[2], 0, models.frame[0], models.frame[1], models.frame[2], 0};
     for (int k = 0; k < world::k_palette; ++k)
         for (int c = 0; c < 4; ++c) m_palette[static_cast<size_t>(4 * k + c)] = models.palette[static_cast<size_t>(k)][static_cast<size_t>(c)];
+    m_accented = models.accented;
+    for (size_t k = 0; k < world::k_accents; ++k)
+        for (size_t c = 0; c < 4; ++c) m_accents[4 * k + c] = models.accents[k][c];
     m_stats   = {};
     if (modules.empty() || modules.size() != models.types.size()) return false;
 
@@ -63,6 +66,7 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
     u_light_color  = bgfx::createUniform("u_lightColor",  bgfx::UniformType::Vec4);
     u_stone        = bgfx::createUniform("u_stone",       bgfx::UniformType::Vec4, 4);
     u_palette      = bgfx::createUniform("u_palette",     bgfx::UniformType::Vec4, world::k_palette);
+    u_accents      = bgfx::createUniform("u_accents",     bgfx::UniformType::Vec4, world::k_accents);
     u_spin         = bgfx::createUniform("u_spin",        bgfx::UniformType::Vec4);
     const uint8_t zero = 0;
     m_no_cloud = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::R8, 0, bgfx::copy(&zero, 1));
@@ -190,7 +194,8 @@ void BridgeRenderer::destroy()
     destroy_handle(m_prog);
     destroy_handle(m_glass);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_cam_chunk, &u_grid, &u_material, &u_fog, &u_fog_color,
-                                   &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow, &u_light_color, &u_stone, &u_palette, &u_spin})
+                                   &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow, &u_light_color, &u_stone, &u_palette, &u_accents,
+                                   &u_spin})
         destroy_handle(*h);
     destroy_handle(m_no_cloud);
     m_shade.destroy();
@@ -226,6 +231,28 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
         r0 = std::max(0, static_cast<int>(std::floor((cam.y - reach) / m_chunk_y)) - m_row0);
         r1 = std::min(m_rows - 1, static_cast<int>(std::floor((cam.y + reach) / m_chunk_y)) - m_row0);
     }
+    // Of those, the ones that reach into the circle and into view: a third of them or fewer, on a street.
+    m_near.clear();
+    if (far > 0) {
+        const double k_over = 60.0;   // no module's middle is higher over the floor
+        const double rise = std::max(0.0, cam.alt - k_over);
+        // An arc a long, seen from r off the axis, is sqrt(r / R) times the chord away besides the height; the
+        // chord of 3 km is 0.977 of it.
+        const double arc  = 0.97 * std::sqrt(std::clamp(1.0 - cam.alt / m_radius, 0.0, 1.0));
+        const float  size = static_cast<float>(0.5 * std::hypot(m_chunk_x, m_chunk_y) + k_over);
+        for (int c = c0; c <= c1; ++c)
+            for (int r = r0; r <= r1; ++r) {
+                const double dx = world::wrap_dx((c + 0.5) * m_chunk_x - cam.x);
+                const double dy = (r + m_row0 + 0.5) * m_chunk_y - cam.y;
+                const double gx = arc * std::max(0.0, std::fabs(dx) - 0.5 * m_chunk_x);
+                const double gy = std::max(0.0, std::fabs(dy) - 0.5 * m_chunk_y);
+                if (gx * gx + gy * gy + rise * rise > double{far} * far) continue;
+                float p[3];
+                cyl_position(m_radius, cam.alt, dx, dy, 0.0, p);
+                if (!sphere_visible(planes, p, size)) continue;
+                m_near.push_back(static_cast<size_t>(((c % m_columns) + m_columns) % m_columns) * m_rows + r);
+            }
+    }
     for (Type& t : m_types) {
         for (auto& b : t.bucket) b.clear();
         const auto visit = [&](size_t k) {
@@ -245,13 +272,8 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             for (size_t k = 0; k < t.instances.size(); ++k) visit(k);
             continue;
         }
-        for (int c = c0; c <= c1; ++c) {
-            const int col = ((c % m_columns) + m_columns) % m_columns;
-            for (int r = r0; r <= r1; ++r) {
-                const size_t at = static_cast<size_t>(col) * m_rows + r;
-                for (uint32_t k = t.first[at]; k < t.first[at + 1]; ++k) visit(t.order[k]);
-            }
-        }
+        for (const size_t at : m_near)
+            for (uint32_t k = t.first[at]; k < t.first[at + 1]; ++k) visit(t.order[k]);
     }
 
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
@@ -299,7 +321,8 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
                 bgfx::setUniform(u_light_color, light_color);
                 bgfx::setUniform(u_stone, m_stone.data(), 4);
                 bgfx::setUniform(u_palette, m_palette.data(), world::k_palette);
-                const float spin[4] = {t.spin_z >= 0 ? 1.0f : 0.0f, t.spin_z, 0, 0};
+                const float spin[4] = {t.spin_z >= 0 ? 1.0f : 0.0f, t.spin_z, m_accented ? 1.0f : 0.0f, 0};
+                bgfx::setUniform(u_accents, m_accents.data(), world::k_accents);
                 bgfx::setUniform(u_spin, spin);
                 bgfx::setUniform(u_shadow_uv, shadow_uv);
                 bgfx::setUniform(u_cloud_shadow, cloud_k);

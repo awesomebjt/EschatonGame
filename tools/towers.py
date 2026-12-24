@@ -16,7 +16,8 @@ lancets (fs_building's tower_strip draws those). Three massings, so a skyline is
               dome and lantern ("dome") or a glass cone ringed by pointed fins ("coronet").
               Its walls are facets a bay wide, so the fins fall on the corners.
 
-Every LOD band, the lobby and the collision shell come from the one TowerPlan. A round tower's
+Every LOD band and the collision shell come from the one TowerPlan. The ground storey's bays are
+left open up close, for the shops, restaurants and lobbies of ground_shapes.py. A round tower's
 footprint is its square base, so the generator packs all three alike.
 
     walls     fins a bay apart run up the whole tier, and between them, set back, is a strip
@@ -46,8 +47,6 @@ RELIEF = 0.35           # how far the strips lie behind the fins
 RELIEF_GROUND = 0.25    # less there: the player collides with the piers' plane
 PARAPET = 1.4           # above a tier's roof
 CORNER = 1.5            # least width of a corner pier
-DOOR_W, DOOR_H = 2.0, 3.6
-LOBBY_H = 7.4
 BELT = 0.6              # height of the band over the ground storey
 
 M_FACADE, M_TRIM, M_ROOF, M_IRON, M_FRAME, M_STRIP = range(6)       # world::BuildingMaterial
@@ -279,9 +278,10 @@ def _mast(mesh, cx, cy, r0, z0, r1, z1, sides, mat):
 # --------------------------------------------------------------------------- #
 # Exterior
 # --------------------------------------------------------------------------- #
-def _tier_wall(shell, frame, L, z0, z1, lod, doors=(), door_glass=None):
+def _tier_wall(shell, frame, L, z0, z1, lod):
     """One side of a tier (its roof at z1), or of the ground storey, which is stone and has no
-    parapet of its own."""
+    parapet of its own. Near, the ground storey's bays are open: the shops, restaurants and lobbies
+    that ground_shapes.py lays out are modules of their own, and stand in them."""
     n, m = TowerPlan.layout(L)
     frame.u_offset = -m
     ground = z0 == 0.0
@@ -310,18 +310,8 @@ def _tier_wall(shell, frame, L, z0, z1, lod, doors=(), door_glass=None):
         _side(shell, frame, u1, z0, head, back, 0.0, mat, -1.0)
         _quad(shell, frame, u0, head, u1, top, 0.0, mat)
         _flat(shell, frame, u0, u1, back, 0.0, head, False, mat)
-        uc = (u0 + u1) / 2.0
-        if not any(abs(uc - d) < 0.1 for d in doors):
+        if not ground:
             _quad(shell, frame, u0, z0, u1, head, back, M_STRIP)
-            continue
-        d0, d1 = uc - DOOR_W / 2.0, uc + DOOR_W / 2.0
-        _quad(shell, frame, u0, 0.0, d0, DOOR_H, back, M_TRIM)
-        _quad(shell, frame, d1, 0.0, u1, DOOR_H, back, M_TRIM)
-        _quad(shell, frame, u0, DOOR_H, u1, head, back, M_STRIP)
-        _side(shell, frame, d0, 0.0, DOOR_H, back - 0.35, back, M_FRAME, 1.0)
-        _side(shell, frame, d1, 0.0, DOOR_H, back - 0.35, back, M_FRAME, -1.0)
-        _flat(shell, frame, d0, d1, back - 0.35, back, DOOR_H, False, M_FRAME)
-        _quad(door_glass, frame, d0, 0.0, d1, DOOR_H, back - 0.1, M_FACADE)
 
 
 def _round_wall(shell, frame, L, z0, z1, lod):
@@ -517,18 +507,19 @@ def _disc(mesh, cx, cy, r, z, sides, mat):
 
 
 def _portal(shell, plan, frame):
-    """The street entrance: a canopy over the doors between two stepped buttresses."""
+    """The street entrance: a canopy over the doors between two stepped buttresses, no wider than the
+    piers they stand on, for the shopfronts on either side."""
     u0, u1 = plan.doors[0] - BAY / 2.0, plan.doors[-1] + BAY / 2.0
     for u, sg in ((u0, -1.0), (u1, 1.0)):
-        for k, (w, reach, h) in enumerate(((0.55, 0.9, 10.0), (0.95, 0.6, 12.0), (1.35, 0.3, 14.0))):
-            a, b = (u - sg * 0.35, u + sg * w)
+        for k, (w, reach, h) in enumerate(((0.06, 0.9, 10.0), (0.18, 0.6, 12.0), (PIER / 2.0, 0.3, 14.0))):
+            a, b = (u - sg * w, u + sg * w)
             _block(shell, frame, min(a, b), max(a, b), 0.0, h, 0.0, reach, M_TRIM)
-    _block(shell, frame, u0 + 0.35, u1 - 0.35, 4.3, 4.65, 0.0, 2.2, M_IRON, under=True)
-    _block(shell, frame, u0 + 0.35, u1 - 0.35, 4.65, 5.0, 0.0, 1.9, M_TRIM)
+    _block(shell, frame, u0 + 0.3, u1 - 0.3, 4.3, 4.65, 0.0, 2.2, M_IRON, under=True)
+    _block(shell, frame, u0 + 0.3, u1 - 0.3, 4.65, 5.0, 0.0, 1.9, M_TRIM)
 
 
 def emit_exterior(plan, lod):
-    shell, door_glass = pt.Mesh(), pt.Mesh()
+    shell = pt.Mesh()
     for k, (rect, z0, z1) in enumerate(plan.tiers):
         if plan.round[k]:
             for f, L in plan.facets(k, lod):
@@ -540,7 +531,7 @@ def emit_exterior(plan, lod):
             foot = z0
             if k == 0:
                 if lod < 3:
-                    _tier_wall(shell, f, L, 0.0, GROUND, lod, plan.doors if wi == 0 else (), door_glass)
+                    _tier_wall(shell, f, L, 0.0, GROUND, lod)
                     foot = GROUND
                     if lod == 0:
                         _block(shell, f, -0.2, L + 0.2, GROUND, GROUND + BELT, 0.0, 0.2, M_TRIM, under=True)
@@ -556,14 +547,14 @@ def emit_exterior(plan, lod):
         room = plan.height - z1 - PARAPET - 0.5 if k == len(plan.tiers) - 1 else 12.0
         _pinnacles(shell, rect, z1 + PARAPET, room, lod)
     _top(shell, plan, lod)
-    return shell, door_glass
+    return shell
 
 
 # --------------------------------------------------------------------------- #
-# Lobby and collision
+# Collision, and where the lifts and columns stand in an office building's hall
 # --------------------------------------------------------------------------- #
 def _core(plan):
-    """The lifts and stairs in the middle of the lobby."""
+    """The lifts and stairs in the middle of the floor."""
     x0, y0, x1, y1 = plan.tiers[0][0]
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + 0.06 * (y1 - y0)
     hx, hy = 0.24 * (x1 - x0), 0.22 * (y1 - y0)
@@ -580,52 +571,24 @@ def _columns(plan):
     return [(x, y) for y in ys for x in row]
 
 
-INNER = RELIEF_GROUND + 0.35        # the lobby's walls, in from the piers' faces
 COLUMN = 0.45                       # half a column
-
-
-def emit_interior(plan):
-    """The lobby: the walls within, open at the doors, a ceiling, the lift core, columns."""
-    mesh = pt.Mesh()
-    x0, y0, x1, y1 = plan.tiers[0][0]
-    for wi, w in enumerate(_walls(plan.tiers[0][0])):
-        f, L = w["frame"], w["length"]
-
-        def panel(u0, v0, u1, v1):
-            if u1 - u0 > 1e-4:
-                p = [f.xyz(u1, v0, -INNER), f.xyz(u0, v0, -INNER), f.xyz(u0, v1, -INNER), f.xyz(u1, v1, -INNER)]
-                mesh.poly(p, (-f.n[0], -f.n[1], 0.0), _tan(f.d, M_FACADE), [(u1, v0), (u0, v0), (u0, v1), (u1, v1)])
-        u = INNER
-        for d in plan.doors if wi == 0 else ():
-            panel(u, 0.0, d - DOOR_W / 2, LOBBY_H)
-            panel(d - DOOR_W / 2, DOOR_H, d + DOOR_W / 2, LOBBY_H)
-            u = d + DOOR_W / 2
-        panel(u, 0.0, L - INNER, LOBBY_H)
-    _plate(mesh, (x0 + INNER, y0 + INNER, x1 - INNER, y1 - INNER), LOBBY_H, M_FACADE, up=False)
-    posts = [(x - COLUMN, y - COLUMN, x + COLUMN, y + COLUMN) for x, y in _columns(plan)]
-    for r in [_core(plan)] + posts:
-        for w in _walls(r):
-            _quad(mesh, w["frame"], 0.0, 0.0, w["length"], LOBBY_H, 0.0, M_FACADE)
-    return mesh
+THICK = 0.6                         # of the shell's walls, as the player finds them
 
 
 def emit_collision(plan):
+    """The ground storey's corners, and everything over its openings; what stands in those collides for
+    itself (ground_shapes.py)."""
     mesh = pt.Mesh()
     rect, _, roof = plan.tiers[0]
-    for wi, w in enumerate(_walls(rect)):
-        f, L, u = w["frame"], w["length"], 0.0
-        for d in plan.doors if wi == 0 else ():
-            pt._slab(mesh, f, u, d - DOOR_W / 2, 0.0, roof, thickness=INNER)
-            pt._slab(mesh, f, d - DOOR_W / 2, d + DOOR_W / 2, DOOR_H, roof, thickness=INNER)
-            u = d + DOOR_W / 2
-        pt._slab(mesh, f, u, L, 0.0, roof, thickness=INNER)
+    for w in _walls(rect):
+        f, L = w["frame"], w["length"]
+        m = plan.layout(L)[1]
+        for a, b, z in ((0.0, m, 0.0), (m, L - m, GROUND - 0.8), (L - m, L, 0.0)):
+            pt._slab(mesh, f, a, b, z, roof, thickness=THICK)
     # Outlines, each counter-clockwise: the drums as their coarsest polygon.
-    for poly, z0, z1 in ([(_rect(*_core(plan)), 0.0, LOBBY_H)]
-                         + [(_rect(x - COLUMN, y - COLUMN, x + COLUMN, y + COLUMN), 0.0, LOBBY_H) for x, y in _columns(plan)]
-                         + [(plan.outline(k, 3), a, b) for k, (_, a, b) in enumerate(plan.tiers) if k]):
+    for poly, z0, z1 in [(plan.outline(k, 3), a, b) for k, (_, a, b) in enumerate(plan.tiers) if k]:
         for w in pt.BuildingPlan._walls(poly, outward=True):
             _quad(mesh, w["frame"], 0.0, z0, w["length"], z1, 0.0, M_FACADE)
-    _plate(mesh, (rect[0] + INNER, rect[1] + INNER, rect[2] - INNER, rect[3] - INNER), LOBBY_H, M_FACADE, up=False)
     for k, (_, _, z) in enumerate(plan.tiers):
         _plate_poly(mesh, plan.outline(k, 3), z, M_ROOF)
     # The top as a box over its middle: only something falling ever meets it.
@@ -640,15 +603,8 @@ def emit_collision(plan):
 
 def emit(plan):
     """[(lod, part, mesh)] of one tower."""
-    out = []
-    for lod in range(len(pt.LOD_BANDS)):
-        shell, doors = emit_exterior(plan, lod)
-        out.append((lod, pt.PART_EXTERIOR, shell))
-        if lod < 2:
-            out.append((lod, pt.PART_DOOR_GLAZING, doors))
-    out.append((0, pt.PART_INTERIOR, emit_interior(plan)))
-    out.append((0, pt.PART_COLLISION, emit_collision(plan)))
-    return out
+    return ([(lod, pt.PART_EXTERIOR, emit_exterior(plan, lod)) for lod in range(len(pt.LOD_BANDS))]
+            + [(0, pt.PART_COLLISION, emit_collision(plan))])
 
 
 def validate(plan, meshes):

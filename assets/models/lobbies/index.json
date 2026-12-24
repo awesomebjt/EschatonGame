@@ -1,0 +1,1573 @@
+{
+ "version": 1,
+ "generator": "tools/forma_lobbies.py",
+ "note": "Modelled in Forma. Placement is world/lobbies.bin (ground_floors.py); modules are matched by name.",
+ "axes": "glTF Y-up; module-local (x, y, z up) = (x, -z, y) of glTF; origin and axes: tools/ground_shapes.py",
+ "color": [
+  0.8,
+  0.79,
+  0.76
+ ],
+ "iron": [
+  0.16,
+  0.16,
+  0.17
+ ],
+ "palette": [
+  [
+   0.8,
+   0.77,
+   0.7,
+   0.48
+  ],
+  [
+   0.2,
+   0.2,
+   0.21,
+   0.48
+  ],
+  [
+   0.78,
+   0.66,
+   0.5,
+   0.48
+  ],
+  [
+   0.42,
+   0.25,
+   0.14,
+   0.48
+  ],
+  [
+   0.78,
+   0.58,
+   0.24,
+   0.48
+  ],
+  [
+   0.07,
+   0.07,
+   0.08,
+   0.48
+  ],
+  [
+   0.62,
+   0.64,
+   0.66,
+   0.48
+  ],
+  [
+   0.18,
+   0.42,
+   0.16,
+   0.48
+  ],
+  [
+   1.0,
+   0.9,
+   0.72,
+   1.2
+  ],
+  [
+   0.24,
+   0.22,
+   0.19,
+   0.0
+  ],
+  [
+   0.48,
+   0.16,
+   0.1,
+   0.48
+  ],
+  [
+   0.14,
+   0.28,
+   0.36,
+   0.48
+  ],
+  [
+   0.93,
+   0.92,
+   0.89,
+   0.48
+  ],
+  [
+   1.0,
+   0.42,
+   0.12,
+   1.5
+  ],
+  [
+   0.84,
+   0.72,
+   0.52,
+   0.75
+  ],
+  [
+   0.6,
+   0.42,
+   0.3,
+   0.48
+  ]
+ ],
+ "lod_bands": [
+  45.0,
+  110.0,
+  280.0
+ ],
+ "modules": [
+  {
+   "index": 0,
+   "name": "lobby_2",
+   "lods": [
+    {
+     "glb": "00_lobby_2/lod0.glb",
+     "triangles": 2684,
+     "vertices": 5074,
+     "min": [
+      -4.0,
+      0.16,
+      -0.25
+     ],
+     "max": [
+      4.0,
+      13.0,
+      7.45
+     ]
+    },
+    {
+     "glb": "00_lobby_2/lod1.glb",
+     "triangles": 1608,
+     "vertices": 2986,
+     "min": [
+      -4.0,
+      0.16,
+      -0.25
+     ],
+     "max": [
+      4.0,
+      13.0,
+      7.45
+     ]
+    },
+    {
+     "glb": "00_lobby_2/lod2.glb",
+     "triangles": 936,
+     "vertices": 1770,
+     "min": [
+      -4.0,
+      0.16,
+      -0.25
+     ],
+     "max": [
+      4.0,
+      13.0,
+      7.45
+     ]
+    },
+    {
+     "glb": "00_lobby_2/lod3.glb",
+     "triangles": 48,
+     "vertices": 80,
+     "min": [
+      -3.7,
+      0.26,
+      -0.2
+     ],
+     "max": [
+      3.7,
+      0.3,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "name": "lobby_3",
+   "lods": [
+    {
+     "glb": "01_lobby_3/lod0.glb",
+     "triangles": 3356,
+     "vertices": 6362,
+     "min": [
+      -6.0,
+      0.16,
+      -0.25
+     ],
+     "max": [
+      6.0,
+      13.0,
+      7.45
+     ]
+    },
+    {
+     "glb": "01_lobby_3/lod1.glb",
+     "triangles": 2088,
+     "vertices": 3902,
+     "min": [
+      -6.0,
+      0.16,
+      -0.25
+     ],
+     "max": [
+      6.0,
+      13.0,
+      7.45
+     ]
+    },
+    {
+     "glb": "01_lobby_3/lod2.glb",
+     "triangles": 1284,
+     "vertices": 2462,
+     "min": [
+      -6.0,
+      0.16,
+      -0.25
+     ],
+     "max": [
+      6.0,
+      13.0,
+      7.45
+     ]
+    },
+    {
+     "glb": "01_lobby_3/lod3.glb",
+     "triangles": 72,
+     "vertices": 112,
+     "min": [
+      -5.7,
+      0.26,
+      -0.2
+     ],
+     "max": [
+      5.7,
+      0.3,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "name": "hall_loft60",
+   "lods": [
+    {
+     "glb": "02_hall_loft60/lod0.glb",
+     "triangles": 10336,
+     "vertices": 19060,
+     "min": [
+      -16.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      16.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "02_hall_loft60/lod1.glb",
+     "triangles": 5964,
+     "vertices": 11112,
+     "min": [
+      -16.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      16.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "02_hall_loft60/lod2.glb",
+     "triangles": 2916,
+     "vertices": 5672,
+     "min": [
+      -16.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      16.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "02_hall_loft60/lod3.glb",
+     "triangles": 672,
+     "vertices": 960,
+     "min": [
+      -16.49,
+      -17.115,
+      -0.2
+     ],
+     "max": [
+      16.49,
+      17.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "name": "hall_slab72",
+   "lods": [
+    {
+     "glb": "03_hall_slab72/lod0.glb",
+     "triangles": 13600,
+     "vertices": 25096,
+     "min": [
+      -28.59,
+      -14.215,
+      -0.25
+     ],
+     "max": [
+      28.59,
+      14.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "03_hall_slab72/lod1.glb",
+     "triangles": 8100,
+     "vertices": 15112,
+     "min": [
+      -28.59,
+      -14.215,
+      -0.25
+     ],
+     "max": [
+      28.59,
+      14.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "03_hall_slab72/lod2.glb",
+     "triangles": 3924,
+     "vertices": 7592,
+     "min": [
+      -28.59,
+      -14.215,
+      -0.25
+     ],
+     "max": [
+      28.59,
+      14.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "03_hall_slab72/lod3.glb",
+     "triangles": 912,
+     "vertices": 1472,
+     "min": [
+      -28.49,
+      -14.115,
+      -0.2
+     ],
+     "max": [
+      28.49,
+      14.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "name": "hall_block80",
+   "lods": [
+    {
+     "glb": "04_hall_block80/lod0.glb",
+     "triangles": 12868,
+     "vertices": 23764,
+     "min": [
+      -22.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      22.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "04_hall_block80/lod1.glb",
+     "triangles": 7356,
+     "vertices": 13784,
+     "min": [
+      -22.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      22.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "04_hall_block80/lod2.glb",
+     "triangles": 3576,
+     "vertices": 6936,
+     "min": [
+      -22.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      22.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "04_hall_block80/lod3.glb",
+     "triangles": 816,
+     "vertices": 1152,
+     "min": [
+      -22.49,
+      -17.115,
+      -0.2
+     ],
+     "max": [
+      22.49,
+      17.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "name": "hall_round92",
+   "lods": [
+    {
+     "glb": "05_hall_round92/lod0.glb",
+     "triangles": 8716,
+     "vertices": 16356,
+     "min": [
+      -13.59,
+      -14.215,
+      -0.25
+     ],
+     "max": [
+      13.59,
+      14.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "05_hall_round92/lod1.glb",
+     "triangles": 5076,
+     "vertices": 9528,
+     "min": [
+      -13.59,
+      -14.215,
+      -0.25
+     ],
+     "max": [
+      13.59,
+      14.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "05_hall_round92/lod2.glb",
+     "triangles": 2424,
+     "vertices": 4760,
+     "min": [
+      -13.59,
+      -14.215,
+      -0.25
+     ],
+     "max": [
+      13.59,
+      14.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "05_hall_round92/lod3.glb",
+     "triangles": 576,
+     "vertices": 832,
+     "min": [
+      -13.49,
+      -14.115,
+      -0.2
+     ],
+     "max": [
+      13.49,
+      14.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "name": "hall_slab104",
+   "lods": [
+    {
+     "glb": "06_hall_slab104/lod0.glb",
+     "triangles": 15568,
+     "vertices": 28624,
+     "min": [
+      -34.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "06_hall_slab104/lod1.glb",
+     "triangles": 9408,
+     "vertices": 17736,
+     "min": [
+      -34.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "06_hall_slab104/lod2.glb",
+     "triangles": 4596,
+     "vertices": 8872,
+     "min": [
+      -34.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "06_hall_slab104/lod3.glb",
+     "triangles": 1104,
+     "vertices": 1536,
+     "min": [
+      -34.49,
+      -17.115,
+      -0.2
+     ],
+     "max": [
+      34.49,
+      17.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "name": "hall_round120",
+   "lods": [
+    {
+     "glb": "07_hall_round120/lod0.glb",
+     "triangles": 10336,
+     "vertices": 19060,
+     "min": [
+      -16.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      16.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "07_hall_round120/lod1.glb",
+     "triangles": 5964,
+     "vertices": 11112,
+     "min": [
+      -16.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      16.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "07_hall_round120/lod2.glb",
+     "triangles": 2916,
+     "vertices": 5672,
+     "min": [
+      -16.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      16.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "07_hall_round120/lod3.glb",
+     "triangles": 672,
+     "vertices": 960,
+     "min": [
+      -16.49,
+      -17.115,
+      -0.2
+     ],
+     "max": [
+      16.49,
+      17.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "name": "hall_slab136",
+   "lods": [
+    {
+     "glb": "08_hall_slab136/lod0.glb",
+     "triangles": 13636,
+     "vertices": 25662,
+     "min": [
+      -25.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "08_hall_slab136/lod1.glb",
+     "triangles": 8004,
+     "vertices": 15248,
+     "min": [
+      -25.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "08_hall_slab136/lod2.glb",
+     "triangles": 3864,
+     "vertices": 7568,
+     "min": [
+      -25.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "08_hall_slab136/lod3.glb",
+     "triangles": 912,
+     "vertices": 1280,
+     "min": [
+      -25.49,
+      -17.115,
+      -0.2
+     ],
+     "max": [
+      25.49,
+      17.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "name": "hall_office152",
+   "lods": [
+    {
+     "glb": "09_hall_office152/lod0.glb",
+     "triangles": 15724,
+     "vertices": 28720,
+     "min": [
+      -28.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      28.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "09_hall_office152/lod1.glb",
+     "triangles": 9324,
+     "vertices": 17496,
+     "min": [
+      -28.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      28.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "09_hall_office152/lod2.glb",
+     "triangles": 4668,
+     "vertices": 9080,
+     "min": [
+      -28.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      28.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "09_hall_office152/lod3.glb",
+     "triangles": 1104,
+     "vertices": 1728,
+     "min": [
+      -28.49,
+      -23.115,
+      -0.2
+     ],
+     "max": [
+      28.49,
+      23.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "name": "hall_round164",
+   "lods": [
+    {
+     "glb": "10_hall_round164/lod0.glb",
+     "triangles": 11524,
+     "vertices": 21300,
+     "min": [
+      -19.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      19.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "10_hall_round164/lod1.glb",
+     "triangles": 6696,
+     "vertices": 12528,
+     "min": [
+      -19.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      19.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "10_hall_round164/lod2.glb",
+     "triangles": 3312,
+     "vertices": 6448,
+     "min": [
+      -19.59,
+      -17.215,
+      -0.25
+     ],
+     "max": [
+      19.59,
+      17.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "10_hall_round164/lod3.glb",
+     "triangles": 768,
+     "vertices": 1152,
+     "min": [
+      -19.49,
+      -17.115,
+      -0.2
+     ],
+     "max": [
+      19.49,
+      17.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 11,
+   "name": "hall_slab180",
+   "lods": [
+    {
+     "glb": "11_hall_slab180/lod0.glb",
+     "triangles": 16996,
+     "vertices": 31108,
+     "min": [
+      -37.59,
+      -20.215,
+      -0.25
+     ],
+     "max": [
+      37.59,
+      20.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "11_hall_slab180/lod1.glb",
+     "triangles": 10488,
+     "vertices": 19584,
+     "min": [
+      -37.59,
+      -20.215,
+      -0.25
+     ],
+     "max": [
+      37.59,
+      20.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "11_hall_slab180/lod2.glb",
+     "triangles": 5124,
+     "vertices": 9920,
+     "min": [
+      -37.59,
+      -20.215,
+      -0.25
+     ],
+     "max": [
+      37.59,
+      20.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "11_hall_slab180/lod3.glb",
+     "triangles": 1296,
+     "vertices": 2112,
+     "min": [
+      -37.49,
+      -20.115,
+      -0.2
+     ],
+     "max": [
+      37.49,
+      20.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 12,
+   "name": "hall_round196",
+   "lods": [
+    {
+     "glb": "12_hall_round196/lod0.glb",
+     "triangles": 12124,
+     "vertices": 22396,
+     "min": [
+      -19.59,
+      -20.215,
+      -0.25
+     ],
+     "max": [
+      19.59,
+      20.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "12_hall_round196/lod1.glb",
+     "triangles": 7176,
+     "vertices": 13456,
+     "min": [
+      -19.59,
+      -20.215,
+      -0.25
+     ],
+     "max": [
+      19.59,
+      20.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "12_hall_round196/lod2.glb",
+     "triangles": 3552,
+     "vertices": 6928,
+     "min": [
+      -19.59,
+      -20.215,
+      -0.25
+     ],
+     "max": [
+      19.59,
+      20.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "12_hall_round196/lod3.glb",
+     "triangles": 864,
+     "vertices": 1344,
+     "min": [
+      -19.49,
+      -20.115,
+      -0.2
+     ],
+     "max": [
+      19.49,
+      20.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 13,
+   "name": "hall_ziggurat212",
+   "lods": [
+    {
+     "glb": "13_hall_ziggurat212/lod0.glb",
+     "triangles": 17320,
+     "vertices": 32453,
+     "min": [
+      -31.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      31.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "13_hall_ziggurat212/lod1.glb",
+     "triangles": 10572,
+     "vertices": 19968,
+     "min": [
+      -31.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      31.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "13_hall_ziggurat212/lod2.glb",
+     "triangles": 5316,
+     "vertices": 10464,
+     "min": [
+      -31.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      31.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "13_hall_ziggurat212/lod3.glb",
+     "triangles": 1296,
+     "vertices": 1792,
+     "min": [
+      -31.49,
+      -26.115,
+      -0.2
+     ],
+     "max": [
+      31.49,
+      26.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 14,
+   "name": "hall_tower224",
+   "lods": [
+    {
+     "glb": "14_hall_tower224/lod0.glb",
+     "triangles": 14140,
+     "vertices": 25992,
+     "min": [
+      -22.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      22.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "14_hall_tower224/lod1.glb",
+     "triangles": 8196,
+     "vertices": 15416,
+     "min": [
+      -22.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      22.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "14_hall_tower224/lod2.glb",
+     "triangles": 4056,
+     "vertices": 7896,
+     "min": [
+      -22.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      22.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "14_hall_tower224/lod3.glb",
+     "triangles": 960,
+     "vertices": 1344,
+     "min": [
+      -22.49,
+      -23.115,
+      -0.2
+     ],
+     "max": [
+      22.49,
+      23.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 15,
+   "name": "hall_slab240",
+   "lods": [
+    {
+     "glb": "15_hall_slab240/lod0.glb",
+     "triangles": 17908,
+     "vertices": 32664,
+     "min": [
+      -37.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      37.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "15_hall_slab240/lod1.glb",
+     "triangles": 10944,
+     "vertices": 20480,
+     "min": [
+      -37.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      37.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "15_hall_slab240/lod2.glb",
+     "triangles": 5460,
+     "vertices": 10592,
+     "min": [
+      -37.59,
+      -23.215,
+      -0.25
+     ],
+     "max": [
+      37.59,
+      23.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "15_hall_slab240/lod3.glb",
+     "triangles": 1344,
+     "vertices": 2112,
+     "min": [
+      -37.49,
+      -23.115,
+      -0.2
+     ],
+     "max": [
+      37.49,
+      23.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 16,
+   "name": "hall_round260",
+   "lods": [
+    {
+     "glb": "16_hall_round260/lod0.glb",
+     "triangles": 15604,
+     "vertices": 29264,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "16_hall_round260/lod1.glb",
+     "triangles": 9348,
+     "vertices": 17856,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "16_hall_round260/lod2.glb",
+     "triangles": 4608,
+     "vertices": 9056,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "16_hall_round260/lod3.glb",
+     "triangles": 1152,
+     "vertices": 1600,
+     "min": [
+      -25.49,
+      -26.115,
+      -0.2
+     ],
+     "max": [
+      25.49,
+      26.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 17,
+   "name": "hall_block280",
+   "lods": [
+    {
+     "glb": "17_hall_block280/lod0.glb",
+     "triangles": 17872,
+     "vertices": 32617,
+     "min": [
+      -34.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "17_hall_block280/lod1.glb",
+     "triangles": 10848,
+     "vertices": 20536,
+     "min": [
+      -34.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "17_hall_block280/lod2.glb",
+     "triangles": 5436,
+     "vertices": 10552,
+     "min": [
+      -34.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "17_hall_block280/lod3.glb",
+     "triangles": 1344,
+     "vertices": 1856,
+     "min": [
+      -34.49,
+      -26.115,
+      -0.2
+     ],
+     "max": [
+      34.49,
+      26.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 18,
+   "name": "hall_tower300",
+   "lods": [
+    {
+     "glb": "18_hall_tower300/lod0.glb",
+     "triangles": 15604,
+     "vertices": 29264,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "18_hall_tower300/lod1.glb",
+     "triangles": 9348,
+     "vertices": 17856,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "18_hall_tower300/lod2.glb",
+     "triangles": 4608,
+     "vertices": 9056,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "18_hall_tower300/lod3.glb",
+     "triangles": 1152,
+     "vertices": 1600,
+     "min": [
+      -25.49,
+      -26.115,
+      -0.2
+     ],
+     "max": [
+      25.49,
+      26.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 19,
+   "name": "hall_round332",
+   "lods": [
+    {
+     "glb": "19_hall_round332/lod0.glb",
+     "triangles": 17320,
+     "vertices": 32453,
+     "min": [
+      -31.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      31.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "19_hall_round332/lod1.glb",
+     "triangles": 10572,
+     "vertices": 19968,
+     "min": [
+      -31.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      31.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "19_hall_round332/lod2.glb",
+     "triangles": 5316,
+     "vertices": 10464,
+     "min": [
+      -31.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      31.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "19_hall_round332/lod3.glb",
+     "triangles": 1296,
+     "vertices": 1792,
+     "min": [
+      -31.49,
+      -26.115,
+      -0.2
+     ],
+     "max": [
+      31.49,
+      26.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 20,
+   "name": "hall_spire364",
+   "lods": [
+    {
+     "glb": "20_hall_spire364/lod0.glb",
+     "triangles": 15604,
+     "vertices": 29264,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "20_hall_spire364/lod1.glb",
+     "triangles": 9348,
+     "vertices": 17856,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "20_hall_spire364/lod2.glb",
+     "triangles": 4608,
+     "vertices": 9056,
+     "min": [
+      -25.59,
+      -26.215,
+      -0.25
+     ],
+     "max": [
+      25.59,
+      26.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "20_hall_spire364/lod3.glb",
+     "triangles": 1152,
+     "vertices": 1600,
+     "min": [
+      -25.49,
+      -26.115,
+      -0.2
+     ],
+     "max": [
+      25.49,
+      26.115,
+      7.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 21,
+   "name": "hall_spire400",
+   "lods": [
+    {
+     "glb": "21_hall_spire400/lod0.glb",
+     "triangles": 20104,
+     "vertices": 36330,
+     "min": [
+      -34.59,
+      -35.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      35.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "21_hall_spire400/lod1.glb",
+     "triangles": 12000,
+     "vertices": 22776,
+     "min": [
+      -34.59,
+      -35.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      35.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "21_hall_spire400/lod2.glb",
+     "triangles": 6108,
+     "vertices": 11896,
+     "min": [
+      -34.59,
+      -35.215,
+      -0.25
+     ],
+     "max": [
+      34.59,
+      35.215,
+      7.45
+     ]
+    },
+    {
+     "glb": "21_hall_spire400/lod3.glb",
+     "triangles": 1536,
+     "vertices": 2112,
+     "min": [
+      -34.49,
+      -35.115,
+      -0.2
+     ],
+     "max": [
+      34.49,
+      35.115,
+      7.45
+     ]
+    }
+   ]
+  }
+ ]
+}

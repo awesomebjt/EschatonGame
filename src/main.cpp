@@ -90,6 +90,7 @@ static render::BridgeRenderer g_stations;  // their platforms, ramps and roofs
 struct TableDeck { size_t type = 0, module = 0; int table = 0; float x = 0; };
 static std::vector<TableDeck> g_table_decks;
 static render::BridgeRenderer g_props;     // the parks' benches
+static render::BridgeRenderer g_shops, g_eateries, g_lobbies;   // the skyscrapers' ground floors
 static render::BridgeRenderer g_diners;    // the corner diners: rooms, fronts and terraces
 static render::BridgeRenderer g_lamps;     // the street and park lamps' posts
 static render::LampLights     g_lamp_lights;   // their glow at night (and their pools, via g_trees)
@@ -351,6 +352,32 @@ static void move_rides()
     }
 }
 
+// The skyscrapers keep the light off their ground floors, which are rooms one looks and walks into: a cover to
+// each tower, a little inside its walls so that none of its shade falls on the pavement.
+static void shade_ground_floors(const world::WorldData& w)
+{
+    constexpr float k_inside = 1.75f;     // the walls stand 1.25 m inside the plot at the sides and back
+    constexpr float k_underside = 7.7f;   // the shopfronts' heads are at 7.2 m
+    const world::Manifest& m = w.manifest;
+    for (size_t t = 0; t < w.buildings.size() && t < m.building_types.size(); ++t) {
+        const world::BuildingType& type = m.building_types[t];
+        if (!type.tower) continue;
+        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        for (const auto& p : type.plot) {
+            x0 = std::min(x0, p[0]), x1 = std::max(x1, p[0]);
+            y0 = std::min(y0, p[1]), y1 = std::max(y1, p[1]);
+        }
+        y0 += 0.5f;
+        const float h = 0.5f * (x1 - x0) - k_inside, mx = 0.5f * (x0 + x1), my = 0.5f * (y0 + y1 - k_inside);
+        for (const world::BuildingInstance& b : w.buildings[t]) {
+            const float c = std::cos(b.rot), s = std::sin(b.rot);
+            g_trees.covers.push_back({(b.col + 0.5) * m.chunk_x + b.x + c * mx - s * my,
+                                      (b.row + 0.5) * m.chunk_y + b.y + s * mx + c * my, h * c, h * s,
+                                      0.5f * (y1 - k_inside - y0), b.z + k_underside, b.z + k_underside});
+        }
+    }
+}
+
 static bool load_scene()
 {
     const uint64_t t0 = SDL_GetTicksNS();
@@ -427,13 +454,22 @@ static bool load_scene()
         printf("lamps: %u lights\n", g_lamp_lights.count());
     }
     load_modules(m.lamps, world->lamps, "lamps", g_lamps, 0.0f);
-    if (m.diners) {
-        // What falls out of their windows on the pavement at night.
-        const auto spill = render::LampLights::pools_of(m, *m.diners, world->diners);
+    // What falls out of the diners', restaurants' and lobbies' windows on the pavement at night.
+    for (const auto& [block, modules] : {std::pair{&m.diners, &world->diners}, std::pair{&m.eateries, &world->eateries},
+                                         std::pair{&m.lobbies, &world->lobbies}}) {
+        if (!*block) continue;
+        const auto spill = render::LampLights::pools_of(m, **block, *modules);
         g_trees.lamps.insert(g_trees.lamps.end(), spill.begin(), spill.end());
     }
     load_modules(m.diners, world->diners, "diner", g_diners, 0.0f);
     g_diners.far = 3000.0f;   // where a lit window is a couple of pixels
+    if (m.lobbies) shade_ground_floors(*world);
+    load_modules(m.shops, world->shops, "shops", g_shops, 0.0f);
+    load_modules(m.eateries, world->eateries, "eateries", g_eateries, 0.0f);
+    load_modules(m.lobbies, world->lobbies, "lobbies", g_lobbies, 0.0f);
+    // The towers' shells are open below only to their LOD1's end (400 m and the hysteresis); beyond, fs_building
+    // draws the shopfronts.
+    for (render::BridgeRenderer* r : {&g_shops, &g_eateries, &g_lobbies}) r->far = 620.0f;
     g_lamps.far = 450.0f;   // a post is a pixel wide beyond; the glow goes on
     load_modules(m.landmarks, world->landmarks, "landmarks", g_landmarks, 0.0f);
     load_modules(m.features, world->features, "features", g_features, 0.0f);
@@ -941,7 +977,8 @@ static void render_scene()
                      g_world.tree_shadow);
     move_table_decks();
     move_rides();
-    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners})
+    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners,
+                                      &g_shops, &g_eateries, &g_lobbies})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
@@ -1215,6 +1252,9 @@ static void free_scene()
     g_stations.destroy();
     g_props.destroy();
     g_diners.destroy();
+    g_shops.destroy();
+    g_eateries.destroy();
+    g_lobbies.destroy();
     g_lamps.destroy();
     g_lamp_lights.destroy();
     g_landmarks.destroy();

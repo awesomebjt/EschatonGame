@@ -254,26 +254,41 @@ vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, f
     float flank = relief > 0.0 ? stripes(ahead, bay, bay - hides, bay, w.x) : 0.0;
     uv.x += along;
 
-    // The ground storey is taller, with shopfronts.
-    bool  shop   = uv.y < u_tower[0].w;
-    float storey = shop ? u_tower[0].w : u_tower[0].z;
-    vec2  sh     = shop ? u_tower[1].zw : u_tower[1].xy;
-    float v      = shop ? uv.y : uv.y - u_tower[0].w;
+    // The ground storey is taller, with shopfronts. Near, those are modules (tools/ground_shapes.py) and this is
+    // never drawn; far off it is what their LOD3 is: lit panes over a darker foot, and a signboard to every two
+    // bays, their colours and lights (p15, p4 and the accents in tools/forma_shops.py).
+    float pier = stripes(uv.x - along + hp, bay, 0.0, 2.0 * hp, w.x);
+    if (uv.y < u_tower[0].w) {
+        float v = uv.y, storey = u_tower[0].w;
+        float coarse = smoothstep(0.2, 0.9, w.x / (2.0 * bay));
+        float one    = floor(uv.x / (2.0 * bay));
+        float h1     = mix(hash12(vec2(one, seed * 83.0)), 0.5, coarse);
+        float h2     = mix(hash12(vec2(one, seed * 47.0 + 9.0)), 0.5, coarse);
+        float board  = stripes(v, storey, 4.5, 5.7, w.y) * (1.0 - stripes(uv.x - along, 2.0 * bay, 0.0, 0.6, w.x)
+                                                                - stripes(uv.x - along, 2.0 * bay, 2.0 * bay - 0.6, 2.0 * bay, w.x));
+        float open_  = stripes(v, storey, 0.0, u_tower[1].w + 0.6, w.y);
+        vec3  pane   = mix(vec3(0.44, 0.33, 0.23), vec3(0.90, 0.80, 0.62) * (0.8 + 0.4 * h2), stripes(v, storey, 1.5, storey, w.y));
+        vec3  sign_  = mix(vec3(0.52, 0.10, 0.07), vec3(0.06, 0.20, 0.27), h1) * (0.6 + 0.8 * h2);
+        float lit    = open_ * (1.0 - pier) * (1.0 - flank);
+        vec3  front  = mix(wall * light, mix(pane * (light + 0.9), wall * flank_light, flank), open_ * (1.0 - pier));
+        emit = pane * vec3(1.05, 0.88, 0.66) * lit * (1.0 - board);
+        return mix(front, sign_ * light, board);
+    }
+    float storey = u_tower[0].z;
+    vec2  sh     = u_tower[1].xy;
+    float v      = uv.y - u_tower[0].w;
 
-    float pier   = stripes(uv.x - along + hp, bay, 0.0, 2.0 * hp, w.x);
     float window = stripes(v, storey, sh.x, sh.y, w.y);
     // Frames: jambs and a mullion, sill and head rails, a transom over the shopfronts.
     float bars = stripes(uv.x - hp, bay, 0.0, 0.06, w.x) + stripes(uv.x + hp, bay, bay - 0.06, bay, w.x)
                + stripes(uv.x, bay, 0.5 * bay - 0.03, 0.5 * bay + 0.03, w.x);
     float rails = stripes(v, storey, sh.x, sh.x + 0.06, w.y) + stripes(v, storey, sh.y - 0.06, sh.y, w.y);
-    if (shop)
-        rails += stripes(v, storey, sh.x + 0.62 * (sh.y - sh.x), sh.x + 0.62 * (sh.y - sh.x) + 0.10, w.y);
 
     // The lancets: a double storey, each bay one pointed (equilateral) arch on a centre mullion.
     float k     = floor(v / storey);
     float band  = mod(k + floor(fract(seed * 7.13) * 12.0), 12.0);
     float fine  = 1.0 - smoothstep(0.15, 0.6, max(w.x, w.y));   // fades to the plain grid far off
-    if (!shop && band > 9.5 && fine > 0.0) {
+    if (band > 9.5 && fine > 0.0) {
         float vb  = v - (k - (band - 10.0)) * storey;          // up from the double storey's floor
         float x   = uv.x - bay * floor(uv.x / bay) - 0.5 * bay; // from the bay's middle
         float hw  = 0.5 * bay - hp - 0.2;
@@ -298,26 +313,26 @@ vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, f
                          : vec3(0.10, 0.14, 0.22);      // deep blue
     vec3 metal = (fract(seed * 5.3) < 0.6 ? vec3(0.50, 0.52, 0.53) : vec3(0.30, 0.24, 0.17)) * light;
 
-    vec2  cell  = floor(vec2(uv.x / bay, v / storey + (shop ? 0.0 : 8.0)));
+    vec2  cell  = floor(vec2(uv.x / bay, v / storey + 8.0));
     float tone  = mix(hash12(cell + seed * 61.0), 0.5, smoothstep(0.2, 0.9, max(w.x / bay, w.y / storey)));
     vec3  glass = tint * (0.80 + 0.4 * tone) * (0.45 + 0.55 * light);
-    if (relief <= 0.0 && !(band > 9.5 && !shop)) {
+    if (relief <= 0.0 && band <= 9.5) {
         // Near: the rooms show a little through the tint.
-        vec3 inside = room(vec2(uv.x, v + (shop ? 0.0 : 8.0 * storey)), dir, seed, vec2(bay, storey))
-                    * (0.55 + 0.4 * light) * (shop ? 1.0 : 0.45);
+        vec3 inside = room(vec2(uv.x, v + 8.0 * storey), dir, seed, vec2(bay, storey))
+                    * (0.55 + 0.4 * light) * 0.45;
         glass = mix(glass + inside * 0.6, glass, smoothstep(0.04, 0.16, max(w.x, w.y)));
     }
     // Reflective: the far side's haze, and the bright column when the view looks up the wall.
     float fres = 0.18 + 0.82 * pow(1.0 - clamp(dir.z, 0.0, 1.0), 4.0);
     vec3  sky  = mix(u_fogColor.rgb * 0.85, vec3(0.75, 0.74, 0.70) * light, clamp(dir.y, 0.0, 1.0));
-    glass = mix(glass, sky, (shop ? 0.4 : 0.7) * fres);
+    glass = mix(glass, sky, 0.7 * fres);
 
     // Spandrels: the same glass, opaque and darker, so the wall reads as one sheet.
     vec3 spandrel = mix(tint * 0.55 * light, sky * 0.6, 0.6 * fres);
     vec3 between  = mix(spandrel, mix(glass, metal, frame), window);
-    // At night: offices lit here and there, the shops nearly all.
+    // At night: offices lit here and there.
     float far = smoothstep(0.2, 0.9, max(w.x / bay, w.y / storey));
-    emit = (shop ? vec3(1.0, 0.80, 0.55) * 0.8 : window_glow(cell, seed, far))
+    emit = window_glow(cell, seed, far)
          * window * (1.0 - frame) * (1.0 - flank) * (1.0 - pier);
     return mix(mix(between, wall * flank_light, flank), wall * light, pier);
 }

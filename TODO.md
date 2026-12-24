@@ -104,6 +104,16 @@ what the frame took before.
 - [ ] One can't sit down: E takes seats in trains and craft only (`game/seats.*`). `diner_shapes.seats()` has the places.
 - [ ] No sound inside, the staff don't move, the kitchen is a lit hatch, and the doors are fixed open.
 
+### Skyscrapers' ground floors
+
+- [ ] The shops are shut: one looks in. To open a kind, give it an open door, collision for its furniture and an
+  aisle, as the restaurants have (`docs/decisions/0022-skyscraper-ground-floors.md`).
+- [ ] The lifts' doors don't open, and there is nothing to ride to.
+- [ ] Every shop of a kind has the same room and the same name on it (BOOKS); only the sign's colour differs.
+- [ ] One can't sit down in the restaurants or on the halls' sofas (`ground_shapes.eatery_seats`, `hall_people`),
+  and there is no sound in any of them.
+- [ ] The old city's shopfronts are still plain ground floors, but for the corner diners.
+
 ### The wingsuit and hurts
 
 - [ ] **No health system:** a hurt is only a red pulse and a sound. "Fatal" lets the player get up and walk
@@ -244,8 +254,7 @@ what the frame took before.
   the tower's own straight frame, as the scaffold once did and the hubs will.
 - [ ] The trains cast no shade, and a train hitting the player only throws them.
 - [ ] Factories are empty: no lorries, stacks or pipes in the yards, and nobody at the machines.
-- [ ] The skyscrapers' lobbies are bare rooms with a lift core, and nothing above them can be
-  reached. The towers have no Forma models.
+- [ ] Nothing above the skyscrapers' ground floors can be reached, and the towers have no Forma models.
 - [ ] A few hairline cracks (under 2 cm) where a terrain face's long edge meets another's
   extra vertex, which the curvature pulls apart: at chunk edges and around roundabout
   platforms. The river's banks hide theirs with a skirt (`CHANNEL_SKIRT`).

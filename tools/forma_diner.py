@@ -32,6 +32,7 @@ import forma_bridges as fbr  # noqa: E402
 import forma_buildings as fb  # noqa: E402
 from forma_bridges import box, upright  # noqa: E402
 from forma_buildings import f  # noqa: E402
+from forma_kit import LETTERS, LH, LW, materials  # noqa: E402
 
 IN = 0.50                   # what the room's lamps add to anything in it
 PALETTE = [
@@ -57,22 +58,7 @@ COL_IRON = (0.16, 0.16, 0.17)
 COL_ENAMEL = (0.10, 0.30, 0.32)
 LOD_BANDS = [30.0, 90.0, 280.0]
 
-fb.MATERIALS = fb.MATERIALS[:5] + [(f"p{k}", c[:3], 0.5) for k, c in enumerate(PALETTE)] + [("glass", (0.8, 0.9, 0.9), 0.1)]
-fb.MAT_INDEX = {name: i for i, (name, _, _) in enumerate(fb.MATERIALS)}
-
-# Letters as strokes on a grid 0.5 wide and 0.62 tall: boxes (x0, z0, x1, z1), or polygons.
-LW, LH, S = 0.50, 0.62, 0.105
-_l, _r = (0, 0, S, LH), (LW - S, 0, LW, LH)
-_t, _b, _m = (0, LH - S, LW, LH), (0, 0, LW, S), (0, LH / 2 - S / 2, LW - 0.06, LH / 2 + S / 2)
-LETTERS = {
-    "D": [_l, (0, LH - S, LW - 0.09, LH), (0, 0, LW - 0.09, S), (LW - S, 0.08, LW, LH - 0.08)],
-    "I": [(LW / 2 - S / 2, 0, LW / 2 + S / 2, LH)],
-    "N": [_l, _r, [(S * 0.6, LH), (0, LH), (LW - S * 0.6, 0), (LW, 0)]],
-    "E": [_l, _t, _b, _m],
-    "R": [_l, _t, (0, LH / 2 - S / 2, LW, LH / 2 + S / 2), (LW - S, LH / 2, LW, LH),
-          [(LW * 0.42, LH / 2), (LW - S * 1.15, 0), (LW, 0), (LW * 0.42 + S * 1.2, LH / 2)]],
-    "C": [_l, _t, _b], "O": [_l, _r, _t, _b], "F": [_l, _t, _m],
-}
+materials(PALETTE)
 
 
 def cyl(r, z0, z1, segs):

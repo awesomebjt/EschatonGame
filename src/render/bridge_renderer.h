@@ -84,11 +84,14 @@ private:
     };
     void index_chunks();
     int m_row0 = 0, m_rows = 0;
+    std::vector<size_t> m_near;   // per frame: the chunks visited, as first[] numbers them
 
     std::vector<Type>                           m_types;
     std::array<float, world::k_bridge_lods - 1> m_bands{};
     std::array<float, 16>                       m_stone{};   // u_stone: the stone's colour, the paving's, the iron's, the paint's
     std::array<float, 4 * world::k_palette>     m_palette{}; // u_palette: index.json's palette
+    std::array<float, 4 * world::k_accents>     m_accents{}; // u_accents: index.json's accents
+    bool   m_accented = false;
     double m_radius = 0, m_map_w = 0, m_map_h = 0, m_chunk_x = 0, m_chunk_y = 0;
     int    m_columns = 0;
     BridgeStats m_stats;
@@ -108,6 +111,7 @@ private:
     bgfx::UniformHandle u_light_color  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_stone        = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_palette      = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_accents      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_spin         = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle m_no_cloud     = BGFX_INVALID_HANDLE;
 };

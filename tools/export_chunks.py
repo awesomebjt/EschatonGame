@@ -106,6 +106,7 @@ import hills
 import paths
 import diner_shapes
 import diners
+import ground_floors
 import street_lamps
 import place_trees
 import resolve_overlaps
@@ -536,6 +537,7 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
     write_manifest(out_dir, chunk_list, network)
     resolve_overlaps.resolve(out_dir)    # buildings two tiles both placed at their seam
     diners.apply(out_dir, jobs=jobs)     # the Court65s on major corners get theirs
+    ground_floors.apply(out_dir)         # and the skyscrapers their shops, restaurants and lobbies
     # The hills read the whole map's green (an expanse's size decides its relief) and
     # the trees stand on them, so this goes after the overlaps and before the planting.
     hills.apply(out_dir, jobs=jobs)

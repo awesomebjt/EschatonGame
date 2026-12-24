@@ -289,6 +289,14 @@ lifetime/threading rules.
       `own` in `fs_building`, added after all other light, with the lamps' left out. Under 1 it is a lit
       room's surface, made warmer and brighter at night; at 1 and over, a tube, the same at any hour.
       `u_material.w` is 1 only for module sets: a building's alpha is its seed.
+  - `g_shops`, `g_eateries` and `g_lobbies` (the skyscrapers' ground floors, `docs/decisions/0022-skyscraper-ground-floors.md`;
+    `far` 620 m) stand in the bays that the towers' LOD0 and 1 leave open. Past 440 m the shell is closed again and
+    `tower_strip` in `fs_building` draws the shopfronts, whose colours should match the units' LOD3. **Accents**: a set with
+    `accents` in its `index.json` (the shops) has p0 and p1 replaced per instance by `u_accents[turns]`, the whole turns in its
+    heading (`u_spin.z` says it is such a set). `main.cpp`'s `shade_ground_floors` covers each tower's
+    floor in the trees' shade window.
+  - With `far`, a frame visits only the chunks within it and in view (`m_near`); without that test, ~10,000 units
+    were looked at a frame, 0.4 ms.
   - **Rides.** A feature type with a `spin` turns. `main.cpp` (`find_rides`, `move_rides`) keeps each
     instance's loaded place and sets it from `TrainSystem::clock` every frame, as the table decks are:
     - about z: through the heading;
@@ -462,4 +470,4 @@ lifetime/threading rules.
   `window_mask` cut them; towers: `tower_strip`'s storey cells) is lit if a hash of it and the
   instance's seed is under 16–40% (by the seed): warm mostly, a fifth office white, each its own
   level. Far off (`window_mask`'s fade, or the tower's) it fades to the share × 0.6, so the
-  average stays. Towers' shops are lit throughout; factories aren't.
+  average stays. The towers' far shopfronts are lit throughout; factories aren't.

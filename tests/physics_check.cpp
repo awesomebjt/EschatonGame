@@ -304,6 +304,60 @@ int main(int argc, char** argv)
         }
     }
 
+    // -- Their ground floors' modules (tools/ground_shapes.py) -------------------------
+    // Into the lobbies, halls and restaurants of every kind through their doors, and against every kind of
+    // shopfront, whose doors are shut.
+    if (m.shops && m.eateries && m.lobbies) {
+        struct Set { const world::BridgeManifest* block; const std::vector<std::vector<world::BridgeInstance>>* modules; int each; };
+        int         tried = 0, kinds = 0, shut = 0, open_ = 0, through = 0;
+        float       worst = 0;
+        std::string bad;
+        for (const Set& set : {Set{&*m.lobbies, &w->lobbies, 3}, Set{&*m.eateries, &w->eateries, 12}, Set{&*m.shops, &w->shops, 6}}) {
+            for (size_t t = 0; t < set.modules->size(); ++t) {
+                const auto& list = (*set.modules)[t];
+                const std::string& name = set.block->types[t].name;
+                float front = 1e9f, back = -1e9f;
+                for (const auto& b : set.block->types[t].boxes) front = std::min(front, b[1]), back = std::max(back, b[4]);
+                // The tables outside stand before a restaurant's front, which is at 0.
+                if (set.block == &*m.eateries) front = 0;
+                const bool shop = set.block == &*m.shops;
+                ++kinds;
+                if (list.empty()) {
+                    bad += " no " + name;
+                    ++shut;
+                    continue;
+                }
+                for (int q = 0; q < set.each; ++q) {
+                    const world::BridgeInstance& b = list[list.size() * (2 * q + 1) / (2 * set.each)];
+                    const world::BuildingInstance at{b.x, b.y, b.z, b.rot, b.col, b.row, 0, 0};
+                    double in = -9;
+                    // A door is in the middle, or in the bays either side of it.
+                    for (const double door : {0.0, -2.0}) {
+                        Sim sim(cw, m);
+                        double x, y, lx, ly;
+                        building_to_map(m, at, door, front - 1.9, x, y);
+                        sim.place(x, y, b.z + 0.1);
+                        sim.run(0.3);
+                        sim.run(4.0, 1.0f, 0, -b.rot);
+                        const auto v = sim.view();
+                        map_to_building(m, at, v.x, v.y, lx, ly);
+                        in    = std::max(in, ly - front);
+                        worst = std::max(worst, sim.worst_penetration);
+                    }
+                    ++tried;
+                    const bool wrong = shop ? in > 0 : in < 3.0;
+                    if (wrong) bad += " " + name;
+                    if (shop && wrong) ++open_;
+                    if (!shop && wrong) ++shut;
+                    if (!shop && in > back - front) ++through;
+                }
+            }
+        }
+        std::snprintf(buf, sizeof buf, "%d of %d kinds: %d shut, %d shops open, %d walked out of the back, penetration %.3f%s", tried,
+                      kinds, shut, open_, through, worst, bad.substr(0, 60).c_str());
+        check(shut + open_ + through == 0 && worst < 0.03f, "their lobbies and restaurants are open, their shops shut", buf);
+    }
+
     // -- Jump and fall: height, and Coriolis drift --------------------------------
     {
         Sim sim(cw, m);
