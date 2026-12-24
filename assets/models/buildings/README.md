@@ -1,6 +1,7 @@
 # LOD0 building models
 
-Detailed exteriors for the 20 building types, drawn within 120 m of the player
+Detailed exteriors for the 20 building types of the old city and the variant `Court65Diner` (shopfronts at one
+corner; `docs/decisions/0021-corner-diners.md`), drawn within 120 m of the player
 (the LOD0 band in `world/prototypes.json`). Past that, the game steps down to the
 prototype LOD1 from `world/prototypes.bin`, then LOD2/3.
 

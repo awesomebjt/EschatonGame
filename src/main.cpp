@@ -90,6 +90,7 @@ static render::BridgeRenderer g_stations;  // their platforms, ramps and roofs
 struct TableDeck { size_t type = 0, module = 0; int table = 0; float x = 0; };
 static std::vector<TableDeck> g_table_decks;
 static render::BridgeRenderer g_props;     // the parks' benches
+static render::BridgeRenderer g_diners;    // the corner diners: rooms, fronts and terraces
 static render::BridgeRenderer g_lamps;     // the street and park lamps' posts
 static render::LampLights     g_lamp_lights;   // their glow at night (and their pools, via g_trees)
 static render::BridgeRenderer g_landmarks; // the roundabouts' statues and domed halls
@@ -426,6 +427,13 @@ static bool load_scene()
         printf("lamps: %u lights\n", g_lamp_lights.count());
     }
     load_modules(m.lamps, world->lamps, "lamps", g_lamps, 0.0f);
+    if (m.diners) {
+        // What falls out of their windows on the pavement at night.
+        const auto spill = render::LampLights::pools_of(m, *m.diners, world->diners);
+        g_trees.lamps.insert(g_trees.lamps.end(), spill.begin(), spill.end());
+    }
+    load_modules(m.diners, world->diners, "diner", g_diners, 0.0f);
+    g_diners.far = 3000.0f;   // where a lit window is a couple of pixels
     g_lamps.far = 450.0f;   // a post is a pixel wide beyond; the glow goes on
     load_modules(m.landmarks, world->landmarks, "landmarks", g_landmarks, 0.0f);
     load_modules(m.features, world->features, "features", g_features, 0.0f);
@@ -925,15 +933,15 @@ static void render_scene()
     g_world.tree_shadow.lamps = g_world.light.lamps;
     g_world.time = SDL_GetTicksNS() * 1e-9;
     g_world.update_plate(k_view_plate);
-    g_world.submit(k_view_world, g_cam, reversed_z);
     float view_proj[16];
     bx::mtxMul(view_proj, view, proj);
+    g_world.submit(k_view_world, g_cam, view_proj, reversed_z);
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
     g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                      g_world.tree_shadow);
     move_table_decks();
     move_rides();
-    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features})
+    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
@@ -943,7 +951,8 @@ static void render_scene()
     g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     gather_figures();
-    g_figures.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_figure_list);
+    g_figures.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow, world::kMapW,
+                     g_map_h, g_figure_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
     g_lamp_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
@@ -1205,6 +1214,7 @@ static void free_scene()
     g_maglev.destroy();
     g_stations.destroy();
     g_props.destroy();
+    g_diners.destroy();
     g_lamps.destroy();
     g_lamp_lights.destroy();
     g_landmarks.destroy();

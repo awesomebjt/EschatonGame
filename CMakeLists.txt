@@ -325,6 +325,7 @@ bgfx_compile_shaders(
     TYPE        FRAGMENT
     SHADERS     ${SHADER_SRC_DIR}/fs_world.sc
                 ${SHADER_SRC_DIR}/fs_overlay.sc
+                ${SHADER_SRC_DIR}/fs_pane.sc
                 ${SHADER_SRC_DIR}/fs_cloud.sc
                 ${SHADER_SRC_DIR}/fs_building.sc
                 ${SHADER_SRC_DIR}/fs_train.sc

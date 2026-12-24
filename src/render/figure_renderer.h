@@ -6,6 +6,7 @@
 
 #include <bgfx/bgfx.h>
 
+#include "render/tree_shadow.h"
 #include "world/figure_models.h"
 
 namespace render {
@@ -45,7 +46,8 @@ public:
     std::array<float, world::k_figures> far{{650, 300, 250, 450, 1100, 1100}};
 
     void submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
-                const LightParams& light, const std::vector<FigureInstance>& figures);
+                const LightParams& light, const TreeShadowBinding& shade, double map_w, double map_h,
+                const std::vector<FigureInstance>& figures);
 
     size_t drawn() const { return m_drawn; }
 
@@ -64,6 +66,8 @@ private:
     double                              m_radius = 0;
     std::array<Model, world::k_figures> m_models;
     bgfx::ProgramHandle                 m_prog = BGFX_INVALID_HANDLE;
+    TreeShadowUniforms                  m_shade;       // for the lamps' light, not the crowns' shade
+    bgfx::UniformHandle                 u_shadow_uv = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle                 u_cylinder = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle                 u_fog = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle                 u_fog_color = BGFX_INVALID_HANDLE;

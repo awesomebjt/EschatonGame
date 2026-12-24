@@ -259,6 +259,7 @@ std::optional<WorldData> load_world(const std::string& dir)
                 cut_circumferential(*chunk, cut_origin, step,
                                     static_cast<float>(cx - g.centre_x),
                                     static_cast<float>(cy - g.centre_y), g.vertices, g.indices);
+                g.chunk_ends.push_back(static_cast<uint32_t>(g.indices.size()));
 
                 CollisionChunk& col = w.collision[static_cast<size_t>(e - m.chunks.data())];
                 col.i = e->i;
@@ -308,6 +309,7 @@ std::optional<WorldData> load_world(const std::string& dir)
         || (m.maglev && !load_modules(dir, m, *m.maglev, w.maglev))
         || (m.platforms && !load_modules(dir, m, *m.platforms, w.platforms))
         || (m.props && !load_modules(dir, m, *m.props, w.props))
+        || (m.diners && !load_modules(dir, m, *m.diners, w.diners))
         || (m.landmarks && !load_modules(dir, m, *m.landmarks, w.landmarks))
         || (m.features && !load_modules(dir, m, *m.features, w.features))
         || (m.lamps && !load_modules(dir, m, *m.lamps, w.lamps)))

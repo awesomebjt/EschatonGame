@@ -345,7 +345,7 @@ uint32_t TreeRenderer::draw(bgfx::ViewId view, bgfx::ProgramHandle prog, const M
     return avail;
 }
 
-void TreeRenderer::draw_covers(bgfx::ViewId view, uint64_t state)
+void TreeRenderer::draw_covers(bgfx::ViewId view, uint64_t state, const float window[4])
 {
     struct CoverVertex { float x, y, z, shade; };
     bgfx::VertexLayout layout;
@@ -384,6 +384,9 @@ void TreeRenderer::draw_covers(bgfx::ViewId view, uint64_t state)
     bgfx::TransientVertexBuffer tvb;
     bgfx::allocTransientVertexBuffer(&tvb, n, layout);
     std::memcpy(tvb.data, v.data(), v.size() * sizeof(CoverVertex));
+    // Only once it is certain to submit: a uniform left set for a draw that never comes is set
+    // again by the next one, and bgfx's debug check for that takes ~0.6 s to report.
+    bgfx::setUniform(u_tree_window, window);
     bgfx::setVertexBuffer(0, &tvb);
     bgfx::setState(state);
     bgfx::submit(view, m_cover_prog);
@@ -455,8 +458,7 @@ void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
                          | BGFX_STATE_BLEND_EQUATION_SEPARATE(BGFX_STATE_BLEND_EQUATION_MAX,
                                                               BGFX_STATE_BLEND_EQUATION_MIN);
     if (first_slice) {
-        bgfx::setUniform(u_tree_window, window);
-        draw_covers(view, state);
+        draw_covers(view, state, window);
         draw_lamps(view);
     }
     size_t budget = std::max<uint32_t>(shadow_slice, 1000);

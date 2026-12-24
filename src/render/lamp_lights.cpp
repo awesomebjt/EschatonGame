@@ -20,25 +20,33 @@ constexpr float k_level    = 1.1f;
 constexpr float k_rgb[3]   = {1.0f, 0.80f, 0.55f};
 } // namespace
 
+std::vector<TreeRenderer::LampPool> LampLights::pools_of(const world::Manifest& m, const world::BridgeManifest& block,
+                                                         const std::vector<std::vector<world::BridgeInstance>>& modules)
+{
+    std::vector<TreeRenderer::LampPool> out;
+    for (size_t t = 0; t < modules.size() && t < block.types.size(); ++t) {
+        const world::BridgeType& type = block.types[t];
+        if (type.power <= 0) continue;
+        for (const world::BridgeInstance& b : modules[t]) {
+            const float  c = std::cos(b.rot), s = std::sin(b.rot);
+            const double x = (b.col + 0.5) * m.chunk_x + b.x + c * type.glow[0] - s * type.glow[1];
+            const double y = (b.row + 0.5) * m.chunk_y + b.y + s * type.glow[0] + c * type.glow[1];
+            out.push_back({world::wrap_x(x), y, b.z + type.glow[2], type.reach, type.power});
+        }
+    }
+    return out;
+}
+
 bool LampLights::create(const world::Manifest& m, const world::BridgeManifest& block,
                         const std::vector<std::vector<world::BridgeInstance>>& lamps)
 {
     m_radius = m.radius;
     m_map_w  = m.map_w;
+    m_pools  = pools_of(m, block, lamps);
     std::vector<float> points;
-    m_pools.clear();
-    for (size_t t = 0; t < lamps.size() && t < block.types.size(); ++t) {
-        const world::BridgeType& type = block.types[t];
-        if (type.power <= 0) continue;
-        for (const world::BridgeInstance& b : lamps[t]) {
-            const float  c = std::cos(b.rot), s = std::sin(b.rot);
-            const double x = (b.col + 0.5) * m.chunk_x + b.x + c * type.glow[0] - s * type.glow[1];
-            const double y = (b.row + 0.5) * m.chunk_y + b.y + s * type.glow[0] + c * type.glow[1];
-            const float  top = b.z + type.glow[2];
-            m_pools.push_back({world::wrap_x(x), y, top, type.reach, type.power});
-            points.insert(points.end(), {static_cast<float>(world::wrap_x(x)), static_cast<float>(y), top, k_core_m});
-        }
-    }
+    points.reserve(4 * m_pools.size());
+    for (const TreeRenderer::LampPool& p : m_pools)
+        points.insert(points.end(), {static_cast<float>(p.x), static_cast<float>(p.y), p.top, k_core_m});
     m_count = static_cast<uint32_t>(m_pools.size());
     if (m_count == 0) return false;
 

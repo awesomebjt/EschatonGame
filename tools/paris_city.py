@@ -1322,7 +1322,14 @@ for _T in FACTORY_TYPES:
     assert 20 <= _T.F <= 100 <= _T.D <= 300 and _T.H <= 15
     _T.courtyard = False
 
-ALL_TYPES = BUILDING_TYPES + TOWER_TYPES + FACTORY_TYPES    # the catalogue: instance records index this
+# Old-city types with a shop built into them. The generator never places these: diners.py turns some of
+# the type each is made from into it, after the export (diner_shapes.py). At the end of the catalogue,
+# so that the others keep their numbers.
+DINER_TYPES = [
+    BType("Court65Diner",  65, 65,  40, 30),
+]
+
+ALL_TYPES = BUILDING_TYPES + TOWER_TYPES + FACTORY_TYPES + DINER_TYPES    # the catalogue: instance records index this
 
 
 def weighted_order(rng, boost_courtyard=1.0):

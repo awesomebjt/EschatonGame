@@ -66,6 +66,7 @@ import zlib
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import diner_shapes
 import paris_city as pc
 
 pc.bpy = None
@@ -272,6 +273,9 @@ class BuildingPlan:
         for wall, bays in zip(self.walls, self.bays):
             wall["frame"].u_offset = (BAY / 2.0 - bays[0]) % BAY if bays else 0.0
         self.doors = self._doors()
+        # Wide square-headed openings in place of ground-floor windows, if there is a shop behind
+        # them; what fills them is the shop's own model (diner_shapes.py).
+        self.shopfronts = diner_shapes.SHOPFRONTS if btype in pc.DINER_TYPES else []
         self.pillars = self._pillars()
 
     # -- geometry of the shell ------------------------------------------------
@@ -361,11 +365,28 @@ class BuildingPlan:
         return None
 
     def openings_blocked(self, wall_index, u):
-        """True if a ground-floor window position is consumed by a door."""
+        """True if a ground-floor window position is consumed by a door or a shopfront."""
+        for s in self.shopfronts:
+            if s["wall"] == wall_index and abs(s["u"] - u) < (s["width"] + WINDOW_W) / 2.0 + 0.2:
+                return True
         for d in self.doors if wall_index == 0 else []:
             if abs(d["u"] - u) < (d["width"] + WINDOW_W) / 2.0 + 0.2:
                 return True
         return False
+
+    def shop_openings(self, wall_index):
+        return [dict(u=s["u"], width=s["width"], height=s["height"], sill=s["sill"], radius=0.0, kind="shopfront")
+                for s in self.shopfronts if s["wall"] == wall_index]
+
+    def walk_ins(self, wall_index):
+        """(u0, u1, height) of every doorway of a wall."""
+        out = [(d["u"] - d["width"] / 2.0, d["u"] + d["width"] / 2.0, d["height"])
+               for d in (self.doors if wall_index == 0 else [])]
+        for s in self.shopfronts:
+            if s["wall"] == wall_index and "door" in s:
+                w, h = s["door"]
+                out.append((s["u"] - w / 2.0, s["u"] + w / 2.0, h))
+        return sorted(out)
 
     def as_dict(self):
         return dict(
@@ -380,6 +401,8 @@ class BuildingPlan:
                    for i, w in enumerate(self.walls)],
             doors=[dict(wall=0, u=round(d["u"], 3), width=d["width"],
                         height=d["height"], kind=d["kind"]) for d in self.doors],
+            shopfronts=[dict(wall=s["wall"], u=s["u"], width=s["width"], sill=s["sill"], height=s["height"])
+                        for s in self.shopfronts],
             pillars=[[round(p[0], 3), round(p[1], 3)] for p in self.pillars],
         )
 
@@ -405,6 +428,8 @@ def _panel_with_opening(mesh, frame, u0, u1, v_base, v_top, op, segments):
     if op is None:
         frame.quad(mesh, u0, v_base, u1, v_top)
         return []
+    if op["radius"] <= 0.0:                # a shopfront's head is flat
+        segments = 0
     uc = op["u"]
     hw = op["width"] / 2.0
     sill = v_base + op["sill"]
@@ -487,7 +512,7 @@ def _box(mesh, cx, cy, z0, z1, half, axis_u=(1.0, 0.0)):
 
 
 def emit_exterior(plan, band):
-    """Outer shell for one LOD band. Returns (exterior mesh, glazing mesh)."""
+    """Outer shell for one LOD band. Returns (exterior mesh, glazing mesh, door glazing mesh)."""
     shell, glass, door_glass = Mesh(), Mesh(), Mesh()
     segs = band["arch_segments"]
     for wi, wall in enumerate(plan.walls):
@@ -507,6 +532,8 @@ def emit_exterior(plan, band):
                 for d in plan.doors:
                     ops.append(dict(u=d["u"], width=d["width"], height=d["height"],
                                     sill=0.0, radius=d["radius"], kind=d["kind"]))
+            if fi == 0:
+                ops += plan.shop_openings(wi)
             ops.sort(key=lambda o: o["u"])
             # panel boundaries are the midpoints between neighbouring openings, so a door
             # sitting closer than one bay to a window still gets a panel of its own
@@ -579,8 +606,7 @@ def emit_collision(plan):
     mesh = Mesh()
     for wi, wall in enumerate(plan.walls):
         frame, L = wall["frame"], wall["length"]
-        gaps = sorted((d["u"] - d["width"] / 2.0, d["u"] + d["width"] / 2.0, d["height"])
-                      for d in (plan.doors if wi == 0 else []))
+        gaps = plan.walk_ins(wi)
         u = 0.0
         for g0, g1, gh in gaps:
             _slab(mesh, frame, u, g0, 0.0, plan.height)      # pier up to the roof
@@ -679,19 +705,21 @@ def emit_interior(plan, band):
     mesh = Mesh()
     segs = band["arch_segments"]
     for wi, wall in enumerate(plan.walls):
-        inner = wall["frame"].flipped(-WALL_T)
+        inner = wall["frame"].flipped(-WALL_T)      # which runs the same way: u is the outside's
         L = wall["length"]
         for fi, z in enumerate(plan.floors):
             ops = []
             for u in plan.bays[wi]:
                 if fi == 0 and plan.openings_blocked(wi, u):
                     continue
-                ops.append(dict(u=L - u, width=WINDOW_W, height=WINDOW_H,
+                ops.append(dict(u=u, width=WINDOW_W, height=WINDOW_H,
                                 sill=WINDOW_SILL, radius=ARCH_R))
             if fi == 0 and wi == 0:
                 for d in plan.doors:
-                    ops.append(dict(u=L - d["u"], width=d["width"], height=d["height"],
+                    ops.append(dict(u=d["u"], width=d["width"], height=d["height"],
                                     sill=0.0, radius=d["radius"]))
+            if fi == 0:
+                ops += plan.shop_openings(wi)
             ops.sort(key=lambda o: o["u"])
             bounds = _panel_bounds(ops, L)
             prev = 0.0

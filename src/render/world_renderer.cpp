@@ -142,6 +142,10 @@ constexpr float k_mode_interior = 4;   // rooms
 // the boundary doesn't flip LOD as the player paces back and forth.
 constexpr float k_lod_hysteresis = 0.10f;
 
+// Far buildings in view are copied out of the static buffer if they are less than this share of
+// the stretch of it they lie in.
+constexpr float k_far_copy_share = 0.5f;
+
 template <typename H>
 void destroy_handle(H& h)
 {
@@ -230,7 +234,21 @@ bool WorldRenderer::create(const world::WorldData& w)
         out.centre_y = g.centre_y;
         out.vb = bgfx::createVertexBuffer(copy_vector(g.vertices), layout);
         out.ib = bgfx::createIndexBuffer(copy_vector(g.indices), BGFX_BUFFER_INDEX32);
-        m_groups.push_back(out);
+        uint32_t first = 0;
+        for (const uint32_t end : g.chunk_ends) {
+            if (end == first) continue;
+            double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
+            for (uint32_t k = first; k < end; ++k) {
+                for (int a = 0; a < 3; ++a) {
+                    const double p = g.vertices[g.indices[k]].pos[a];
+                    lo[a] = std::min(lo[a], p);
+                    hi[a] = std::max(hi[a], p);
+                }
+            }
+            out.runs.push_back({first, end - first, cyl_box_sphere(m_radius, lo, hi)});
+            first = end;
+        }
+        m_groups.push_back(std::move(out));
         m_stats.terrain_triangles += g.indices.size() / 3;
     }
     m_stats.terrain_draws = static_cast<uint32_t>(m_groups.size()) + 3;   // + light column, end caps
@@ -270,7 +288,6 @@ bool WorldRenderer::create(const world::WorldData& w)
 
     {
         const bgfx::VertexLayout blayout     = building_layout();
-        const bgfx::VertexLayout inst_layout = instance_layout();
         const size_t             lod_count   = m_lod_max.size();
         for (size_t t = 0; t < w.buildings.size(); ++t) {
             BuildingType bt;
@@ -285,7 +302,18 @@ bool WorldRenderer::create(const world::WorldData& w)
                     out.triangles = static_cast<uint32_t>(p.indices.size() / 3);
                 }
             }
-            bt.height = m.building_types[t].height;
+            bt.height   = m.building_types[t].height;
+            bt.centre_z = 0.5f * bt.height;
+            for (const auto& lod : w.prototypes[t].lods) {
+                for (uint16_t part = 0; part < world::k_part_count; ++part) {
+                    for (const world::BuildVertex& v : lod[part].vertices) {
+                        const float dz = v.pos[2] - bt.centre_z;
+                        bt.radius = std::max(bt.radius, std::sqrt(v.pos[0] * v.pos[0] + v.pos[1] * v.pos[1] + dz * dz));
+                    }
+                }
+            }
+            // vs_building sinks the base ring to meet the curving floor.
+            bt.radius += static_cast<float>(bt.radius * bt.radius / (2.0 * m_radius)) + 0.1f;
             if (m.building_types[t].factory) {
                 for (const auto& corner : m.building_types[t].plot) {
                     bt.half_front = std::max(bt.half_front, corner[0]);
@@ -294,30 +322,59 @@ bool WorldRenderer::create(const world::WorldData& w)
             }
             bt.count = static_cast<uint32_t>(w.buildings[t].size());
             if (bt.count) {
-                bt.instances = bgfx::createVertexBuffer(copy_vector(w.buildings[t]), inst_layout);
                 m_stats.building_instances += bt.count;
-                ++m_stats.building_draws;   // the far draw; submit() adds the near ring's
+                ++m_stats.building_draws;
             }
             m_types.push_back(std::move(bt));
         }
     }
 
-    // Near-ring index: each chunk's instances, by (type, slot).
-    m_instances = w.buildings;
+    // Our own copy of the instances, a chunk's together, so that what is in view copies out in
+    // runs. World data keeps its order: others index into it.
     const size_t chunk_count = static_cast<size_t>(m_columns) * m_rows;
-    m_chunk_start.assign(chunk_count + 1, 0);
     auto chunk_of = [&](const world::BuildingInstance& b) {
         return static_cast<size_t>(b.row) * m_columns + static_cast<size_t>(b.col);
     };
-    for (const auto& list : m_instances)
-        for (const world::BuildingInstance& b : list) ++m_chunk_start[chunk_of(b) + 1];
-    for (size_t c = 0; c < chunk_count; ++c) m_chunk_start[c + 1] += m_chunk_start[c];
-    m_chunk_refs.resize(m_chunk_start[chunk_count]);
-    {
-        std::vector<uint32_t> fill(m_chunk_start.begin(), m_chunk_start.end() - 1);
-        for (uint32_t t = 0; t < m_instances.size(); ++t)
-            for (uint32_t k = 0; k < m_instances[t].size(); ++k)
-                m_chunk_refs[fill[chunk_of(m_instances[t][k])]++] = {t, k};
+    m_instances.clear();
+    m_chunk_start.clear();
+    for (const auto& list : w.buildings) {
+        std::vector<uint32_t> start(chunk_count + 1, 0);
+        for (const world::BuildingInstance& b : list) ++start[chunk_of(b) + 1];
+        for (size_t c = 0; c < chunk_count; ++c) start[c + 1] += start[c];
+        std::vector<uint32_t>                fill(start.begin(), start.end() - 1);
+        std::vector<world::BuildingInstance> sorted(list.size());
+        for (const world::BuildingInstance& b : list) sorted[fill[chunk_of(b)]++] = b;
+        if (!sorted.empty())
+            m_types[m_instances.size()].instances = bgfx::createVertexBuffer(copy_vector(sorted), instance_layout());
+        m_instances.push_back(std::move(sorted));
+        m_chunk_start.push_back(std::move(start));
+    }
+    m_chunk_bounds.assign(chunk_count, {});
+    for (size_t c = 0; c < chunk_count; ++c) {
+        // Centred on the middle of the buildings' own spheres' centres, and wide enough for each.
+        double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
+        auto each = [&](auto&& f) {
+            for (size_t t = 0; t < m_instances.size(); ++t)
+                for (uint32_t k = m_chunk_start[t][c]; k < m_chunk_start[t][c + 1]; ++k)
+                    f(m_types[t], m_instances[t][k]);
+        };
+        bool any = false;
+        each([&](const BuildingType& bt, const world::BuildingInstance& b) {
+            const double p[3] = {b.x, b.y, b.z + bt.centre_z};
+            for (int a = 0; a < 3; ++a) {
+                lo[a] = std::min(lo[a], p[a]);
+                hi[a] = std::max(hi[a], p[a]);
+            }
+            any = true;
+        });
+        if (!any) continue;
+        CylSphere& s = m_chunk_bounds[c];
+        s = {0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2]), 0};
+        each([&](const BuildingType& bt, const world::BuildingInstance& b) {
+            float p[3];
+            cyl_position(m_radius, s.z, b.x - s.x, b.y - s.y, b.z + bt.centre_z, p);
+            s.radius = std::max(s.radius, std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) + bt.radius);
+        });
     }
     m_lod.clear();
     for (const auto& list : m_instances)
@@ -392,8 +449,8 @@ void WorldRenderer::destroy()
     }
     m_types.clear();
     m_instances.clear();
-    m_chunk_refs.clear();
     m_chunk_start.clear();
+    m_chunk_bounds.clear();
     m_lod.clear();
     m_near.clear();
     m_near_doors.clear();
@@ -444,10 +501,11 @@ void WorldRenderer::destroy()
 }
 
 void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const bgfx::InstanceDataBuffer* near,
-                                     bgfx::VertexBufferHandle far, uint32_t far_count, float mode,
-                                     uint64_t state) const
+                                     bgfx::VertexBufferHandle far, uint32_t far_first, uint32_t far_count,
+                                     float mode, uint64_t state) const
 {
-    // Far draws skip the near ring's chunks; near draws carry only those chunks.
+    // A far draw from the static buffer has the near ring's chunks in it, and skips them in the
+    // shader; the draws from a transient buffer are given only what they should draw.
     const float ring[4]     = {static_cast<float>(m_ring), near ? 0.0f : 1.0f, 0, 0};
     const float material[4] = {0, mode, m_recess, 0};
     bgfx::setUniform(u_ring, ring);
@@ -460,7 +518,7 @@ void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const 
     bgfx::setVertexBuffer(0, mesh.vb);
     bgfx::setIndexBuffer(mesh.ib);
     if (near) bgfx::setInstanceDataBuffer(near);
-    else      bgfx::setInstanceDataBuffer(far, 0, far_count);
+    else      bgfx::setInstanceDataBuffer(far, far_first, far_count);
     bgfx::setState(state);
     bgfx::submit(view, m_building_prog);
 }
@@ -511,10 +569,20 @@ void WorldRenderer::update_plate(bgfx::ViewId view)
     }
 }
 
-void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reversed_z)
+void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z)
 {
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
+
+    float planes[4][4];
+    frustum_planes(view_proj, planes);
+    // Whether a sphere is in view, given its centre's offset from the camera around and along.
+    auto in_view = [&](double dx, double dy, double z, float radius) {
+        if (!culling) return true;
+        float p[3];
+        cyl_position(m_radius, cam.alt, dx, dy, z, p);
+        return sphere_visible(planes, p, radius);
+    };
 
     const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z
                          | BGFX_STATE_MSAA
@@ -590,9 +658,22 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
     };
 
     // -- Terrain groups ------------------------------------------------------
+    m_stats.terrain_draws = 3;   // the light column and the end caps, below
+    m_stats.terrain_drawn = 0;
     for (const Group& g : m_groups) {
-        const float offset[4] = {static_cast<float>(world::wrap_dx(g.centre_x - cam.x)),
-                                 static_cast<float>(g.centre_y - cam.y), 0, 0};
+        const double gx = world::wrap_dx(g.centre_x - cam.x), gy = g.centre_y - cam.y;
+        // One draw, from the first chunk in view to the last: the few between that aren't
+        // cost less than another draw's worth of uniforms.
+        uint32_t first = UINT32_MAX, end = 0;
+        for (const Group::Run& r : g.runs) {
+            if (!in_view(gx + r.bounds.x, gy + r.bounds.y, r.bounds.z, r.bounds.radius)) continue;
+            first = std::min(first, r.first);
+            end   = r.first + r.count;
+        }
+        if (first >= end) continue;
+        ++m_stats.terrain_draws;
+        m_stats.terrain_drawn += (end - first) / 3;
+        const float offset[4] = {static_cast<float>(gx), static_cast<float>(gy), 0, 0};
         bgfx::setUniform(u_cylinder, cylinder);
         bgfx::setUniform(u_fog, fog_u, 2);
         bgfx::setUniform(u_fog_color, fog_color);
@@ -601,7 +682,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
         bgfx::setUniform(u_material, lit);
         bgfx::setUniform(u_offset, offset);
         bgfx::setVertexBuffer(0, g.vb);
-        bgfx::setIndexBuffer(g.ib);
+        bgfx::setIndexBuffer(g.ib, first, end - first);
         bgfx::setState(state | BGFX_STATE_CULL_CW);
         bgfx::submit(view, m_terrain_prog);
     }
@@ -647,7 +728,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
         }
     }
 
-    // -- Buildings: one instanced draw per type for the whole cylinder ---------
+    // -- Buildings ------------------------------------------------------------
     const double col = std::floor(cam.x / m_chunk_x);
     const double row = std::floor(cam.y / m_chunk_y);
     const float cam_chunk[4] = {static_cast<float>(col), static_cast<float>(row),
@@ -668,15 +749,65 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
     const uint64_t culled   = state | BGFX_STATE_CULL_CW;
     const size_t   lod_last = m_lod_max.size() - 1;
     m_stats.building_draws     = 0;
+    m_stats.far_instances      = 0;
     m_stats.near_instances     = 0;
     m_stats.building_triangles = 0;
 
-    // Far: the whole cylinder at the last LOD, minus the near ring.
-    for (const BuildingType& t : m_types) {
-        if (!t.count) continue;
+    // Far: every chunk in view outside the near ring, at the last LOD.
+    m_far_chunks.clear();
+    for (int r = 0; r < m_rows; ++r) {
+        const double oy = (r - row) * m_chunk_y - cam_chunk[3];
+        for (int c = 0; c < m_columns; ++c) {
+            const uint32_t   chunk = static_cast<uint32_t>(r * m_columns + c);
+            const CylSphere& s     = m_chunk_bounds[chunk];
+            if (s.radius < 0) continue;
+            // As vs_building wraps it, so the two agree on which chunks the ring has.
+            double dc = c - col;
+            dc -= m_columns * std::floor(dc / m_columns + 0.5);
+            if (std::fabs(dc) <= m_ring && std::fabs(r - row) <= m_ring) continue;
+            if (in_view(dc * m_chunk_x - cam_chunk[2] + s.x, oy + s.y, s.z, s.radius)) {
+                // Neighbours' instances lie together in every type's list, so runs of chunks
+                // are looked up once a type rather than chunk by chunk.
+                if (!m_far_chunks.empty() && m_far_chunks.back().second == chunk) ++m_far_chunks.back().second;
+                else m_far_chunks.push_back({chunk, chunk + 1});
+            }
+        }
+    }
+    for (size_t t = 0; t < m_types.size(); ++t) {
+        const BuildingType& bt = m_types[t];
+        if (!bt.count) continue;
+        const std::vector<uint32_t>& start = m_chunk_start[t];
+        uint32_t                     n     = 0;
+        m_far_runs.clear();
+        for (const auto& [chunk, chunk_end] : m_far_chunks) {
+            const uint32_t b = start[chunk], e = start[chunk_end];
+            if (b == e) continue;
+            if (!m_far_runs.empty() && m_far_runs.back().second == b) m_far_runs.back().second = e;
+            else                                                      m_far_runs.push_back({b, e});
+            n += e - b;
+        }
+        if (n == 0) continue;
+        const Mesh&        mesh   = bt.lods[lod_last][world::k_part_exterior];
+        const float        mode   = m_lod_openings[lod_last] ? k_mode_masonry : k_mode_flat;
+        constexpr uint16_t stride = sizeof(world::BuildingInstance);
         bind_common();
-        submit_buildings(view, t.lods[lod_last][world::k_part_exterior], nullptr, t.instances, t.count,
-                         m_lod_openings[lod_last] ? k_mode_masonry : k_mode_flat, culled);
+        // Copying them out and having the GPU fetch them costs about as much as drawing a few
+        // out of view, so where most of the stretch they lie in is in view (looking along the
+        // axis), it is drawn as it is from the static buffer; likewise if there is no room.
+        const uint32_t first = m_far_runs.front().first, span = m_far_runs.back().second - first;
+        if (n < k_far_copy_share * span && bgfx::getAvailInstanceDataBuffer(n, stride) >= n) {
+            bgfx::InstanceDataBuffer idb;
+            bgfx::allocInstanceDataBuffer(&idb, n, stride);
+            uint8_t* to = idb.data;
+            for (const auto& [b, e] : m_far_runs) {
+                std::memcpy(to, &m_instances[t][b], size_t{e - b} * stride);
+                to += size_t{e - b} * stride;
+            }
+            submit_buildings(view, mesh, &idb, BGFX_INVALID_HANDLE, 0, 0, mode, culled);
+        } else {
+            submit_buildings(view, mesh, nullptr, bt.instances, first, span, mode, culled);
+        }
+        m_stats.far_instances += n;
         ++m_stats.building_draws;
     }
 
@@ -706,32 +837,37 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
             // Camera to chunk centre, in the same whole-chunk steps the shader uses.
             const double ox = dc * m_chunk_x - cam_chunk[2];
             const double oy = dr * m_chunk_y - cam_chunk[3];
-            for (uint32_t k = m_chunk_start[chunk]; k < m_chunk_start[chunk + 1]; ++k) {
-                const NearRef                 ref = m_chunk_refs[k];
-                const world::BuildingInstance& b  = m_instances[ref.type][ref.index];
-                float dx = static_cast<float>(ox + b.x);
-                float dy = static_cast<float>(oy + b.y);
-                if (const BuildingType& bt = m_types[ref.type]; bt.depth > 0) {
-                    // A long shed: to the nearest point of its footprint, in its own axes.
-                    const float cr = std::cos(b.rot), sr = std::sin(b.rot);
-                    const float px = -cr * dx - sr * dy, py = sr * dx - cr * dy;   // the camera
-                    dx = px - std::clamp(px, -bt.half_front, bt.half_front);
-                    dy = py - std::clamp(py, 0.0f, bt.depth);
-                }
-                // To the nearest height of the building: a skyscraper's top is as close to a
-                // camera flying past it as its street door is to one walking by.
-                const float dz = static_cast<float>(
-                    std::clamp<double>(cam.alt, b.z, b.z + m_types[ref.type].height) - cam.alt);
-                const float d2 = dx * dx + dy * dy + dz * dz;
+            const CylSphere& s = m_chunk_bounds[chunk];
+            if (s.radius < 0 || !in_view(ox + s.x, oy + s.y, s.z, s.radius)) continue;
+            for (size_t t = 0; t < m_types.size(); ++t) {
+                const BuildingType& bt = m_types[t];
+                for (uint32_t k = m_chunk_start[t][chunk]; k < m_chunk_start[t][chunk + 1]; ++k) {
+                    const world::BuildingInstance& b = m_instances[t][k];
+                    if (!in_view(ox + b.x, oy + b.y, b.z + bt.centre_z, bt.radius)) continue;
+                    float dx = static_cast<float>(ox + b.x);
+                    float dy = static_cast<float>(oy + b.y);
+                    if (bt.depth > 0) {
+                        // A long shed: to the nearest point of its footprint, in its own axes.
+                        const float cr = std::cos(b.rot), sr = std::sin(b.rot);
+                        const float px = -cr * dx - sr * dy, py = sr * dx - cr * dy;   // the camera
+                        dx = px - std::clamp(px, -bt.half_front, bt.half_front);
+                        dy = py - std::clamp(py, 0.0f, bt.depth);
+                    }
+                    // To the nearest height of the building: a skyscraper's top is as close to a
+                    // camera flying past it as its street door is to one walking by.
+                    const float dz = static_cast<float>(
+                        std::clamp<double>(cam.alt, b.z, b.z + bt.height) - cam.alt);
+                    const float d2 = dx * dx + dy * dy + dz * dz;
 
-                uint8_t& lod = m_lod[ref.type][ref.index];
-                while (lod > 0 && d2 < lo2[lod - 1]) --lod;
-                while (lod < edges && d2 > hi2[lod]) ++lod;
-                m_near[ref.type][lod].push_back(b);
-                // Door panes would seal the doorway the player walks through; where the
-                // real interior is drawn there is something to see instead.
-                if (d2 < interior2) m_near_interior[ref.type].push_back(b);
-                else                m_near_doors[ref.type][lod].push_back(b);
+                    uint8_t& lod = m_lod[t][k];
+                    while (lod > 0 && d2 < lo2[lod - 1]) --lod;
+                    while (lod < edges && d2 > hi2[lod]) ++lod;
+                    m_near[t][lod].push_back(b);
+                    // Door panes would seal the doorway the player walks through; where the
+                    // real interior is drawn there is something to see instead.
+                    if (d2 < interior2) m_near_interior[t].push_back(b);
+                    else                m_near_doors[t][lod].push_back(b);
+                }
             }
         }
     }
@@ -755,14 +891,14 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
             const float mode = m_lod_openings[l] ? k_mode_masonry
                              : (l > 0 && m_lod_openings[l - 1]) ? k_mode_parallax : k_mode_flat;
             bind_common();
-            submit_buildings(view, lod[world::k_part_exterior], &idb, BGFX_INVALID_HANDLE, 0, mode,
+            submit_buildings(view, lod[world::k_part_exterior], &idb, BGFX_INVALID_HANDLE, 0, 0, mode,
                              culled);
             uint64_t tris = lod[world::k_part_exterior].triangles;
             ++m_stats.building_draws;
             // Panes face out, so culling keeps them out of the way from inside.
             if (m_lod_openings[l] && bgfx::isValid(lod[world::k_part_glazing].vb)) {
                 bind_common();
-                submit_buildings(view, lod[world::k_part_glazing], &idb, BGFX_INVALID_HANDLE, 0,
+                submit_buildings(view, lod[world::k_part_glazing], &idb, BGFX_INVALID_HANDLE, 0, 0,
                                  k_mode_glazing, culled);
                 tris += lod[world::k_part_glazing].triangles;
                 ++m_stats.building_draws;
@@ -775,7 +911,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
             bgfx::InstanceDataBuffer    didb;
             if (m_lod_openings[l] && bgfx::isValid(doors.vb) && upload(shut, didb)) {
                 bind_common();
-                submit_buildings(view, doors, &didb, BGFX_INVALID_HANDLE, 0, k_mode_glazing, culled);
+                submit_buildings(view, doors, &didb, BGFX_INVALID_HANDLE, 0, 0, k_mode_glazing, culled);
                 m_stats.building_triangles += uint64_t{doors.triangles} * shut.size();
                 ++m_stats.building_draws;
             }
@@ -786,7 +922,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, bool reve
         bgfx::InstanceDataBuffer idb;
         if (bgfx::isValid(interior.vb) && upload(m_near_interior[t], idb)) {
             bind_common();
-            submit_buildings(view, interior, &idb, BGFX_INVALID_HANDLE, 0, k_mode_interior, state);
+            submit_buildings(view, interior, &idb, BGFX_INVALID_HANDLE, 0, 0, k_mode_interior, state);
             m_stats.building_triangles += uint64_t{interior.triangles} * m_near_interior[t].size();
             ++m_stats.building_draws;
         }

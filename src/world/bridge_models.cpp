@@ -47,12 +47,13 @@ std::optional<BridgeModels> load_bridge_models(const std::string& dir, const std
 
     const json::Value& palette = (*doc)["palette"];
     for (size_t k = 0; k < palette.size() && k < k_palette; ++k)
-        for (size_t c = 0; c < 3 && palette[k].size() == 3; ++c)
+        for (size_t c = 0; c < palette[k].size() && c < 4; ++c)
             out.palette[k][c] = static_cast<float>(palette[k][c].as_double());
-    // The buildings' five materials by name, then the palette's.
+    // The buildings' five materials by name, then the palette's, then k_glass.
     static const std::vector<std::string> materials = [] {
         std::vector<std::string> names = {"facade", "trim", "roof", "iron", "frame"};
         for (int k = 0; k < k_palette; ++k) names.push_back("p" + std::to_string(k));
+        names.push_back("glass");
         return names;
     }();
 

@@ -71,6 +71,7 @@ PARKED_RIDERS = 0.08            # share of parked cars with someone in them (see
 # Platforms and benches
 PLATFORM_PEOPLE = 14            # on each platform of a station, on average
 BENCH_SITTERS = 0.25            # share of benches someone sits on
+DINER_GUESTS = dict(diner_room=0.38, diner_terrace=0.30)    # share of a diner's seats taken
 
 # Traffic
 ROAD_HALF = 15.0                # the 30 m roads'
@@ -262,6 +263,42 @@ def bench_people(world, manifest, rng):
             y = by + lx * math.sin(th) + ly * math.cos(th)
             out.append((SIT, x % m["width"], y, float(r["z"]) + ps.SEAT_Z, yaw, int(rng.integers(256))))
     return out
+
+
+def diner_people(world, manifest, rows, rng):
+    """The diners' guests and the two behind the counter; and `rows` without whoever stood where the
+    tables are. Drawn from a generator of its own, so that nobody else in the world moves."""
+    import diner_shapes as ds
+    import diners
+    places = diners.find(world)
+    if not places:
+        return rows, []
+    W = manifest["map"]["width"]
+    at = np.array([(p[0], p[1]) for p in places])
+    tree = shapely.STRtree(shapely.points(at))
+    a = np.array([(r[1], r[2]) if r[0] == STAND else (-1e6, -1e6) for r in rows])
+    gone = np.zeros(len(rows), bool)
+    # A point in a building's own axes, for every person within reach of its diner.
+    for shift in (-W, 0.0, W):
+        who, which = tree.query(shapely.points(a + (shift, 0.0)), "dwithin", 50.0)
+        rot = np.array([places[k][2] for k in which])
+        d = a[who] + (shift, 0.0) - at[which]
+        x, y = d[:, 0] * np.cos(rot) + d[:, 1] * np.sin(rot), -d[:, 0] * np.sin(rot) + d[:, 1] * np.cos(rot)
+        for x0, y0, x1, y1 in ds.FOOTPRINT:
+            gone[who[(x > x0 - 0.3) & (x < x1 + 0.3) & (y > y0 - 0.3) & (y < y1 + 0.3)]] = True
+    out = []
+    for px, py, rot in places:
+        deg = math.degrees(rot)
+        for module, seats in ds.seats().items():
+            for x, y, z, h in seats:
+                if rng.random() < DINER_GUESTS[module]:
+                    p = ds.turn((x, y), deg, (px, py))
+                    # A figure's yaw is its forward's angle from y toward x.
+                    out.append((SIT, p[0] % W, p[1], z, math.radians(90.0 - h - deg), int(rng.integers(256))))
+        for x, y in ds.STAFF:
+            p = ds.turn((x + rng.uniform(-1.5, 1.5), y), deg, (px, py))
+            out.append((STAND, p[0] % W, p[1], 0.02, math.radians(180.0 - deg), int(rng.integers(256))))
+    return [r for r, g in zip(rows, gone) if not g], out
 
 
 def write_people(world, manifest, rows_all):
@@ -657,6 +694,8 @@ def run(world, jobs, report=False, seed=None):
     rows += platform_people(manifest, rng)
     rows += bench_people(world, manifest, rng)
     rows += car_parks(manifest, rng)
+    rows, guests = diner_people(world, manifest, rows, np.random.default_rng([seed, SEED_SALT, 0xD1E]))
+    rows += guests
     counts = write_people(world, manifest, rows)
     lanes_n, cars_n, km = traffic(world, manifest, rng)
     t2 = time.time()
@@ -672,7 +711,7 @@ def run(world, jobs, report=False, seed=None):
     with open(tmp, "w") as fh:
         json.dump(manifest, fh, indent=1)
     os.replace(tmp, manifest_path)
-    print(f"street life: {counts[STAND]} standing, {counts[SIT]} on benches, {counts[CAR] + counts[VAN]} parked cars; "
+    print(f"street life: {counts[STAND]} standing, {counts[SIT]} on benches and in diners, {counts[CAR] + counts[VAN]} parked cars; "
           f"{cars_n} cars moving on {lanes_n} lanes ({km:.0f} km); {len(fl)} flocks of pigeons, "
           f"{manifest['pigeons']['birds']} birds ({t3 - t0:.0f} s: pavements {t1 - t0:.0f}, traffic {t2 - t1:.0f}, "
           f"flocks {t3 - t2:.0f})")

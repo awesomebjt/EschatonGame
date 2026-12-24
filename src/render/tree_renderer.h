@@ -112,7 +112,7 @@ private:
     using Bucket = std::vector<world::TreeInstance>;
 
     void build_far_shadow();
-    void draw_covers(bgfx::ViewId view, uint64_t state);   // into the pending window
+    void draw_covers(bgfx::ViewId view, uint64_t state, const float window[4]);   // into the pending window
     void draw_lamps(bgfx::ViewId view);                     // likewise
     // Instanced draw of list[first, first + count); returns how many the transient
     // pool had room for.

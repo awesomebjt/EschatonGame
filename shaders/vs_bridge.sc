@@ -14,7 +14,8 @@ uniform vec4 u_grid;        // xy: chunk size in metres, z: column count
 uniform vec4 u_shadowUv;    // xy: camera's cloud-shadow uv, zw: uv per map metre
 uniform vec4 u_treeShadow;  // xy: camera's uv in the tree shade window, z: uv per map metre
 uniform vec4 u_stone[4];    // rgb: its colour, its paving's, its ironwork's and its paint's
-uniform vec4 u_palette[16]; // rgb: the module set's own colours (glTF materials p0 .. p15, after the five)
+uniform vec4 u_palette[16]; // rgb: the module set's own colours (glTF materials p0 .. p15, after the five),
+                            // w: how much light of its own each gives, day and night
 uniform vec4 u_spin;        // x: 1 if the module turns about its x axis at height y, by i_data1.w radians
 
 void main()
@@ -56,10 +57,11 @@ void main()
     vec3 t  = vec3(cr * tng.x - sr * tng.y, sr * tng.x + cr * tng.y, tng.z);
 
     float mat   = floor(a_tangent.w + 0.5) - 1.0;
-    v_color0    = vec4(u_stone[int(clamp(mat, 1.0, 4.0)) - 1].rgb, 0.5);
+    v_color0    = vec4(u_stone[int(clamp(mat, 1.0, 4.0)) - 1].rgb, 0.0);
     if (mat > 4.5) {
-        // A palette colour, drawn as paint.
-        v_color0 = vec4(u_palette[int(clamp(mat - 5.0, 0.0, 15.0))].rgb, 0.5);
+        // A palette colour, drawn as paint, with its own light if it has any. (Glass, past the palette, is
+        // drawn by fs_pane, which has no use for it.)
+        v_color0 = u_palette[int(clamp(mat - 5.0, 0.0, 15.0))];
         mat = 4.0;
     }
     // Paving is stone too, not a zinc roof.

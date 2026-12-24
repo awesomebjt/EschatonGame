@@ -8,7 +8,8 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 // Building surfaces. UVs are metric (u along the wall, v up from the base) and
 // every wall is phased so its bay centres sit at u = bay/2 (mod bay), which is
 // what lets the windows redrawn on coarse LODs land on the real openings.
-uniform vec4 u_material;      // y: mode, see world_renderer.cpp (masonry, parallax, flat, glazing, interior),
+uniform vec4 u_material;      // w: 1 for a module set (vs_bridge), whose v_color0.a is a colour's own light,
+                              // y: mode, see world_renderer.cpp (masonry, parallax, flat, glazing, interior),
                               // z: opening recess depth
 uniform vec4 u_facade;        // x: bay, y: window width, z: window height incl. arch, w: sill
 uniform vec4 u_tower[3];      // the skyscrapers' walls, [0]: bay, pier width, storey, ground storey,
@@ -338,6 +339,7 @@ void main()
     float light  = column_light_shaded(n, up, shadow, trees);
     vec3  lamp   = lamp_light(v_shadowUv, alt);
     vec3  emit   = vec3(0.0, 0.0, 0.0);   // lit windows, at night
+    vec3  own    = vec3(0.0, 0.0, 0.0);   // light of its own, day and night
     float aa     = max(length(fwidth(uv)), 1e-4);
     vec3  base   = v_color0.rgb;
     // Window glass seen from far off: the average of what the rooms show.
@@ -377,6 +379,13 @@ void main()
         else if (mat < 2.5) col = zinc(base, uv, aa);
         else                col = base;   // iron, painted casements
         col *= light;
+        // What a room's own lamps light, or a neon tube: in a module set only, a building has its seed here.
+        // At night the eye opens up to it, and it is warm beside the moonlight; a tube (1 and over) is as it is.
+        own = base * (v_color0.a * u_material.w * step(2.5, mat))
+            * mix(vec3(1.0, 1.0, 1.0), vec3(1.75, 1.5, 1.2), u_treeShadowMap.w * step(v_color0.a, 0.95));
+        // A lit room is indoors, where the street lamps' pools (they have no walls) don't reach.
+        if (own.r + own.g + own.b > 0.0)
+            lamp = vec3(0.0, 0.0, 0.0);
         if (mat > 5.5)                    // a factory's windows
             col = mix(col, u_fogColor.rgb * 0.85, 0.15 + 0.5 * pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 5.0));
     } else if (mat < -3.5) {
@@ -410,6 +419,6 @@ void main()
 
     // The lamps' light on what col has the column's on: col is the surface's colour times `light`.
     col *= u_lightColor.rgb + lamp * 0.75 / max(light, 0.25);
-    col += emit * u_treeShadowMap.w;
+    col += emit * u_treeShadowMap.w + own;
     gl_FragColor = vec4(haze(col, v_relPos), 1.0);
 }

@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include <bgfx/bgfx.h>
 
+#include "render/culling.h"
 #include "render/tree_shadow.h"
 #include "world/air.h"
 #include "world/world_loader.h"   // BuildingInstance, held by value for the near ring
@@ -157,21 +159,30 @@ struct CloudShadowBinding
 
 struct WorldStats
 {
-    uint32_t terrain_draws = 0;           // terrain groups, the light column and the end caps
-    uint32_t building_draws = 0;          // last frame, far + near
-    uint64_t terrain_triangles = 0;
-    uint64_t building_instances = 0;
-    uint32_t near_instances = 0;          // last frame, in the per-instance LOD ring
-    uint64_t building_triangles = 0;      // last frame, near ring only (far is ~20 per building)
+    uint64_t terrain_triangles = 0;       // the whole cylinder's, end caps included
+    uint64_t building_instances = 0;      // likewise
+    // Last frame, after culling.
+    uint32_t terrain_draws = 0;           // terrain, the light column and the end caps
+    uint32_t building_draws = 0;          // far + near
+    uint64_t terrain_drawn = 0;           // triangles, without the end caps
+    uint32_t far_instances = 0;
+    uint32_t near_instances = 0;          // in the per-instance LOD ring
+    uint64_t building_triangles = 0;      // near ring only (far is ~20 per building)
 };
 
 // Owns the GPU copy of a loaded cylinder: merged terrain groups, building
 // prototypes at every LOD, the central light column and the two hemispherical end
 // caps (built here from the radius; the mountains under them are terrain).
 //
-// Buildings draw in two parts. Far: one instanced draw per type for the whole
-// cylinder at the coarsest LOD, from a static buffer; the vertex shader drops
-// instances in the chunks around the camera. Near: those chunks' instances are
+// Terrain and buildings outside the camera's frustum are skipped. That is a matter of
+// drawing only: this class keeps its own copy of the buildings, and nothing it decides
+// is to be read by the simulation. The collision world, the trains, the street life and
+// whatever physics comes to run out of sight work from world::WorldData and the clock.
+//
+// Buildings draw in two parts. Far: one instanced draw per type at the coarsest LOD,
+// of the instances in every chunk in view outside the ring round the camera, copied
+// chunk by chunk into a transient buffer, or straight from the static one if that is
+// mostly in view. Near: the ring's own instances in view are
 // re-bucketed every frame by (type, LOD) from their own distance, with hysteresis,
 // and drawn from transient buffers, with glazing and interiors where the band
 // has them.
@@ -185,9 +196,9 @@ public:
     // it is called; `view` must come after the world's, and is only used that once.
     void update_plate(bgfx::ViewId view);
 
-    // Submits the whole cylinder to `view`. The caller sets the view transform
-    // with the eye at the origin; `reversed_z` selects the depth test.
-    void submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z);
+    // Submits what is in view to `view`. The caller sets the view transform with the
+    // eye at the origin, and passes view × projection; `reversed_z` selects the depth test.
+    void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z);
 
     const WorldStats& stats() const { return m_stats; }
 
@@ -197,6 +208,7 @@ public:
     CloudShadowBinding cloud_shadow;
     TreeShadowBinding  tree_shadow;   // from TreeRenderer::shadow(); default: no trees
     double             time = 0;      // seconds; moves the river's ripples
+    bool               culling = true;   // off: draw the whole cylinder, to compare
 
 private:
     struct Group
@@ -204,6 +216,8 @@ private:
         double                  centre_x = 0, centre_y = 0;
         bgfx::VertexBufferHandle vb = BGFX_INVALID_HANDLE;
         bgfx::IndexBufferHandle  ib = BGFX_INVALID_HANDLE;
+        struct Run { uint32_t first, count; CylSphere bounds; };   // a chunk's indices
+        std::vector<Run>         runs;
     };
     struct Mesh
     {
@@ -214,31 +228,35 @@ private:
     struct BuildingType
     {
         std::vector<std::array<Mesh, world::k_part_count>> lods;   // [lod][part]; no collision
-        bgfx::VertexBufferHandle instances = BGFX_INVALID_HANDLE;   // all of them, for the far draw
+        bgfx::VertexBufferHandle instances = BGFX_INVALID_HANDLE;   // all of them, as in m_instances
         uint32_t                 count  = 0;
         float                    height = 0;   // metres
+        // A sphere round every LOD and part, however the building is turned: centred this
+        // high above the origin.
+        float                    centre_z = 0, radius = 0;
         // How far LOD distances are measured to its footprint rather than its street door: half
         // its front, and its depth. Only the factories', which are up to 300 m long.
         float                    half_front = 0, depth = 0;
     };
-    struct NearRef
-    {
-        uint32_t type, index;   // into m_instances
-    };
 
     void submit_buildings(bgfx::ViewId view, const Mesh& mesh, const bgfx::InstanceDataBuffer* near,
-                          bgfx::VertexBufferHandle far, uint32_t far_count, float mode,
-                          uint64_t state) const;
+                          bgfx::VertexBufferHandle far, uint32_t far_first, uint32_t far_count,
+                          float mode, uint64_t state) const;
 
     std::vector<Group>        m_groups;
     std::vector<BuildingType> m_types;
 
-    // CPU side of the near ring: every instance by type, each chunk's instances
-    // (CSR over row * columns + col), and each instance's current LOD.
+    // CPU side of the buildings: every instance by type, sorted by chunk (row * columns +
+    // col), where each chunk's begin (per type, one entry more than there are chunks), and
+    // each instance's current LOD.
     std::vector<std::vector<world::BuildingInstance>> m_instances;
-    std::vector<uint32_t>             m_chunk_start;
-    std::vector<NearRef>              m_chunk_refs;
-    std::vector<std::vector<uint8_t>> m_lod;
+    std::vector<std::vector<uint32_t>> m_chunk_start;
+    std::vector<std::vector<uint8_t>>  m_lod;
+    std::vector<CylSphere>             m_chunk_bounds;   // round a chunk's buildings, relative to its centre
+    // Per-frame scratch, [begin, end) each: the runs of chunks whose buildings are in view,
+    // outside the near ring, and one type's runs of instances in them.
+    std::vector<std::pair<uint32_t, uint32_t>> m_far_chunks;
+    std::vector<std::pair<uint32_t, uint32_t>> m_far_runs;
     std::vector<float>                m_lod_max;        // band ends, metres
     std::vector<bool>                 m_lod_openings;
     float                             m_interior_max = 0;

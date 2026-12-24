@@ -18,6 +18,7 @@ struct TerrainGroup
     double                centre_x = 0, centre_y = 0;   // map space
     std::vector<Vertex>   vertices;
     std::vector<uint32_t> indices;
+    std::vector<uint32_t> chunk_ends;                   // where each chunk's run of indices ends, in order
 };
 
 // GPU instance record (two vec4s). Position stays chunk-relative and carries the
@@ -117,6 +118,7 @@ struct WorldData
     std::vector<std::vector<BridgeInstance>>   maglev;       // by Manifest::maglev->types, likewise
     std::vector<std::vector<BridgeInstance>>   platforms;    // and so on
     std::vector<std::vector<BridgeInstance>>   props;        // the benches
+    std::vector<std::vector<BridgeInstance>>   diners;       // the corner diners' rooms, fronts and terraces
     std::vector<std::vector<BridgeInstance>>   landmarks;    // the statues and domed halls
     std::vector<std::vector<BridgeInstance>>   features;     // the strips' stadiums, park, fairs and zoos
     std::vector<std::vector<BridgeInstance>>   lamps;        // the street and park lamps

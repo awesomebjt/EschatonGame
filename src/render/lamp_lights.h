@@ -34,7 +34,11 @@ public:
     void destroy();
     bool ready() const { return m_count > 0; }
 
-    // The pools of light for TreeRenderer::lamps.
+    // The pools of light for TreeRenderer::lamps of a module set whose types have a glow: the lamps', and what
+    // falls out of the diners' windows, which have no lantern to draw.
+    static std::vector<TreeRenderer::LampPool> pools_of(const world::Manifest& m, const world::BridgeManifest& block,
+                                                        const std::vector<std::vector<world::BridgeInstance>>& modules);
+    // These lamps'.
     const std::vector<TreeRenderer::LampPool>& pools() const { return m_pools; }
 
     // Additive, after the opaque world, depth-tested; LightParams::lamps is its strength.

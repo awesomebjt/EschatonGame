@@ -585,6 +585,30 @@ mrb_value clouds_count(mrb_state* mrb, mrb_value)
     return mrb_ary_new_from_values(mrb, 3, v);
 }
 
+// -- World ---------------------------------------------------------------------
+// The terrain and buildings: what the frustum leaves of them.
+
+mrb_value world_culling(mrb_state*, mrb_value) { return mrb_bool_value(g_host->world->culling); }
+
+mrb_value world_set_culling(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    g_host->world->culling = on;
+    return mrb_bool_value(on);
+}
+
+mrb_value world_counts(mrb_state* mrb, mrb_value)
+{
+    const render::WorldStats& s = g_host->world->stats();
+    const mrb_value v[8] = {
+        mrb_int_value(mrb, static_cast<mrb_int>(s.terrain_triangles)), mrb_int_value(mrb, static_cast<mrb_int>(s.terrain_drawn)),
+        mrb_int_value(mrb, s.terrain_draws), mrb_int_value(mrb, static_cast<mrb_int>(s.building_instances)),
+        mrb_int_value(mrb, s.far_instances), mrb_int_value(mrb, s.near_instances),
+        mrb_int_value(mrb, static_cast<mrb_int>(s.building_triangles)), mrb_int_value(mrb, s.building_draws)};
+    return mrb_ary_new_from_values(mrb, 8, v);
+}
+
 // -- Trees ---------------------------------------------------------------------
 // All live: what is drawn and how distant forests are thinned, and the shade.
 
@@ -1198,6 +1222,14 @@ module Clouds
   end
 end
 
+module World
+  def self.inspect
+    tris, drawn, tdraws, n, far, near, near_tris, bdraws = counts
+    format("#<World terrain %.2fM of %.2fM tris in %d draws, buildings %d far + %d near (%.2fM tris) of %d in %d draws%s>",
+           drawn / 1.0e6, tris / 1.0e6, tdraws, far, near, near_tris / 1.0e6, n, bdraws, culling ? "" : ", not culled")
+  end
+end
+
 module Trees
   def self.inspect
     n, l0, l1, l2, l3, tris = counts
@@ -1467,6 +1499,7 @@ def help
     Light.cycle = 1200          the day on the world clock, s (noon at 0, 300 s fades); 0 or any mode stops it
     Beacons                     the monuments' and tallest towers' lights: .enabled, .scale (on top of Light.beacons), .drawn
     Clouds                      .coverage .alt .lean .seed (regenerate), .shadow .enabled, .set_wind(x, y)
+    World                       .culling (true: draw only the terrain and buildings in view), .counts
     Trees                       .enabled, .thin (m; distant forests thinned past it), .spread, .shadow
     Trains                      .count .enabled .nearest .ride .state(i) .drawn .clock (s; settable offline)
     Trains.board(i = nearest)   stand in a train's aisle; Trains.all(:express) lists the expresses
@@ -1553,6 +1586,10 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, beacons, "enabled", beacons_enabled, beacons_set_enabled);
     define_accessor(mrb, beacons, "scale", beacons_scale, beacons_set_scale);
     mrb_define_module_function(mrb, beacons, "drawn", beacons_drawn, MRB_ARGS_NONE());
+
+    RClass* world = mrb_define_module(mrb, "World");
+    define_accessor(mrb, world, "culling", world_culling, world_set_culling);
+    mrb_define_module_function(mrb, world, "counts", world_counts, MRB_ARGS_NONE());
 
     RClass* trees = mrb_define_module(mrb, "Trees");
     define_accessor(mrb, trees, "enabled", trees_enabled, trees_set_enabled);

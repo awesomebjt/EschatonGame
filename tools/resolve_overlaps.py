@@ -149,8 +149,9 @@ def resolve(world, dry_run=False):
             keep.add(n)
     dropped_set = set(dropped)
 
-    # Refill each dropped plot, largest footprint first, packed from its +x end.
-    by_size = sorted((k for k in range(len(types)) if not planned[k]), key=lambda k: (-area[k], k))
+    # Refill each dropped plot, largest footprint first, packed from its +x end. (Not with a type made from
+    # another: diners.py decides where those go.)
+    by_size = sorted((k for k in range(len(types)) if not planned[k] and not types[k].get("made_from")), key=lambda k: (-area[k], k))
     obstacle = np.array([owner[k] not in dropped_set for k in range(len(owner))])
     refills = []                          # (type, x, y, rot, coords)
     for n in sorted(dropped, key=lambda n: (recs[n][0], recs[n][1])):

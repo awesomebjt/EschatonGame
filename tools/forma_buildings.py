@@ -165,6 +165,13 @@ def door_cut(d):
     return cutter(d["width"] / 2.0, d["height"] - d["radius"], z0=-0.5)
 
 
+def shop_cut(s):
+    """A shopfront's opening, square-headed; one that comes down to the ground also clears the plinth."""
+    z0 = s["sill"] if s["sill"] > 0.0 else -0.5
+    return (f"box({f(s['width'])}, {f(CUT_OUT + CUT_IN)}, {f(s['sill'] + s['height'] - z0)}, "
+            f"at=(0,{f((CUT_IN - CUT_OUT) / 2.0)},0), z0={f(z0)})")
+
+
 class Unit:
     """A Forma solid: `base | op | op ...`. A run of consecutive adds (or cuts)
     commutes, and Forma's booleans, though robust, are not order-independent, so
@@ -303,6 +310,8 @@ class Model:
             u = self.unit(f"wall{wi}", "facade", f"extrude2d({plist(poly)}, 0, {f(self.H - ROOF_DROP)})")
             for d in (self.plan.doors if wi == 0 else []):
                 u.cut(door_cut(d), [(d["u"], 0.0, 0.0)])
+            for s in self.plan.shop_openings(wi):
+                u.cut(shop_cut(s), [(s["u"], 0.0, 0.0)])
             u.cut(WINDOW_CUT, [(b, 0.0, fl + pt.WINDOW_SILL)
                                for fi, fl in enumerate(self.plan.floors) for b in self.windows(wi, fi)])
             # Rusticated ground floor: shallow channels, at 0.8 + 0.5k m so each sits at
@@ -323,6 +332,9 @@ class Model:
         plinth = self.unit("plinth", "trim", ring(offset_quad(fp, 0.06), inside, 0.0, PLINTH_H))
         for d in self.plan.doors:                       # the street wall's heading is 0
             plinth.cut(door_cut(d), [self.at(0, d["u"], 0.0)])
+        for wi, h in enumerate(self.heading):
+            for s in self.plan.shop_openings(wi):
+                plinth.cut(shop_cut(s) + f" | rot(0,0,{f(h)})", [self.at(wi, s["u"], 0.0)])
         self.place("plinth", 0.0, [(0, 0, 0)])
 
         self.unit("course", "trim", ring(offset_quad(fp, 0.06), inside, 0.0, COURSE_H))
@@ -781,6 +793,9 @@ def check_openings(plan, parts):
                 o = np.array(fr.xyz(b, fl + pt.WINDOW_SILL + 1.0, 0.3))
                 if blocked(o, inward):
                     problems.append(f"window wall {wi} floor {fi} at {b:.2f} is not open")
+        for s in plan.shop_openings(wi):
+            if blocked(np.array(fr.xyz(s["u"] + 0.3, 1.5, 0.3)), inward):
+                problems.append(f"shopfront wall {wi} at {s['u']:.2f} is not open")
         if wi == 0:
             for d in plan.doors:
                 o = np.array(fr.xyz(d["u"], 1.0, 0.3))
@@ -859,7 +874,9 @@ def main():
         entries = {e["type"]: e for e in json.load(open(index_path)).get("types", [])}
 
     problems_all = []
-    for ti, bt in enumerate(pc.BUILDING_TYPES):
+    for ti, bt in enumerate(pc.ALL_TYPES):
+        if bt not in pc.BUILDING_TYPES + pc.DINER_TYPES:
+            continue                # the towers and factories are drawn from their prototypes
         if wanted and bt.name.lower() not in wanted and str(ti) not in wanted:
             continue
         t0 = time.time()

@@ -5,11 +5,83 @@ when you find a problem you aren't fixing on the spot; delete it when it's fixed
 knowledge wins: if an item here disagrees with the code, check the code and fix this
 file.
 
-Last reviewed: 2026-12-23.
+Last reviewed: 2026-12-24.
 
 ## Broken
 
 Nothing known. Add it here when you find it.
+
+## Performance
+
+Measured 2026-12-23 and 24 on an RX 7600-class GPU and a Ryzen 7 PRO 4750G at 1280 × 720, vsync off, with a
+timing copy of the game. Release unless it says Debug. In the order worth doing. Items marked *(from the
+code)* were read, not timed. The table is with terrain and buildings culled to the frustum (2026-12-24), and
+what the frame took before.
+
+| View | Frame | GPU | Triangles | Frame before |
+|---|---|---|---|---|
+| End forest, 6 m up | 2.4 ms | 2.3 ms | 5.1M | 6.7 ms |
+| Old city street | 3.2 ms | 2.4 ms | 2.4M | 6.3 ms |
+| The same street, looking straight down, trees off | 2.7 ms | 0.6 ms | 0.9M | 5.7 ms |
+| Over the old city at 300 m, looking 45° up | 3.5 ms | 3.4 ms | 6.7M | 6.4 ms |
+| North hub, where the player starts | 7.3 ms | 7.3 ms | 16.1M | 7.4 ms |
+| Skyscraper strip on foot, **Debug** | 16.9 ms | 8.3 ms | ~10M | 17.6 ms |
+
+### Do first
+
+- [ ] **Play in an optimized build.** In a strip, Debug takes 16.9 ms, just over a 60 Hz frame, so with vsync it
+  drops to 30 fps or judders. That is all CPU now (5.7 ms gathering street life, 3.5 ms terrain and buildings,
+  2.9 ms bridges, maglev and stations); Release takes 5.2 ms. Make `build.sh` default to RelWithDebInfo, or keep Debug and compile the hot files
+  (`render/`, `physics/`, `street_life.cpp`) with `-O2`. Still run Debug now and then for bgfx's checks.
+- [ ] **Give the renderer a notion of where the player is (outdoors, building, hub, vehicle) before building
+  indoor scenes.** Today an interior pays for whatever habitat lies in the frustum behind its walls. The hub
+  is the clearest case: it looks down the axis at the whole cylinder, 16.1M triangles, which culling can't help,
+  though little of it shows from inside. Each kind of place should say which passes run (terrain, far
+  buildings, trees, clouds, figures, lamps, shade window), with portals or a simple visible set for doors and
+  windows. Culling alone won't do it: what is behind a wall but inside the frustum is still drawn.
+
+### Hitches while moving
+
+- [ ] **The shade window's redraw costs ~2 ms in one frame, every 256 m** (Debug, without the freeze: ~6.5 ms). About
+  1 ms is `draw_lamps` scanning all 386k lamps, 0.5 ms gathering trees, and the GPU draws ~6M extra triangles.
+  Index the lamps by chunk, do the scan and the gathering in different frames, lower `shadow_slice` (60,000), and
+  use LOD3 crowns throughout when moving fast.
+- [ ] **The shade window redraws ~4 times a second in the hub, for nothing.** Near the axis the drum's spin sweeps
+  the camera round the map at over 1 km of map x a second. Skip the redraw in hubs and above ~1 km, and let the
+  far map serve there.
+- [ ] **Loading blocks the main thread:** 3.8 s in Release, 16 s in Debug, then frames of ~200 and ~160 ms. Move file
+  reading, collision and cloud generation to a worker behind a loading screen. `build_far_shadow` (0.37 s; 1.8 s
+  Debug) depends only on the world, so bake it offline like the minimap. Cylinder transitions will need this too.
+- [ ] **Pipelines aren't cached on disk by the game** (`BgfxCallback::cacheRead` and `cacheWrite` in `main.cpp` are
+  stubs). With Mesa's own cache off, the first world frame took 450 ms instead of 207; no later hitches were seen.
+  Matters most for a player's first run on other drivers.
+
+### CPU per frame
+
+- [ ] **Street life: 2.0–2.4 ms in a strip** (5.6 ms Debug), the largest CPU cost. `cars_near` is 1.4–1.8 ms of it: it
+  works out the place of every car on every lane whose bounding box is in reach (~7,000 cars), then drops the far
+  ones. Bucket lane segments by chunk and evaluate only the cars on those.
+  - 17–19k figures are gathered and uploaded with no frustum test. Cull before building `FigureInstance`.
+  - The player's physics calls `cars_near` twice per 120 Hz step (`StreetLife::meet` and `gather`), up to 893
+    cars a call by the lanes' boxes. Query once a frame with a margin and reuse it. *(from the code)*
+- [ ] **Bridges, maglev, stations and features: 0.75–1.05 ms** (up to 2.9 ms Debug). `BridgeRenderer::submit` visits every
+  module on the cylinder every frame unless `far` is set. It already has a per-chunk index: use it for all of
+  them, rejecting whole chunks and touching LOD state only for near ones.
+- [ ] **Trees: ~0.9 ms in forest** (2.4 ms Debug). Fine for now. Caching each chunk's far bucket, or GPU culling, is next.
+- [ ] **Clouds: 0.3 ms** sorting all 5,070 puffs every frame. Sort every few frames, or by cloud and then by puff.
+
+### Before gameplay adds load
+
+- [ ] **Add a moving benchmark.** `ESCHATON_SHOT_FRAMES` averages a still view, so it can't show a hitch, which is how the
+  freeze went unnoticed. Fly a fixed route (forest, strip, old city, hub) and report p50, p99 and the worst frame
+  with per-system times. Also treat any bgfx assert as a failure: `BgfxCallback::fatal` prints `DebugCheck`
+  and carries on.
+- [ ] **Measure on GTX 1060-class hardware.** Up to 7.3 ms on this GPU, where the whole cylinder is in view (the hub,
+  or flying along the axis), suggests the 60 fps target is at risk there before any gameplay, shadows or indoor detail is added.
+- [ ] **Budget NPCs and dynamic objects.** Physics runs up to 30 catch-up steps after a slow frame (`k_max_frame` 0.25 s),
+  so anything added per step multiplies just when the game is already behind. Tick NPCs and thrown objects by
+  the distance tiers in `CLAUDE.md`, not all at 120 Hz.
+- [ ] **Memory peaks at 2.8 GB** against the 4 GB target, with one cylinder and no gameplay content.
 
 ## Rough edges
 
@@ -24,6 +96,13 @@ Nothing known. Add it here when you find it.
 - [ ] The day runs on the trains' clock, so `Trains.clock = …` and `Craft.show` jump the light with it.
 - [ ] No lamps along the works' roads, the avenues round the factory belts, or the forests' paths; the
   stations' platforms and the hubs keep their own light (none at night on the platforms yet).
+
+### Corner diners
+
+- [ ] All 1,594 are the same room with the same sign, and only the guests differ. A few layouts, colours and names
+  picked by a hash of the place would do a lot; other shops need the same (`docs/decisions/0021-corner-diners.md`).
+- [ ] One can't sit down: E takes seats in trains and craft only (`game/seats.*`). `diner_shapes.seats()` has the places.
+- [ ] No sound inside, the staff don't move, the kitchen is a lit hatch, and the doors are fixed open.
 
 ### The wingsuit and hurts
 
@@ -52,8 +131,6 @@ Nothing known. Add it here when you find it.
 - [ ] Cherry and Japanese maple undersides look grey or muddy from below, because all the
   light comes from the column overhead. More translucency, or a lighter underside tint,
   would help.
-- [ ] Tree selection costs ~3 ms CPU (Debug) in the densest forest. If it grows, move to
-  GPU culling with indirect draws.
 - [ ] Beyond the shade window (~760 m), the coarse shade map only darkens surfaces within
   ~10 m of the ground, so distant walls beside trees get no shade.
 
@@ -84,8 +161,6 @@ Nothing known. Add it here when you find it.
 
 ### Rendering
 
-- [ ] No frustum culling for terrain or buildings: the whole cylinder is submitted every
-  frame (~180 terrain and building draws). The trees cull to the frustum.
 - [ ] The OpenGL backend has no reversed-Z and z-fights at distance, which the clear air
   now leaves in view.
 - [ ] Light modes exist (dawn, day, dusk, night; the console's `Light`), but no clock

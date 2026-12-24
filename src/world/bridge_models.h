@@ -14,6 +14,8 @@ constexpr int k_bridge_lods = 4;
 // isn't stone or iron: the statues' bronze, the rides' paint, the stadium's seats.
 constexpr int k_palette = 16;
 
+constexpr int k_glass = 5 + k_palette;  // the material `glass`, past the palette: drawn blended, after the rest
+
 struct Lattice
 {
     std::array<float, 3> a{}, b{};              // the line's ends, module-local; it runs along x or z
@@ -34,7 +36,8 @@ struct BridgeModels
     std::array<float, 3>                 iron{0, 0, 0};    // rails and hangers (not the bridges')
     std::array<float, 3>                 frame{0, 0, 0};   // painted edges and handrails (the stations')
     std::array<float, 3>                 floor{1, 1, 1};   // paving (likewise)
-    std::array<std::array<float, 3>, k_palette> palette{};  // index.json's "palette", if it has one
+    std::array<std::array<float, 4>, k_palette> palette{};  // index.json's "palette", if it has one; the fourth
+                                                            // number is the colour's own light (0 if not given)
     std::vector<BridgeModel>             types;            // in the manifest's order
 };
 

@@ -15,16 +15,32 @@ lifetime/threading rules.
   onto the cylinder around the camera every frame, so circumferential movement never
   produces large coordinates and the X wrap is implicit (sin/cos are periodic). There
   is no explicit rebase step yet; the view matrix is rotation-only, eye at the origin.
-- **Whole-cylinder draw, ~181 calls.** Terrain is merged into 160 groups of 5 × 4 chunks
+- **Draw what is in view, from anywhere on the cylinder.** Terrain is merged into 160 groups of 5 × 4 chunks
   (vertices relative to the group centre, offset per draw via `u_offset`), plus one
-  emissive light-column tube. Buildings are **one instanced draw per type for all
-  200k instances**: the instance carries chunk-relative position + chunk (col, row), and
+  emissive light-column tube. Far buildings are **one instanced draw per type**: the instance carries chunk-relative position + chunk (col, row), and
   the shader rebuilds a camera-relative origin from whole-chunk steps, so no absolute
   25 km coordinate is ever held in float. This replaces the per-chunk band budget in the
-  root file for now; no frustum culling.
+  root file.
+- **Frustum culling** (`culling.h`, `WorldRenderer::submit`): spheres against the four side planes.
+  `CylSphere`s are worked out at load in map space and hold from everywhere.
+  - *Terrain* by chunk: `TerrainGroup::chunk_ends` marks each chunk's run of indices, and a group is one
+    draw from its first chunk in view to its last.
+  - *Far buildings* by chunk: `m_instances` is our copy sorted by (type, chunk), so the runs in view are
+    copied into a transient buffer, still one draw a type. Where at least half (`k_far_copy_share`) of the
+    stretch they lie in is in view, that stretch is drawn from the static buffer instead: looking down the
+    axis from a hub, copying all 227k cost 1 ms more than not culling.
+  - *Near buildings* one by one: a LOD0 building behind the camera is up to 160k triangles.
+  - `World.culling = false` in the console draws everything, to compare; `World` prints the counts. The two
+    must match pixel for pixel (checked over 267 cameras when it was built).
+  - **Culling is drawing only.** Nothing in the simulation may read it, or anything else of the
+    renderer's: physics out of sight has to go on. `CollisionWorld` has its own copy of the whole
+    cylinder, and trains, craft and traffic are functions of the clock.
+- **Don't set a uniform before you know the draw will happen.** One left over is set again by the next
+  draw, and in Debug bgfx's check for that takes ~0.6 s to report: the forests froze every 256 m because
+  `draw_covers` returned with `u_tree_window` set.
 - **Building LOD: far draw plus near ring.** The far draw above uses LOD3 (~20 tris)
-  from static instance buffers, and `vs_building` collapses any instance within
-  `u_ring` chunks of the camera (7 × 7, from the LOD2 band edge + 10%). The CPU walks
+  and leaves out the chunks within `u_ring` of the camera (7 × 7, from the LOD2 band edge
+  + 10%); drawn from the static buffer it has them, and `vs_building` collapses them. The CPU walks
   those chunks every frame, picks each instance's LOD from squared distance with ±10%
   hysteresis (state per instance), buckets by (type, LOD) into transient instance
   buffers, and draws exterior, glazing (bands with openings) and interior (< 150 m,
@@ -265,6 +281,14 @@ lifetime/threading rules.
     fairs and zoo) are two more. Their models' `index.json` has a `palette` of up to 16 colours:
     materials `p0`–`p15` (5 + k in the tangent's w) take `u_palette[k]` in `vs_bridge` and are drawn as
     paint.
+  - `g_diners` (the corner diners, `docs/decisions/0021-corner-diners.md`; `far` 3 km) is another, and has two
+    things the others don't:
+    - **Glass**: triangles of the material `glass` (`k_glass`) come last in the index buffer (`Mesh::solid` is
+      where they start) and go in a second draw, blended, with `fs_pane`.
+    - **Colours with light of their own**: a palette colour's fourth number goes through `v_color0.a` to
+      `own` in `fs_building`, added after all other light, with the lamps' left out. Under 1 it is a lit
+      room's surface, made warmer and brighter at night; at 1 and over, a tube, the same at any hour.
+      `u_material.w` is 1 only for module sets: a building's alpha is its seed.
   - **Rides.** A feature type with a `spin` turns. `main.cpp` (`find_rides`, `move_rides`) keeps each
     instance's loaded place and sets it from `TrainSystem::clock` every frame, as the table decks are:
     - about z: through the heading;
@@ -304,7 +328,8 @@ lifetime/threading rules.
   - `vs_figure` colours a vertex by its alpha code (`tools/figures.py`): the tints from 8-entry
     palettes picked by a hash of the seed (clothes and trousers, a car's paint), skin, hair, or the
     plain vertex colour; a wing vertex turns about its root by the flap angle.
-  - `fs_figure` is lit as floor (`column_light`) under `u_lightColor`, then hazed. The wings are
+  - `fs_figure` is lit as floor (`column_light`) under `u_lightColor`, plus the street lamps' light
+    (`lamp_light`, from the trees' shade maps; it doesn't take the crowns' shade), then hazed. The wings are
     two-sided in the mesh, so there is no back-face flip. Cull CW, as the trees.
   - LOD per instance by distance with the bands from `index.json`, no hysteresis; nothing past
     `far` (650 m for people standing, 300 seated, 250 for drivers, 450 for pigeons, 1,100 for cars and

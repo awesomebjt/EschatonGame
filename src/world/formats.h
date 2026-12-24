@@ -427,6 +427,7 @@ struct Manifest
     std::vector<MaglevLine>       lines;     // where the trains run (game/trains.h)
     std::optional<BridgeManifest> platforms;     // the stations' own modules
     std::optional<BridgeManifest> props;         // the parks' benches (tools/paths.py); absent in older worlds
+    std::optional<BridgeManifest> diners;        // the corner diners (tools/diners.py); likewise
     std::optional<BridgeManifest> landmarks;     // the roundabouts' statues and domed halls; likewise
     std::optional<BridgeManifest> features;      // the strips' stadiums, park, fairs and zoos; likewise
     std::optional<BridgeManifest> lamps;         // the street and park lamps (tools/street_lamps.py); likewise

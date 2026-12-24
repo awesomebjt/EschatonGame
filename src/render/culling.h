@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 
 namespace render {
 
@@ -41,6 +42,35 @@ inline bool sphere_visible(const float planes[4][4], const float c[3], float rad
         if (planes[p][0] * c[0] + planes[p][1] * c[1] + planes[p][2] * c[2] + planes[p][3] < -radius)
             return false;
     return true;
+}
+
+// A sphere round something on the cylinder: its centre in map space (or relative to a chunk's
+// or a group's centre), its radius in render-space metres. The cylinder looks the same from
+// everywhere on it, so a sphere worked out once holds wherever the camera goes.
+struct CylSphere
+{
+    double x = 0, y = 0, z = 0;
+    float  radius = -1;   // negative: nothing in it
+};
+
+// Round everything within a box of map space, less than half the circumference wide. A point's
+// distance from the centre grows with its offsets around and along, and along a radius it is
+// largest at one of the ends, so the box's corners decide.
+inline CylSphere cyl_box_sphere(double R, const double lo[3], const double hi[3])
+{
+    CylSphere s;
+    s.x = 0.5 * (lo[0] + hi[0]);
+    s.y = 0.5 * (lo[1] + hi[1]);
+    const double hx = hi[0] - s.x, hy = hi[1] - s.y;
+    // Halfway up between the floor's lowest point, in the middle, and the top of the sides,
+    // which the curve lifts.
+    s.z = 0.5 * (lo[2] + hi[2] + (R - hi[2]) * (1.0 - std::cos(hx / R)));
+    for (const double z : {lo[2], hi[2]}) {
+        float p[3];
+        cyl_position(R, s.z, hx, hy, z, p);
+        s.radius = std::max(s.radius, std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]));
+    }
+    return s;
 }
 
 // Chunk position uniform (u_camChunk) for a point in map space.

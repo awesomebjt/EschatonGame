@@ -68,6 +68,7 @@ private:
         bgfx::VertexBufferHandle vb = BGFX_INVALID_HANDLE;
         bgfx::IndexBufferHandle  ib = BGFX_INVALID_HANDLE;
         uint32_t                 triangles = 0;
+        uint32_t                 solid     = 0;   // indices before the glass, which come last
     };
     struct Type
     {
@@ -94,6 +95,7 @@ private:
 
     TreeShadowUniforms  m_shade;
     bgfx::ProgramHandle m_prog         = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_glass        = BGFX_INVALID_HANDLE;   // only for a set with glass in it
     bgfx::UniformHandle u_cylinder     = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_cam_chunk    = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_grid         = BGFX_INVALID_HANDLE;

@@ -63,6 +63,8 @@ bool FigureRenderer::create(double radius, const world::FigureModels& models)
     u_fog         = bgfx::createUniform("u_fog", bgfx::UniformType::Vec4, 2);
     u_fog_color   = bgfx::createUniform("u_fogColor", bgfx::UniformType::Vec4);
     u_light_color = bgfx::createUniform("u_lightColor", bgfx::UniformType::Vec4);
+    u_shadow_uv   = bgfx::createUniform("u_shadowUv", bgfx::UniformType::Vec4);
+    m_shade.create();
     return true;
 }
 
@@ -76,14 +78,16 @@ void FigureRenderer::destroy()
         m = {};
     }
     if (bgfx::isValid(m_prog)) bgfx::destroy(m_prog);
-    for (auto* u : {&u_cylinder, &u_fog, &u_fog_color, &u_light_color})
+    for (auto* u : {&u_cylinder, &u_fog, &u_fog_color, &u_light_color, &u_shadow_uv})
         if (bgfx::isValid(*u)) bgfx::destroy(*u);
+    m_shade.destroy();
     m_prog = BGFX_INVALID_HANDLE;
-    u_cylinder = u_fog = u_fog_color = u_light_color = BGFX_INVALID_HANDLE;
+    u_cylinder = u_shadow_uv = u_fog = u_fog_color = u_light_color = BGFX_INVALID_HANDLE;
 }
 
 void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
-                            const LightParams& light, const std::vector<FigureInstance>& figures)
+                            const LightParams& light, const TreeShadowBinding& shade, double map_w, double map_h,
+                            const std::vector<FigureInstance>& figures)
 {
     m_drawn = 0;
     if (!ready() || figures.empty()) return;
@@ -110,6 +114,9 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
     haze_uniform(fog, light, m_radius, fog_u);
     haze_color(fog, light, fog_color);
     light.color(light_color);
+    // As the other lit renderers', but with no drift: there are no clouds' shadows here.
+    const float shadow_uv[4] = {static_cast<float>(world::wrap_x(cam.x) / map_w), static_cast<float>(cam.y / map_h),
+                                static_cast<float>(1.0 / map_w), static_cast<float>(1.0 / map_h)};
     const uint16_t stride = 64;
     for (size_t kind = 0; kind < world::k_figures; ++kind) {
         for (size_t lod = 0; lod < m_models[kind].lods.size() && lod < k_max_lods; ++lod) {
@@ -146,6 +153,8 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
             bgfx::setUniform(u_fog, fog_u, 2);
             bgfx::setUniform(u_fog_color, fog_color);
             bgfx::setUniform(u_light_color, light_color);
+            bgfx::setUniform(u_shadow_uv, shadow_uv);
+            m_shade.bind(shade, cam, shadow_uv, map_w, map_h);
             bgfx::setVertexBuffer(0, l.vb);
             bgfx::setIndexBuffer(l.ib);
             bgfx::setInstanceDataBuffer(&idb);

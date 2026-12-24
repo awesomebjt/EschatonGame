@@ -68,6 +68,7 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 - **Maglev lines** — straight viaducts down each strip and round the cylinder, with trains one can ride and sit in and a station at each of the 18 crossings (see "Trains and Stations")
 - **Street lamps** — ~386k, along every kerb of the old city and the strips and by the park benches, lit at night with the windows (see "Street Lamps and Lit Windows")
 - **Street life** — people on the pavements, platforms, benches and in the seats of trains and craft, parked cars at the curbs, traffic on the boulevards, and flocks of pigeons, all of them low-poly figures placed offline (see "Street Life")
+- **Corner diners** — 1,594 buildings of the old city have a diner in the ground floor at a major junction, with a room to walk into and tables outside (see "Corner Diners")
 - **Hubs** — at each cap's apex, round a 10 m hatch on the axis, a cylinder 100 m across and 180 m long: a weightless docking bay, a steel wall, and the Control Can, a furnished drum spinning for 0.5 g where the player starts, with a hangar at its end, turning in the open, for eighteen passenger craft, three taking turns in each of its six bays, that drop out of it through trap doors, fly down to pads at the three north end stations and come back in along the axis, on a timetable (see "Hubs" and "Passenger Craft")
 - **Factories and forest** — a straight belt from strip to strip along every lateral maglev line: 2 km of corrugated steel sheds against each strip, one block deep either side of the line (0.7 km wide), unbroken forest between them (see "Factories and the Forests Between")
 - **Green zones** — 7.5% of city superblocks are parkland mid-map, rising to all of them toward each end (from 3 km out to the forest strip), plus a 500 m forest strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~2.03M trees), the four largest expanses, the end strips and the ground between the factories as dense forest, and the broad expanses rolling in hills up to 20 m; earth footpaths and clearings in the forests, paved paths with benches in the parks (see "Trees", "Hills" and "Footpaths, Clearings and Benches" under World Generation)
@@ -152,6 +153,8 @@ Net effect: horizontal flow on the floor is never pushed sideways, so the helica
 | 2000 m+ | Static or scripted motion only; no dynamic physics |
 | Unloaded cylinder | Persistent state stored, no simulation |
 
+**What is drawn never decides what is simulated.** These tiers go by distance from the player, not by the frustum: terrain and buildings out of view are only skipped by the renderer, and `physics::CollisionWorld` holds the whole cylinder, so things can go on moving and colliding anywhere, seen or not.
+
 Physics integration should use **semi-implicit Euler** or **Verlet** for stability. Rotating-frame pseudoforces are applied as accelerations during integration — not by literally rotating the world.
 
 ### Angular Velocity Reference
@@ -174,6 +177,7 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide. Planting keeps 0.8 m of air between trunk colliders, more than the capsule's 0.6 m, so the player can't wedge between two.
 - **Benches** — two boxes each, the seat and the back, from the manifest's `props` block (a module set like the bridges'). The footpaths are terrain.
 - **Street lamps** — two boxes each, the base and the column, from the manifest's `lamps` block likewise; the arm and lantern are overhead
+- **Diners** — the room's walls and ceiling, the counter, booths, stools and tables, and the terrace's, as boxes from the manifest's `diners` block; the doors stand open
 - **Statues, domed halls and the strips' features** — boxes and triangles from the manifest's `landmarks` and `features` blocks, module sets like the benches: a statue's pedestal and figure, a hall's drum and dome; the stadium's facade, the fair's halls, booths and ride bases, the zoo's railings, houses and animals. The turning parts of rides don't collide
 - **Factories** — walls, machines and roofs; the halls are open at the doors that are
 - **Trains** — not in the static world: `game::TrainSystem` supplies the boxes of those near the player; the player is simulated in the frame of one they are aboard (see "Trains and Stations")
@@ -181,7 +185,7 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Craft** — not in the static world either: `game::CraftSystem` supplies the hulls of those near the player (21 boxes each); a rider collides with the cabin's inside in its own frame (see "Passenger Craft")
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
-The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `hubs`, `craft`, `suit`, `life`, `audio`) after it to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
+The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `hubs`, `craft`, `suit`, `life`, `audio`) after the world directory (`physics_check world trains`) to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
 
 ---
 
@@ -205,7 +209,7 @@ The visual strategy prioritizes **shaders over high-resolution textures** to kee
 
 Standard rendering assumes a flat ground plane. In an O'Neill cylinder the ground curves **upward** in every direction, the horizon is **above** the player, and objects overhead are the far side, ~8 km away with an entire city visible.
 
-**Solution: draw it, in clear air.** The renderer draws the whole cylinder every frame: all terrain, every building (LOD3 beyond a near ring), and the trees (thinned with distance). The air is a thin, colour-dependent haze (`FogParams` in `src/render/world_renderer.h`, integrated per fragment in `shaders/fog.sh`): Earth air at 1.5 atm with humidity held down and coarse particles filtered, ~130 km visibility, density falling 21% toward the axis. It hides nothing. The far side overhead keeps a faint sky-blue cast, the end mountains turn blue at 16 km, and dark distant ground reads bluer than bright. An earlier 4–7 km fog wall hid the far side but saved no work, because everything behind it was drawn anyway; see `docs/decisions/0005-clear-air-haze.md`. Distant detail has to hold up without haze: anything procedural fades its pattern to its average before the pattern nears pixel size (the end caps' plating and weathering, building masonry), and distant clouds get softer rims.
+**Solution: draw it, in clear air.** The renderer draws everything in the camera's frustum, however far: terrain, every building (LOD3 beyond a near ring), and the trees (thinned with distance). The air is a thin, colour-dependent haze (`FogParams` in `src/render/world_renderer.h`, integrated per fragment in `shaders/fog.sh`): Earth air at 1.5 atm with humidity held down and coarse particles filtered, ~130 km visibility, density falling 21% toward the axis. It hides nothing. The far side overhead keeps a faint sky-blue cast, the end mountains turn blue at 16 km, and dark distant ground reads bluer than bright. An earlier 4–7 km fog wall hid the far side but saved no work, because everything behind it was drawn anyway; see `docs/decisions/0005-clear-air-haze.md`. Distant detail has to hold up without haze: anything procedural fades its pattern to its average before the pattern nears pixel size (the end caps' plating and weathering, building masonry), and distant clouds get softer rims.
 
 ### The Backdrop Shell
 
@@ -240,7 +244,7 @@ Building prototypes come from `tools/prototypes.py` (format v2: exterior, glazin
 | 1.2 km+ | LOD3: same mesh as LOD2 | Windows redrawn flat, fading to average coverage |
 | 4 km+ | LOD3, to the far side and the ends (a backdrop shell only if this gets too heavy) | Clear-air haze |
 
-LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hysteresis), and LOD3 for everything else, drawn as one whole-cylinder instanced draw per type. Per-chunk LOD was right when LOD0 was 12 triangles; at 15–23k it isn't. Building shadows (box proxies, not the thin-walled shell) are not implemented yet.
+LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hysteresis), and LOD3 for everything else in view, drawn as one instanced draw per type. Per-chunk LOD was right when LOD0 was 12 triangles; at 15–23k it isn't. Building shadows (box proxies, not the thin-walled shell) are not implemented yet.
 
 **Bridges** use the same four bands. Their stonework is five Forma-modelled modules (`tools/forma_bridges.py`, `assets/models/bridges/`; span 4,092 / 1,148 / 244 / 124 triangles), ~7,100 instances from `bridges.bin`, each with its own LOD (±10% hysteresis) anywhere on the cylinder, culled and drawn in at most 20 draws (`src/render/bridge_renderer.*`). The maglev lines are ~13,000 more modules drawn the same way (`tools/forma_maglev.py`, `assets/models/maglev/`, `maglev.bin`), and the stations ~2,500 more (`tools/forma_stations.py`).
 
@@ -253,6 +257,8 @@ LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hyst
 **Hubs** are three parts, the shell, the turning drum and the spar (the column's cap and trusses), four LODs each (6.9k, 27.4k and 46.1k triangles at LOD0, to 576, 692 and 204; bands 300 / 1,500 / 6,000 m), placed rigidly from the hub's frame, plus the drum's furniture baked into one mesh a hub (1,936 props in the north drum, drawn at LOD0 only): at most 16 draws for both (`src/render/hub_renderer.*`).
 
 **Street lamps** are a module set too (`tools/forma_lamps.py`, `assets/models/lamps/`; 894 / 224 / 60 / 24 triangles, bands 20 / 70 / 220 m), drawn within 450 m from a per-chunk index; their glow and light are drawn on their own (see "Street Lamps and Lit Windows").
+
+**Diners** are a module set of three (room, front, terrace; `tools/forma_diner.py`, `assets/models/diner/`): 25.7k triangles together at LOD0, 8.7k, 4.3k and 350, bands 30 / 90 / 280 m, with a blended pass for their glass; past 280 m there is no room, only lit panes in the wall.
 
 **Statues, domed halls and the strips' features** are module sets drawn the same way (`tools/forma_landmarks.py`, `assets/models/landmarks/`, 11 types, 36–6,550 triangles; `tools/forma_features.py`, `assets/models/features/`, 25 types). Their bright colours come from a 16-entry palette in the set's `index.json` (materials `p0`–`p15`, `u_palette` in `vs_bridge`); the fair's wheel turns in the shader about its axle (`u_spin`), and its cars, carousels, swings and teacups are moved by `main.cpp` (`move_rides`). A module is bent onto the cylinder vertex by vertex, so a flat face wider than a few metres is a chord that rises c²/8R in its middle: lay wide slabs in strips (`forma_features.Features.flat`).
 
@@ -268,7 +274,7 @@ A 7 km radius holds far too many chunks to draw individually at full fidelity (�
 | 2–4 km | ~150 | 1 terrain + 1 merged LOD3 batch | ~300 |
 | 4 km+ | 0 | backdrop shell | 1 |
 
-That lands inside the < 2,000 target. Instances are sorted by `(type, variant)` at load so each type is a single instanced draw. No non-instanced fallback is needed: bgfx dropped `BGFX_CAPS_INSTANCING` because every backend supports it. The current loader goes further and draws each type once for the whole cylinder — see `src/render/CLAUDE.md`.
+That lands inside the < 2,000 target. Instances are sorted by `(type, variant)` at load so each type is a single instanced draw. No non-instanced fallback is needed: bgfx dropped `BGFX_CAPS_INSTANCING` because every backend supports it. The current renderer goes further and draws each type once for everything in view — see `src/render/CLAUDE.md`.
 
 ---
 
@@ -436,6 +442,10 @@ Every seat in a train or craft answers **E**: one sits, the eye 1 m over the cus
 
 They cost ~0.25–1 ms of GPU at night and nothing by day. Rationale: `docs/decisions/0019-night-lights-and-the-day.md`.
 
+### Corner Diners
+
+`tools/diners.py` (after `resolve_overlaps.py`; ~17 s) turns 1,594 of the 7,856 `Court65`s into `Court65Diner` (type 60, a variant: the manifest's `made_from`), those whose front left corner is on a junction with a boulevard or avenue and has room on the pavement. The variant has shopfronts cut in its two corner walls; behind them stands the room, and outside a terrace, tables, awnings and neon signs, as three modules (`diners.bin`, the manifest's `diners` block). `street_life.py` seats the guests and stands two staff in each. `tools/diner_shapes.py` has every dimension that the building's openings, the models, the collision and the guests share: change it there, then rerun `prototypes.py`, `forma_buildings.py --types Court65Diner`, `forma_diner.py`, `diners.py` and `street_life.py`. The room is lit by its own colours (a palette colour's fourth number), brighter and warmer at night. The generator never places the variant itself. Rationale, LODs and cost: `docs/decisions/0021-corner-diners.md`.
+
 ### Street Life
 
 `tools/street_life.py` (after the export, the paths and the stations; ~2 min) places the people, cars and pigeons, in `world/people.bin`, `world/traffic.bin` and the manifest's `people`, `traffic` and `pigeons` blocks; `tools/figures.py` models them. On the default seed:
@@ -561,6 +571,11 @@ python3 paths.py --world assets/world/ --report
 # the benches' models (needs the `forma` CLI; seconds, writes assets/models/props/)
 python3 forma_props.py
 
+# the corner diners alone on an existing export (~17 s; retypes the Court65s it picks, writes diners.bin and
+# the manifest's diners block; rerun street_life.py after), and their models (needs the `forma` CLI; seconds)
+python3 diners.py --world ../world --jobs 8
+python3 forma_diner.py
+
 # the street lamps alone on an existing export (~1 min; writes lamps.bin and the manifest's lamps block;
 # export_chunks.py runs it after the paths), and their models (needs the `forma` CLI; under a second)
 python3 street_lamps.py --world ../world
@@ -605,7 +620,7 @@ Run from `tools/CityGenerator/`. Tiles are generated separately and can place di
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin` and `traffic.bin` (street life); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `diners.bin` (the corner diners), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin` and `traffic.bin` (street life); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -848,6 +863,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How night darkens the far side and makes the monuments into stars**: `docs/decisions/0006-night-sky.md`
 - **The street lamps, lit windows, red beacons and the day on the clock**: `docs/decisions/0019-night-lights-and-the-day.md`
 - **The wingsuit's flight model, and how hard a collision hurts**: `docs/decisions/0020-wingsuit-and-injury.md`
+- **The corner diners, and how to add more shopfronts**: `docs/decisions/0021-corner-diners.md`
 - **Why the green grows toward the ends, and how the hills are raised**: `docs/decisions/0007-green-ends-and-hills.md`
 - **How the grass, water and facade colours work, and why walls stand inside their plots**: `docs/decisions/0008-surfaces-and-facades.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`

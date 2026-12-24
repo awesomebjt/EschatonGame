@@ -11,7 +11,7 @@ session's context.
 assets/world/
 ├── manifest.json            map constants, palette, building catalogue, chunk table
 ├── prototypes.json          prototype index: LOD bands, facade tile, per-type plans
-├── prototypes.bin           exterior + glazing, 60 types × LOD0–3        (format v2)
+├── prototypes.bin           exterior + glazing, 61 types × LOD0–3        (format v2)
 ├── prototypes_interior.bin  interior rooms, LOD0 only                    (format v2)
 ├── prototypes_collision.bin solid massing the player collides with       (format v2)
 ├── chunk_III_JJJ.bin        terrain mesh + building/monument instances, chunk-local
@@ -21,6 +21,7 @@ assets/world/
 ├── maglev.bin               every module of the maglev lines, in the same format
 ├── stations.bin             ... of their stations
 ├── props.bin                every park bench (tools/paths.py), in bridges.bin's format
+├── diners.bin               the corner diners' rooms, fronts and terraces (tools/diners.py), likewise
 ├── landmarks.bin            the roundabouts' statues and domed halls, in the same format
 ├── features.bin             the strips' stadium, fairs and zoo, in the same format
 ├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
@@ -36,6 +37,7 @@ assets/models/bridges/
 assets/models/maglev/        the maglev lines' modules, laid out likewise (tools/forma_maglev.py)
 assets/models/stations/      the stations' (tools/forma_stations.py)
 assets/models/props/         the benches' (tools/forma_props.py)
+assets/models/diner/         the corner diners' (tools/forma_diner.py)
 
 assets/models/hub/
 ├── index.json               part → glb per LOD, LOD bands, materials (colours) in order, props
@@ -66,7 +68,8 @@ strips (`strips`: axis, rectangle, station and street pitch), the factory distri
 the strip, lateral line and side each is on, and its rectangle `[x0, y0, x1, y1]`, whose x may
 pass 0 or the map's width), the forests between them (`forests`: rectangles likewise, which
 `place_trees.py` plants as forest), and the chunk table. In the catalogue, types 0–19 are the old city's, 20–39 the
-skyscrapers' (`tower`) and 40–59 the factories' (`factory`); `light` marks the ones with a
+skyscrapers' (`tower`) and 40–59 the factories' (`factory`); a type with `made_from` (60, `Court65Diner`) is a variant that
+`tools/diners.py` puts in place of instances of the type named, and the generator never places; `light` marks the ones with a
 light on top at night. C++ should
 read map constants from here rather than hardcoding them — see the "World data" rule
 under Coding Conventions in the root `CLAUDE.md`.
@@ -487,6 +490,20 @@ of every second bench along the parks' paved paths. The manifest's `lamps` block
 `glow` (the lantern's middle, module-local metres), `reach` (the pool's radius, m) and `power` (its
 brightness at the middle, 0..1). Shapes `tools/lamp_shapes.py`; models `assets/models/lamps/`
 (`tools/forma_lamps.py`, four LODs; `iron` and the lanterns' glass `p0`).
+
+## Corner Diners
+
+`tools/diners.py` (`export_chunks.py` runs it after `resolve_overlaps.py`; ~17 s) sets the type of the
+`Court65` instances it picks to `Court65Diner` in their chunks' tables, changing nothing else there, and turns
+back any it no longer picks. It writes **`diners.bin`**, in `bridges.bin`'s format and module transform
+(stretch 1, slope 0): for every diner a `diner_room`, a `diner_front` and a `diner_terrace`, all at the
+building-local point `diner_shapes.AT`, with the building's heading. The manifest's `diners` block has
+`file`, `modules`, `width` (0), `diners` (how many) and `types`: collision boxes, what they shade (`shade`), and,
+for the front and terrace, their light on the pavement as the lamps' (`glow`, `reach`, `power`).
+
+Models: `assets/models/diner/`, laid out as the bridges'. A `palette` entry may have a fourth number, the
+colour's own light: 0 none, under 1 a lit room's surface, 1 and over a neon tube or a lamp. The material
+`glass`, last in the index buffer, is drawn blended.
 
 ## Street Life
 

@@ -225,6 +225,48 @@ int main(int argc, char** argv)
         }
     }
 
+    // -- The corner diners (tools/diner_shapes.py) --------------------------------------
+    // In through the open door to a stool at the counter, along the aisle between the stools and the
+    // tables, and past the tables on the pavement in front.
+    if (m.diners) {
+        size_t type = 0;
+        while (type < m.building_types.size() && m.building_types[type].name != "Court65Diner") ++type;
+        const size_t count = type < w->buildings.size() ? w->buildings[type].size() : 0;
+        bool each = count > 0;
+        for (const auto& list : w->diners) each = each && list.size() == count;
+        std::snprintf(buf, sizeof buf, "%zu, %zu modules of %zu kinds", count, 3 * count, w->diners.size());
+        check(each, "every diner has its room and tables", buf);
+
+        int   tried = 0, no_way_in = 0, no_aisle = 0, no_pavement = 0;
+        float worst = 0;
+        for (size_t k = 0; k < count; k += std::max<size_t>(1, count / 50)) {
+            const world::BuildingInstance& b = w->buildings[type][k];
+            const float in = -b.rot, along = -b.rot + static_cast<float>(std::numbers::pi / 2);
+            // From one place in the building's axes toward another way; where it ends up.
+            const auto walk = [&](double lx, double ly, float yaw, double secs) {
+                Sim    sim(cw, m);
+                double x, y;
+                building_to_map(m, b, lx, ly, x, y);
+                sim.place(x, y, b.z + 0.1);
+                sim.run(0.3);
+                sim.run(secs, 1.0f, 0, yaw);
+                worst = std::max(worst, sim.worst_penetration);
+                const auto v = sim.view();
+                std::pair<double, double> out;
+                map_to_building(m, b, v.x, v.y, out.first, out.second);
+                return out;
+            };
+            ++tried;
+            const auto stool = walk(-22.5, -1.8, in, 4.0);
+            if (stool.second < 4.2 || stool.second > 5.2) ++no_way_in;
+            if (walk(-22.5, 4.35, along, 5.0).first < -14.0) ++no_aisle;
+            if (walk(-31.0, -1.65, along, 9.0).first < -11.0) ++no_pavement;
+        }
+        std::snprintf(buf, sizeof buf, "%d diners: %d with no way in, %d no aisle, %d no way past outside, penetration %.3f",
+                      tried, no_way_in, no_aisle, no_pavement, worst);
+        check(no_way_in + no_aisle + no_pavement == 0 && worst < 0.03f, "walks into the diners and past them", buf);
+    }
+
     // -- Skyscrapers: into every type's lobby ------------------------------------------
     {
         int         types = 0, shut = 0;

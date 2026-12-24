@@ -1,5 +1,5 @@
 $input a_position, a_normal, a_color0, i_data0, i_data1, i_data2, i_data3
-$output v_color0, v_normal, v_up, v_relPos
+$output v_color0, v_normal, v_up, v_relPos, v_shadowUv
 
 #include <bgfx_shader.sh>
 #include "cylinder.sh"
@@ -12,6 +12,9 @@ $output v_color0, v_normal, v_up, v_relPos
 // i_data2: xyz its forward; w a seed in [0, 1) for its colours
 // i_data3: xyz its up; w which palette: 0 a person's, 1 a car's
 // The vertex colour's alpha says which colour a vertex takes (tools/figures.py).
+
+uniform vec4 u_shadowUv;    // xy: the camera's place in the whole floor's map, zw: uv per map metre
+uniform vec4 u_treeShadow;  // xy: the camera's uv in the lamps' near window, z: uv per map metre
 
 #define WING_ROOT 0.035
 
@@ -77,5 +80,7 @@ void main()
     v_normal    = cyl_direction(n, tangent, up);
     v_up        = up;
     v_relPos    = p;
+    vec2 rel    = i_data0.xy + q.xy;
+    v_shadowUv  = vec4(u_shadowUv.xy + rel * u_shadowUv.zw, u_treeShadow.xy + rel * u_treeShadow.z);
     gl_Position = mul(u_viewProj, vec4(p, 1.0));
 }

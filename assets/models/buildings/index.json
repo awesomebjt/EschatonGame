@@ -792,6 +792,43 @@
    },
    "units": 41,
    "placements": 2323
+  },
+  {
+   "type": 60,
+   "name": "Court65Diner",
+   "lod0": "60_court65diner/lod0.glb",
+   "source": "60_court65diner/units.forma",
+   "height": 30.0,
+   "courtyard": true,
+   "footprint": [
+    [
+     -31.25,
+     0.0
+    ],
+    [
+     31.25,
+     0.0
+    ],
+    [
+     31.25,
+     38.75
+    ],
+    [
+     -31.25,
+     38.75
+    ]
+   ],
+   "triangles": 120168,
+   "vertices": 188995,
+   "parts": {
+    "facade": 14636,
+    "trim": 54196,
+    "roof": 32,
+    "iron": 20432,
+    "frame": 30872
+   },
+   "units": 49,
+   "placements": 2869
   }
  ]
 }
