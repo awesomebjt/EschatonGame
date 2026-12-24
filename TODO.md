@@ -329,9 +329,8 @@ Designed in `CLAUDE.md` but missing:
   `TILE_TODO.md` (the superseded tile-library plan), `cylinder_biome*.png`,
   `src/cgltf_impl.cpp`, `src/stb_image_impl.cpp`, `src/cylinder1.glb`,
   `shaders/{vs,fs}_mesh.sc`, `tools/generate_tilemap.py`, `world/Eschaton.blend`
-  (54 MB), `world/height.png`, `world/map_tiles/`, `eschaton-server-rocky9.zip` and
-  `.claude/skills/`. Decide for each: commit, ignore or delete.
-- [ ] **Ignore local build and IDE folders**: `build-sniper/`, `.idea/` and `.vs/` aren't
+  (54 MB), `eschaton-server-rocky9.zip` and `.claude/skills/`. Decide for each: commit, ignore or delete.
+- [ ] **Ignore local build and IDE folders**: `build-sniper/` and `.vs/` aren't
   in `.gitignore`.
 - [ ] **Branches**: `forma-lod0-buildings` (Forma buildings, road cuts, end mountains and
   caps, trees) isn't merged into `master`, and `parallel-export` is a separate old
