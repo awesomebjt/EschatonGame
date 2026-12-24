@@ -332,6 +332,3 @@ Designed in `CLAUDE.md` but missing:
   (54 MB), `eschaton-server-rocky9.zip` and `.claude/skills/`. Decide for each: commit, ignore or delete.
 - [ ] **Ignore local build and IDE folders**: `build-sniper/` and `.vs/` aren't
   in `.gitignore`.
-- [ ] **Branches**: `forma-lod0-buildings` (Forma buildings, road cuts, end mountains and
-  caps, trees) isn't merged into `master`, and `parallel-export` is a separate old
-  branch.
