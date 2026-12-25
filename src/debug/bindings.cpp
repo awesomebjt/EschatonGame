@@ -24,6 +24,7 @@
 #include "game/craft.h"
 #include "game/hubs.h"
 #include "game/player.h"
+#include "game/thrown.h"
 #include "game/trains.h"
 #include "net/client.h"
 #include "physics/character.h"
@@ -233,6 +234,76 @@ mrb_value player_fly(mrb_state* mrb, mrb_value)
     *g_host->noclip = false;
     follow_player();
     return mrb_nil_value();
+}
+
+// -- Throw: thrown and floating things (game/thrown.h) ----------------------------------
+
+game::ThrownKind throw_kind(mrb_state* mrb, mrb_int k)
+{
+    if (k < 0 || k >= static_cast<mrb_int>(game::ThrownKind::count)) mrb_raise(mrb, E_ARGUMENT_ERROR, "no such thing to throw");
+    return static_cast<game::ThrownKind>(k);
+}
+
+mrb_value throw_kinds(mrb_state* mrb, mrb_value)
+{
+    const mrb_value out = mrb_ary_new(mrb);
+    for (int k = 0; k < static_cast<int>(game::ThrownKind::count); ++k)
+        mrb_ary_push(mrb, out, mrb_str_new_cstr(mrb, game::thrown_spec(static_cast<game::ThrownKind>(k)).name));
+    return out;
+}
+
+// Throw.__at(kind, power): the way the view looks, from the player, or in noclip from the camera.
+mrb_value throw_at(mrb_state* mrb, mrb_value)
+{
+    mrb_int kind;
+    mrb_float power;
+    mrb_get_args(mrb, "if", &kind, &power);
+    require_player(mrb);
+    const game::ThrownKind k = throw_kind(mrb, kind);
+    const float p = static_cast<float>(power), yaw = *g_host->yaw, pitch = *g_host->pitch;
+    if (!*g_host->noclip) {
+        game::throw_one(*g_host->registry, *g_host->player, g_host->radius, k, yaw, pitch, p, g_host->craft);
+        return mrb_nil_value();
+    }
+    const float speed = game::thrown_spec(k).speed * p, c = std::cos(pitch);
+    const float v[3]  = {speed * std::sin(yaw) * c, speed * std::cos(yaw) * c, speed * std::sin(pitch)};
+    game::spawn_thrown(*g_host->registry, g_host->radius, k, g_host->cam->x, g_host->cam->y, g_host->cam->alt - 0.1, v);
+    return mrb_nil_value();
+}
+
+// Throw.__put(kind, x, y, alt, vx, vy, vz): in the habitat, map metres and local m/s.
+mrb_value throw_put(mrb_state* mrb, mrb_value)
+{
+    mrb_int   kind;
+    mrb_float x, y, alt, vx, vy, vz;
+    mrb_get_args(mrb, "iffffff", &kind, &x, &y, &alt, &vx, &vy, &vz);
+    require_player(mrb);
+    if (alt < -10 || alt > g_host->radius - 1) mrb_raise(mrb, E_ARGUMENT_ERROR, "that is outside the habitat");
+    const float v[3] = {static_cast<float>(vx), static_cast<float>(vy), static_cast<float>(vz)};
+    game::spawn_thrown(*g_host->registry, g_host->radius, throw_kind(mrb, kind), x, y, alt, v);
+    return mrb_nil_value();
+}
+
+mrb_value throw_clear(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    return mrb_int_value(mrb, static_cast<mrb_int>(game::clear_thrown(*g_host->registry)));
+}
+
+// Throw.list: [name, x, y, alt, vx, vy, vz] of each, its velocity in the frame it is in.
+mrb_value throw_list(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    std::vector<game::ThrownView> views;
+    game::thrown_views(*g_host->registry, g_host->radius, views);
+    const mrb_value out = mrb_ary_new(mrb);
+    for (const game::ThrownView& t : views) {
+        const mrb_value one = mrb_ary_new(mrb);
+        mrb_ary_push(mrb, one, mrb_str_new_cstr(mrb, game::thrown_spec(t.kind).name));
+        for (const double q : {t.x, t.y, t.alt, double{t.v[0]}, double{t.v[1]}, double{t.v[2]}}) mrb_ary_push(mrb, one, mrb_float_value(mrb, q));
+        mrb_ary_push(mrb, out, one);
+    }
+    return out;
 }
 
 // Player.__simulate(seconds, forward, right, sprint, jump): advance the player's
@@ -1302,6 +1373,31 @@ module Craft
   end
 end
 
+module Throw
+  def self.kinds() __kinds.map { |k| k.tr(" ", "_").to_sym } end
+
+  def self.index(kind)
+    kinds.index(kind.to_sym) or raise ArgumentError, "can't throw #{kind.inspect}; there are #{kinds.inspect}"
+  end
+
+  # The way one looks, at `power` (0..1) of the hardest one can throw it.
+  def self.it(kind = :ball, power = 1.0) __at(index(kind), power.to_f) end
+
+  # Lets one go at map (x, y, alt), by default 2 m ahead at eye height, moving at (vx, vy, vz).
+  def self.drop(kind = :ball, x = nil, y = nil, alt = nil, vx = 0, vy = 0, vz = 0)
+    cx, cy, calt = Camera.pos
+    a = Camera.yaw * Math::PI / 180
+    __put(index(kind), (x || cx + 2 * Math.sin(a)).to_f, (y || cy + 2 * Math.cos(a)).to_f, (alt || calt).to_f, vx.to_f, vy.to_f, vz.to_f)
+  end
+
+  def self.inspect
+    all = list
+    return "#<Throw nothing in the air or on the ground; Throw.it(#{kinds.map(&:inspect).join(" | ")}, power)>" if all.empty?
+    (["#<Throw #{all.size}>"] + all.last(8).map { |n, x, y, alt, vx, vy, vz|
+      format("%-10s x=%.1f y=%.1f alt=%.2f  v=(%.1f, %.1f, %.1f)", n, x, y, alt, vx, vy, vz) }).join("\n  ")
+  end
+end
+
 module Hub
   def self.names() __ends.map { |name, _| name.to_sym } end
 
@@ -1485,6 +1581,8 @@ def help
     Player                      Player.pos .vel (map metres, feet), .grounded?, .noclip (settable; F key)
     Player.drop(x, y)           put the player on the nearest street near (x, y)
     Player.suit = true          the wingsuit on (Q; only in the air) / off
+    Throw.it(kind, power)       throws one the way one looks (Throw.kinds; power 0..1); Throw.drop(kind) lets
+                                one go ahead; Throw.list, Throw.clear
     Player.fly(height, speed)   in the wingsuit, height m (300) over here at speed m/s (40), the way one looks
     Player.simulate(secs, forward: 1, right: 0, sprint: false, jump: false)   run physics now
     Fog                         haze; Fog.pressure (atm) .aerosol (per m) .color (settable), .visibility, Fog.reset
@@ -1570,6 +1668,13 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, player, "__simulate", player_simulate, MRB_ARGS_REQ(5));
     define_accessor(mrb, player, "suit", player_suit, player_set_suit);
     mrb_define_module_function(mrb, player, "fly", player_fly, MRB_ARGS_OPT(2));
+
+    RClass* thrown = mrb_define_module(mrb, "Throw");
+    mrb_define_module_function(mrb, thrown, "__kinds", throw_kinds, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, thrown, "__at", throw_at, MRB_ARGS_REQ(2));
+    mrb_define_module_function(mrb, thrown, "__put", throw_put, MRB_ARGS_REQ(7));
+    mrb_define_module_function(mrb, thrown, "clear", throw_clear, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, thrown, "list", throw_list, MRB_ARGS_NONE());
 
     RClass* clouds = mrb_define_module(mrb, "Clouds");
     define_accessor(mrb, clouds, "coverage", clouds_coverage, clouds_set_coverage);

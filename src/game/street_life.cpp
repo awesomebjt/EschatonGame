@@ -10,6 +10,7 @@
 
 #include "core/json.h"
 #include "physics/character.h"
+#include "physics/free_body.h"
 #include "world/formats.h"
 #include "world/wrap.h"
 
@@ -292,7 +293,8 @@ void StreetLife::cars_near(double x, double y, double reach, double t, std::vect
     }
 }
 
-void StreetLife::gather(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out) const
+void StreetLife::gather(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out,
+                        std::vector<physics::MovingRange>* ranges) const
 {
     // Anything within a car's half length more than the reach could touch.
     const double far = reach + 2.6;
@@ -311,7 +313,10 @@ void StreetLife::gather(double x, double y, double alt, float reach, double t, s
     for (const MovingCar& c : cars) {
         const double dz = c.alt - alt;
         if (dz > reach || dz + size(c.kind).height < -reach) continue;
+        if (ranges) ranges->push_back({static_cast<uint32_t>(out.size()), {0, 0, 0}});
         car_box(world::wrap_dx(c.x - x), c.y - y, dz, c.yaw, size(c.kind), out);
+        if (ranges)
+            ranges->push_back({static_cast<uint32_t>(out.size()), {c.speed * std::sin(c.yaw), c.speed * std::cos(c.yaw), 0}});
     }
 }
 

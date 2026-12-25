@@ -4,6 +4,7 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 #include "fog.sh"
 #include "lighting.sh"
 #include "tree_shadow.sh"
+#include "walls.sh"
 
 // Building surfaces. UVs are metric (u along the wall, v up from the base) and
 // every wall is phased so its bay centres sit at u = bay/2 (mod bay), which is
@@ -87,46 +88,21 @@ vec3 zinc(vec3 base, vec2 uv, float aa)
     return base * (1.0 + 0.15 * seam * fade);
 }
 
-// Sintered-regolith brick: running bond, faint mortar, gone once it would shimmer.
-vec3 masonry(vec3 base, vec2 uv, float aa)
+// Red brick: the bricks and the pale mortar between them as one colour, which the texture parts again.
+vec3 red_brick(vec3 base)
 {
-    float course = floor(uv.y / 0.077);
-    float bu     = mod(uv.x + mod(course, 2.0) * 0.105, 0.21);
-    float bv     = mod(uv.y, 0.077);
-    float edge   = min(min(bu, 0.21 - bu), min(bv, 0.077 - bv));
-    float mortar = 1.0 - smoothstep(0.006 - aa, 0.006 + aa, edge);
-    float fade   = 1.0 - smoothstep(0.004, 0.02, aa);
-    float tone   = 1.0 + 0.06 * (hash12(vec2(floor((uv.x + mod(course, 2.0) * 0.105) / 0.21), course)) - 0.5);
-    return base * mix(1.0, tone * (1.0 - 0.14 * mortar), fade);
+    return mix(base, vec3(0.66, 0.60, 0.53), 0.16);
 }
 
-// Red brick: the same bond, larger bricks of varied firing in pale mortar. Fades to
-// what the two average, so the wall keeps its colour with distance.
-vec3 red_brick(vec3 base, vec2 uv, float aa)
-{
-    vec3  mortar_rgb = vec3(0.66, 0.60, 0.53);
-    float course = floor(uv.y / 0.08);
-    float shift  = mod(course, 2.0) * 0.12;
-    float bu     = mod(uv.x + shift, 0.24);
-    float bv     = mod(uv.y, 0.08);
-    float edge   = min(min(bu, 0.24 - bu), min(bv, 0.08 - bv));
-    float mortar = 1.0 - smoothstep(0.005 - aa, 0.005 + aa, edge);
-    float fade   = 1.0 - smoothstep(0.006, 0.03, aa);
-    float fired  = hash12(vec2(floor((uv.x + shift) / 0.24), course));
-    vec3  brick  = base * (0.80 + 0.40 * fired);
-    return mix(mix(base, mortar_rgb, 0.16), mix(brick, mortar_rgb, 0.85 * mortar), fade);
-}
-
-// Lime plaster: smooth, faintly trowelled, with a little rain staining under it all.
+// Lime plaster: slow unevenness and a little rain staining; the texture has what is finer.
 vec3 plaster(vec3 base, vec2 uv, float aa)
 {
     // Turned off the wall's own axes, and two sizes, so the noise's squares don't show.
     vec2  q      = vec2(0.80 * uv.x + 0.60 * uv.y, 0.80 * uv.y - 0.60 * uv.x);
     float trowel = (0.6 * tree_noise(q * 1.7) + 0.4 * tree_noise(q.yx * 4.3 + 11.0) - 0.5)
                  * (1.0 - smoothstep(0.05, 0.18, aa));
-    float grain  = (tree_noise(uv * 31.0) - 0.5) * (1.0 - smoothstep(0.006, 0.02, aa));
     float stain  = (tree_noise(uv * vec2(0.9, 0.11) + 40.0) - 0.5) * (1.0 - smoothstep(0.2, 0.6, aa));
-    return base * (1.0 + 0.05 * trowel + 0.06 * grain + 0.05 * stain);
+    return base * (1.0 + 0.05 * trowel + 0.05 * stain);
 }
 
 // Cast concrete: panels a bay wide and half a storey high with open joints, the bolt
@@ -142,8 +118,7 @@ vec3 concrete(vec3 base, vec2 uv, float aa)
                 * (1.0 - smoothstep(0.01, 0.04, aa));
     float tone  = (hash12(id) - 0.5) * (1.0 - smoothstep(0.3, 0.9, aa));
     float blot  = (tree_noise(uv * 1.7) - 0.5) * (1.0 - smoothstep(0.1, 0.35, aa));
-    float grain = (tree_noise(uv * 45.0) - 0.5) * (1.0 - smoothstep(0.004, 0.015, aa));
-    return base * (1.0 + 0.08 * tone + 0.12 * blot + 0.10 * grain) * (1.0 - 0.38 * joint) * (1.0 - 0.45 * hole);
+    return base * (1.0 + 0.08 * tone + 0.08 * blot) * (1.0 - 0.38 * joint) * (1.0 - 0.45 * hole);
 }
 
 // How much of the `w` metres around x lies in [a, b), repeated every `period`: a stripe
@@ -192,13 +167,29 @@ vec3 steel(vec3 base, vec2 uv, float up_facing)
     return mix(col, vec3(0.78, 0.84, 0.82) * (0.7 + 0.3 * ribs), light_sheet);
 }
 
-// A wall in its block's finish: `mat` is minus a world::FacadeFinish.
+// Which of walls.sh's textures a material takes: a wall its finish's, dressed stone the plaster's fine grain
+// (its joints are ashlar()'s), zinc and steel the sheet metal's.
+float wall_layer(float mat)
+{
+    if (mat < -9.5) mat += 10.0;
+    if (mat < -3.5 || mat > 1.5) return WALL_METAL;
+    return mat > 0.5 ? 1.0 : floor(0.5 - mat);
+}
+
+// Rain splash and street dirt on the foot of a wall. The same at every distance.
+float splash(vec2 uv, float aa)
+{
+    float ragged = mix(0.5, tree_noise(uv * vec2(1.3, 0.4) + 9.0), 1.0 - smoothstep(0.2, 0.7, aa));
+    return 1.0 - 0.22 * exp(-max(uv.y, 0.0) * mix(2.6, 0.9, ragged));
+}
+
+// A wall in its block's finish: `mat` is minus a world::FacadeFinish. (Regolith is its texture alone.)
 vec3 wall_finish(vec3 base, vec2 uv, float aa, float mat)
 {
-    if (mat > -0.5) return masonry(base, uv, aa);
+    if (mat > -0.5) return base;
     if (mat > -1.5) return plaster(base, uv, aa);
     if (mat > -2.5) return concrete(base, uv, aa);
-    return red_brick(base, uv, aa);
+    return red_brick(base);
 }
 
 // The room behind a window, ray-cast as a box `size` wide and high (less the slab) and
@@ -360,6 +351,8 @@ void main()
     // Window glass seen from far off: the average of what the rooms show.
     vec3  glass  = vec3(0.17, 0.17, 0.18);
     vec3  col;
+    // Close to, what the wall is made of. Here, before anything branches on the material (walls.sh).
+    vec3  grain  = wall_detail(wall_layer(mat), uv, aa);
 
     if (mode > 3.5) {
         // Interior: plain plaster, lit like everything else. A factory's hall has a steel liner
@@ -386,12 +379,12 @@ void main()
     } else if (mat < -9.5) {
         vec3 dir = vec3(dot(view, t), dot(view, up), -dot(view, n));
         float flank = column_light_shaded(dir.x > 0.0 ? -t : t, up, shadow, trees);
-        col = tower_strip(wall_finish(base, uv, aa, mat + 10.0), uv, dir, light, flank, v_color0.a,
+        col = tower_strip(wall_finish(base, uv, aa, mat + 10.0) * grain, uv, dir, light, flank, v_color0.a,
                           mode > 0.5 ? u_tower[2].x : 0.0, emit);
     } else if (mat > 0.5) {
         // The LOD0 models' detail materials. Only ever drawn as masonry mode.
-        if (mat < 1.5)      col = ashlar(base, uv, aa);
-        else if (mat < 2.5) col = zinc(base, uv, aa);
+        if (mat < 1.5)      col = ashlar(base, uv, aa) * grain;
+        else if (mat < 2.5) col = zinc(base, uv, aa) * grain;
         else                col = base;   // iron, painted casements
         col *= light;
         // What a room's own lamps light, or a neon tube: in a module set only, a building has its seed here.
@@ -407,13 +400,15 @@ void main()
         // Steel, and what the column's reflection adds where the sheet throws it at the eye.
         float up_facing = step(0.6, dot(n, up));
         // Walls get about half the light a roof does; paint them up, or the sheds look like coal.
-        col = steel(base * mix(1.30, 1.0, up_facing), uv, up_facing) * light;
+        col = steel(base * mix(1.30, 1.0, up_facing), uv, up_facing) * grain * light;
         float gloss = pow(clamp(dot(reflect(view, n), up), 0.0, 1.0), 14.0);
         col += vec3(0.16, 0.16, 0.16) * gloss * light;
     } else {
-        col = wall_finish(base, uv, aa, mat);
+        col = wall_finish(base, uv, aa, mat) * grain;
         // Walls only: roofs and slabs carry plan uvs, not facade uvs.
         bool wall = abs(dot(n, up)) < 0.5;
+        if (wall && u_material.w < 0.5)
+            col *= splash(uv, aa);
         if (mode > 0.5 && wall) {
             float hole = window_mask(uv, aa);
             if (mode < 1.5) {

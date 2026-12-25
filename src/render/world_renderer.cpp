@@ -214,6 +214,8 @@ bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_
     s_plate        = bgfx::createUniform("s_plate",       bgfx::UniformType::Sampler);
     m_grass        = create_grass_texture();
     m_ripples      = create_ripple_texture();
+    s_walls        = bgfx::createUniform("s_walls",       bgfx::UniformType::Sampler);
+    m_walls        = load_detail_texture(assets_dir + "/textures/walls/walls.dds", k_wall_layers);
     u_paving       = bgfx::createUniform("u_paving", bgfx::UniformType::Vec4, 4);
     for (int k = 0; k < 3; ++k) {
         s_paving[k] = bgfx::createUniform(k_paving_samplers[k], bgfx::UniformType::Sampler);
@@ -502,6 +504,8 @@ void WorldRenderer::destroy()
     destroy_handle(s_ripples);
     destroy_handle(s_plate);
     destroy_handle(m_grass);
+    destroy_handle(s_walls);
+    destroy_handle(m_walls);
     destroy_handle(u_paving);
     for (int k = 0; k < 3; ++k) {
         destroy_handle(s_paving[k]);
@@ -531,6 +535,7 @@ void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const 
     bgfx::setUniform(u_facade_trim, m_facade_trim.data(), world::k_max_facades);
     bgfx::setUniform(u_palette, m_palette.data(), world::k_mat_count);
     bgfx::setUniform(u_tower, m_tower.data(), 3);
+    bgfx::setTexture(k_wall_stage, s_walls, m_walls);
     bgfx::setVertexBuffer(0, mesh.vb);
     bgfx::setIndexBuffer(mesh.ib);
     if (near) bgfx::setInstanceDataBuffer(near);

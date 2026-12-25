@@ -297,6 +297,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_overlay.sc
                 ${SHADER_SRC_DIR}/vs_cloud.sc
                 ${SHADER_SRC_DIR}/vs_avatar.sc
+                ${SHADER_SRC_DIR}/vs_ball.sc
                 ${SHADER_SRC_DIR}/vs_figure.sc
                 ${SHADER_SRC_DIR}/vs_held.sc
                 ${SHADER_SRC_DIR}/vs_endcap.sc
@@ -312,6 +313,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
                 ${SHADER_SRC_DIR}/vs_lamp_pool.sc
                 ${SHADER_SRC_DIR}/vs_lamp_glow.sc
+                ${SHADER_SRC_DIR}/vs_marking.sc
                 ${SHADER_SRC_DIR}/vs_crt_text.sc
                 ${SHADER_SRC_DIR}/vs_tint.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
@@ -331,6 +333,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_train.sc
                 ${SHADER_SRC_DIR}/fs_hub.sc
                 ${SHADER_SRC_DIR}/fs_avatar.sc
+                ${SHADER_SRC_DIR}/fs_ball.sc
                 ${SHADER_SRC_DIR}/fs_figure.sc
                 ${SHADER_SRC_DIR}/fs_held.sc
                 ${SHADER_SRC_DIR}/fs_endcap.sc
@@ -338,6 +341,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
                 ${SHADER_SRC_DIR}/fs_shade_cover.sc
                 ${SHADER_SRC_DIR}/fs_lamp_pool.sc
+                ${SHADER_SRC_DIR}/fs_marking.sc
                 ${SHADER_SRC_DIR}/fs_beacon.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
                 ${SHADER_SRC_DIR}/fs_crt_text.sc
@@ -359,7 +363,7 @@ foreach(out ${FS_OUTPUT_FILES})
     add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh
                                                     ${SHADER_SRC_DIR}/lighting.sh ${SHADER_SRC_DIR}/tree_shadow.sh
                                                     ${SHADER_SRC_DIR}/grass.sh ${SHADER_SRC_DIR}/water.sh
-                                                    ${SHADER_SRC_DIR}/bank.sh)
+                                                    ${SHADER_SRC_DIR}/bank.sh ${SHADER_SRC_DIR}/paving.sh ${SHADER_SRC_DIR}/walls.sh)
 endforeach()
 
 add_custom_target(compile_shaders ALL DEPENDS ${VS_OUTPUT_FILES} ${FS_OUTPUT_FILES})
@@ -379,6 +383,7 @@ add_executable(eschaton
     src/game/player.cpp
     src/game/seats.cpp
     src/game/street_life.cpp
+    src/game/thrown.cpp
     src/game/trains.cpp
     src/net/client.cpp
     src/net/dedicated.cpp
@@ -387,13 +392,16 @@ add_executable(eschaton
     src/physics/character.cpp
     src/physics/collision_world.cpp
     src/physics/drum_collision.cpp
+    src/physics/free_body.cpp
     src/render/avatar_renderer.cpp
+    src/render/ball_renderer.cpp
     src/render/bridge_renderer.cpp
     src/render/cloud_renderer.cpp
     src/render/crt_text.cpp
     src/render/light_modes.cpp
     src/render/monument_lights.cpp
     src/render/lamp_lights.cpp
+    src/render/marking_renderer.cpp
     src/render/shader.cpp
     src/render/surface_textures.cpp
     src/render/tablet_renderer.cpp
@@ -415,6 +423,7 @@ add_executable(eschaton
     src/world/craft_shape.cpp
     src/world/hub_interior.cpp
     src/world/hub_models.cpp
+    src/world/markings.cpp
     src/world/train_shape.cpp
     src/world/tree_models.cpp
     src/world/figure_models.cpp
@@ -468,6 +477,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/craft_check.cpp
     tests/life_check.cpp
     tests/suit_check.cpp
+    tests/thrown_check.cpp
     tests/audio_check.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp
@@ -477,10 +487,12 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/player.cpp
     src/game/seats.cpp
     src/game/street_life.cpp
+    src/game/thrown.cpp
     src/game/trains.cpp
     src/physics/character.cpp
     src/physics/collision_world.cpp
     src/physics/drum_collision.cpp
+    src/physics/free_body.cpp
     src/world/clouds.cpp
     src/world/formats.cpp
     src/world/craft_shape.cpp

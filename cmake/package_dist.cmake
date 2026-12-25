@@ -38,19 +38,11 @@ file(MAKE_DIRECTORY "${DIST_DIR}/world")
 file(COPY "${EXE}" "${SERVER_EXE}" DESTINATION "${DIST_DIR}")
 file(COPY "${SHADER_DIR}/" DESTINATION "${DIST_DIR}/shaders")
 
-# Only what the game loads; the .blend, height map and map tiles stay behind.
+# Only what the game loads, which is every .bin; the .blend, height map and .npz fields stay behind.
 file(GLOB world_files
      "${WORLD_DIR}/manifest.json"
      "${WORLD_DIR}/prototypes.json"
-     "${WORLD_DIR}/prototypes*.bin"
-     "${WORLD_DIR}/chunk_*.bin"
-     "${WORLD_DIR}/trees.bin"
-     "${WORLD_DIR}/bridges.bin"
-     "${WORLD_DIR}/maglev.bin"
-     "${WORLD_DIR}/stations.bin"
-     "${WORLD_DIR}/props.bin"
-     "${WORLD_DIR}/people.bin"
-     "${WORLD_DIR}/traffic.bin")
+     "${WORLD_DIR}/*.bin")
 file(COPY ${world_files} DESTINATION "${DIST_DIR}/world")
 # The tablet's map: without it the tablet is blank.
 if(EXISTS "${WORLD_DIR}/minimap")
@@ -66,7 +58,7 @@ endif()
 # The bridges' stonework: without it they collide but only their roadways are drawn. The same
 # goes for the maglev lines, which have no roadway. The trains' index is also their timetable's
 # and collision's: without it there are none. Without the props' the benches collide unseen.
-foreach(modules bridges maglev stations props trains craft figures)
+foreach(modules bridges maglev stations props lamps diner shops eateries lobbies landmarks features trains craft figures)
     if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/models/${modules}/index.json")
         file(COPY "${ASSETS_DIR}/models/${modules}/" DESTINATION "${DIST_DIR}/assets/models/${modules}"
              FILES_MATCHING PATTERN "index.json" PATTERN "*lod*.glb")     # figures/ names them car_lod0.glb
@@ -89,10 +81,12 @@ if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/audio/music")
     file(COPY "${ASSETS_DIR}/audio/" DESTINATION "${DIST_DIR}/assets/audio" FILES_MATCHING PATTERN "*.ogg")
 endif()
 
-# The roads' and pavements' textures (CC0).
-if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/textures/ground")
-    file(COPY "${ASSETS_DIR}/textures/ground/" DESTINATION "${DIST_DIR}/assets/textures/ground" FILES_MATCHING PATTERN "*.dds")
-endif()
+# The roads', pavements' and walls' textures (CC0).
+foreach(textures ground walls)
+    if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/textures/${textures}")
+        file(COPY "${ASSETS_DIR}/textures/${textures}/" DESTINATION "${DIST_DIR}/assets/textures/${textures}" FILES_MATCHING PATTERN "*.dds")
+    endif()
+endforeach()
 
 # The menus' font, with the licence that has to travel with it.
 if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/fonts")

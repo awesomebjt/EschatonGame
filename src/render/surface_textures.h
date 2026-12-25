@@ -23,6 +23,11 @@ bgfx::TextureHandle create_ripple_texture();
 
 // A texture from a file that bgfx can read (assets/textures/ground/*.dds, tools/surface_textures.py), filtered as
 // the two above. If it can't be read it says so and gives a single 0.5, which changes nothing it multiplies.
-bgfx::TextureHandle load_detail_texture(const std::string& path);
+// `layers` over 1: an array of so many (assets/textures/walls/walls.dds).
+bgfx::TextureHandle load_detail_texture(const std::string& path, uint16_t layers = 1);
+
+// How many layers that has, and the stage fs_building reads it from (shaders/walls.sh).
+inline constexpr uint16_t k_wall_layers = 5;
+inline constexpr uint8_t  k_wall_stage  = 3;
 
 } // namespace render

@@ -149,12 +149,14 @@ Net effect: horizontal flow on the floor is never pushed sideways, so the helica
 
 | Distance from Player | Physics Fidelity |
 |---|---|
-| 0–200 m | Full Coriolis + centrifugal, per-frame integration |
-| 200–2000 m | Simplified physics, reduced tick rate (e.g., every 4th frame) |
-| 2000 m+ | Static or scripted motion only; no dynamic physics |
+| 0–200 m | Full, at 120 Hz |
+| 200–2000 m | The same forces, at 30 Hz |
+| 2000 m+ | The same forces, at 10 Hz (a throw is still within 2 cm of its true path after 10 s), so that what falls from the axis or drifts off lands where it should |
 | Unloaded cylinder | Persistent state stored, no simulation |
 
 **What is drawn never decides what is simulated.** These tiers go by distance from the player, not by the frustum: terrain and buildings out of view are only skipped by the renderer, and `physics::CollisionWorld` holds the whole cylinder, so things can go on moving and colliding anywhere, seen or not.
+
+**Thrown and floating things** (`game::update_thrown`, `physics::step_ball`; `docs/decisions/0025-thrown-objects.md`) are balls with mass, drag, lift from their spin (Magnus), buoyancy, bounce, friction and rolling, up to 128 at once. The air stands still in the rotating frame, so drag acts against the speed relative to that. They bounce off the world, trains, cars and craft (moving ones knock them on), and fly in the frame of the train, drum or cabin they are in.
 
 Physics integration should use **semi-implicit Euler** or **Verlet** for stability. Rotating-frame pseudoforces are applied as accelerations during integration — not by literally rotating the world.
 
@@ -187,7 +189,7 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Craft** — not in the static world either: `game::CraftSystem` supplies the hulls of those near the player (21 boxes each); a rider collides with the cabin's inside in its own frame (see "Passenger Craft")
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
-The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `hubs`, `craft`, `suit`, `life`, `audio`) after the world directory (`physics_check world trains`) to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
+The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); name a part (`world`, `trains`, `hubs`, `craft`, `suit`, `life`, `audio`, `thrown`) after the world directory (`physics_check world trains`) to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
 
 ---
 
@@ -201,6 +203,8 @@ The visual strategy prioritizes **shaders over high-resolution textures** to kee
 - **Grass and water** — a hex-tiled blade texture that never visibly repeats; a rippling river that reflects the far side of the cylinder (`shaders/grass.sh`, `shaders/water.sh`)
 - **Roads and pavements** — photographed asphalt, hexagonal paving (old city) and slabs (strips, factories) as close-up detail over the world's own colours, fading out with distance (`shaders/paving.sh`, `assets/textures/ground/`)
 - **River banks** — cast concrete slabs with joints, rain streaks and a weedy waterline (`shaders/bank.sh`)
+- **Road markings** — 908k painted lines, zebra crossings, stop lines, cycle lanes, car-park bays and manhole covers, laid out offline from the kerbs (`tools/road_markings.py`, `world/markings.bin`) and drawn as worn paint within 1.4 km (`src/render/marking_renderer.*`; `docs/decisions/0024-road-markings-and-wall-textures.md`)
+- **Walls** — photographed stone, plaster, concrete, brick and sheet steel as close-up detail over the finishes' own colours, fading out with distance (`shaders/walls.sh`, `assets/textures/walls/`)
 - **Facades** — four finishes (regolith beige, plaster white, brick red, concrete grey), one per city block; four more (limestone, white stone, silver, bronze) for the skyscrapers' fins, one per tower (`src/world/facades.*`); the skyscrapers' storeys, tinted glass and lancets are drawn by the shader (`tower_strip`)
 - **Atmospheric scattering** — clear-air haze, per colour, thinning toward the axis; the far side stays in view with a faint blue cast
 - **Clouds** — scattered cumulus at ~1.5 km as sorted soft puffs, with a whole-floor shadow map shaped by the line light; winds aloft run spinward (see `src/render/CLAUDE.md`)
@@ -253,7 +257,7 @@ LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hyst
 
 **Trains** are 300 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
 
-**Figures** — people (standing, seated, driving), pigeons, cars and vans, from `tools/figures.py` (`assets/models/figures/`; 84–470 triangles at LOD0, 36–142 at LOD1, bands 40–90 m): ~2.71M still ones and 95k moving cars, picked on the CPU within 650 m of the camera for people standing, 1.1 km for cars (pigeons 450, seated 300, drivers 250; nothing from above 1.1 km) and drawn in a draw per (kind, LOD), coloured by a hash of each one's seed (`src/render/figure_renderer.*`, `vs_figure`/`fs_figure`).
+**Figures** — people (standing, seated, driving), pigeons, cars and vans, from `tools/figures.py` (`assets/models/figures/`; 84–470 triangles at LOD0, 36–142 at LOD1, bands 40–90 m): ~2.70M still ones and 95k moving cars, picked on the CPU within 650 m of the camera for people standing, 1.1 km for cars (pigeons 450, seated 300, drivers 250; nothing from above 1.1 km) and drawn in a draw per (kind, LOD), coloured by a hash of each one's seed (`src/render/figure_renderer.*`, `vs_figure`/`fs_figure`).
 
 **Craft** are eighteen, four LODs each (10.4k triangles with the cabin, to 900; bands 70 / 300 / 1,300 m), drawn like the trains, each nose door turned about its hinge (`src/render/craft_renderer.*`). The bays' trap-door leaves, harnesses and gates are drawn by the hub renderer, two LODs each.
 
@@ -460,7 +464,7 @@ They cost ~0.25–1 ms of GPU at night and nothing by day. Rationale: `docs/deci
 `tools/street_life.py` (after the export, the paths and the stations; ~2 min) places the people, cars and pigeons, in `world/people.bin`, `world/traffic.bin` and the manifest's `people`, `traffic` and `pigeons` blocks; `tools/figures.py` models them. On the default seed:
 
 - **People** stand on the pavements, 0.5–2.5 m from the curb, about one per 13 m of it (a third in pairs facing each other), 1.4M; on the platforms and the end concourses; on a quarter of the benches.
-- **Parked cars** along the curbs of straight streets in 5.8 m bays, 55% taken, a fifth vans, 1.15M with the stadium's car park (rows, two in three bays taken); 8% have someone at the wheel.
+- **Parked cars** along the curbs of straight streets in 5.8 m bays, 55% taken, none on a crossing, a fifth vans, 1.14M with the stadium's car park (rows, two in three bays taken); 8% have someone at the wheel.
 - **Traffic**: 95k cars on 3,516 lanes (9,900 km), each a closed loop along the boulevards, the avenues and the works' roads, keeping right in two lanes a way, counter-clockwise round the roundabouts, turning back where a road ends; a car keeps its place on its loop at 12 m/s, so it is a pure function of the clock like the trains. Cars don't see one another, the people or the player (TODO.md).
 - **Pigeons**: 2,657 flocks of 10–36, each wheeling round a home 450 m from the next (over the strips too), 45–190 m up and at least 15 m over the roofs, its centre wandering; also a pure function of the clock.
 
@@ -617,9 +621,13 @@ python3 forma_trees.py
 # assets/audio/, sources cached in ~/.cache/eschaton-sounds)
 python3 sounds.py
 
-# the roads' and pavements' textures, from pinned CC0 photographs (needs ffmpeg and a built texturec; seconds,
-# writes assets/textures/ground/, sources cached in ~/.cache/eschaton-textures)
+# the roads', pavements' and walls' textures, from pinned CC0 photographs (needs ffmpeg and a built texturec;
+# seconds, writes assets/textures/ground/ and walls/, sources cached in ~/.cache/eschaton-textures)
 python3 surface_textures.py
+
+# the road markings and manhole covers alone on an existing export (writes world/markings.bin and the manifest's
+# markings block; rerun street_life.py after, which parks nobody on a crossing)
+python3 road_markings.py --world ../world
 
 # only the 10 tiles at the two ends (mountains, rows beyond the ends), patched into an
 # existing export; the rest of the world is untouched
@@ -638,7 +646,7 @@ Run from `tools/CityGenerator/`. Tiles are generated separately and can place di
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin` and `traffic.bin` (street life); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin` and `traffic.bin` (street life); `markings.bin` (road markings and manhole covers); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -747,7 +755,7 @@ enum class Action {
 
 Input bindings are stored in a configuration file and are remappable at runtime. Support keyboard+mouse and gamepad from the start.
 
-Not built yet: the keys are read directly in `main.cpp`. **Q** puts on a **wingsuit** in the air (falling or jumping, in the habitat; landing takes it off): W dives and S pulls up (the angle of attack; held too long it stalls), A and D bank and so turn, the mouse looks round and the view eases back along the flight. It glides about 2.4 : 1 at 38–41 m/s forward and 16 down, and the frame is felt: anti-spinward one is a third lighter, spinward heavier. Hitting anything hurts by the speed the collision takes away: minor from 8 m/s, medium 12, serious 17, fatal 24 (a fall's on Earth; no health yet: a red pulse and a sound, `game/injury.h`; the console's `Player.fly(height, speed)` and `Player.suit`; `docs/decisions/0020-wingsuit-and-injury.md`). **E** is the interact key: a seat in a train or craft offers itself when one looks at it nearby, and E sits down or stands up (`g_target` in `main.cpp`, where the hubs' doors will offer themselves too). The console's `Audio.volume`, `Audio.music` and `Audio.mute` set the sound (`--mute` starts without any). **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
+Not built yet: the keys are read directly in `main.cpp`. **Q** puts on a **wingsuit** in the air (falling or jumping, in the habitat; landing takes it off): W dives and S pulls up (the angle of attack; held too long it stalls), A and D bank and so turn, the mouse looks round and the view eases back along the flight. It glides about 2.4 : 1 at 38–41 m/s forward and 16 down, and the frame is felt: anti-spinward one is a third lighter, spinward heavier. Hitting anything hurts by the speed the collision takes away: minor from 8 m/s, medium 12, serious 17, fatal 24 (a fall's on Earth; no health yet: a red pulse and a sound, `game/injury.h`; the console's `Player.fly(height, speed)` and `Player.suit`; `docs/decisions/0020-wingsuit-and-injury.md`). **1–6** pick something to throw (a stone, a ball, a bouncy ball, a beach ball, crumpled paper, a balloon) and the **left mouse button** throws it, harder the longer it is held (0.8 s for the hardest); one can kick what lies about by walking into it; the console's `Throw.it(:ball, 1.0)`, `Throw.drop`, `Throw.list`, `Throw.clear`. **E** is the interact key: a seat in a train or craft offers itself when one looks at it nearby, and E sits down or stands up (`g_target` in `main.cpp`, where the hubs' doors will offer themselves too). The console's `Audio.volume`, `Audio.music` and `Audio.mute` set the sound (`--mute` starts without any). **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand (`render::TabletRenderer`; blank until it shows the map, `world/minimap/`).
 
 ---
 
@@ -812,6 +820,7 @@ eschaton/
 │   ├── hub_check.cpp            # the hubs' frame and their drums
 │   ├── craft_check.cpp          # the passenger craft, their flights and riders
 │   ├── suit_check.cpp           # the wingsuit's flight, and how hard a fall hurts
+│   ├── thrown_check.cpp         # thrown and floating things: flight, bounces, trains, the drum
 │   ├── audio_check.cpp          # the sounds, mixed without a device
 │   └── clouds_check.cpp         # cloud coverage and shadow strength (target clouds_check)
 ├── tools/
@@ -886,6 +895,8 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **Why the green grows toward the ends, and how the hills are raised**: `docs/decisions/0007-green-ends-and-hills.md`
 - **How the grass, water and facade colours work, and why walls stand inside their plots**: `docs/decisions/0008-surfaces-and-facades.md`
 - **The roads' and pavements' textures, and how to add more**: `docs/decisions/0023-road-and-pavement-textures.md`
+- **The road markings, crossings and manhole covers, and the walls' textures**: `docs/decisions/0024-road-markings-and-wall-textures.md`
+- **How thrown and floating things fly**: `docs/decisions/0025-thrown-objects.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`

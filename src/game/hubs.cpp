@@ -65,6 +65,13 @@ std::optional<DrumPlace> HubSystem::find(double x, double y, double alt) const
     return std::nullopt;
 }
 
+bool HubSystem::within(int hub, double y) const
+{
+    const Hub&   h     = m_hubs[static_cast<size_t>(hub)];
+    const double depth = h.map.inward * y;
+    return depth > h.depth[0] - 1.0 && depth < h.depth[1] + 1.0;
+}
+
 void HubSystem::velocity_to_map(const DrumPlace& p, const float v[3], float out[3]) const
 {
     const Hub& h = m_hubs[static_cast<size_t>(p.hub)];

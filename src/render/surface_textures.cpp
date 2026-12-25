@@ -157,7 +157,7 @@ bgfx::TextureHandle create_ripple_texture()
                             BGFX_SAMPLER_MIN_ANISOTROPIC | BGFX_SAMPLER_MAG_ANISOTROPIC);
 }
 
-bgfx::TextureHandle load_detail_texture(const std::string& path)
+bgfx::TextureHandle load_detail_texture(const std::string& path, uint16_t layers)
 {
     constexpr uint64_t flags = BGFX_SAMPLER_MIN_ANISOTROPIC | BGFX_SAMPLER_MAG_ANISOTROPIC;
     if (std::FILE* f = std::fopen(path.c_str(), "rb")) {
@@ -172,9 +172,9 @@ bgfx::TextureHandle load_detail_texture(const std::string& path)
             if (bgfx::isValid(h)) return h;
         }
     }
-    std::fprintf(stderr, "render: can't read %s; that ground is drawn plain\n", path.c_str());
-    const uint8_t grey[4] = {128, 128, 128, 255};
-    return bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::RGBA8, 0, bgfx::copy(grey, sizeof grey));
+    std::fprintf(stderr, "render: can't read %s; that surface is drawn plain\n", path.c_str());
+    std::vector<uint8_t> grey(4 * size_t{layers}, 128);
+    return bgfx::createTexture2D(1, 1, false, layers, bgfx::TextureFormat::RGBA8, 0, bgfx::copy(grey.data(), static_cast<uint32_t>(grey.size())));
 }
 
 } // namespace render

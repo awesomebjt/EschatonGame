@@ -50,6 +50,9 @@ public:
     // `clock`, and where in it; none if no drum does.
     std::optional<DrumPlace> find(double x, double y, double alt) const;
 
+    // Whether y, in a drum's map, is between its steel wall and its glass end.
+    bool within(int hub, double y) const;
+
     // A velocity relative to the drum, along its map's axes, as one relative to the habitat, along
     // the habitat's map axes there: they point the same ways, and the drum's floor runs spinward.
     void velocity_to_map(const DrumPlace& p, const float v[3], float out[3]) const;

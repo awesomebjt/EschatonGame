@@ -27,6 +27,7 @@ assets/world/
 ├── features.bin             the strips' stadium, fairs and zoo, in the same format
 ├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
 ├── traffic.bin              the traffic's lanes and cars (tools/street_life.py)
+├── markings.bin             the paint on the roads and the manhole covers (tools/road_markings.py)
 ├── paths.npz                where the footpaths, benches and clearings keep trees off (tools/paths.py)
 ├── trees.bin                every park and forest tree (tools/place_trees.py)
 └── minimap/                 the tablet's map, PNG tiles of all of the above (tools/minimap_bake.cpp)
@@ -493,6 +494,34 @@ of every second bench along the parks' paved paths. The manifest's `lamps` block
 `glow` (the lantern's middle, module-local metres), `reach` (the pool's radius, m) and `power` (its
 brightness at the middle, 0..1). Shapes `tools/lamp_shapes.py`; models `assets/models/lamps/`
 (`tools/forma_lamps.py`, four LODs; `iron` and the lanterns' glass `p0`).
+
+## Road Markings
+
+`tools/road_markings.py` (`export_chunks.py` runs it after the street lamps, before `street_life.py`, which parks
+nobody on a crossing) writes **`markings.bin`** and the manifest's `markings` block (`file`, `count`, `kinds`).
+Little-endian, no padding:
+
+| Field | Type | |
+|---|---|---|
+| magic, version | `"MARK"`, u32 | version 1 |
+| columns, rows, count | u32 × 3 | the chunk grid, and how many records |
+| offsets | u32 × (columns × rows + 1) | chunk (i, j)'s records start at `offsets[j * columns + i]` |
+| records | 16 bytes × count | below |
+
+A record is a rectangle lying on the road:
+
+| Field | Type | |
+|---|---|---|
+| x, y | u16 × 2 | its middle in the chunk, 0..65535 across it |
+| z | i16 | mm over the map's floor, at its middle |
+| yaw | u16 | 0..65535 a full turn: its length's direction, anticlockwise from +x |
+| length, width | u16 × 2 | cm, mm |
+| rise | i16 | mm from the start of its length to the end |
+| kind | u8 | 0 line, 1 dash, 2 double line, 3 zebra, 4 manhole cover |
+| seed | u8 | its wear |
+
+The loader (`world/markings.*`) lifts each onto the chords that the terrain is cut into (`terrain_facet`).
+Rationale: `docs/decisions/0024-road-markings-and-wall-textures.md`.
 
 ## Corner Diners
 

@@ -110,6 +110,11 @@ float hash01(uint32_t a, uint32_t b, uint32_t c)
 
 } // namespace
 
+double terrain_facet(double chunk_x)
+{
+    return chunk_x / std::ceil(chunk_x / k_max_chord);
+}
+
 void cut_circumferential(const ChunkData& chunk, double cut_origin, double step, float ox, float oy,
                          std::vector<Vertex>& vout, std::vector<uint32_t>& iout)
 {
@@ -248,7 +253,7 @@ std::optional<WorldData> load_world(const std::string& dir)
         }
     }
 
-    const double step = m.chunk_x / std::ceil(m.chunk_x / k_max_chord);
+    const double step = terrain_facet(m.chunk_x);
     const double cut_origin = -0.5 * m.chunk_x;   // a chunk's left edge, in chunk-local X
 
     std::vector<std::vector<std::vector<BuildingInstance>>> group_buildings(

@@ -6,7 +6,7 @@
 
 #include "physics/collision_world.h"
 
-namespace physics { struct CharacterBody; }
+namespace physics { struct CharacterBody; struct MovingRange; }
 namespace world { struct Manifest; }
 
 namespace game {
@@ -66,7 +66,9 @@ public:
 
     // The parked and moving cars within `reach` of a body with its feet at (x, y, alt), as triangles
     // relative to it (physics::step_character's `moving`).
-    void gather(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out) const;
+    // `ranges`: how fast each goes (physics::MovingRange).
+    void gather(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out,
+                std::vector<physics::MovingRange>* ranges = nullptr) const;
     // A moving car that has run into a body throws it aside: true if one has.
     bool meet(double t, physics::CharacterBody& body, float radius) const;
 

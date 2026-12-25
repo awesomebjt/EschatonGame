@@ -51,6 +51,8 @@ world/props.bin, paths.npz  the footpaths through the green (laid into the chunk
                             clearings and the parks' benches, via paths.py, after the hills
 world/lamps.bin             the street lamps along the kerbs and by the benches, via street_lamps.py
                             and before the trees (after --all and --ends; --region doesn't)
+world/markings.bin          the lines, crossings and manhole covers on the roads, via road_markings.py,
+                            likewise; rerun street_life.py after it
 world/trees.bin             the park and forest trees, via place_trees.py, replanted after
                             --all and --ends, on the hills (the green changes with the
                             chunks; --no-trees skips it, and --region never replants)
@@ -107,6 +109,7 @@ import paths
 import diner_shapes
 import diners
 import ground_floors
+import road_markings
 import street_lamps
 import place_trees
 import resolve_overlaps
@@ -545,6 +548,8 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
     paths.apply(out_dir)
     # Lamps along the kerbs, and by the benches the paths placed.
     street_lamps.apply(out_dir, jobs=jobs)
+    # The paint on the roads; street_life.py, run by hand after this, parks its cars off the crossings.
+    road_markings.apply(out_dir, jobs=jobs)
     if trees:
         # Plants from the chunks just written (every chunk, since the four largest
         # green expanses decide where the forests go), so it runs after the manifest.

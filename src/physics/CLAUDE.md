@@ -148,3 +148,10 @@ tricks, tuning constants that deviate from the reference formulas and why.
     checks every pair of trunks for a capsule's width of air, and walks between the
     tightest pair with a clear way through, checking it crosses between them rather than
     sliding around.
+- **Free bodies** (`free_body.*`, `docs/decisions/0025-thrown-objects.md`): `step_ball` is half the drag
+  (exact), the pseudoforces, lift and buoyancy at the midpoint, then the other half. The path is swept against every
+  triangle by conservative advancement. Three traps, each found by a check (`physics_check world thrown`):
+  - A bounce must use the speed at the moment of contact, not the end of the step's, or small bounces never die.
+  - A ball at rest has no speed into the surface and must still count as lying on it, or gravity leaks in every
+    other step and it never sleeps.
+  - Over a step the outward pull itself turns (`ω²x` in `frame_pull`); without it a 10 s throw was 0.3 m out at 10 Hz.

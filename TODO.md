@@ -79,8 +79,8 @@ what the frame took before.
 - [ ] **Measure on GTX 1060-class hardware.** Up to 7.3 ms on this GPU, where the whole cylinder is in view (the hub,
   or flying along the axis), suggests the 60 fps target is at risk there before any gameplay, shadows or indoor detail is added.
 - [ ] **Budget NPCs and dynamic objects.** Physics runs up to 30 catch-up steps after a slow frame (`k_max_frame` 0.25 s),
-  so anything added per step multiplies just when the game is already behind. Tick NPCs and thrown objects by
-  the distance tiers in `CLAUDE.md`, not all at 120 Hz.
+  so anything added per step multiplies just when the game is already behind. Tick NPCs by the distance tiers
+  in `CLAUDE.md`, as thrown objects are (0.34 ms a frame for 128 bouncing at once).
 - [ ] **Memory peaks at 2.8 GB** against the 4 GB target, with one cylinder and no gameplay content.
 
 ## Rough edges
@@ -184,8 +184,7 @@ what the frame took before.
 - [ ] No building shadows (box proxies are planned).
 - [ ] The river doesn't reflect the buildings, trees and bridges over it: it reads a plan view
   of the floor (`docs/decisions/0008-surfaces-and-facades.md`).
-- [ ] Roads have a texture but nothing painted on them: no lane lines, crossings, drains or
-  manholes. The paving runs straight up to the kerb and round corners with no edging course, the
+- [ ] Roads have no drains or arrows. The paving runs straight up to the kerb and round corners with no edging course, the
   curb faces and the paths through parks and forests are still flat colours, and none of it has
   any relief in the light (only colour is textured, `docs/decisions/0023-road-and-pavement-textures.md`).
 - [ ] The far side is in plain view now that the air is clear, but only checked in still
@@ -307,8 +306,12 @@ Designed in `CLAUDE.md` but missing:
   Matyas's "Mystical Ocean Puzzle Game") is licensed on condition that the game itself credits it:
   "Music by Eric Matyas" and "www.soundimage.org" on a credits screen (a store page doesn't count). The
   game has no credits screen yet. Details: `assets/audio/README.md` → "Music".
-- [ ] **Physics beyond the player**: thrown, falling and projectile objects with Coriolis
-  (a core mechanic), physics LOD tiers, and water flow.
+- [ ] **Water flow** (thrown and floating things are done: `docs/decisions/0025-thrown-objects.md`).
+- [ ] **Thrown things have gaps.** In a session only whoever throws one sees it; they make no sound, cast no
+  shadow and don't hurt or startle anyone; they can't be picked up again, and pass through people, pigeons and each
+  other. A balloon rises straight through the clouds' wind, which moves nothing but the clouds.
+- [ ] **Hairline gaps in some Forma building models**: thin blue lines between stones on a wall near a corner
+  diner, seen from a few metres.
 - [ ] **The second cylinder**: cylinder transitions, persistent-state snapshots, save
   games.
 - [ ] **Interactive buildings** (an override list turning chosen instances into

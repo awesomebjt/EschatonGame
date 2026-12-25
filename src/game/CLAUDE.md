@@ -91,3 +91,8 @@ AI architecture, dialogue tree format, save-game format once chosen.
   anywhere on a drum's floor.
 - **Defaults:** walk 4 m/s, sprint 8 m/s (Shift), jump 5 m/s (~1.25 m), air control
   4 m/s² × weight, only while steering. Tuning lives in `physics::CharacterParams`.
+- **Thrown things** (`thrown.*`): entities with `Thrown`, `CylindricalPosition`, `Velocity`, `AngularVelocity`,
+  `Orientation` and `PhysicsLOD`, and the player's `Passenger`, `InHub` or `InCraft` when they are in one's frame.
+  `update_thrown` runs after the player, with the systems' clocks at the end of the frame. A thing still for half a
+  second leaves the physics until something could touch it. To add a kind: a `ThrownKind`, a row in `k_specs`
+  and, if it should look different, a pattern in `fs_ball.sc`; the keys and the console follow `count`.

@@ -3,7 +3,8 @@ street_life.py  --  people in the streets and on the platforms, parked and movin
 
     python3 street_life.py --world ../world [--jobs N] [--report]
 
-Runs on a finished export (after paths.py, which places the benches; export_chunks.py runs it last). Writes:
+Runs on a finished export (after paths.py, which places the benches, and road_markings.py, whose crossings the
+parked cars keep off; export_chunks.py runs it last). Writes:
 
 world/people.bin    everyone and everything that stands still: people on the pavements, the station
                     platforms and some of the parks' benches, and cars parked at the curbs
@@ -66,6 +67,7 @@ PARKED = 0.55                   # share of slots taken
 PARK_OFF = 1.15                 # m from the curb to a car's middle
 CORNER = 7.0                    # m of curb left clear at a corner or the end of a run
 STRAIGHT = math.radians(2.0)    # a curb turning more than this is a corner (a roundabout's is ~6 degrees a piece)
+CAR_REACH = 2.7                 # m from a car's middle to its end, with a little to spare
 VAN_SHARE = 0.18
 PARKED_RIDERS = 0.08            # share of parked cars with someone in them (seed < this x 256)
 # Platforms and benches
@@ -343,6 +345,26 @@ def ground_people(world, manifest, rows, rng):
             if k == 0 or u < HALL_VISITORS:
                 add(STAND, x, y, 0.02, h + rng.uniform(-25.0, 25.0), at)
     return [r for k, r in enumerate(rows) if k not in gone], out
+
+
+def off_crossings(world, manifest, rows):
+    """`rows` without the cars parked on a crossing (road_markings.py) or so close that they reach over it."""
+    import road_markings
+    z = road_markings.zebras(world, manifest)
+    if not len(z):
+        return rows
+    W = manifest["map"]["width"]
+    cars = [k for k, r in enumerate(rows) if r[0] in (CAR, VAN)]
+    at = np.array([(rows[k][1] % W, rows[k][2]) for k in cars])
+    gone = set()
+    for shift in (-W, 0.0, W):
+        who, which = shapely.STRtree(shapely.points(z[:, 0:2])).query(shapely.points(at + (shift, 0.0)), "dwithin", 20.0)
+        d, c, s = at[who] + (shift, 0.0) - z[which, 0:2], np.cos(z[which, 2]), np.sin(z[which, 2])
+        u, v = d[:, 0] * c + d[:, 1] * s, d[:, 1] * c - d[:, 0] * s
+        on = (np.abs(u) < z[which, 3] / 2 + 0.5) & (np.abs(v) < z[which, 4] / 2 + CAR_REACH)
+        gone.update(cars[k] for k in who[on])
+    print(f"  {len(gone)} parked cars moved off the crossings")
+    return [r for k, r in enumerate(rows) if k not in gone]
 
 
 def write_people(world, manifest, rows_all):
@@ -742,6 +764,7 @@ def run(world, jobs, report=False, seed=None):
     rows += guests
     rows, guests = ground_people(world, manifest, rows, np.random.default_rng([seed, SEED_SALT, 0x10B]))
     rows += guests
+    rows = off_crossings(world, manifest, rows)
     counts = write_people(world, manifest, rows)
     lanes_n, cars_n, km = traffic(world, manifest, rng)
     t2 = time.time()

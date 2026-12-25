@@ -208,6 +208,8 @@ public:
     FogParams          fog;
     LightParams        light;
     CloudShadowBinding cloud_shadow;
+    bgfx::TextureHandle walls() const { return m_walls; }   // for whatever else fs_building draws
+
     TreeShadowBinding  tree_shadow;   // from TreeRenderer::shadow(); default: no trees
     double             time = 0;      // seconds; moves the river's ripples
     bool               culling = true;   // off: draw the whole cylinder, to compare
@@ -288,6 +290,7 @@ private:
     // once. It can be sampled the frame after, when its view has run.
     bgfx::TextureHandle     m_grass   = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle     m_paving[3] = {BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE};   // k_paving_files
+    bgfx::TextureHandle     m_walls   = BGFX_INVALID_HANDLE;   // the buildings' (walls.sh)
     bgfx::TextureHandle     m_ripples = BGFX_INVALID_HANDLE;
     bgfx::FrameBufferHandle m_plate   = BGFX_INVALID_HANDLE;   // colour (with mips) and depth
     enum class Plate { none, drawn, ready } m_plate_state = Plate::none;
@@ -302,6 +305,7 @@ private:
     bgfx::UniformHandle s_grass         = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_paving[3]     = {BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE};
     bgfx::UniformHandle u_paving        = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle s_walls         = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_ripples       = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_plate         = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_terrain_prog  = BGFX_INVALID_HANDLE;

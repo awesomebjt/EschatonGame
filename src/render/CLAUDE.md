@@ -48,7 +48,7 @@ lifetime/threading rules.
   where the interior isn't, so near doors are open doorways the player can walk
   through, and far ones aren't holes into an empty shell. The CPU and shader agree on the ring by chunk index, so nothing is
   drawn twice or dropped. ~20 far + up to ~140 near draws.
-- **`fs_building` facade modes** (`u_material.y`): masonry (brick, faded out before
+- **`fs_building` facade modes** (`u_material.y`): masonry (photographed, `walls.sh`, faded out before
   it shimmers), parallax and flat windows on LOD2/3 walls (the arch SDF on the bay
   grid; parallax tests the opening again at the recess depth to show the reveal),
   glazing (each bay ray-cast as a 5 × 4.5 × 6 m room, seeded per window and building,
@@ -211,7 +211,7 @@ lifetime/threading rules.
 - **Building materials.** `vs_building` reads the material from `a_tangent.w`
   (1 + `world::BuildingMaterial`) and passes it in `v_tangent.w`; colour comes from
   `u_facades` / `u_facadeTrim` (by the instance's finish) for the facade and trim, and `u_palette[5]` (from the models' `index.json`) for
-  the rest. `fs_building`'s masonry mode shades them apart: brick (facade), large
+  the rest. `fs_building`'s masonry mode shades them apart: the finish (facade), large
   ashlar blocks (trim), standing-seam zinc (roof), flat iron and paint. Up-facing
   exterior faces above ground on the greybox LODs are drawn as roof too, so the roofline
   doesn't change colour at the LOD0 → LOD1 handover. `v_tangent` became a vec4 for
@@ -240,6 +240,11 @@ lifetime/threading rules.
   city's, the factories' or the towers'. `vs_building` passes wall fragments' finish as `v_tangent.w = -finish`, and
   `fs_building`'s `wall_finish` draws it: ashlar-like regolith, red brick, plaster or
   concrete, each fading to its average before it nears pixel size.
+- **Walls' textures** (`walls.sh`, sampler 3, `s_walls`): one BC1 array of five layers (stone, plaster,
+  concrete, brick, steel; `k_wall_layers`), each texel how much a spot differs from the photograph's
+  average, multiplied into the finish's colour. `wall_layer(mat)` picks the layer; joints, seams and ribs are
+  still drawn by the shader over it, and `splash` darkens the foot of a wall. The module sets
+  (`bridge_renderer`) share `fs_building`, so `submit` takes the array too (`WorldRenderer::walls()`).
 - **Terrain surfaces.** The loader puts a `TerrainSurface` in the vertex alpha (0 plain, 1
   grass, 2 water, 3 bank, 4 earth path, 5 paved path, 6 road, 7 hexagonal paving, 8 slabs) and
   `fs_world` branches on it. The paths (4 and 5) take no branch yet and are drawn in their flat
@@ -478,3 +483,9 @@ lifetime/threading rules.
   instance's seed is under 16–40% (by the seed): warm mostly, a fifth office white, each its own
   level. Far off (`window_mask`'s fade, or the tower's) it fades to the share × 0.6, so the
   average stays. The towers' far shopfronts are lit throughout; factories aren't.
+- **Road markings** (`marking_renderer.*`, `vs_marking`/`fs_marking`): one instanced draw per chunk within
+  1.4 km, from a static instance buffer, blended onto the road with a depth bias of 0.997 and lifted onto the
+  terrain's chords. Paint wears by the record's seed; the manhole covers' relief is drawn by the shader.
+  `docs/decisions/0024-road-markings-and-wall-textures.md`.
+- **Thrown things** (`ball_renderer.*`, `vs_ball`/`fs_ball`): a unit sphere, one instanced draw, turned by a
+  quaternion in the local map axes, in two colours by pattern so that the spin shows. They cast no shadow.

@@ -132,6 +132,9 @@ struct WorldData
 // cylindrical projection, and merges it into render groups. Multithreaded.
 std::optional<WorldData> load_world(const std::string& dir);
 
+// How far apart those lines are (metres of map x, a whole number to a chunk, from x = 0).
+double terrain_facet(double chunk_x);
+
 // Cuts every terrain polygon along lines of constant map X spaced `step` apart
 // (`cut_origin` is any one line, in the same coordinates as the vertices), so no
 // flat face spans more than `step` of arc once wrapped onto the cylinder. Lines

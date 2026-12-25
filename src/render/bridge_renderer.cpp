@@ -6,6 +6,7 @@
 
 #include "render/culling.h"
 #include "render/shader.h"
+#include "render/surface_textures.h"
 #include "world/wrap.h"
 
 namespace render {
@@ -63,6 +64,7 @@ bool BridgeRenderer::create(const world::Manifest& m, std::vector<std::vector<wo
     u_shadow_uv    = bgfx::createUniform("u_shadowUv",    bgfx::UniformType::Vec4);
     u_cloud_shadow = bgfx::createUniform("u_cloudShadow", bgfx::UniformType::Vec4);
     s_cloud_shadow = bgfx::createUniform("s_cloudShadow", bgfx::UniformType::Sampler);
+    s_walls        = bgfx::createUniform("s_walls",       bgfx::UniformType::Sampler);
     u_light_color  = bgfx::createUniform("u_lightColor",  bgfx::UniformType::Vec4);
     u_stone        = bgfx::createUniform("u_stone",       bgfx::UniformType::Vec4, 4);
     u_palette      = bgfx::createUniform("u_palette",     bgfx::UniformType::Vec4, world::k_palette);
@@ -194,7 +196,7 @@ void BridgeRenderer::destroy()
     destroy_handle(m_prog);
     destroy_handle(m_glass);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_cam_chunk, &u_grid, &u_material, &u_fog, &u_fog_color,
-                                   &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow, &u_light_color, &u_stone, &u_palette, &u_accents,
+                                   &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow, &s_walls, &u_light_color, &u_stone, &u_palette, &u_accents,
                                    &u_spin})
         destroy_handle(*h);
     destroy_handle(m_no_cloud);
@@ -203,7 +205,7 @@ void BridgeRenderer::destroy()
 
 void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
                             const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
-                            const TreeShadowBinding& shade)
+                            const TreeShadowBinding& shade, bgfx::TextureHandle walls)
 {
     m_stats = {};
     if (!enabled || !ready()) return;
@@ -327,6 +329,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
                 bgfx::setUniform(u_shadow_uv, shadow_uv);
                 bgfx::setUniform(u_cloud_shadow, cloud_k);
                 bgfx::setTexture(0, s_cloud_shadow, has_cloud ? cloud.texture : m_no_cloud);
+                bgfx::setTexture(k_wall_stage, s_walls, walls);
                 m_shade.bind(shade, cam, shadow_uv, m_map_w, m_map_h);
                 bgfx::setVertexBuffer(0, mesh.vb);
                 bgfx::setIndexBuffer(mesh.ib, pass ? mesh.solid : 0, count);

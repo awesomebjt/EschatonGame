@@ -36,7 +36,7 @@ public:
 
     void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
-                const TreeShadowBinding& shade);
+                const TreeShadowBinding& shade, bgfx::TextureHandle walls);   // WorldRenderer::walls()
 
     // Appends what the modules keep the light off (BridgeType::shade) to `out`
     // (TreeRenderer::covers). The bridges' types don't say: theirs are the decks between the pillars,
@@ -108,6 +108,7 @@ private:
     bgfx::UniformHandle u_shadow_uv    = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_cloud_shadow = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_cloud_shadow = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle s_walls        = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_light_color  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_stone        = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_palette      = BGFX_INVALID_HANDLE;

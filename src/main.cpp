@@ -29,17 +29,20 @@
 #include "game/injury.h"
 #include "game/seats.h"
 #include "game/street_life.h"
+#include "game/thrown.h"
 #include "game/trains.h"
 #include "net/client.h"
 #include "net/dedicated.h"
 #include "physics/collision_world.h"
 #include "physics/rotating_frame.h"
 #include "render/avatar_renderer.h"
+#include "render/ball_renderer.h"
 #include "render/cloud_renderer.h"
 #include "render/crt_text.h"
 #include "render/light_modes.h"
 #include "render/monument_lights.h"
 #include "render/lamp_lights.h"
+#include "render/marking_renderer.h"
 #include "render/shader.h"
 #include "render/bridge_renderer.h"
 #include "render/craft_renderer.h"
@@ -58,6 +61,7 @@
 #include "world/figure_models.h"
 #include "world/hull.h"
 #include "world/hub_interior.h"
+#include "world/markings.h"
 #include "world/train_models.h"
 #include "world/train_shape.h"
 #include "world/tree_models.h"
@@ -94,6 +98,7 @@ static render::BridgeRenderer g_shops, g_eateries, g_lobbies;   // the skyscrape
 static render::BridgeRenderer g_diners;    // the corner diners: rooms, fronts and terraces
 static render::BridgeRenderer g_lamps;     // the street and park lamps' posts
 static render::LampLights     g_lamp_lights;   // their glow at night (and their pools, via g_trees)
+static render::MarkingRenderer g_markings; // the lines, crossings and manholes on the roads
 static render::BridgeRenderer g_landmarks; // the roundabouts' statues and domed halls
 static render::BridgeRenderer g_features;  // the strips' stadiums, park, fairs and zoos
 static render::TrainRenderer g_train_models;
@@ -175,6 +180,7 @@ static constexpr double k_start_altitude = 200.0;      // noclip fallback if no 
 static double           g_fly_speed       = 40.0;      // m/s; Shift ×10, console-settable
 static double           g_cylinder_radius = 0.0;       // from the manifest
 static double           g_map_h           = 0.0;
+static double           g_column_radius   = 0.0;       // the light column's
 static double           g_column_gap      = 0.0;       // how far short of each apex the column stops
 static std::optional<world::HubManifest> g_hub_shape; // the manifest's hubs, for the console
 
@@ -205,6 +211,13 @@ static net::Client           g_net;
 static double                g_net_time = 0;     // seconds, the clock g_net runs on
 static render::AvatarRenderer g_avatars;
 static std::vector<render::Avatar> g_avatar_list;
+
+// Thrown things (game/thrown.h): the kind in hand, and how long the button has been down.
+static render::BallRenderer g_balls;
+static int                  g_throw_kind   = static_cast<int>(game::ThrownKind::ball);
+static double               g_throw_held   = -1.0;   // s; < 0: not winding up
+static double               g_throw_notice = 0.0;    // s left of saying what is in hand
+static constexpr double     k_throw_windup = 0.8;    // s to the hardest throw
 
 // People on the pavements, platforms, benches and in the seats of trains, craft and cars; the cars, parked
 // and moving; the pigeons (game/street_life.h, render/figure_renderer.h).
@@ -404,6 +417,7 @@ static bool load_scene()
     g_cylinder_radius = m.radius;
     g_map_h           = m.map_h;
     g_column_gap      = m.column_gap;
+    g_column_radius   = m.column_radius;
     g_sound.set_world(m);
     g_debug_host.radius     = m.radius;
     g_debug_host.map_h      = m.map_h;
@@ -473,6 +487,8 @@ static bool load_scene()
     g_lamps.far = 450.0f;   // a post is a pixel wide beyond; the glow goes on
     load_modules(m.landmarks, world->landmarks, "landmarks", g_landmarks, 0.0f);
     load_modules(m.features, world->features, "features", g_features, 0.0f);
+    if (const auto markings = world::load_markings(g_world_dir, m); markings && g_markings.create(m, *markings))
+        printf("road markings: %u\n", g_markings.count());
     find_rides(m);
     find_table_decks(m);
     if (m.maglev) {
@@ -544,6 +560,8 @@ static bool load_scene()
     const ecs::CapsuleCollider capsule;   // other players are drawn as the same capsule
     if (!g_avatars.create(m.radius, capsule.radius, capsule.height))
         fprintf(stderr, "load_scene: avatar shaders missing; other players are invisible\n");
+    if (!g_balls.create(m.radius))
+        fprintf(stderr, "load_scene: ball shaders missing; thrown things are invisible\n");
     if (!g_tablet.create())
         fprintf(stderr, "load_scene: held-object shaders missing; no tablet\n");
     g_tint.init();
@@ -880,6 +898,59 @@ static void update_player(double dt, bool take_input)
     g_cam = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
 }
 
+// Throws what is in hand the way one looks; in free flight, from the camera.
+static void throw_in_hand(float power)
+{
+    if (g_player == entt::null) return;
+    const auto kind = static_cast<game::ThrownKind>(g_throw_kind);
+    if (!g_noclip) {
+        game::throw_one(g_registry, g_player, g_cylinder_radius, kind, g_cam_yaw, g_cam_pitch, power, &g_craft);
+        return;
+    }
+    const float speed = game::thrown_spec(kind).speed * power, c = std::cos(g_cam_pitch);
+    const float v[3]  = {speed * std::sin(g_cam_yaw) * c, speed * std::cos(g_cam_yaw) * c, speed * std::sin(g_cam_pitch)};
+    game::spawn_thrown(g_registry, g_cylinder_radius, kind, g_cam.x, g_cam.y, g_cam.alt - 0.1, v);
+}
+
+static void update_thrown(double dt)
+{
+    if (g_console.is_open()) g_throw_held = -1.0;   // which takes the button's release
+    if (g_throw_held >= 0) g_throw_held += dt;
+    g_throw_notice = std::max(0.0, g_throw_notice - dt);
+    game::ThrownWorld w;
+    w.collision     = &g_collision;
+    w.frame         = &g_frame;
+    w.map_h         = g_map_h;
+    w.column_gap    = g_column_gap;
+    w.column_radius = g_column_radius;
+    w.clock         = g_trains.clock;
+    w.trains        = &g_trains;
+    w.hubs          = &g_hub_walk;
+    w.craft         = &g_craft;
+    w.life          = &g_life;
+    // In free flight the player's body is wherever it was left: nothing to throw round.
+    game::update_thrown(g_registry, g_noclip ? entt::entity{entt::null} : g_player, w, dt);
+}
+
+static void submit_balls(bool reversed_z)
+{
+    static std::vector<game::ThrownView> views;
+    static std::vector<render::Ball>     balls;
+    game::thrown_views(g_registry, g_cylinder_radius, views);
+    balls.clear();
+    for (const game::ThrownView& v : views) {
+        const game::ThrownSpec& spec = game::thrown_spec(v.kind);
+        render::Ball b;
+        b.x = v.x, b.y = v.y, b.alt = v.alt;
+        b.radius  = v.radius;
+        b.pattern = spec.pattern;
+        std::copy(v.turn, v.turn + 4, b.turn);
+        for (int k = 0; k < 2; ++k) std::copy(spec.rgb[k], spec.rgb[k] + 3, b.rgb[k]);
+        balls.push_back(b);
+    }
+    g_balls.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow, world::kMapW, g_map_h, balls);
+}
+
 static void set_noclip(bool on)
 {
     if (g_noclip == on || g_player == entt::null) return;
@@ -974,23 +1045,26 @@ static void render_scene()
     g_world.submit(k_view_world, g_cam, view_proj, reversed_z);
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
     g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
-                     g_world.tree_shadow);
+                     g_world.tree_shadow, g_world.walls());
     move_table_decks();
     move_rides();
     for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners,
                                       &g_shops, &g_eateries, &g_lobbies})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
-                  g_world.tree_shadow);
+                  g_world.tree_shadow, g_world.walls());
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_trains);
     g_craft_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_craft);
     g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
+    submit_balls(reversed_z);
     gather_figures();
     g_figures.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow, world::kMapW,
                      g_map_h, g_figure_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
+    g_markings.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                      g_world.tree_shadow);
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
     g_lamp_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
     g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
@@ -1185,6 +1259,13 @@ static void interact()
 // What pressing E would do, under the middle of the screen.
 static void draw_prompt()
 {
+    if (g_throw_held >= 0 || g_throw_notice > 0) {
+        // What is in hand, and how hard it would go.
+        const char* name = game::thrown_spec(static_cast<game::ThrownKind>(g_throw_kind)).name;
+        const int   bars = static_cast<int>(10.0 * std::clamp(g_throw_held / k_throw_windup, 0.0, 1.0) + 0.5);
+        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(26)), k_rows * 3 / 4 + 2, 0x8F, " %-10s [%.*s%.*s] ", name, bars,
+                            "==========", 10 - bars, "          ");
+    }
     if (!g_target) return;
     // Low on the screen, on a backing: what it acts on is under the cross.
     bgfx::dbgTextPrintf(k_cols / 2, k_rows / 2, 0x0F, "+");
@@ -1244,6 +1325,7 @@ static void draw_craft(uint16_t row)
 static void free_scene()
 {
     g_avatars.destroy();
+    g_balls.destroy();
     g_figures.destroy();
     g_beacons.destroy();
     g_clouds.destroy();
@@ -1257,6 +1339,7 @@ static void free_scene()
     g_lobbies.destroy();
     g_lamps.destroy();
     g_lamp_lights.destroy();
+    g_markings.destroy();
     g_landmarks.destroy();
     g_features.destroy();
     g_train_models.destroy();
@@ -1537,7 +1620,8 @@ int main(int argc, char* argv[])
                     case Screen::Game:
                         // ESC suspends to menu without resetting game state.
                         if (sc == SDL_SCANCODE_ESCAPE) {
-                            screen = Screen::Menu;
+                            screen       = Screen::Menu;
+                            g_throw_held = -1.0;
                             SDL_SetWindowRelativeMouseMode(window, false);
                         } else if (sc == SDL_SCANCODE_F && !ev.key.repeat) {
                             set_noclip(!g_noclip);
@@ -1553,8 +1637,21 @@ int main(int argc, char* argv[])
                         } else if (sc == SDL_SCANCODE_Q && !ev.key.repeat && !g_noclip
                                    && g_player != entt::null) {
                             game::toggle_suit(g_registry, g_player, g_cam_yaw);
+                        } else if (sc >= SDL_SCANCODE_1 && sc < SDL_SCANCODE_1 + static_cast<int>(game::ThrownKind::count)) {
+                            g_throw_kind   = sc - SDL_SCANCODE_1;
+                            g_throw_notice = 2.0;
                         }
                         break;
+                }
+            }
+            // Throwing: the left button winds up, and lets go when it does.
+            if ((ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP)
+                && ev.button.button == SDL_BUTTON_LEFT && screen == Screen::Game && !g_shot_path) {
+                if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    g_throw_held = 0.0;
+                } else if (g_throw_held >= 0) {
+                    throw_in_hand(static_cast<float>(0.15 + 0.85 * std::min(1.0, g_throw_held / k_throw_windup)));
+                    g_throw_held = -1.0;
                 }
             }
             // Mouselook: accumulate relative mouse motion while in-game.
@@ -1669,6 +1766,7 @@ int main(int argc, char* argv[])
                     } else {
                         update_player(dt, take_input);
                     }
+                    update_thrown(dt);
                     update_net(true);
                     find_target();
                     render_scene();
@@ -1710,7 +1808,7 @@ int main(int argc, char* argv[])
                                                     bx::toDeg(pv.alpha), bx::toDeg(pv.bank));
                             } else {
                                 bgfx::dbgTextPrintf(1, 2, 0x07, "WALK %s %4.1f m/s  WASD move, Space jump, Shift sprint, "
-                                                    "E use, Q suit (in the air), Tab tablet, F noclip, F3 hide, Esc menu",
+                                                    "E use, 1-6 and left button throw, Q suit (in the air), Tab tablet, F noclip, F3 hide, Esc menu",
                                                     pv.grounded ? "grounded" : "airborne ",
                                                     std::hypot(pv.v[0], pv.v[1]));
                             }

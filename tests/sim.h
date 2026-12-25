@@ -101,5 +101,8 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw);
 // suit_check.cpp: the wingsuit, and how hard a collision hurts.
 void check_suit(const world::Manifest& m, const physics::CollisionWorld& cw);
 
+// thrown_check.cpp: thrown and floating things.
+void check_thrown(const world::Manifest& m, const physics::CollisionWorld& cw);
+
 // audio_check.cpp: the sounds, mixed without a device.
 void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw);

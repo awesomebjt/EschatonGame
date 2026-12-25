@@ -64420,7 +64420,7 @@
  },
  "people": {
   "file": "people.bin",
-  "count": 2705858,
+  "count": 2700540,
   "figures": [
    "person_stand",
    "person_sit",
@@ -64432,8 +64432,8 @@
   "kinds": {
    "person_stand": 1427218,
    "person_sit": 130142,
-   "car": 942412,
-   "van": 206086
+   "car": 938025,
+   "van": 205155
   },
   "parked_riders": 0.08
  },
@@ -112786,5 +112786,16 @@
     "power": 0.45
    }
   ]
+ },
+ "markings": {
+  "file": "markings.bin",
+  "count": 908012,
+  "kinds": {
+   "line": 457893,
+   "dash": 219684,
+   "double": 68035,
+   "zebra": 53481,
+   "manhole": 108919
+  }
  }
 }
