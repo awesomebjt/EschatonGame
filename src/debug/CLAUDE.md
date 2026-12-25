@@ -28,6 +28,8 @@ Scope: the Shift+` drop-down console (`console.*`) and the Ruby commands it expo
 - **`--console "ruby"`** (repeatable) opens the console after the world loads and runs
   the line as if typed; `--exec "ruby"` does the same without opening it (for clean
   `--shot` frames). With `--shot` they are the headless way to test commands.
+- **`--script file.rb`** runs a file once the world has loaded (`Console::run_file`); an error goes to stderr and
+  ends the game. `Film.path` in it is a film's camera (`--film`). `puts` still goes to the console, not stdout.
 - **After moving the player** call `follow_player()`: it sets the camera and tells the walk loop so.
   Setting only the camera reads as a teleport on the next frame, which leaves a player who
   was put in a moving train behind it.

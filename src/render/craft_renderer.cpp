@@ -173,6 +173,15 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
     const size_t edges = m_bands.size();
     if (m_lod.size() < craft.count()) m_lod.resize(craft.count(), static_cast<uint8_t>(edges));
 
+    // The fans turn 4.5 times a second: any faster, and six blades at 60 frames a second would seem to turn
+    // back. A clock that is set turns nothing.
+    const double step = craft.clock - m_clock;
+    m_clock = craft.clock;
+    m_spin.resize(craft.count(), 0.0f);
+    if (step > 0 && step < 0.25)
+        for (size_t c = 0; c < m_spin.size(); ++c)
+            m_spin[c] = std::fmod(m_spin[c] + static_cast<float>(step * 28.27 * craft.fans(static_cast<int>(c), craft.clock)), 6.2831853f);
+
     for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
         const game::CraftPose p = craft.pose(c, craft.clock);
         double rx[3], fy[3], uz[3], o[3];
@@ -205,6 +214,7 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         m_craft[0] = static_cast<float>(world::wrap_dx(mx - m_cam.x));
         m_craft[1] = static_cast<float>(my - m_cam.y);
         m_craft[2] = static_cast<float>(craft.pad(c));
+        m_craft[3] = m_spin[static_cast<size_t>(c)];
         draw(view, m_body[lod], mtx, solid, glass);
 
         // The door about its hinge: x through (y, z) = hinge, turned in the craft's (y, z).

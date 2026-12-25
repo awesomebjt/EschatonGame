@@ -22,7 +22,7 @@ void main()
         gl_FragColor = vec4(env * share * 0.9 + v_color0.rgb * 0.2 * u_lightColor.rgb, 0.24 + 0.72 * share);
         return;
     }
-    vec3 lamps = lamp_light(v_shadowUv, tree_altitude(v_relPos, u_cylinder));
+    vec3 lamps = lamp_light(v_shadowUv, tree_altitude(v_relPos, u_cylinder)) + craft_light(v_relPos, n);
     vec3 col   = v_color0.rgb * (column_light(n, up, 0.0) * u_lightColor.rgb + lamps);
     if (kind > 0.0625 && kind < 0.1875)
         // In a room, under its lamps, which fs_building draws warmer at night; the street's don't reach.

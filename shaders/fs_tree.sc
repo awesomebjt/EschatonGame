@@ -84,7 +84,7 @@ void main()
     float light  = column_light_shaded(n, up, shadow, trees) * (0.3 + 0.7 * ao);
     // Leaves are thin: the column shows through the crown's underside a little.
     light += leaf * 0.1 * max(-dot(n, up), 0.0) * (1.0 - trees) * (1.0 - shadow);
-    col *= light * u_lightColor.rgb + lamp_light(v_shadowUv, tree_altitude(v_relPos, u_cylinder));
+    col *= light * u_lightColor.rgb + lamp_light(v_shadowUv, tree_altitude(v_relPos, u_cylinder)) + craft_light(v_relPos, n);
 
     gl_FragColor = vec4(haze(col, v_relPos), 1.0);
 }

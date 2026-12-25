@@ -30,6 +30,6 @@ void main()
     }
     vec3 base = mix(v_color0.rgb, v_up, two);
     vec3 col  = base * (column_light(n, up, 0.0) * u_lightColor.rgb
-                        + lamp_light(v_shadowUv, tree_altitude(v_relPos, u_cylinder)));
+                        + lamp_light(v_shadowUv, tree_altitude(v_relPos, u_cylinder)) + craft_light(v_relPos, n));
     gl_FragColor = vec4(haze(col, v_relPos), 1.0);
 }

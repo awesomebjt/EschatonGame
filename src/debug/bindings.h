@@ -52,6 +52,7 @@ struct DebugHost
 
     bool*                           telemetry = nullptr;   // the lines of numbers at the top (F3)
     bool*                           tablet    = nullptr;   // held up (TAB)
+    float*                          fov       = nullptr;   // degrees, top to bottom
 
     // Set once the world loads, like radius.
     double                          column_gap = 0;        // how far short of each apex the light column stops

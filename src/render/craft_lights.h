@@ -1,8 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <vector>
 
 #include "render/point_lights.h"
+#include "render/tree_shadow.h"
+#include "world/hub.h"
 
 namespace game { class CraftSystem; }
 
@@ -19,7 +23,8 @@ struct LightParams;
 //     behind, so that the colours one sees say which way a craft is going;
 //   - anticollision beacons, red, flashing on its back and belly whenever its fans turn;
 //   - strobes, white, a double flash at the wingtips, in flight;
-//   - the landing light in its nose, white, ahead only, in flight.
+//   - the landing light in its nose, white, ahead and down, from before it takes off till it has settled;
+//     the one light that falls on anything (spots).
 // By day they burn too, but against the light only the flashes and the landing light carry far.
 class CraftLights
 {
@@ -31,12 +36,16 @@ public:
     void submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
                 const LightParams& light, const game::CraftSystem& craft);
 
+    // What the landing lights near the camera fall on, for TreeShadowBinding::spots.
+    std::array<CraftSpot, k_craft_spots> spots(const CameraPos& cam, const LightParams& light, const game::CraftSystem& craft);
+
     bool     enabled = true;
     uint32_t drawn() const { return m_drawn; }
 
 private:
     PointLights m_points;
     double      m_radius = 0;
+    std::vector<world::HubPoint> m_pads;     // where a craft stands on each pad, in the hub's frame
     uint32_t    m_drawn  = 0;
 };
 

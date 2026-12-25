@@ -63,6 +63,13 @@ std::optional<CraftShape> load_craft_shape(const std::string& dir)
         s.seats.push_back({number(seats[k][0]), number(seats[k][1]), number(seats[k][2]), number(seats[k][3]),
                            number(seats[k][4])});
     }
+    const json::Value& fans = d["fans"];
+    if (fans["z"].size() == 2) {
+        s.duct_radius = number(fans["radius"]);
+        for (size_t k = 0; k < 2; ++k) s.duct_z[k] = number(fans["z"][k]);
+        for (size_t k = 0; k < fans["ducts"].size(); ++k)
+            s.ducts.push_back({number(fans["ducts"][k][0]), number(fans["ducts"][k][1])});
+    }
     static constexpr const char* k_lights[] = {"left", "right", "tail", "beacon", "strobe", "landing"};   // CraftLight::Kind
     const json::Value& lights = d["lights"];
     for (size_t k = 0; k < lights.size(); ++k) {

@@ -168,7 +168,7 @@ what the frame took before.
 - [ ] The figures have no shadows and no LOD hysteresis; past 450 m there are none at all, so a street seen
   from a tower is empty.
 - [ ] The cars' headlights light nothing: a moving car at night has bright bars but no pool on the road.
-- [ ] The craft's lights light nothing either: the landing light leaves the pad dark.
+- [ ] The craft's landing light casts no shadows (only a pad's deck stops it), and their other lights light nothing.
 - [ ] The transfer table's deck has no collision: one can fall through it to the frame. Nothing stops a
   player walking off the end of a line past the express's buffers either.
 
@@ -247,7 +247,6 @@ what the frame took before.
 - [ ] A docked craft's foot pads are flat on curved trap-door leaves and sink 2.5 cm into them at
   their outer corners.
 - [ ] The south hub has no craft: its gates and trap doors stay shut and its harnesses parked.
-- [ ] The craft's fans don't turn (they are heard: `src/audio/`).
 - [ ] E does nothing: `g_target` in `main.cpp` waits for something to offer itself.
 - [ ] The light column lights what is beside it no more than the ground: `column_light` treats it as
   an endless line and has no falloff, and it still lights as though it ran to the poles. Only the

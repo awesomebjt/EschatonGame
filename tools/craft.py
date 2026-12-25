@@ -378,7 +378,7 @@ def write(out, forma, jobs):
         # Every seat: the middle of its cushion's top (craft-local) and the way one sitting faces.
         seats=[[round(sx * (SEAT[0] + (SEAT[1] - SEAT[0]) * q), 4), y, round(FLOOR + 0.45, 4), 0.0, 1.0]
                for y in ROWS for sx in (-1.0, 1.0) for q in (0.25, 0.75)],
-        lights=lights(), parts=parts)
+        lights=lights(), fans=dict(ducts=[[round(x, 4), round(y, 4)] for x, y in ducts()], radius=DUCT_R, z=DUCT_Z), parts=parts)
     with open(os.path.join(out, "index.json"), "w") as fh:
         json.dump(index, fh, indent=1)
     print(f"  reaches {reach:.2f} m from its middle; the ramp is {slope:.1f} degrees; "

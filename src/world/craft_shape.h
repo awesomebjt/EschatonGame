@@ -42,6 +42,8 @@ struct CraftShape
     std::vector<std::array<float, 6>> boxes;    // and one inside
     std::vector<Seat>                 seats;
     std::vector<CraftLight>           lights;
+    std::vector<std::array<float, 2>> ducts;        // each fan's middle (x, y), its radius and heights
+    float duct_radius = 0, duct_z[2] = {0, 0};
     std::array<float, k_craft_lods - 1> lod_bands{};
     std::vector<std::array<float, 3>>   colors;     // by world::TrainMaterial
     std::array<std::array<float, 3>, k_craft_accents> accents{};   // one to a pad

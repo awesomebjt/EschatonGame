@@ -1,10 +1,22 @@
 #pragma once
 
+#include <array>
+
 #include <bgfx/bgfx.h>
 
 namespace render {
 
 struct CameraPos;
+
+// An aircraft's landing light on what is round it (CraftLights::spots; craft_light in shaders/tree_shadow.sh),
+// in render space.
+struct CraftSpot
+{
+    float at[3]{}, reach = 0;       // m
+    float aim[3]{}, strength = 0;   // 0: none
+    float pad[3]{}, deck = 0;       // the pad near by, whose deck shades what is under it; its radius, 0 for none
+};
+constexpr int k_craft_spots = 3;
 
 // The trees' shade as the lit world shaders sample it (shaders/tree_shadow.sh):
 // a window around the camera with the crowns drawn straight down (r: the shade,
@@ -21,6 +33,8 @@ struct TreeShadowBinding
     float               altitude_unit = 64;       // metres per unit of the window's alpha
     float               strength      = 0;        // 0: no trees
     float               lamps         = 0;        // the street lamps' strength (LightParams::lamps; 0 by day)
+    // Not trees' or lamps', but every shader that takes those takes these too.
+    std::array<CraftSpot, k_craft_spots> spots{};
 };
 
 // Uniforms and samplers for TreeShadowBinding; every renderer that draws lit,
@@ -39,6 +53,7 @@ private:
     bgfx::UniformHandle u_tree_shadow     = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_tree_shadow_far = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_tree_shadow_map = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_craft_spot      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_tree_shadow     = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_tree_shadow_far = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle m_none            = BGFX_INVALID_HANDLE;   // 1×1, no shade

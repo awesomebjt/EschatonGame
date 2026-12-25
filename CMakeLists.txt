@@ -363,7 +363,7 @@ foreach(out ${FS_OUTPUT_FILES})
     add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh
                                                     ${SHADER_SRC_DIR}/lighting.sh ${SHADER_SRC_DIR}/tree_shadow.sh
                                                     ${SHADER_SRC_DIR}/grass.sh ${SHADER_SRC_DIR}/water.sh
-                                                    ${SHADER_SRC_DIR}/bank.sh ${SHADER_SRC_DIR}/paving.sh ${SHADER_SRC_DIR}/walls.sh)
+                                                    ${SHADER_SRC_DIR}/bank.sh ${SHADER_SRC_DIR}/surroundings.sh ${SHADER_SRC_DIR}/paving.sh ${SHADER_SRC_DIR}/walls.sh)
 endforeach()
 
 add_custom_target(compile_shaders ALL DEPENDS ${VS_OUTPUT_FILES} ${FS_OUTPUT_FILES})
@@ -375,6 +375,7 @@ add_executable(eschaton
     src/main.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp
+    src/core/film.cpp
     src/core/json.cpp
     src/debug/bindings.cpp
     src/debug/console.cpp

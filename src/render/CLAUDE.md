@@ -98,6 +98,11 @@ lifetime/threading rules.
   settle: game time runs meanwhile (about 0.35 s; the shot prints the clock it was taken at), so to
   catch a moving train or craft, set `Trains.clock` that much early. `Trains.rate = 0` holds the clock instead. Their output goes to the
   console, not stdout: use `--console` to see it in the picture.
+- **`--film out.mkv [--film-size WxH] [--film-fps n] [--film-secs s] [--film-blur n] [--script file.rb]`** records a
+  video at a fixed step (`core/film.*`, `docs/decisions/0029-recording-films.md`; an example: `tools/films/landing.rb`):
+  a screenshot request a picture, averaged and piped to `ffmpeg` from bgfx's thread. The first call of the script's
+  block has t = -1 and repeats until the tree shadows settle, so set the clock there. It needs room for the film twice
+  over (~2 MB a frame at 1080p): not in a `/tmp` held in memory.
 - **Clouds are sorted sphere-impostor puffs** (`cloud_renderer.*`, `vs_cloud`/`fs_cloud`):
   ~370 cumulus × ~14 puffs from `world/clouds.*` (seeded, wraps in x and y). Each frame
   the CPU builds camera-relative instances for all ~5k puffs (no distance cull; each cloud
@@ -409,6 +414,11 @@ lifetime/threading rules.
   points (`point_lights.*`, `vs_beacon`/`fs_beacon`, shared with the monuments' lights), up to 8 a craft,
   worked out on the CPU from `CraftShape::lights` (the model's `index.json`), the pose and the craft's
   clock. Sectors are by the eye's bearing in the craft's own axes. On by day too, weaker.
+  `spots()` gives what the landing lights fall on: the three nearest lit craft within 2.5 km, in
+  `TreeShadowBinding::spots`, which every lit shader gets with the shade maps (`craft_light()` in
+  `tree_shadow.sh`: a cone, no shadows but a pad's deck). The craft's own body isn't lit by them.
+- **The craft's fans** turn in `vs_craft`: `world::load_craft_models` marks the blades' vertices with their
+  duct's middle (tangent xy, z = 1; `fans` in the model's index), `u_craft.w` is the angle.
 - **The tablet** (`tablet_renderer.*`, `vs_held`/`fs_held`): boxes in eye space, the view matrix the
   identity and a projection of its own (near 2 cm), in view 3 with the depth cleared, so nothing in
   the world can cut into it. Lit from the axis (`u_held`, render space's +Y in eye space) with a

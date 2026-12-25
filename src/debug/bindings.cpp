@@ -102,6 +102,28 @@ mrb_value cam_set_alt(mrb_state* mrb, mrb_value)
     return mrb_float_value(mrb, v);
 }
 
+mrb_value cam_fov(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, *g_host->fov); }
+
+mrb_value cam_set_fov(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (!(v >= 1 && v <= 120)) mrb_raise(mrb, E_ARGUMENT_ERROR, "fov must be within 1..120 degrees (top to bottom; 70 is the game's)");
+    *g_host->fov = static_cast<float>(v);
+    return mrb_float_value(mrb, v);
+}
+
+// Camera.look_at(x, y, alt): turns to a map point, as the curved world shows it.
+mrb_value cam_look_at(mrb_state* mrb, mrb_value)
+{
+    mrb_float x, y, alt;
+    mrb_get_args(mrb, "fff", &x, &y, &alt);
+    const double R = g_host->radius, th = world::wrap_dx(x - g_host->cam->x) / R, r = R - alt, sh = std::sin(0.5 * th);
+    const double p[3] = {r * std::sin(th), alt - g_host->cam->alt + 2.0 * r * sh * sh, y - g_host->cam->y};
+    *g_host->yaw   = static_cast<float>(std::atan2(p[0], p[2]));
+    *g_host->pitch = bx::clamp(static_cast<float>(std::atan2(p[1], std::hypot(p[0], p[2]))), -g_host->pitch_max, g_host->pitch_max);
+    return mrb_nil_value();
+}
+
 mrb_value cam_set_yaw(mrb_state* mrb, mrb_value)
 {
     const mrb_float v = arg_float(mrb);
@@ -1404,6 +1426,41 @@ module Craft
   end
 end
 
+# A film (--film): its script gives Film.path a block, called with the moment, in seconds from the first
+# frame (from -1: the lead-in), before every picture, to set the clock and place the camera.
+module Film
+  def self.path(&block) @path = block end
+
+  def self.__frame(t) @path.call(t) if @path end
+
+  # Smoothly from 0 to 1 as t goes from a to b.
+  def self.ease(t, a, b)
+    u = (t - a) / (b - a).to_f
+    u = 0.0 if u < 0
+    u = 1.0 if u > 1
+    u * u * (3 - 2 * u)
+  end
+
+  # A smooth curve through keys, [[t, a, b, ...], ...]: the values at t, still before the first and after the last.
+  def self.curve(keys, t)
+    return keys[0][1..-1] if t <= keys[0][0]
+    return keys[-1][1..-1] if t >= keys[-1][0]
+    k = 0
+    k += 1 while t > keys[k + 1][0]
+    a, b = keys[k], keys[k + 1]
+    h = (b[0] - a[0]).to_f
+    u = (t - a[0]) / h
+    slope = lambda do |i, c|
+      next 0.0 if i == 0 || i == keys.size - 1
+      (keys[i + 1][c] - keys[i - 1][c]) / (keys[i + 1][0] - keys[i - 1][0]).to_f
+    end
+    (1...a.size).map do |c|
+      p, q, m, n = a[c], b[c], slope.call(k, c) * h, slope.call(k + 1, c) * h
+      p + u * (m + u * (3 * (q - p) - 2 * m - n + u * (2 * (p - q) + m + n)))
+    end
+  end
+end
+
 module Throw
   def self.kinds() __kinds.map { |k| k.tr(" ", "_").to_sym } end
 
@@ -1612,6 +1669,7 @@ def help
     Player                      Player.pos .vel (map metres, feet), .grounded?, .noclip (settable; F key)
     Player.drop(x, y)           put the player on the nearest street near (x, y)
     Player.suit = true          the wingsuit on (Q; only in the air) / off
+    Camera.fov = 40             the lens, degrees top to bottom (70); Camera.look_at(x, y, alt) turns to a place
     Throw.it(kind, power)       throws one the way one looks (Throw.kinds; power 0..1); Throw.drop(kind) lets
                                 one go ahead; Throw.list, Throw.clear
     Player.fly(height, speed)   in the wingsuit, height m (300) over here at speed m/s (40), the way one looks
@@ -1663,6 +1721,8 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, cam, "yaw", cam_yaw, cam_set_yaw);
     define_accessor(mrb, cam, "pitch", cam_pitch, cam_set_pitch);
     define_accessor(mrb, cam, "speed", cam_speed, cam_set_speed);
+    define_accessor(mrb, cam, "fov", cam_fov, cam_set_fov);
+    mrb_define_module_function(mrb, cam, "look_at", cam_look_at, MRB_ARGS_REQ(3));
 
     RClass* fog = mrb_define_module(mrb, "Fog");
     define_accessor(mrb, fog, "pressure", fog_pressure, fog_set_pressure);

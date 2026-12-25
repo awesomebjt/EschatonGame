@@ -49,6 +49,8 @@ private:
     void draw(bgfx::ViewId view, const Mesh& mesh, const float mtx[16], uint64_t solid, uint64_t glass);
 
     std::array<Mesh, world::k_craft_lods> m_body, m_door;
+    std::vector<float>   m_spin;          // how far each craft's fans have turned, radians
+    double               m_clock = 0;     // when they had
     std::vector<uint8_t> m_lod;           // of each craft, for hysteresis
     std::array<float, world::k_craft_lods - 1> m_bands{};
     std::vector<float>   m_colors;        // u_train

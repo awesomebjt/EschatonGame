@@ -29,6 +29,10 @@ public:
     // Runs Ruby at top level without echoing it, e.g. helper definitions the
     // game adds after create(). Errors go to the scrollback.
     void eval_startup(const char* code);
+    // A file of Ruby (--script), and a module's function with one number, called from the game (Film.__frame).
+    // False, with a message on stderr, if it raised.
+    bool run_file(const char* path);
+    bool call(const char* module, const char* function, double arg);
 
     // Runs `line` exactly as if it had been typed; `open` shows the console too.
     void run_line(std::string_view line, SDL_Window* window, bool open = true);
@@ -67,6 +71,7 @@ private:
     void insert(std::string_view text);
     void submit();
     void eval(const std::string& code);
+    bool raised(const char* where);
     void push_line(std::string text, uint8_t attr);
     void flush_partial();
 

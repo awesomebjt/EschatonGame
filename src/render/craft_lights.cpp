@@ -43,9 +43,78 @@ double flash(double u, double at, double len)
     return smoothstep(at, at + 0.2 * len, u) * (1.0 - smoothstep(at + 0.4 * len, at + len, u));
 }
 
+// The landing light goes out as the fans run down on the pad, and comes on with them.
+double landing(const game::CraftPose& p, double fans)
+{
+    return p.docked ? 0.0 : p.landed ? smoothstep(0.02, 0.4, fans) : 1.0;
+}
+
 constexpr double k_beacon_period = 1.2, k_strobe_period = 1.5;
 
 } // namespace
+
+std::array<CraftSpot, k_craft_spots> CraftLights::spots(const CameraPos& cam, const LightParams& light,
+                                                        const game::CraftSystem& craft)
+{
+    constexpr double k_seen = 2500.0;                // m from the camera: a pool beyond is a few pixels
+    constexpr double k_tilt = 0.89;                  // radians down from the nose
+    constexpr float  k_reach = 160.0f, k_deck = 15.0f;
+    std::array<CraftSpot, k_craft_spots> out{};
+    if (!enabled || !craft.enabled()) return out;
+    const double t = craft.clock;
+    if (m_pads.empty()) {
+        m_pads.resize(3);
+        for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
+            using P = game::CraftPhase;
+            const double at = craft.release(c) + craft.leg(P::Drop) + craft.leg(P::Out) + 0.5 * craft.leg(P::Pad);
+            const game::CraftPose p = craft.pose(c, at);
+            const size_t          k = static_cast<size_t>(craft.pad(c));
+            if (k < m_pads.size() && p.landed) m_pads[k] = {p.o[0], p.o[1], p.o[2]};
+        }
+    }
+    const double          cam_x = world::wrap_x(cam.x);
+    const world::HubPoint eye   = craft.frame().from_map(cam_x, cam.y, cam.alt);
+    const world::HubBasis b     = world::hub_basis(craft.frame(), cam_x, cam.y, cam.alt);
+    const auto place = [&](const world::HubPoint& q, float to[3]) {
+        for (int k = 0; k < 3; ++k) to[k] = static_cast<float>(b.origin[k] + q.x * b.x[k] + q.y * b.y[k] + q.z * b.z[k]);
+    };
+    std::array<double, k_craft_spots> far;
+    far.fill(k_seen);
+    const double level = 0.5 + 1.1 * std::clamp(static_cast<double>(light.beacons), 0.0, 1.0);
+    for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
+        const game::CraftPose p  = craft.pose(c, t);
+        const double          on = landing(p, craft.fans(c, t));
+        if (on <= 0) continue;
+        const double d = std::sqrt((eye.x - p.o[0]) * (eye.x - p.o[0]) + (eye.y - p.o[1]) * (eye.y - p.o[1])
+                                   + (eye.z - p.o[2]) * (eye.z - p.o[2]));
+        // The nearest few, nearest first.
+        size_t i = 0;
+        while (i < far.size() && d >= far[i]) ++i;
+        if (i == far.size()) continue;
+        for (size_t k = far.size() - 1; k > i; --k) far[k] = far[k - 1], out[k] = out[k - 1];
+        far[i] = d;
+        CraftSpot& s = out[i] = {};
+        for (const world::CraftLight& l : craft.shape().lights) {
+            if (l.kind != Kind::Landing) continue;
+            const double at[3] = {l.at[0], l.at[1], l.at[2]};
+            place(game::CraftSystem::to_hub(p, at), s.at);
+            for (int k = 0; k < 3; ++k) {
+                double a = 0;
+                const double w[3] = {b.x[k], b.y[k], b.z[k]};
+                for (int j = 0; j < 3; ++j) a += w[j] * (std::cos(k_tilt) * p.fwd[j] - std::sin(k_tilt) * p.up[j]);
+                s.aim[k] = static_cast<float>(a);
+            }
+            s.reach    = k_reach;
+            s.strength = static_cast<float>(level * on * (1.0 - smoothstep(0.8 * k_seen, k_seen, d)));
+        }
+        const world::HubPoint& pad = m_pads[std::min(static_cast<size_t>(craft.pad(c)), m_pads.size() - 1)];
+        if (std::hypot(pad.x - p.o[0], pad.y - p.o[1], pad.z - p.o[2]) < 200.0) {
+            place(pad, s.pad);
+            s.deck = k_deck;
+        }
+    }
+    return out;
+}
 
 void CraftLights::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
                          const LightParams& light, const game::CraftSystem& craft)
@@ -92,7 +161,7 @@ void CraftLights::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_
                 b = flying ? flash(u, 0.0, 0.11) + flash(u, 0.2, 0.11) : 0.0;
                 break;
             }
-            case Kind::Landing: b = flying ? 0.03 * smoothstep(0.0, 0.2, ahead) + std::pow(std::max(ahead, 0.0), 10.0) : 0.0; break;
+            case Kind::Landing: b = landing(p, fans) * (0.03 * smoothstep(0.0, 0.2, ahead) + std::pow(std::max(ahead, 0.0), 10.0)); break;
             }
             const LightClass& k = k_class[static_cast<size_t>(l.kind)];
             b *= (k.day + (k.night - k.day) * dark) / (1.0 + (d / k.range) * (d / k.range));

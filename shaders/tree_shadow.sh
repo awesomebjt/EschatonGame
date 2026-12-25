@@ -18,6 +18,8 @@
 // v_shadowUv.xy is the cloud map's uv (the far map is that plus an offset), .zw
 // the near window's.
 
+#include "cylinder.sh"      // u_cylinder
+
 uniform vec4 u_treeShadow;      // xy: camera's uv in the near window, z: uv per metre, w: strength (0 = no trees)
 uniform vec4 u_treeShadowFar;   // xy: far uv minus cloud uv, z: near fade start, w: near fade end (m from the camera)
 uniform vec4 u_treeShadowMap;   // xy: map width and length (m), z: metres per unit of the near map's a,
@@ -91,4 +93,42 @@ vec3 lamp_light(vec4 uv, float alt)
     vec3  far    = texture2D(s_treeShadowFar, uv.xy + u_treeShadowFar.xy).rgb;
     float l_far  = far.b * (1.0 - smoothstep(8.0, 20.0, alt - far.g * 64.0));
     return LAMP_RGB * (LAMP_LEVEL * mix(l_far, l_near, near) * u_treeShadowMap.w);
+}
+
+// The landing lights of the aircraft nearby (render::CraftSpot): one lamp in the nose, a wide soft cone
+// aimed down ahead of it. A pad's deck keeps it off whatever is under it.
+#define CRAFT_SPOTS 3
+uniform vec4 u_craftSpot[9];    // three each: xyz where it is, render space, w how far it reaches (m);
+                                // xyz the way it points, w its strength (0: none);
+                                // xyz the middle of the pad it is near, w the deck's radius (0: near none)
+vec3 craft_light(vec3 p, vec3 n)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    for (int i = 0; i < CRAFT_SPOTS; ++i) {
+        vec4 aim = u_craftSpot[i * 3 + 1];
+        if (aim.w <= 0.0)
+            continue;
+        vec4  at   = u_craftSpot[i * 3];
+        vec3  ray  = p - at.xyz;
+        float d    = length(ray);
+        if (d >= at.w)
+            continue;
+        vec3  dir  = ray / max(d, 0.01);
+        float cone = smoothstep(0.55, 0.93, dot(dir, aim.xyz));
+        float lit  = cone * clamp(dot(n, -dir) * 1.15, 0.0, 1.0) / (1.0 + d * d * (1.0 / 324.0));
+        lit *= 1.0 - smoothstep(0.6 * at.w, at.w, d);
+        vec4 pad = u_craftSpot[i * 3 + 2];
+        if (pad.w > 0.0) {
+            // Where the ray meets the deck's level, on its way down to something lower.
+            vec3  over = vec3(normalize(vec2(-pad.x, u_cylinder.x - u_cylinder.y - pad.y)), 0.0);
+            float h0   = dot(at.xyz - pad.xyz, over);
+            float h1   = dot(p - pad.xyz, over);
+            if (h0 > 0.0 && h1 < -0.5) {
+                vec3 q = mix(at.xyz, p, h0 / (h0 - h1)) - pad.xyz;
+                lit *= smoothstep(pad.w - 1.0, pad.w + 1.0, length(q));
+            }
+        }
+        sum += vec3(1.0, 0.97, 0.90) * (lit * aim.w);
+    }
+    return sum;
 }

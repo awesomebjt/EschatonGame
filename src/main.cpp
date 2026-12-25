@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -19,6 +20,7 @@
 
 #include "audio/mixer.h"
 #include "audio/soundscape.h"
+#include "core/film.h"
 #include "debug/bindings.h"
 #include "debug/console.h"
 #include "ecs/components/physics.h"
@@ -70,15 +72,16 @@
 #include "world/world_loader.h"
 #include "world/wrap.h"
 
-static constexpr uint32_t k_width  = 1280;
-static constexpr uint32_t k_height =  720;
+// The window, 1280 x 720 but for a film (--film-size).
+static uint32_t g_width  = 1280;
+static uint32_t g_height =  720;
 
 // bgfx's embedded debug font is 8 px wide × 16 px tall.
-static constexpr uint16_t k_cols = k_width  / 8;   // 160
-static constexpr uint16_t k_rows = k_height / 16;  // 45
+static uint16_t g_cols = 1280 / 8;   // 160
+static uint16_t g_rows =  720 / 16;  // 45
 
 // Return the column that left-aligns a string of `len` chars at the centre.
-static uint16_t cx(uint16_t len) { return (k_cols - len) / 2; }
+static uint16_t cx(uint16_t len) { return (g_cols - len) / 2; }
 
 enum class Screen { Title, Menu, Game };
 
@@ -203,6 +206,15 @@ static std::string g_shader_dir_arg;
 // --shot: render one frame of the world to a PNG and exit (for headless checks).
 static const char* g_shot_path = nullptr;
 
+// --film: a video, drawn at its own pace (core::Film). The console's Film.path says where the camera is.
+static core::Film  g_film;
+static const char* g_film_path = nullptr;
+static int         g_film_fps = 60, g_film_blur = 4;
+static double      g_film_secs = 10;
+constexpr double   k_film_lead = 1.0;     // s run before the first frame, for the sounds to settle
+static const char* g_script_path = nullptr;
+static float       g_fov = 70.0f;         // degrees, top to bottom
+
 // Multiplayer. --server runs headless and never reaches the window code;
 // --connect joins one once the world has loaded.
 static bool                  g_server_mode = false;
@@ -244,6 +256,7 @@ static bool              g_mute_arg = false;
 struct BgfxCallback final : public bgfx::CallbackI
 {
     bool shot_done = false;
+    std::atomic<uint32_t> film_pictures{0};
 
     void fatal(const char* file, uint16_t line, bgfx::Fatal::Enum code, const char* str) override
     {
@@ -264,6 +277,11 @@ struct BgfxCallback final : public bgfx::CallbackI
                     bgfx::TextureFormat::Enum format, const void* data, uint32_t /*size*/,
                     bool yflip) override
     {
+        if (g_film.is_open()) {
+            g_film.frame(static_cast<const uint8_t*>(data), width, height, pitch, format == bgfx::TextureFormat::BGRA8, yflip);
+            ++film_pictures;
+            return;
+        }
         bx::FileWriter writer;
         bx::Error      err;
         if (bx::open(&writer, bx::FilePath(path), false, &err)) {
@@ -1042,18 +1060,18 @@ static void render_scene()
     // resolves. OpenGL's [-1, 1] range defeats the trick, so it gets a plain
     // projection with a pushed-out near plane instead.
     const bool  reversed_z = !bgfx::getCaps()->homogeneousDepth;
-    const float aspect = static_cast<float>(k_width) / static_cast<float>(k_height);
+    const float aspect = static_cast<float>(g_width) / static_cast<float>(g_height);
     if (reversed_z)
-        bx::mtxProjInf(proj, 70.0f, aspect, k_near, false, bx::Handedness::Left, bx::NearFar::Reverse);
+        bx::mtxProjInf(proj, g_fov, aspect, k_near, false, bx::Handedness::Left, bx::NearFar::Reverse);
     else
-        bx::mtxProj(proj, 70.0f, aspect, k_near_gl, 40000.0f, true);
+        bx::mtxProj(proj, g_fov, aspect, k_near_gl, 40000.0f, true);
 
     bgfx::setViewClear(k_view_world, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
                        render::haze_rgba(g_world.fog, g_world.light), reversed_z ? 0.0f : 1.0f, 0);
     // setViewTransform is per-view and persists for all draws to the view this frame.
     bgfx::setViewTransform(k_view_world, view, proj);
     bgfx::setViewClear(k_view_clouds, BGFX_CLEAR_NONE);
-    bgfx::setViewRect(k_view_clouds, 0, 0, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height));
+    bgfx::setViewRect(k_view_clouds, 0, 0, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height));
     bgfx::setViewTransform(k_view_clouds, view, proj);
     g_world.cloud_shadow.texture  = g_clouds.enabled ? g_clouds.shadow_texture()
                                                      : bgfx::TextureHandle BGFX_INVALID_HANDLE;
@@ -1064,6 +1082,7 @@ static void render_scene()
     g_world.tree_shadow = g_trees.shadow();
     if (!g_trees.enabled) g_world.tree_shadow.strength = 0;
     g_world.tree_shadow.lamps = g_world.light.lamps;
+    g_world.tree_shadow.spots = g_craft_lights.spots(g_cam, g_world.light, g_craft);
     g_world.time = SDL_GetTicksNS() * 1e-9;
     g_world.update_plate(k_view_plate);
     float view_proj[16];
@@ -1098,7 +1117,7 @@ static void render_scene()
     // The light comes from the axis: render space's +Y, in eye space.
     const bx::Vec3 up_eye = bx::mulXyz0({0.0f, 1.0f, 0.0f}, view);
     const float    up3[3] = {up_eye.x, up_eye.y, up_eye.z};
-    g_tablet.submit(k_view_held, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height),
+    g_tablet.submit(k_view_held, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height),
                     !reversed_z, g_tablet_raise, up3, g_world.light);
 }
 
@@ -1304,13 +1323,13 @@ static void draw_prompt()
         const auto  kind = held != entt::null ? g_registry.get<game::Thrown>(held).kind : static_cast<game::ThrownKind>(g_throw_kind);
         const char* name = game::thrown_spec(kind).name;
         const int   bars = static_cast<int>(10.0 * std::clamp(g_throw_held / k_throw_windup, 0.0, 1.0) + 0.5);
-        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(26)), k_rows * 3 / 4 + 2, 0x8F, " %-10s [%.*s%.*s] ", name, bars,
+        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(26)), g_rows * 3 / 4 + 2, 0x8F, " %-10s [%.*s%.*s] ", name, bars,
                             "==========", 10 - bars, "          ");
     }
     if (!g_target) return;
     // Low on the screen, on a backing: what it acts on is under the cross.
-    bgfx::dbgTextPrintf(k_cols / 2, k_rows / 2, 0x0F, "+");
-    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(g_target->prompt.size() + 2)), k_rows * 3 / 4, 0x8F, " %s ",
+    bgfx::dbgTextPrintf(g_cols / 2, g_rows / 2, 0x0F, "+");
+    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(g_target->prompt.size() + 2)), g_rows * 3 / 4, 0x8F, " %s ",
                         g_target->prompt.c_str());
 }
 
@@ -1409,6 +1428,10 @@ static void free_scene()
 //   --exec <ruby>             run a line without opening the console (repeatable)
 //   --server [--port <n>]     run headless as a multiplayer server; prints the invite code
 //   --connect <host[:port]> <invite>   join a server once the world has loaded
+//   --script <file.rb>        run a file of the console's Ruby once the world has loaded
+//   --film <out.mkv>          record a video, in as long as it takes: --film-size 1920x1080, --film-fps 60,
+//                             --film-secs 10, --film-blur 4 (pictures averaged into a frame); the script's
+//                             Film.path { |t| ... } places the camera at every moment. Needs ffmpeg
 //   --world <dir>             world data (manifest.json, prototypes, chunks)
 //   --assets <dir>            art assets (models/buildings/: the LOD0 building models)
 //   --shaders <dir>           compiled shaders (<dir>/<backend>/*.bin)
@@ -1418,6 +1441,26 @@ static bool parse_args(int argc, char* argv[])
         const char* a = argv[i];
         if (!strcmp(a, "--shot") && i + 1 < argc) {
             g_shot_path = argv[++i];
+        } else if (!strcmp(a, "--film") && i + 1 < argc) {
+            g_film_path = argv[++i];
+        } else if (!strcmp(a, "--film-size") && i + 1 < argc) {
+            unsigned w = 0, h = 0;
+            if (std::sscanf(argv[++i], "%ux%u", &w, &h) != 2 || w < 320 || h < 180 || w > 7680 || h > 4320) {
+                fprintf(stderr, "--film-size: expected WIDTHxHEIGHT, got %s\n", argv[i]);
+                return false;
+            }
+            g_width  = w;
+            g_height = h;
+            g_cols   = static_cast<uint16_t>(w / 8);
+            g_rows   = static_cast<uint16_t>(h / 16);
+        } else if (!strcmp(a, "--film-fps") && i + 1 < argc) {
+            g_film_fps = std::clamp(atoi(argv[++i]), 1, 240);
+        } else if (!strcmp(a, "--film-blur") && i + 1 < argc) {
+            g_film_blur = std::clamp(atoi(argv[++i]), 1, 64);
+        } else if (!strcmp(a, "--film-secs") && i + 1 < argc) {
+            g_film_secs = std::max(0.1, atof(argv[++i]));
+        } else if (!strcmp(a, "--script") && i + 1 < argc) {
+            g_script_path = argv[++i];
         } else if (!strcmp(a, "--pos") && i + 3 < argc) {
             g_cam.x   = atof(argv[++i]);
             g_cam.y   = atof(argv[++i]);
@@ -1464,6 +1507,7 @@ static bool parse_args(int argc, char* argv[])
             fprintf(stderr, "usage: %s [--shot file.png] [--pos x y alt] [--view yaw pitch] "
                             "[--noclip] [--mute] [--console ruby]... [--exec ruby]...\n"
                             "       [--connect host[:port] invite] [--world dir] [--assets dir] [--shaders dir]\n"
+                            "       [--script file.rb] [--film out.mkv] [--film-size WxH] [--film-fps n] [--film-secs s] [--film-blur n]\n"
                             "       %s --server [--port n]\n",
                     argv[0], argv[0]);
             return false;
@@ -1520,7 +1564,7 @@ int main(int argc, char* argv[])
     }
     SDL_Window* window = SDL_CreateWindow(
         "Eschaton",
-        static_cast<int>(k_width), static_cast<int>(k_height),
+        static_cast<int>(g_width), static_cast<int>(g_height),
         SDL_WINDOW_RESIZABLE
     );
     if (!window) {
@@ -1534,9 +1578,9 @@ int main(int argc, char* argv[])
     // ---------------------------------------------------------------
     bgfx::Init init;
     init.type              = bgfx::RendererType::Count; // auto-select
-    init.swapChain.width  = k_width;
-    init.swapChain.height = k_height;
-    init.reset             = BGFX_RESET_VSYNC | BGFX_RESET_MSAA_X4 | BGFX_RESET_MAXANISOTROPY;
+    init.swapChain.width  = g_width;
+    init.swapChain.height = g_height;
+    init.reset             = (g_film_path ? 0u : BGFX_RESET_VSYNC) | BGFX_RESET_MSAA_X4 | BGFX_RESET_MAXANISOTROPY;
     // 32-bit float depth for reversed-Z (see render_scene).
     init.swapChain.formatDepthStencil = bgfx::TextureFormat::D32F;
     init.callback          = &g_bgfx_callback;
@@ -1587,14 +1631,14 @@ int main(int argc, char* argv[])
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
                         &g_net, &g_net_time, &g_trees, &g_light, &g_figures, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
-                        &g_telemetry, &g_tablet_up};
+                        &g_telemetry, &g_tablet_up, &g_fov};
         debug::install_bindings(g_console, g_debug_host);
     }
 
     // Sound, from the title on (the music; the world's sounds once it has loaded). Without an output the
     // game runs silent. A --shot run mixes with no device (update_sound pulls the mix and drops it), so
     // that screenshots exercise the sounds too, unheard.
-    if (!g_mute_arg && g_mixer.init(!g_shot_path) && g_sound.open(g_mixer, g_assets_dir + "/audio")) {
+    if (!g_mute_arg && g_mixer.init(!g_shot_path && !g_film_path) && g_sound.open(g_mixer, g_assets_dir + "/audio")) {
         g_debug_host.sound = &g_sound;
         g_debug_host.mixer = &g_mixer;
     }
@@ -1602,7 +1646,7 @@ int main(int argc, char* argv[])
     // ---------------------------------------------------------------
     // UI state
     // ---------------------------------------------------------------
-    Screen   screen      = g_shot_path ? Screen::Game : Screen::Title;
+    Screen   screen      = g_shot_path || g_film_path ? Screen::Game : Screen::Title;
     uint64_t title_start = SDL_GetTicks();
     int      menu_sel    = 0;   // 0 = PLAY, 1 = QUIT
 
@@ -1617,9 +1661,14 @@ int main(int argc, char* argv[])
     // ---------------------------------------------------------------
     uint64_t last_ticks = SDL_GetTicksNS();
     int      shot_frame = 0;   // world frames rendered in --shot mode
+    // --film: the moment being drawn, 0 at the first frame, and how many pictures were asked for.
+    double         film_time  = -k_film_lead;
+    uint32_t       film_asked = 0, film_heard = 0;
+    const uint32_t film_total = static_cast<uint32_t>(std::lround(g_film_secs * g_film_fps)) * static_cast<uint32_t>(g_film_blur);
     while (running) {
         const uint64_t now_ticks = SDL_GetTicksNS();
-        const double   dt = (now_ticks - last_ticks) * 1e-9;
+        // A film's time goes by the picture, not by how long it takes to draw.
+        const double   dt = g_film_path ? 1.0 / (g_film_fps * g_film_blur) : (now_ticks - last_ticks) * 1e-9;
         last_ticks = now_ticks;
 
         // -- Input --------------------------------------------------
@@ -1691,7 +1740,7 @@ int main(int argc, char* argv[])
             }
             // Throwing: the left button winds up, and lets go when it does.
             if ((ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP)
-                && ev.button.button == SDL_BUTTON_LEFT && screen == Screen::Game && !g_shot_path) {
+                && ev.button.button == SDL_BUTTON_LEFT && screen == Screen::Game && !g_shot_path && !g_film_path) {
                 if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                     g_throw_held = 0.0;
                 } else if (g_throw_held >= 0) {
@@ -1701,7 +1750,7 @@ int main(int argc, char* argv[])
             }
             // Mouselook: accumulate relative mouse motion while in-game.
             // --shot frames are scripted; a live mouse must not swing the camera.
-            if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && !g_shot_path) {
+            if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && !g_shot_path && !g_film_path) {
                 g_mouse_still = 0.0;
                 g_cam_yaw   += ev.motion.xrel * k_mouse_sens;
                 g_cam_pitch -= ev.motion.yrel * k_mouse_sens;
@@ -1722,8 +1771,8 @@ int main(int argc, char* argv[])
             0x000000ff,
             1.0f, 0);
         bgfx::setViewRect(0, 0, 0,
-            static_cast<uint16_t>(k_width),
-            static_cast<uint16_t>(k_height));
+            static_cast<uint16_t>(g_width),
+            static_cast<uint16_t>(g_height));
         bgfx::touch(0);
         bgfx::dbgTextClear();
         float menu_dim = 0.0f;   // how far the pause screen darkens the world behind it
@@ -1732,9 +1781,9 @@ int main(int argc, char* argv[])
 
             case Screen::Title:
                 if (g_crt.ready())
-                    g_crt.print("ESCHATON", 0.5f * k_width, 0.5f * k_height, k_title_px);
+                    g_crt.print("ESCHATON", 0.5f * g_width, 0.5f * g_height, k_title_px);
                 else
-                    bgfx::dbgTextPrintf(cx(8), k_rows / 2, 0x0F, "ESCHATON");
+                    bgfx::dbgTextPrintf(cx(8), g_rows / 2, 0x0F, "ESCHATON");
                 break;
 
             case Screen::Menu: {
@@ -1748,10 +1797,10 @@ int main(int argc, char* argv[])
                     const bool sel = i == menu_sel;
                     if (g_crt.ready()) {
                         const std::string item = sel ? std::string("> ") + k_menu_items[i] + " <" : k_menu_items[i];
-                        g_crt.print(item, 0.5f * k_width, 0.5f * k_height + (i - 0.5f) * 1.8f * k_menu_px, k_menu_px,
+                        g_crt.print(item, 0.5f * g_width, 0.5f * g_height + (i - 0.5f) * 1.8f * k_menu_px, k_menu_px,
                                     sel ? 1.0f : 0.5f);
                     } else {
-                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(k_menu_items[i]))), k_rows / 2 - 1 + i * 2,
+                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(k_menu_items[i]))), g_rows / 2 - 1 + i * 2,
                                             sel ? 0x0F : 0x07, k_menu_items[i]);
                     }
                 }
@@ -1764,9 +1813,9 @@ int main(int argc, char* argv[])
                 if (!g_scene_loaded && !g_load_failed) {
                     const char* txt = "LOADING WORLD...";
                     if (g_crt.ready())
-                        g_crt.print(txt, 0.5f * k_width, 0.5f * k_height, k_menu_px);
+                        g_crt.print(txt, 0.5f * g_width, 0.5f * g_height, k_menu_px);
                     else
-                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), k_rows / 2, 0x0F, txt);
+                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), g_rows / 2, 0x0F, txt);
                     if (++g_load_wait > 2) {
                         g_scene_loaded = load_scene();
                         g_load_failed  = !g_scene_loaded;
@@ -1775,7 +1824,7 @@ int main(int argc, char* argv[])
                     }
                 } else if (g_load_failed) {
                     const char* txt = "WORLD FAILED TO LOAD (see console)";
-                    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), k_rows / 2, 0x0C, txt);
+                    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), g_rows / 2, 0x0C, txt);
                     if (g_shot_path) running = false;
                 }
 
@@ -1790,9 +1839,11 @@ int main(int argc, char* argv[])
                         if (!joining || SDL_GetTicksNS() - g_startup_at > 5'000'000'000ull) {
                             for (const StartupLine& line : g_console_lines)
                                 g_console.run_line(line.code, window, line.show);
+                            if (g_script_path && !g_console.run_file(g_script_path)) running = false;
                             g_startup_done = true;
                         }
                     }
+                    if (g_film_path && g_startup_done && !g_console.call("Film", "__frame", film_time)) running = false;
                     g_clouds.update(dt);
                     g_beacons.update(dt);
                     // Before the player, who may be aboard one.
@@ -1805,7 +1856,7 @@ int main(int argc, char* argv[])
                     if (g_shot_path) g_tablet_raise = g_tablet_up ? 1.0f : 0.0f;
                     // The player keeps simulating (and falling) while the console is
                     // open; it just doesn't hear the keyboard.
-                    const bool take_input = !g_shot_path && !g_console.is_open();
+                    const bool take_input = !g_shot_path && !g_film_path && !g_console.is_open();
                     if (g_noclip) {
                         if (take_input) update_camera(dt);
                     } else {
@@ -1818,7 +1869,7 @@ int main(int argc, char* argv[])
                     g_hurt_time += dt;
                     g_tint.submit(k_view_hurt, 0.6f, 0.0f, 0.02f,
                                   game::hurt_pulse(static_cast<game::Hurt>(g_hurt_level), g_hurt_time),
-                                  static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height));
+                                  static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height));
 
                     draw_prompt();
                     if (g_telemetry) {
@@ -1868,6 +1919,21 @@ int main(int argc, char* argv[])
                         }
                     }
 
+                    // --film: once the shade maps have settled, the lead-in, then every picture.
+                    if (g_film_path && g_startup_done && (film_time > -k_film_lead || g_trees.shadow_settled())) {
+                        if (film_time >= -1e-9 && film_asked < film_total) {
+                            if (!g_film.is_open() && !g_film.open(g_film_path, g_width, g_height, g_film_fps, g_film_blur))
+                                running = false;
+                            bgfx::requestScreenShot(bgfx::FrameBufferHandle BGFX_INVALID_HANDLE, "film");
+                            if (++film_asked % static_cast<uint32_t>(g_film_fps * g_film_blur) == 0)
+                                fprintf(stderr, "film: %u s\n", film_asked / static_cast<uint32_t>(g_film_fps * g_film_blur));
+                        }
+                        film_time += dt;
+                        if (film_asked >= film_total
+                            && (g_bgfx_callback.film_pictures >= film_total || film_time > g_film_secs + 1.0))
+                            running = false;
+                    }
+
                     // --shot: let a few frames settle, capture, wait for the
                     // render thread to hand the image back, then exit.
                     if (g_shot_path && g_startup_done && g_trees.shadow_settled()) {
@@ -1900,11 +1966,24 @@ int main(int argc, char* argv[])
                 break;
         }
 
-        g_crt.submit(k_view_ui, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height), menu_dim);
+        g_crt.submit(k_view_ui, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height), menu_dim);
         update_sound(dt, screen == Screen::Game && g_scene_loaded);
+        if (g_film_path && g_mixer.ready() && g_startup_done) {
+            // As much of the mix as this picture lasts, whole samples: none is lost to rounding.
+            static std::vector<float> mix;
+            static uint64_t           pulled = 0, step = 0;
+            const uint64_t upto = ++step * g_mixer.sample_rate() / static_cast<uint64_t>(g_film_fps * g_film_blur);
+            mix.resize(2 * (upto - pulled));
+            pulled = upto;
+            const size_t got = g_mixer.read(mix.data(), mix.size() / 2);
+            if (g_film.is_open() && film_heard < film_asked) {
+                g_film.sound(mix.data(), got);
+                ++film_heard;
+            }
+        }
 
         // Drawn after the scene, so the console backdrop covers it.
-        g_console.draw(k_view_console, static_cast<uint16_t>(k_width), static_cast<uint16_t>(k_height), k_cols, k_rows);
+        g_console.draw(k_view_console, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height), g_cols, g_rows);
 
         bgfx::frame();
     }
@@ -1912,6 +1991,7 @@ int main(int argc, char* argv[])
     // ---------------------------------------------------------------
     // Shutdown
     // ---------------------------------------------------------------
+    const uint32_t sample_rate = g_mixer.ready() ? g_mixer.sample_rate() : 48000;
     g_net.disconnect();
     g_sound.close();
     g_mixer.shutdown();
@@ -1919,7 +1999,9 @@ int main(int argc, char* argv[])
     g_console.destroy();
     g_crt.destroy();
     bgfx::shutdown();
+    // After bgfx, whose thread hands over the last pictures.
+    const bool filmed = !g_film_path || g_film.close(sample_rate);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return 0;
+    return filmed ? 0 : 1;
 }

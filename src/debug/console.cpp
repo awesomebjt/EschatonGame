@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <sstream>
 
 #include <bx/math.h>
 #include <SDL3/SDL.h>
@@ -152,6 +154,38 @@ void Console::eval_startup(const char* code)
         m_mrb->exc = nullptr;
     }
     mrb_gc_arena_restore(m_mrb, m_arena);
+}
+
+bool Console::run_file(const char* path)
+{
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        std::fprintf(stderr, "console: can't read %s\n", path);
+        return false;
+    }
+    std::ostringstream text;
+    text << in.rdbuf();
+    mrb_load_string(m_mrb, text.str().c_str());
+    return !raised(path);
+}
+
+bool Console::call(const char* module, const char* function, double arg)
+{
+    mrb_funcall(m_mrb, mrb_obj_value(mrb_module_get(m_mrb, module)), function, 1, mrb_float_value(m_mrb, arg));
+    return !raised(function);
+}
+
+// Whether what just ran raised, saying what.
+bool Console::raised(const char* where)
+{
+    const bool yes = m_mrb->exc != nullptr;
+    if (yes) {
+        const mrb_value exc = mrb_obj_value(m_mrb->exc);
+        m_mrb->exc = nullptr;
+        std::fprintf(stderr, "console: %s: %s\n", where, safe_inspect(m_mrb, exc).c_str());
+    }
+    mrb_gc_arena_restore(m_mrb, m_arena);
+    return yes;
 }
 
 void Console::destroy()

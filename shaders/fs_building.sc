@@ -343,7 +343,7 @@ void main()
     float shadow = min(texture2D(s_cloudShadow, v_shadowUv.xy).r * u_cloudShadow.x, 1.0) * (1.0 - smoothstep(1400.0, 1700.0, alt));
     float trees  = tree_shadow(v_shadowUv, alt);
     float light  = column_light_shaded(n, up, shadow, trees);
-    vec3  lamp   = lamp_light(v_shadowUv, alt);
+    vec3  lamp   = lamp_light(v_shadowUv, alt) + craft_light(v_relPos, n);
     vec3  emit   = vec3(0.0, 0.0, 0.0);   // lit windows, at night
     vec3  own    = vec3(0.0, 0.0, 0.0);   // light of its own, day and night
     float aa     = max(length(fwidth(uv)), 1e-4);
