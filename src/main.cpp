@@ -51,6 +51,7 @@
 #include "render/bridge_renderer.h"
 #include "render/craft_renderer.h"
 #include "render/figure_renderer.h"
+#include "render/head_lights.h"
 #include "render/tablet_renderer.h"
 #include "render/screen_tint.h"
 #include "render/hub_renderer.h"
@@ -119,6 +120,7 @@ static constexpr bgfx::ViewId k_view_held        = 3;   // what the player holds
 static constexpr bgfx::ViewId k_view_hurt        = 4;   // the red pulse of a hurt, over the world and the tablet
 static constexpr bgfx::ViewId k_view_plate       = 5;   // the plan the river reflects (render target, drawn once)
 static constexpr bgfx::ViewId k_view_ui          = 6;   // the amber title, menu and pause screen, over the world
+static constexpr bgfx::ViewId k_view_headlights = 8;  // the cars' beams from above (render target, for the next frame)
 static constexpr bgfx::ViewId k_view_console     = 7;   // over everything, the menus included
 static render::CrtText        g_crt;                    // their text
 static bool                  g_scene_loaded = false;
@@ -140,6 +142,8 @@ static game::TrainSystem       g_trains;
 static game::HubSystem         g_hub_walk;   // the hubs' drums as somewhere to walk; its clock is g_trains'.
 static render::HubRenderer      g_hubs;      // the hubs at the apexes
 static game::CraftSystem       g_craft;     // the passenger craft from the north hub; its clock is g_trains'.
+static render::HeadLights      g_head_lights;     // the moving cars' beams on the road
+static std::vector<render::HeadBeam> g_beams;     // this frame's
 static render::CraftLights     g_craft_lights;    // their navigation lights, beacons and strobes
 static render::CraftRenderer   g_craft_models;
 static bool                    g_noclip = false;     // F toggles free-fly
@@ -554,7 +558,7 @@ static bool load_scene()
             if (auto models = world::load_craft_models(dir, *shape)) {
                 if (!g_craft_models.create(m, g_craft, std::move(*models)))
                     fprintf(stderr, "load_scene: craft shaders missing; the craft fly unseen\n");
-                else if (!g_craft_lights.create(m.radius))
+                else if (g_head_lights.create(), !g_craft_lights.create(m.radius))
                     fprintf(stderr, "load_scene: beacon shaders missing; the craft fly without lights\n");
             }
         }
@@ -665,6 +669,7 @@ static void seat_in_car(const render::FigureInstance& car, const world::Seat& q,
 static void gather_figures()
 {
     g_figure_list.clear();
+    g_beams.clear();
     if (!g_figures.ready()) return;
     const double t = g_trains.clock;
     const auto& car_seats = [](uint8_t kind) -> const std::vector<world::Seat>& {
@@ -715,10 +720,27 @@ static void gather_figures()
             f.alt = c.alt;
             f.face(c.yaw, c.pitch);
             f.lights = 0.5f + 0.5f * g_world.light.lamps;    // running lights by day
+            const double nose = 0.5 * g_life.size(c.kind).length + 0.1;
+            g_beams.push_back({world::wrap_x(c.x + f.fwd[0] * nose), c.y + f.fwd[1] * nose, c.alt + f.fwd[2] * nose, c.yaw});
             g_figure_list.push_back(f);
             const auto& seats = car_seats(c.kind);
             for (size_t q = 0; q < seats.size(); ++q)    // a driver, and now and then a passenger or more
                 if (q == 0 || ((c.seed >> q) & 3) == 0) seat_in_car(f, seats[q], rider_seed(c.seed, uint32_t(q) + 7));
+        }
+        static std::vector<game::Walker> walkers;
+        walkers.clear();
+        g_life.walkers_near(g_cam.x, g_cam.y, std::min<double>(reach, g_figures.far[static_cast<size_t>(world::Figure::Walk)]), t, walkers);
+        for (const game::Walker& w : walkers) {
+            render::FigureInstance f;
+            f.kind = world::Figure::Walk;
+            f.seed = w.seed;
+            f.x = w.x;
+            f.y = w.y;
+            f.alt = w.alt;
+            f.face(w.yaw);
+            f.flap  = w.phase;
+            f.scale = 0.93f + 0.12f * static_cast<float>((w.seed * 37u) & 255u) / 255.0f;
+            g_figure_list.push_back(f);
         }
         g_life.pigeons_near(g_cam.x, g_cam.y, 500.0, t, birds);
         for (const game::Pigeon& b : birds) {
@@ -1083,6 +1105,7 @@ static void render_scene()
     if (!g_trees.enabled) g_world.tree_shadow.strength = 0;
     g_world.tree_shadow.lamps = g_world.light.lamps;
     g_world.tree_shadow.spots = g_craft_lights.spots(g_cam, g_world.light, g_craft);
+    g_head_lights.bind(g_world.tree_shadow);
     g_world.time = SDL_GetTicksNS() * 1e-9;
     g_world.update_plate(k_view_plate);
     float view_proj[16];
@@ -1105,6 +1128,7 @@ static void render_scene()
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     submit_balls(reversed_z);
     gather_figures();
+    g_head_lights.draw(k_view_headlights, g_cam, g_world.light.lamps, g_beams);
     g_figures.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow, world::kMapW,
                      g_map_h, g_figure_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
@@ -1407,6 +1431,7 @@ static void free_scene()
     g_hub_walk = {};
     g_craft_models.destroy();
     g_craft_lights.destroy();
+    g_head_lights.destroy();
     g_craft = {};
     g_tablet.destroy();
     g_tint.shutdown();

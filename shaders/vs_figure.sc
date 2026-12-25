@@ -11,7 +11,7 @@ $output v_color0, v_normal, v_up, v_relPos, v_shadowUv
 //          bright a car's lights are
 // i_data2: xyz its forward; w a seed in [0, 1) for its colours
 // i_data3: xyz its up; w which palette: 0 a person's, 1 a car's, 2 a person's
-//          who is indoors
+//          who is indoors, 3 a walker's (i_data1.w is how far through a stride)
 // The vertex colour's alpha says which colour a vertex takes (tools/figures.py). What the fragment shader
 // gets as alpha is how its surface answers light: 0 matt, 0.125 matt and
 // indoors, 0.25 paint, 0.5 polished, 0.75 alight, 1 glass.
@@ -20,6 +20,43 @@ uniform vec4 u_shadowUv;    // xy: the camera's place in the whole floor's map, 
 uniform vec4 u_treeShadow;  // xy: the camera's uv in the lamps' near window, z: uv per map metre
 
 #define WING_ROOT 0.035
+
+// The joints of a walker, as tools/figure_people.py's.
+#define HIP      0.93
+#define KNEE     0.52
+#define ANKLE    0.085
+#define SHOULDER 1.405
+
+// Turned about the x axis through (y0, z0): what hangs below swings forward.
+void swing(inout vec3 p, inout vec3 n, float z0, float a)
+{
+    float c = cos(a), s = sin(a);
+    p.yz = vec2(p.y * c - (p.z - z0) * s, p.y * s + (p.z - z0) * c + z0);
+    n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
+}
+
+// A walker's limbs at `phase` of the stride (two steps, 1.39 m, game::StreetLife). `limb`: 1 and 2 the left
+// and right legs, 3 and 4 the arms, 0 the rest. The foot behind the body carries it back while the other comes
+// forward, its knee bent; the arms go against the legs; and the whole sinks as the legs part, which keeps the
+// feet on the ground.
+void walk(inout vec3 p, inout vec3 n, float limb, float phase)
+{
+    float hip = 0.384 * sin(phase);
+    if (limb > 0.5) {
+        float side = abs(limb - 1.0) < 0.5 || abs(limb - 3.0) < 0.5 ? 1.0 : -1.0;
+        if (limb < 2.5) {
+            float lift = max(side * cos(phase + 0.35), 0.0);
+            float knee = 0.07 + 0.95 * lift * lift;
+            float z    = p.z;
+            swing(p, n, ANKLE, (knee - side * hip) * 0.75 * (1.0 - smoothstep(0.075, 0.13, z)));
+            swing(p, n, KNEE, -knee * (1.0 - smoothstep(KNEE - 0.06, KNEE + 0.06, z)));
+            swing(p, n, HIP, side * hip + 0.03);
+        } else {
+            swing(p, n, SHOULDER, -side * hip * 0.8);
+        }
+    }
+    p.z -= HIP * (1.0 - cos(hip));
+}
 
 // Which of a palette's colours: a different irrational step for each palette takes the 256 seeds evenly over it.
 float spread(float seed, float step_) { return fract(seed * 256.0 * step_); }
@@ -95,6 +132,8 @@ void main()
         lp = vec3(side * WING_ROOT + dx * c - lp.z * s, lp.y, dx * s + lp.z * c);
         ln = vec3(ln.x * c - ln.z * s, ln.y, ln.x * s + ln.z * c);
     }
+    if (i_data3.w > 2.5)
+        walk(lp, ln, floor((code * 0.1 - a_color0.a) * 100.0 + 0.5), i_data1.w);
     lp *= i_data0.w;
 
     vec3 tangent, up;
@@ -104,7 +143,7 @@ void main()
     vec3 p = base + cyl_direction(q, tangent, up);
 
     vec3  colour = colour_of(code, a_color0.rgb, i_data2.w, i_data3.w);
-    float answer = i_data3.w > 1.5 ? 0.125 : 0.0;
+    float answer = abs(i_data3.w - 2.0) < 0.5 ? 0.125 : 0.0;
     if (is(code, SHINY)) answer = 0.5;
     if (is(code, GLASS)) answer = 1.0;
     if (is(code, TINT_A) && abs(i_data3.w - 1.0) < 0.5) answer = 0.25;

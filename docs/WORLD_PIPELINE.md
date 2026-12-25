@@ -27,6 +27,7 @@ assets/world/
 ├── features.bin             the strips' stadium, fairs and zoo, in the same format
 ├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
 ├── traffic.bin              the traffic's lanes and cars (tools/street_life.py)
+├── walks.bin                the ways of those who walk (tools/walkers.py)
 ├── markings.bin             the paint on the roads and the manhole covers (tools/road_markings.py)
 ├── paths.npz                where the footpaths, benches and clearings keep trees off (tools/paths.py)
 ├── trees.bin                every park and forest tree (tools/place_trees.py)
@@ -552,8 +553,9 @@ palette's `p0` and `p1` (their own light stays). Anything that only takes the he
 
 ## Street Life
 
-`tools/street_life.py` writes two files and three manifest blocks; `tools/figures.py` the models,
-`assets/models/figures/` (`person_stand`, `person_sit`, `person_drive`, `pigeon`, `car`, `van`).
+`tools/street_life.py` writes two files and three manifest blocks, and `tools/walkers.py`, which it
+runs, a third and the `walks` block; `tools/figures.py` the models, `assets/models/figures/` (`person_stand`,
+`person_sit`, `person_drive`, `person_walk`, `pigeon`, `car`, `van`).
 `index.json` (version 2) gives each model its `variants`, each with `lods` (`glb`, `triangles`, and
 for cars a `glass` glb of their windows, drawn blended), and its `lod_bands`; for the car and van also
 their `length`, `width`, `height` and `seats` (`[x, y, z, fx, fy]`, the driver's first). A seated
@@ -562,7 +564,8 @@ person's origin is the seat under the hips.
 A vertex's colour is `rgb` times what its alpha says (`tools/figure_kit.py`, `shaders/vs_figure.sc`):
 1.0 as it is, 0.9 alight (a car's lamps, a phone's screen), 0.8 and 0.6 the two tints (clothes and
 trousers; a car's paint), 0.7 polished, 0.5 glass, 0.4 skin, 0.3 a third tint (scarf, shirt), 0.2 hair,
-0.1 a wing. The figure's seed picks each tint, and `rgb` carries the shade baked into the creases.
+0.1 a wing. In `person_walk` a limb's vertices have their code less 0.01 (left leg), 0.02 (right leg), 0.03 (left
+arm) or 0.04 (right arm), by which `vs_figure` swings them. The figure's seed picks each tint, and `rgb` carries the shade baked into the creases.
 
 `people.bin` (little-endian): `"LIFE"`, u32 version 2, u32 columns, rows, count; u32
 offsets[columns × rows + 1] (chunk (i, j) at j × columns + i); then count records of 10 bytes:
@@ -579,6 +582,10 @@ offsets[columns × rows + 1] (chunk (i, j) at j × columns + i); then count reco
 and that many (f32 x, y, z) map points, a closed loop (x may pass the map's width; it wraps); then
 cars × 12 bytes: u32 lane, f32 s0 (metres along the lane at time 0), u8 kind, u8 seed, u16 0. A car
 is at s0 + speed × t along its lane.
+
+`walks.bin`: `"WALK"`, u32 version 1, u32 ways, u32 points; ways × (u32 first point, u32 points, u32 people);
+points × (f32 x, f32 y), each way closed (x may pass the map's width; it wraps). The people of a way are spread
+round it, and where each is at a time is the engine's (`game::StreetLife::walkers_near`).
 
 The manifest's `people` and `traffic` blocks name the files and give counts; `pigeons` lists the
 `flocks`: each one's home (`x`, `y`), `wander` (how far its centre strays from it), `loop` (the radius

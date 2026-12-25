@@ -95,6 +95,21 @@ vec3 lamp_light(vec4 uv, float alt)
     return LAMP_RGB * (LAMP_LEVEL * mix(l_far, l_near, near) * u_treeShadowMap.w);
 }
 
+// The headlights of the cars nearby (render::HeadLights): r how bright, a the road's altitude. They light what
+// stands up to the height of a car's bonnet over the road, and the road itself.
+SAMPLER2D(s_headLight, 9);
+uniform vec4 u_headLight;   // xy: the camera's uv in the map, z: uv per map metre, w: how bright (0: none)
+vec3 head_light(vec4 uv, float alt)
+{
+    if (u_headLight.w <= 0.0)
+        return vec3(0.0, 0.0, 0.0);
+    vec2 rel = (uv.zw - u_treeShadow.xy) / u_treeShadow.z;
+    vec4 s   = texture2D(s_headLight, u_headLight.xy + rel * u_headLight.z);
+    float h  = alt - (s.a * 16.0 - 2.0);
+    float l  = s.r * smoothstep(-0.9, -0.3, h) * (1.0 - smoothstep(0.8, 1.9, h)) * (1.0 - smoothstep(640.0, 780.0, length(rel)));
+    return vec3(0.93, 0.97, 1.0) * (l * u_headLight.w);
+}
+
 // The landing lights of the aircraft nearby (render::CraftSpot): one lamp in the nose, a wide soft cone
 // aimed down ahead of it. A pad's deck keeps it off whatever is under it.
 #define CRAFT_SPOTS 3
@@ -131,4 +146,10 @@ vec3 craft_light(vec3 p, vec3 n)
         sum += vec3(1.0, 0.97, 0.90) * (lit * aim.w);
     }
     return sum;
+}
+
+// Both.
+vec3 moving_light(vec4 uv, float alt, vec3 p, vec3 n)
+{
+    return head_light(uv, alt) + craft_light(p, n);
 }

@@ -12,6 +12,8 @@ forward, z up.
                     floor 0.46 m below; six of them
     person_drive    sitting back in a car seat, hands on the wheel, origin as person_sit's, the feet on a floor
                     0.17 m below; four
+    person_walk     standing straight, for the engine to walk: a vertex's alpha less 0.01, 0.02, 0.03 or 0.04 is on
+                    the left or right leg or arm; five people
     pigeon          wings out, origin in the middle of the body; 0.33 m long, 0.64 m across
     car, van        on their wheels, origin on the ground under the middle; two cars, one van (the pod)
 
@@ -139,6 +141,7 @@ MODELS = [
     ("pigeon", ["pigeon"], [40.0]),
     ("car", [s.name for s in fc.SHAPES["car"]], [22.0, 85.0, 260.0]),
     ("van", [s.name for s in fc.SHAPES["van"]], [22.0, 85.0, 260.0]),
+    ("person_walk", list(fp.POSES["person_walk"]), [11.0, 40.0, 130.0]),
 ]
 
 

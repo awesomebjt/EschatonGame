@@ -597,6 +597,121 @@
      1.0
     ]
    ]
+  },
+  {
+   "name": "person_walk",
+   "lod_bands": [
+    11.0,
+    40.0,
+    130.0
+   ],
+   "variants": [
+    {
+     "name": "jacket",
+     "lods": [
+      {
+       "glb": "person_walk_jacket_lod0.glb",
+       "triangles": 10543
+      },
+      {
+       "glb": "person_walk_jacket_lod1.glb",
+       "triangles": 1566
+      },
+      {
+       "glb": "person_walk_jacket_lod2.glb",
+       "triangles": 464
+      },
+      {
+       "glb": "person_walk_jacket_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    },
+    {
+     "name": "suit",
+     "lods": [
+      {
+       "glb": "person_walk_suit_lod0.glb",
+       "triangles": 10925
+      },
+      {
+       "glb": "person_walk_suit_lod1.glb",
+       "triangles": 1594
+      },
+      {
+       "glb": "person_walk_suit_lod2.glb",
+       "triangles": 464
+      },
+      {
+       "glb": "person_walk_suit_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    },
+    {
+     "name": "bob",
+     "lods": [
+      {
+       "glb": "person_walk_bob_lod0.glb",
+       "triangles": 10170
+      },
+      {
+       "glb": "person_walk_bob_lod1.glb",
+       "triangles": 1472
+      },
+      {
+       "glb": "person_walk_bob_lod2.glb",
+       "triangles": 448
+      },
+      {
+       "glb": "person_walk_bob_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    },
+    {
+     "name": "hoodie",
+     "lods": [
+      {
+       "glb": "person_walk_hoodie_lod0.glb",
+       "triangles": 10767
+      },
+      {
+       "glb": "person_walk_hoodie_lod1.glb",
+       "triangles": 1694
+      },
+      {
+       "glb": "person_walk_hoodie_lod2.glb",
+       "triangles": 476
+      },
+      {
+       "glb": "person_walk_hoodie_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    },
+    {
+     "name": "elder",
+     "lods": [
+      {
+       "glb": "person_walk_elder_lod0.glb",
+       "triangles": 10292
+      },
+      {
+       "glb": "person_walk_elder_lod1.glb",
+       "triangles": 1474
+      },
+      {
+       "glb": "person_walk_elder_lod2.glb",
+       "triangles": 428
+      },
+      {
+       "glb": "person_walk_elder_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    }
+   ]
   }
  ]
 }

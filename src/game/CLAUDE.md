@@ -78,9 +78,10 @@ AI architecture, dialogue tree format, save-game format once chosen.
   leaves the look free; `stand` lets them go in front of it. A rider on a craft in the phases Back,
   Axis or Dock (until docked) is seated and `held` (`craft_holds_riders`): E does nothing until it
   docks. `main.cpp` offers the seat or the standing up as `g_target`.
-- **Street life** (`street_life.*`, `game::StreetLife`): loads `people.bin`, `traffic.bin` and the
-  manifest's `pigeons`; `still_near`, `cars_near` and `pigeons_near` give what is near a point at a
-  time (cars and pigeons are pure functions of it), and `gather`/`meet` the cars' collision for
+- **Street life** (`street_life.*`, `game::StreetLife`): loads `people.bin`, `traffic.bin`,
+  `walks.bin` and the manifest's `pigeons`; `still_near`, `cars_near`, `walkers_near` and `pigeons_near` give what is near a point at a
+  time (cars, walkers and pigeons are pure functions of it; a walker's stride, 1.39 m, is
+  as far as `vs_figure`'s legs swing, so change both or feet slide), and `gather`/`meet` the cars' collision for
   `update_player`: boxes solid to the ground, and a moving car throwing the player aside. Car sizes
   come from the figures' `index.json` (`set_sizes`). `tests/life_check.cpp` (`physics_check world
   life`) checks they stand where they should and the collision.

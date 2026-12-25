@@ -64420,7 +64420,7 @@
  },
  "people": {
   "file": "people.bin",
-  "count": 3275003,
+  "count": 3021555,
   "figures": [
    "person_stand",
    "person_sit",
@@ -64430,10 +64430,10 @@
    "van"
   ],
   "kinds": {
-   "person_stand": 1971582,
+   "person_stand": 1717518,
    "person_sit": 160130,
-   "car": 938102,
-   "van": 205189
+   "car": 938826,
+   "van": 205081
   },
   "parked_riders": 0.08
  },
@@ -112797,5 +112797,11 @@
    "zebra": 53481,
    "manhole": 108919
   }
+ },
+ "walks": {
+  "file": "walks.bin",
+  "ways": 34321,
+  "people": 317977,
+  "km": 26690.0
  }
 }

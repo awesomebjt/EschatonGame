@@ -35,6 +35,10 @@ struct TreeShadowBinding
     float               lamps         = 0;        // the street lamps' strength (LightParams::lamps; 0 by day)
     // Not trees' or lamps', but every shader that takes those takes these too.
     std::array<CraftSpot, k_craft_spots> spots{};
+    // And the cars' headlights (HeadLights), if there are any.
+    bgfx::TextureHandle head_texture = BGFX_INVALID_HANDLE;
+    double              head_x = 0, head_y = 0;   // its middle, map metres
+    float               head_extent = 1;          // its side, metres
 };
 
 // Uniforms and samplers for TreeShadowBinding; every renderer that draws lit,
@@ -44,7 +48,7 @@ class TreeShadowUniforms
 public:
     void create();
     void destroy();
-    // Stages 1 (window) and 2 (whole floor). `cloud_uv` is the camera's cloud-map uv
+    // Stages 1 (window), 2 (whole floor) and 9 (headlights). `cloud_uv` is the camera's cloud-map uv
     // as u_shadowUv carries it (xy, wrapped to [0, 1)), which the far map is offset from.
     void bind(const TreeShadowBinding& b, const CameraPos& cam, const float cloud_uv[2], double map_w,
               double map_h) const;
@@ -54,6 +58,8 @@ private:
     bgfx::UniformHandle u_tree_shadow_far = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_tree_shadow_map = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_craft_spot      = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_head_light      = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle s_head_light      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_tree_shadow     = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_tree_shadow_far = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle m_none            = BGFX_INVALID_HANDLE;   // 1×1, no shade

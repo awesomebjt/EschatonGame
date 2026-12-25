@@ -121,8 +121,8 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const float
         if (d > far[kind]) continue;
         {
             // Out of view: a sphere of its reach round its middle, in render space (as cyl_position).
-            const bool   car = kind >= static_cast<size_t>(world::Figure::Car);
-            const double mid = car ? 0.8 : f.kind == world::Figure::Stand ? 0.9 : 0.4;
+            const bool   car = f.kind == world::Figure::Car || f.kind == world::Figure::Van;
+            const double mid = car ? 0.8 : f.kind == world::Figure::Stand || f.kind == world::Figure::Walk ? 0.9 : 0.4;
             const double r = m_radius - f.alt - mid, th = dx / m_radius, sh = std::sin(0.5 * th);
             const float  c[3] = {static_cast<float>(r * std::sin(th)), static_cast<float>(dz + mid + 2.0 * r * sh * sh),
                                  static_cast<float>(dy)};
@@ -156,7 +156,7 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const float
             bgfx::InstanceDataBuffer idb;
             bgfx::allocInstanceDataBuffer(&idb, n, stride);
             float* out = reinterpret_cast<float*>(idb.data);
-            const bool  car     = kind >= static_cast<size_t>(world::Figure::Car);
+            const bool  car     = kind == static_cast<size_t>(world::Figure::Car) || kind == static_cast<size_t>(world::Figure::Van);
             const float palette = car ? 1.0f : 0.0f;
             for (uint32_t i : bucket) {
                 const FigureInstance& f = figures[i];
@@ -176,7 +176,7 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const float
                 out[12] = f.up[0];
                 out[13] = f.up[1];
                 out[14] = f.up[2];
-                out[15] = !car && f.indoors ? 2.0f : palette;
+                out[15] = !car && f.indoors ? 2.0f : f.kind == world::Figure::Walk ? 3.0f : palette;
                 out += 16;
             }
             const uint64_t depth = reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS;

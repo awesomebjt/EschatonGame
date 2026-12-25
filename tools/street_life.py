@@ -8,6 +8,7 @@ parked cars keep off; export_chunks.py runs it last). Writes:
 
 world/people.bin    everyone and everything that stands still: people on the pavements, the station
                     platforms and some of the parks' benches, and cars parked at the curbs
+world/walks.bin     the ways of those who walk (walkers.py, which it runs at the end)
 world/traffic.bin   the moving cars' lanes and where on them each car starts: every 30 m road (the
                     boulevards, and the avenues round the skyscraper strips, the factories and the forests)
                     has two closed lanes, out on the right and back on the left, turning round its
@@ -59,8 +60,9 @@ STAND, SIT, CAR, VAN = 0, 1, 4, 5
 INDOORS = 0x80                    # added to the kind of whoever is in a lit room
 
 # The pavements
-PERSON_PITCH = 13.0             # m of curb per person standing behind it, on average
-PAVEMENT = (0.55, 2.55)         # m behind the curb they stand: the old city's pavement is 3 m
+PERSON_PITCH = 16.0             # m of curb per person standing behind it, on average
+PAVEMENT = (0.55, 1.20)         # m behind the curb they stand: the old city's pavement is 3 m, and the rest is
+                                # for those who walk (walkers.py)
 COMPANY = 0.30                  # share who stand with someone, facing them
 # Parking
 SLOT = 5.8                      # m of curb a parked car takes
@@ -186,11 +188,11 @@ def chunk_life(args):
             if not shapely.contains_xy(ground, p[0], p[1]):
                 continue
             yaw = rng.uniform(0, 2 * math.pi) if rng.random() < 0.5 else math.atan2(*(d * rng.choice([-1, 1])))
-            # Round the other way, if whoever they talk to would be in the wall behind or on the road.
-            if not PAVEMENT[0] <= u - 0.65 * float(n @ (math.sin(yaw), math.cos(yaw))) <= PAVEMENT[1]:
-                yaw += math.pi
+            company = rng.random() < COMPANY
+            if company:         # they talk along the curb, out of the way of those who walk
+                yaw = math.atan2(*(d * rng.choice([-1, 1]))) + rng.uniform(-0.25, 0.25)
             out.append((STAND, p[0] + ox, p[1] + oy, 0.0, yaw, int(rng.integers(256))))
-            if rng.random() < COMPANY:
+            if company:
                 q = p + 0.65 * np.array([math.sin(yaw), math.cos(yaw)])
                 if shapely.contains_xy(ground, q[0], q[1]):
                     out.append((STAND, q[0] + ox, q[1] + oy, 0.0, yaw + math.pi, int(rng.integers(256))))
@@ -798,6 +800,8 @@ def run(world, jobs, report=False, seed=None):
           f"{cars_n} cars moving on {lanes_n} lanes ({km:.0f} km); {len(fl)} flocks of pigeons, "
           f"{manifest['pigeons']['birds']} birds ({t3 - t0:.0f} s: pavements {t1 - t0:.0f}, traffic {t2 - t1:.0f}, "
           f"flocks {t3 - t2:.0f})")
+    import walkers
+    walkers.run(world, jobs)
     return manifest["people"]
 
 

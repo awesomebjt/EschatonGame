@@ -190,9 +190,58 @@ void StreetLife::load(const std::string& world_dir, const world::Manifest& m)
             }
         }
     }
+    // walks.bin: "WALK", version 1, ways, points; each way's first point, how many and its people; the points.
+    b = read_file(world_dir + "/walks.bin");
+    if (b.size() >= 16 && std::memcmp(b.data(), "WALK", 4) == 0 && get<uint32_t>(b, 4) == 1) {
+        const uint32_t ways = get<uint32_t>(b, 8), points = get<uint32_t>(b, 12);
+        const size_t   base = 16 + size_t(ways) * 12;
+        bool ok = b.size() == base + size_t(points) * 8;
+        std::vector<std::pair<uint32_t, uint32_t>> in;      // (chunk, way)
+        for (uint32_t k = 0; k < ways && ok; ++k) {
+            Walk w;
+            w.first  = get<uint32_t>(b, 16 + size_t(k) * 12);
+            w.points = get<uint32_t>(b, 20 + size_t(k) * 12);
+            w.people = get<uint32_t>(b, 24 + size_t(k) * 12);
+            if (w.points < 3 || size_t(w.first) + w.points > points || w.first != m_walk_points.size()) { ok = false; break; }
+            w.x0 = w.y0 = 1e30f;
+            w.x1 = w.y1 = -1e30f;
+            float s = 0;
+            for (uint32_t p = 0; p < w.points; ++p) {
+                const size_t at = base + size_t(w.first + p) * 8;
+                const float  px = get<float>(b, at), py = get<float>(b, at + 4);
+                if (p) s += std::hypot(px - m_walk_points.back().x, py - m_walk_points.back().y);
+                m_walk_points.push_back({px, py, s});
+                w.x0 = std::min(w.x0, px);
+                w.x1 = std::max(w.x1, px);
+                w.y0 = std::min(w.y0, py);
+                w.y1 = std::max(w.y1, py);
+            }
+            const WalkPoint& a = m_walk_points[w.first];
+            w.length = s + std::hypot(a.x - m_walk_points.back().x, a.y - m_walk_points.back().y);
+            for (int j = std::max(0, int(std::floor(w.y0 / m_chunk_y))); j <= std::min(m_rows - 1, int(std::floor(w.y1 / m_chunk_y))); ++j)
+                for (int i = int(std::floor(w.x0 / m_chunk_x)); i <= int(std::floor(w.x1 / m_chunk_x)); ++i)
+                    in.push_back({uint32_t(j * m_cols + ((i % m_cols) + m_cols) % m_cols), k});
+            m_walkers += w.people;
+            m_walks.push_back(w);
+        }
+        if (ok) {
+            std::sort(in.begin(), in.end());
+            m_walk_offsets.assign(size_t(m_cols) * m_rows + 1, 0);
+            for (const auto& [c, k] : in) {
+                ++m_walk_offsets[c + 1];
+                m_walk_lists.push_back(k);
+            }
+            for (size_t c = 1; c < m_walk_offsets.size(); ++c) m_walk_offsets[c] += m_walk_offsets[c - 1];
+        } else {
+            std::fprintf(stderr, "street life: walks.bin is short or damaged; nobody walks\n");
+            m_walks.clear();
+            m_walk_points.clear();
+            m_walkers = 0;
+        }
+    }
     if (!empty())
-        std::printf("street life: %zu people and parked cars, %zu moving cars on %zu lanes, %zu flocks of pigeons\n",
-                    m_count, m_cars.size(), m_lanes.size(), m_flocks.size());
+        std::printf("street life: %zu people and parked cars, %zu walking, %zu moving cars on %zu lanes, %zu flocks of pigeons\n",
+                    m_count, m_walkers, m_cars.size(), m_lanes.size(), m_flocks.size());
 }
 
 size_t StreetLife::pigeon_count() const
@@ -291,6 +340,69 @@ void StreetLife::cars_near(double x, double y, double reach, double t, std::vect
             const MovingCar c = car_at(l, m_cars[l.car_first + k], t);
             const double dx = world::wrap_dx(c.x - x), dy = c.y - y;
             if (dx * dx + dy * dy <= r2) out.push_back(c);
+        }
+    }
+}
+
+// -- Walking -------------------------------------------------------------------------------
+
+void StreetLife::walkers_near(double x, double y, double reach, double t, std::vector<Walker>& out) const
+{
+    if (m_walks.empty()) return;
+    constexpr double k_stride = 1.39;       // m, two steps: as far as vs_figure's legs swing
+    const int j0 = std::max(0, static_cast<int>(std::floor((y - reach) / m_chunk_y)));
+    const int j1 = std::min(m_rows - 1, static_cast<int>(std::floor((y + reach) / m_chunk_y)));
+    const int i0 = static_cast<int>(std::floor((x - reach) / m_chunk_x));
+    const int i1 = std::min(static_cast<int>(std::floor((x + reach) / m_chunk_x)), i0 + m_cols - 1);
+    static thread_local std::vector<uint32_t> ways;
+    ways.clear();
+    for (int j = j0; j <= j1; ++j)
+        for (int ii = i0; ii <= i1; ++ii) {
+            const size_t c = size_t(j) * m_cols + ((ii % m_cols) + m_cols) % m_cols;
+            ways.insert(ways.end(), m_walk_lists.begin() + m_walk_offsets[c], m_walk_lists.begin() + m_walk_offsets[c + 1]);
+        }
+    std::sort(ways.begin(), ways.end());        // a way through several chunks is in each one's list
+    ways.erase(std::unique(ways.begin(), ways.end()), ways.end());
+    const double r2 = reach * reach;
+    for (const uint32_t k : ways) {
+        const Walk&  w  = m_walks[k];
+        const double cx = 0.5 * (w.x0 + w.x1), half = 0.5 * (w.x1 - w.x0);
+        if (y < w.y0 - reach || y > w.y1 + reach || std::fabs(world::wrap_dx(x - cx)) > half + reach) continue;
+        const WalkPoint* pts = m_walk_points.data() + w.first;
+        const auto at = [&](double s, double p[2]) {
+            s = std::fmod(s, w.length);
+            if (s < 0) s += w.length;
+            const size_t a = std::min<size_t>(static_cast<size_t>(std::upper_bound(pts, pts + w.points, s,
+                [](double v, const WalkPoint& q) { return v < q.along; }) - pts), w.points) - 1;
+            const size_t b  = a + 1 < w.points ? a + 1 : 0;
+            const double s1 = b ? pts[b].along : w.length;
+            const double u  = s1 > pts[a].along ? (s - pts[a].along) / (s1 - pts[a].along) : 0.0;
+            p[0] = pts[a].x + (pts[b].x - pts[a].x) * u;
+            p[1] = pts[a].y + (pts[b].y - pts[a].y) * u;
+        };
+        for (uint32_t q = 0; q < w.people; ++q) {
+            uint32_t h = k * 2654435761u ^ (q + 0x9E37u) * 40503u;
+            h ^= h >> 13;
+            h *= 0x5bd1e995u;
+            h ^= h >> 15;
+            const double pace = 1.10 + 0.45 * ((h & 255u) / 255.0);
+            const double from = (q + 0.8 * ((h >> 8 & 255u) / 255.0)) / w.people * w.length;
+            const double gone = pace * t + (h >> 16 & 255u) / 255.0 * k_stride;
+            // Their heading from a little behind to a little ahead, which rounds the corners.
+            double p[2], a[2], c[2];
+            at(from + std::fmod(gone, w.length), p);
+            at(from + std::fmod(gone, w.length) + 0.35, a);
+            at(from + std::fmod(gone, w.length) - 0.35, c);
+            Walker one;
+            one.x = 0.5 * p[0] + 0.25 * (a[0] + c[0]);
+            one.y = 0.5 * p[1] + 0.25 * (a[1] + c[1]);
+            const double dx = world::wrap_dx(one.x - x), dy = one.y - y;
+            if (dx * dx + dy * dy > r2) continue;
+            one.x     = world::wrap_x(one.x);
+            one.yaw   = static_cast<float>(std::atan2(a[0] - c[0], a[1] - c[1]));
+            one.phase = static_cast<float>(std::fmod(gone, k_stride) / k_stride * k_two_pi);
+            one.seed  = static_cast<uint8_t>(h >> 24);
+            out.push_back(one);
         }
     }
 }

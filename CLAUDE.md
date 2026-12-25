@@ -257,7 +257,7 @@ LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hyst
 
 **Trains** are 300 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
 
-**Figures** — people (standing, seated, driving; eight, six and four of them, with faces, hands and clothes), pigeons, and electric cars and vans with glass canopies, from `tools/figures.py` (`assets/models/figures/`; people and cars ~10k triangles at LOD0, ~1.6k / 2.5k, ~0.5k and ~50; bands from 7–22 m to 130–260 m): ~3.2M still ones and 95k moving cars, picked on the CPU within 650 m of the camera for people standing, 1.1 km for cars (pigeons 450, seated 300, those indoors 260, drivers 85; nothing from above 1.1 km), culled to the view and drawn in a draw per (kind, variant, LOD), coloured by a hash of each one's seed, the cars' glass blended after (`src/render/figure_renderer.*`, `vs_figure`/`fs_figure`; `docs/decisions/0027-detailed-people-and-electric-cars.md`).
+**Figures** — people (standing, seated, driving, walking; eight, six, four and five of them, with faces, hands and clothes), pigeons, and electric cars and vans with glass canopies, from `tools/figures.py` (`assets/models/figures/`; people and cars ~10k triangles at LOD0, ~1.6k / 2.5k, ~0.5k and ~50; bands from 7–22 m to 130–260 m): ~3.0M still ones, 318k walking and 95k moving cars, picked on the CPU within 650 m of the camera for people standing, 1.1 km for cars (pigeons 450, seated 300, those indoors 260, drivers 85; nothing from above 1.1 km), culled to the view and drawn in a draw per (kind, variant, LOD), coloured by a hash of each one's seed, the cars' glass blended after (`src/render/figure_renderer.*`, `vs_figure`/`fs_figure`; `docs/decisions/0027-detailed-people-and-electric-cars.md`).
 
 **Craft** are eighteen, four LODs each (10.4k triangles with the cabin, to 900; bands 70 / 300 / 1,300 m), drawn like the trains, each nose door turned about its hinge (`src/render/craft_renderer.*`). The bays' trap-door leaves, harnesses and gates are drawn by the hub renderer, two LODs each. Their lights are an airplane's: red and green navigation lights at the fore wingtips and a white one in the tail, each showing only over its own sector, flashing red beacons, white strobes and a landing light, seen across the cylinder, the landing light falling on what is ahead (`src/render/craft_lights.*`; `docs/decisions/0028-aircraft-lights-and-far-lamps.md`).
 
@@ -463,10 +463,11 @@ They cost ~0.25–1 ms of GPU at night and nothing by day. Rationale: `docs/deci
 
 `tools/street_life.py` (after the export, the paths and the stations; ~2 min) places the people, cars and pigeons, in `world/people.bin`, `world/traffic.bin` and the manifest's `people`, `traffic` and `pigeons` blocks; `tools/figures.py` models them. On the default seed:
 
-- **People** stand on the pavements, 0.5–2.5 m from the curb, about one per 13 m of it (a third in pairs facing each other), 1.4M; on the platforms and the end concourses; on a quarter of the benches.
+- **People** stand on the pavements, 0.55–1.2 m from the curb, about one per 16 m of it (a third in pairs facing each other); on the platforms and the end concourses; on a quarter of the benches.
+- **Those who walk** (`tools/walkers.py`, which it runs at the end, or alone in ~30 s; `world/walks.bin`): 318k on 34k ways, 2 m behind the curb, round the blocks both ways, keeping right, or up and down a pavement broken by tables; at 1.1–1.55 m/s, a pure function of the clock. `vs_figure` swings their legs in step with the ground. Nobody crosses a road.
 - Everyone inside a shop, restaurant, diner or lobby is one of them too, the shopkeepers and customers from the shops' own definitions (`Kit.person`), marked as indoors so that the room's lamps light them.
 - **Parked cars** along the curbs of straight streets in 5.8 m bays, 55% taken, none on a crossing, a fifth vans, 1.14M with the stadium's car park (rows, two in three bays taken); 8% have someone at the wheel.
-- **Traffic**: 95k cars on 3,516 lanes (9,900 km), each a closed loop along the boulevards, the avenues and the works' roads, keeping right in two lanes a way, counter-clockwise round the roundabouts, turning back where a road ends; a car keeps its place on its loop at 12 m/s, so it is a pure function of the clock like the trains. Cars don't see one another, the people or the player (TODO.md).
+- **Traffic**: 95k cars on 3,516 lanes (9,900 km), each a closed loop along the boulevards, the avenues and the works' roads, keeping right in two lanes a way, counter-clockwise round the roundabouts, turning back where a road ends; a car keeps its place on its loop at 12 m/s, so it is a pure function of the clock like the trains. At night their headlights light the road ahead, the walls and whoever is on it (`render::HeadLights`; `docs/decisions/0030-headlights-and-walkers.md`). Cars don't see one another, the people or the player (TODO.md).
 - **Pigeons**: 2,657 flocks of 10–36, each wheeling round a home 450 m from the next (over the strips too), 45–190 m up and at least 15 m over the roofs, its centre wandering; also a pure function of the clock.
 
 `game::StreetLife` loads them, culls them by chunk and lane, and gives the cars' collision; `main.cpp` (`gather_figures`) adds the drivers and passengers, and the riders in train and craft seats. Format: `docs/WORLD_PIPELINE.md` → "Street Life".
@@ -557,9 +558,12 @@ python3 trains.py
 # the people, pigeons and cars (needs the `forma` CLI; ~15 s, writes assets/models/figures/)
 python3 figures.py
 
-# where they all are (~2 min; writes world/people.bin, traffic.bin and the manifest's people, traffic and
-# pigeons blocks; rerun after anything that changes the streets, stations or benches)
+# where they all are (~2.5 min; writes world/people.bin, traffic.bin, walks.bin and the manifest's people, traffic,
+# pigeons and walks blocks; rerun after anything that changes the streets, stations or benches)
 python3 street_life.py --world ../world
+
+# the ways of those who walk alone (~30 s; writes walks.bin and the manifest's walks block)
+python3 walkers.py --world ../world
 
 # the passenger craft (needs the `forma` CLI; seconds, writes assets/models/craft/)
 python3 craft.py
@@ -647,7 +651,7 @@ Run from `tools/CityGenerator/`. Tiles are generated separately and can place di
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin` and `traffic.bin` (street life); `markings.bin` (road markings and manhole covers); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin`, `traffic.bin` and `walks.bin` (street life); `markings.bin` (road markings and manhole covers); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -903,6 +907,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How the people and cars are modelled, and drawn in detail**: `docs/decisions/0027-detailed-people-and-electric-cars.md`
 - **The aircraft's lights, and why far lamps dim**: `docs/decisions/0028-aircraft-lights-and-far-lamps.md`
 - **Recording films, and the aircraft's landing light and fans**: `docs/decisions/0029-recording-films.md`
+- **How the cars' headlights light the road, and people walk**: `docs/decisions/0030-headlights-and-walkers.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`

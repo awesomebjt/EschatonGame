@@ -87,6 +87,6 @@ void main()
     float shadow = min(texture2D(s_cloudShadow, v_shadowUv.xy).r * u_cloudShadow.x, 1.0);
     float alt    = tree_altitude(v_relPos, u_cylinder);
     float light  = column_light_shaded(up, up, shadow, tree_shadow(v_shadowUv, alt));
-    vec3  lit    = light * u_lightColor.rgb + lamp_light(v_shadowUv, alt) + craft_light(v_relPos, up);
+    vec3  lit    = light * u_lightColor.rgb + lamp_light(v_shadowUv, alt) + moving_light(v_shadowUv, alt, v_relPos, up);
     gl_FragColor = vec4(haze(col * lit, v_relPos), cover);
 }

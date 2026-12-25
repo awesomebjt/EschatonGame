@@ -24,7 +24,7 @@ struct FigureInstance
     uint8_t       seed = 0;           // its colours
     double        x = 0, y = 0, alt = 0;
     float         right[3] = {1, 0, 0}, fwd[3] = {0, 1, 0}, up[3] = {0, 0, 1};
-    float         flap = 0;           // a pigeon's wings, radians up
+    float         flap = 0;           // a pigeon's wings, radians up; how far through a stride a walker is, radians
     float         lights = 0;         // how bright a car's lights are, 0 to 1
     float         scale = 1;
     bool          indoors = false;    // lit by a room's lamps, not by the street's
@@ -47,7 +47,7 @@ public:
     // How far each model is drawn, m: about where it shrinks under two pixels (a standing person at 650 m,
     // a car at 1.1 km), and nearer for those hidden inside something: a seated rider, or a driver, whose car's
     // glass is dark from the third LOD on (tools/figures.py's bands).
-    std::array<float, world::k_figures> far{{650, 300, 85, 450, 1100, 1100}};
+    std::array<float, world::k_figures> far{{650, 300, 85, 450, 1100, 1100, 650}};
 
     void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z, const FogParams& fog,
                 const LightParams& light, const TreeShadowBinding& shade, double map_w, double map_h,

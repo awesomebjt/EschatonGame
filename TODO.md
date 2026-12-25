@@ -162,12 +162,15 @@ what the frame took before.
   pass through each other where lanes cross (at roundabout entries and the U-turns at road ends) and
   through a player standing in the road (who is thrown aside). No traffic lights, no stopping at
   crossings, no parking or leaving a bay.
-- [ ] People stand still and don't collide; nobody walks. Pigeons don't land, and don't collide.
+- [ ] People don't collide, and those who stand never move. Those who walk stay on their own pavement: nobody
+  crosses a road or goes through a door, they pass through each other and the player, and at the end of a broken
+  pavement they turn on the spot. Pigeons don't land, and don't collide.
 - [ ] A few still figures are off the ground: in 52,738 sampled, 6 stood over 15 cm off what is under
   them (worst 0.60 m), where a curb's face misleads the placement (`physics_check world life`).
 - [ ] The figures have no shadows and no LOD hysteresis; past 450 m there are none at all, so a street seen
   from a tower is empty.
-- [ ] The cars' headlights light nothing: a moving car at night has bright bars but no pool on the road.
+- [ ] The headlights' light has no shadows: a beam goes through a car or a person ahead of it, and onto a wall whichever
+  way that faces. Past ~700 m from the camera there is none, and on water none at all.
 - [ ] The craft's landing light casts no shadows (only a pad's deck stops it), and their other lights light nothing.
 - [ ] The transfer table's deck has no collision: one can fall through it to the frame. Nothing stops a
   player walking off the end of a line past the express's buffers either.

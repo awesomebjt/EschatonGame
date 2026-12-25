@@ -28,6 +28,14 @@ struct MovingCar
     uint8_t kind = 0, seed = 0;
 };
 
+// Someone walking along a pavement: `phase` is how far through a stride they are, radians.
+struct Walker
+{
+    double  x = 0, y = 0, alt = 0;
+    float   yaw = 0, phase = 0;
+    uint8_t seed = 0;
+};
+
 struct Pigeon
 {
     double  x = 0, y = 0, alt = 0;
@@ -43,6 +51,8 @@ struct CarSize { float length = 4.4f, width = 1.8f, height = 1.4f; };
 //   - people and parked cars, which stand still;
 //   - the moving cars, each going round its closed lane (out along a road on the right and back on the
 //     left, round the roundabouts) at one speed for ever, so none ever catches another;
+//   - the walkers, each going round the pavement of a block, or up and down one side of it, for ever, at a pace
+//     of their own;
 //   - the pigeons, flocks wheeling round a centre that wanders about their home, under 200 m.
 // A moving car that reaches the player throws them aside, as a train does; parked and moving cars are solid.
 class StreetLife
@@ -57,6 +67,7 @@ public:
     size_t still_count() const { return m_count; }
     size_t car_count() const { return m_cars.size(); }
     size_t pigeon_count() const;
+    size_t walker_count() const { return m_walkers; }
 
     // Whether a parked car has someone in it (in its first seat).
     bool parked_rider(uint8_t seed) const { return seed < m_parked_riders * 256.0f; }
@@ -64,6 +75,7 @@ public:
     // Those indoors only within `indoors`: no further off is there a room to see them in.
     void still_near(double x, double y, double reach, std::vector<StillFigure>& out, double indoors = 260.0) const;
     void cars_near(double x, double y, double reach, double t, std::vector<MovingCar>& out) const;
+    void walkers_near(double x, double y, double reach, double t, std::vector<Walker>& out) const;
     void pigeons_near(double x, double y, double reach, double t, std::vector<Pigeon>& out) const;
 
     // The parked and moving cars within `reach` of a body with its feet at (x, y, alt), as triangles
@@ -85,6 +97,14 @@ private:
         double   length = 0;
         float    x0 = 0, x1 = 0, y0 = 0, y1 = 0;   // bounds, x unwrapped as the points are
     };
+    // A walkers' way: closed, x unwrapped, flat on the pavement.
+    struct Walk
+    {
+        uint32_t first = 0, points = 0, people = 0;     // in m_walk_points
+        float    length = 0;
+        float    x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+    };
+    struct WalkPoint { float x, y, along; };
     struct Car { float s0 = 0; uint8_t kind = 0, seed = 0; };
     struct Flock
     {
@@ -112,6 +132,11 @@ private:
     std::vector<float>  m_points;
     std::vector<double> m_along;        // per point, from the lane's first
     std::vector<Car>    m_cars;
+    // walks.bin
+    std::vector<Walk>      m_walks;
+    std::vector<WalkPoint> m_walk_points;
+    std::vector<uint32_t>  m_walk_offsets, m_walk_lists;     // per chunk, the ways that pass through it
+    size_t                 m_walkers = 0;
     // the pigeons
     std::vector<Flock> m_flocks;
     CarSize            m_size[2];

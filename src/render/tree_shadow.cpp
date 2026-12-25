@@ -11,6 +11,8 @@ void TreeShadowUniforms::create()
     u_tree_shadow_far = bgfx::createUniform("u_treeShadowFar", bgfx::UniformType::Vec4);
     u_tree_shadow_map = bgfx::createUniform("u_treeShadowMap", bgfx::UniformType::Vec4);
     u_craft_spot      = bgfx::createUniform("u_craftSpot",     bgfx::UniformType::Vec4, 3 * k_craft_spots);
+    u_head_light      = bgfx::createUniform("u_headLight",     bgfx::UniformType::Vec4);
+    s_head_light      = bgfx::createUniform("s_headLight",     bgfx::UniformType::Sampler);
     s_tree_shadow     = bgfx::createUniform("s_treeShadow",    bgfx::UniformType::Sampler);
     s_tree_shadow_far = bgfx::createUniform("s_treeShadowFar", bgfx::UniformType::Sampler);
     const uint8_t none[4] = {0, 0, 0, 255};
@@ -20,7 +22,7 @@ void TreeShadowUniforms::create()
 
 void TreeShadowUniforms::destroy()
 {
-    for (bgfx::UniformHandle* h : {&u_tree_shadow, &u_tree_shadow_far, &u_tree_shadow_map, &u_craft_spot, &s_tree_shadow,
+    for (bgfx::UniformHandle* h : {&u_tree_shadow, &u_tree_shadow_far, &u_tree_shadow_map, &u_craft_spot, &u_head_light, &s_head_light, &s_tree_shadow,
                                    &s_tree_shadow_far}) {
         if (bgfx::isValid(*h)) bgfx::destroy(*h);
         *h = BGFX_INVALID_HANDLE;
@@ -52,6 +54,12 @@ void TreeShadowUniforms::bind(const TreeShadowBinding& b, const CameraPos& cam, 
     bgfx::setUniform(u_tree_shadow_map, map);
     static_assert(sizeof(b.spots) == k_craft_spots * 3 * 4 * sizeof(float));
     bgfx::setUniform(u_craft_spot, b.spots.data(), 3 * k_craft_spots);
+    const bool  lit = b.lamps > 0 && bgfx::isValid(b.head_texture);
+    const float head[4] = {static_cast<float>(0.5 + world::wrap_dx(cam.x - b.head_x) / b.head_extent),
+                           static_cast<float>(0.5 + (cam.y - b.head_y) / b.head_extent), 1.0f / b.head_extent,
+                           lit ? 0.85f * b.lamps : 0.0f};
+    bgfx::setUniform(u_head_light, head);
+    bgfx::setTexture(9, s_head_light, lit ? b.head_texture : m_none);
     bgfx::setTexture(1, s_tree_shadow, near ? b.near_texture : m_none);
     bgfx::setTexture(2, s_tree_shadow_far, on ? b.far_texture : m_none);
 }

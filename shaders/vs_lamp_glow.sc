@@ -28,7 +28,7 @@ void main()
     // Metres per pixel at this depth, as vs_beacon. A lamp smaller than its least size keeps a share
     // of its light, not all of it: the far side's streets are faint strings of points.
     float depth = max(vc.z, 0.05);
-    float mpp   = 2.0 * depth / (u_proj[1][1] * u_viewRect.w);
+    float mpp   = 2.0 * depth / (u_proj[1][1] * min(u_viewRect.w, 720.0));
     float core  = max(i_data0.w, u_lampGlow.w * mpp);
     float keep  = max(i_data0.w / core, 0.07);
     // Beyond k_near its light falls with the square of the distance, as light does. Without that the far

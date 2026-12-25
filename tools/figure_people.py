@@ -82,6 +82,10 @@ SIT_BACK = dict(leg_l=(88, 74, 11), leg_r=(88, 90, 9), arm_l=(12, 9, 52, 20), ar
 DRIVE = dict(leg_l=(97, 47, 6), leg_r=(96, 42, 4), toe=30, arm_l=(48, 2, 46, 12), arm_r=(48, 2, 46, 12), lean=20, nod=17)
 RIDE = dict(leg_l=(97, 48, 5), leg_r=(96, 44, 7), toe=26, arm_l=(14, 6, 58, 26), arm_r=(16, 6, 54, 24), lean=20, nod=14, look=18)
 
+# For the engine to walk (vs_figure.sc's `walk`): straight legs under the hips, the arms bent a little.
+WALK = dict(leg_l=(0, 0, 0), leg_r=(0, 0, 0), arm_l=(4, 6, 20, 8), arm_r=(4, 6, 20, 8))
+LIMBS = dict(leg_l=1, leg_r=2, arm_l=3, arm_r=4)       # taken off a walker's vertices' code, in hundredths
+
 # What each wears. `top`: jacket (open to a V), open (to the hem), coat, or knit; `legs`: trousers, skirt, dress.
 PEOPLE = dict(
     jacket=dict(build="m", top="open", legs="trousers", hair="short", shoes=WHITE, shirt=(0.95, 0.95, 0.93)),
@@ -97,6 +101,7 @@ POSES = dict(
     person_stand=dict(jacket=STAND, blouse=BAG, suit=PHONE, bob=AKIMBO, hoodie=POCKETS, coat=STAND, elder=STAND, dress=PHONE),
     person_sit=dict(jacket=SIT_BACK, blouse=SIT, suit=SIT, bob=SIT_READ, hoodie=SIT_READ, elder=SIT),
     person_drive=dict(jacket=DRIVE, suit=DRIVE, bob=DRIVE, elder=DRIVE),
+    person_walk=dict(jacket=WALK, suit=WALK, bob=WALK, hoodie=WALK, elder=WALK),     # in trousers: skirts don't swing
 )
 
 # Rows of (z, cx, cy, half width, front, back, squareness), lowest first; an arm's cx is toward the body.
@@ -144,7 +149,7 @@ class Body:
         V, F = solid
         if folds and self.lod == 0:
             V = self.creased(V, chain, folds)
-        self.parts.append((pose(np.asarray(V, float), chain, self.p, self.arm_x), F, rgb, code, crease))
+        self.parts.append((pose(np.asarray(V, float), chain, self.p, self.arm_x), F, rgb, code, crease, LIMBS.get(chain, 0)))
 
     def creased(self, V, chain, amount):
         """Folds in the cloth: rings of it pushed out and in where a joint gathers it."""
@@ -474,19 +479,22 @@ def far_off(p, build="m"):
     out.append((pose(torso, "torso", level, ax), TINT_A))
     out.append((pose(block((-.075, -.095, 1.47), (.075, .085, 1.68))[0], "head", level, ax), SKIN))
     out.append((pose(block((-.082, -.10, 1.66), (.082, .085, 1.765))[0], "head", level, ax), HAIR))
-    return [(V, block((0, 0, 0), (1, 1, 1))[1], ONE, code, 30.0) for V, code in out]
+    return [(V, block((0, 0, 0), (1, 1, 1))[1], ONE, code, 30.0, 0) for V, code in out]
 
 
 def person(model, who, lod):
     """A Mesh, its origin where the engine puts the model (figures.py), and its parts for Forma to check."""
     p = POSES[model][who]
     parts = far_off(p, PEOPLE[who]["build"]) if lod == 3 else Body(PEOPLE[who], p, lod).parts
+    if lod == 3 and p is WALK:              # two legs
+        faces = block((0, 0, 0), (1, 1, 1))[1]
+        parts = [(block((LEG_X * s - .055, -.08, 0), (LEG_X * s + .055, .08, .90))[0], faces, ONE, TINT_B, 30.0, limb) for s, limb in ((-1, 1), (1, 2))] + parts[1:]
     at = np.zeros(3)
-    if model == "person_stand":
+    if model in ("person_stand", "person_walk"):
         at[2] = min(q[0][:, 2].min() for q in parts)
     else:
         at[2] = SEAT
     m = fk.Mesh()
-    for V, F, rgb, code, crease in parts:
-        m.add(V - at, F, rgb, code, crease)
+    for V, F, rgb, code, crease, limb in parts:
+        m.add(V - at, F, rgb, code - 0.01 * limb * (p is WALK), crease)
     return m, [(q[0], q[1]) for q in parts]

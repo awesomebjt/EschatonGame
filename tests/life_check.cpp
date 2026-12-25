@@ -84,6 +84,36 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
         check(n > 1000 && off <= n / 200, "people and parked cars stand on something", buf);
     }
 
+    // Those who walk: on the pavement, through nothing, each at a walking pace and round their way without a jump.
+    {
+        std::vector<game::Walker> now, next;
+        int    n = 0, off = 0, fast = 0;
+        double worst = 0, wx = 0, wy = 0, quickest = 0;
+        for (int k = 0; k < 300; ++k) {
+            now.clear();
+            next.clear();
+            const double x = std::fmod(k * 5003.9, m.map_w), y = 1500.0 + std::fmod(k * 3109.3, m.map_h - 3000.0), t = 40.0 + k * 17.0;
+            life.walkers_near(x, y, 300.0, t, now);
+            life.walkers_near(x, y, 310.0, t + 0.1, next);
+            for (const game::Walker& w : now) {
+                // From over their heads: a table, a wall or a step in the way would be met first.
+                const auto   g   = cw.raycast_down(w.x, w.y, w.alt + 1.7);
+                const double gap = g ? std::fabs(w.alt - g->alt) : 99.0;
+                ++n;
+                if (gap > 0.1) ++off;
+                if (gap > worst) { worst = gap; wx = w.x; wy = w.y; }
+                double step = 1e9;
+                for (const game::Walker& o : next)
+                    if (o.seed == w.seed) step = std::min(step, std::hypot(world::wrap_dx(o.x - w.x), o.y - w.y));
+                quickest = std::max(quickest, step * 10.0);
+                if (step > 0.25) ++fast;
+            }
+        }
+        std::snprintf(buf, sizeof buf, "%zu in all, %d sampled, %d with something in their way (worst %.2f m at %.0f, %.0f), "
+                      "%d that jumped (fastest %.2f m/s)", life.walker_count(), n, off, worst, wx, wy, fast, quickest);
+        check(life.walker_count() > 100000 && n > 1000 && off <= n / 200 && fast == 0, "people walk the pavements", buf);
+    }
+
     // The moving cars keep to the roads and bridges.
     {
         std::vector<game::MovingCar> cars;

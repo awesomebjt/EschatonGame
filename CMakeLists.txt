@@ -312,6 +312,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_craft.sc
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
                 ${SHADER_SRC_DIR}/vs_lamp_pool.sc
+                ${SHADER_SRC_DIR}/vs_head_beam.sc
                 ${SHADER_SRC_DIR}/vs_lamp_glow.sc
                 ${SHADER_SRC_DIR}/vs_marking.sc
                 ${SHADER_SRC_DIR}/vs_crt_text.sc
@@ -341,6 +342,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
                 ${SHADER_SRC_DIR}/fs_shade_cover.sc
                 ${SHADER_SRC_DIR}/fs_lamp_pool.sc
+                ${SHADER_SRC_DIR}/fs_head_beam.sc
                 ${SHADER_SRC_DIR}/fs_marking.sc
                 ${SHADER_SRC_DIR}/fs_beacon.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
@@ -405,6 +407,7 @@ add_executable(eschaton
     src/render/point_lights.cpp
     src/render/craft_lights.cpp
     src/render/lamp_lights.cpp
+    src/render/head_lights.cpp
     src/render/marking_renderer.cpp
     src/render/shader.cpp
     src/render/surface_textures.cpp

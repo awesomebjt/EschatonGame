@@ -10,7 +10,8 @@ namespace world {
 
 namespace {
 
-constexpr const char* k_names[k_figures] = {"person_stand", "person_sit", "person_drive", "pigeon", "car", "van"};
+constexpr const char* k_names[k_figures] = {"person_stand", "person_sit", "person_drive", "pigeon", "car", "van",
+                                               "person_walk"};
 
 } // namespace
 

@@ -99,7 +99,8 @@ lifetime/threading rules.
   catch a moving train or craft, set `Trains.clock` that much early. `Trains.rate = 0` holds the clock instead. Their output goes to the
   console, not stdout: use `--console` to see it in the picture.
 - **`--film out.mkv [--film-size WxH] [--film-fps n] [--film-secs s] [--film-blur n] [--script file.rb]`** records a
-  video at a fixed step (`core/film.*`, `docs/decisions/0029-recording-films.md`; an example: `tools/films/landing.rb`):
+  video at a fixed step (`core/film.*`, `docs/decisions/0029-recording-films.md`; examples: `tools/films/landing.rb`, and
+  `flight.rb`, whose path `flight.py` plans):
   a screenshot request a picture, averaged and piped to `ffmpeg` from bgfx's thread. The first call of the script's
   block has t = -1 and repeats until the tree shadows settle, so set the clock there. It needs room for the film twice
   over (~2 MB a frame at 1080p): not in a `/tmp` held in memory.
@@ -201,7 +202,7 @@ lifetime/threading rules.
     times `LightParams::beacons` × `scale` × the clear air's transmittance (the CPU
     mirror of `air_path`; the mist doesn't dim them) × a twinkle that grows from 1.5 to
     8 km. One instanced draw in view 0: additive, depth-tested, no depth write.
-  - `vs_beacon` sizes the camera-facing quad at max(metres, pixels × metres-per-pixel),
+  - `vs_beacon` sizes the camera-facing quad at max(metres, pixels of a 720-line picture × metres-per-pixel),
     so a far light stays 1–2 px instead of vanishing, and pulls it toward the eye by its
     halo's reach (scaled to keep its size) so the monument under it can't cut the halo.
     A building within that reach in front of the light won't hide it: 6 core radii, 30 m
@@ -352,7 +353,8 @@ lifetime/threading rules.
   palette. Orienting by axes, not a yaw, lets a pigeon bank and a craft's rider tilt with the cabin.
   - `vs_figure` colours a vertex by its alpha code (`tools/figure_kit.py`): the tints from 8-entry
     palettes picked by a hash of the seed, skin, hair, or the plain vertex colour; a wing vertex turns
-    about its root by the flap angle. It hands `fs_figure` what the surface is in `v_color0.a`.
+    about its root by the flap angle, and a walker's limbs (codes a few hundredths low) swing by its
+    place in the stride (`walk()`; palette 3, the phase in the flap). It hands `fs_figure` what the surface is in `v_color0.a`.
   - `fs_figure` is lit as floor (`column_light`) under `u_lightColor`, plus the street lamps' light
     (`lamp_light`, from the trees' shade maps; it doesn't take the crowns' shade), then hazed. Someone
     indoors (`FigureInstance::indoors`, palette 2) gets a room's lamps instead of the street's. Paint and
@@ -361,7 +363,7 @@ lifetime/threading rules.
     wings are two-sided in the mesh, so there is no back-face flip. Cull CW, as the trees.
   - Glass is a mesh of its own, drawn in the same instances after what is solid, premultiplied.
   - LOD per instance by distance with the bands from `index.json`, no hysteresis; nothing past
-    `far` (650 m for people standing, 300 seated, 85 for drivers, 450 for pigeons, 1,100 for cars and
+    `far` (650 m for people standing or walking, 300 seated, 85 for drivers, 450 for pigeons, 1,100 for cars and
     vans), and those indoors only within 260 m (`StreetLife::still_near`). `submit` culls each to the view.
     The last LOD of people and cars is ~50 triangles. All of it is ~0.1–0.2 ms of GPU in a busy
     street (`Figures.enabled = false` to compare; `Figures.drawn` counts them and their triangles).
@@ -417,6 +419,11 @@ lifetime/threading rules.
   `spots()` gives what the landing lights fall on: the three nearest lit craft within 2.5 km, in
   `TreeShadowBinding::spots`, which every lit shader gets with the shade maps (`craft_light()` in
   `tree_shadow.sh`: a cone, no shadows but a pad's deck). The craft's own body isn't lit by them.
+- **Headlights** (`head_lights.*`, `vs_head_beam`/`fs_head_beam`): a 2,048² map of the 1,600 m round the camera, into
+  which each moving car near it (`gather_figures`' `g_beams`) draws one quad of light, 32 m ahead of it, in view 8, at
+  night only. View 8 comes after the world, so what samples it (`head_light()` in `tree_shadow.sh`, stage 9, every lit
+  shader, by `moving_light()`) has the frame before's, with that frame's centre. Red is the light, summed; alpha the
+  road's height, the greatest, so a bridge's beams stay on it and light ends ~1.9 m over the road. ~0.07 ms of GPU.
 - **The craft's fans** turn in `vs_craft`: `world::load_craft_models` marks the blades' vertices with their
   duct's middle (tangent xy, z = 1; `fans` in the model's index), `u_craft.w` is the angle.
 - **The tablet** (`tablet_renderer.*`, `vs_held`/`fs_held`): boxes in eye space, the view matrix the

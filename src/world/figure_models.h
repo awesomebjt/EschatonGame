@@ -11,8 +11,9 @@
 namespace world {
 
 // The people, pigeons and cars of tools/figures.py, in its order (people.bin's kinds).
-enum class Figure : uint8_t { Stand = 0, Sit = 1, Drive = 2, Pigeon = 3, Car = 4, Van = 5 };
-inline constexpr int k_figures = 6;
+enum class Figure : uint8_t { Stand = 0, Sit = 1, Drive = 2, Pigeon = 3, Car = 4, Van = 5,
+                              Walk = 6 };
+inline constexpr int k_figures = 7;
 
 // Model-local x right, y forward, z up, in the terrain's vertex layout; the vertex alpha says which colour
 // a vertex takes (shaders/vs_figure.sc).

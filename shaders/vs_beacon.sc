@@ -20,9 +20,10 @@ void main()
     vec3 c  = cyl_position(i_data0.xyz, tangent, up);
     vec4 vc = mul(u_view, vec4(c, 1.0));
 
-    // Metres per pixel at this depth: the projection's y scale over the viewport.
+    // Metres per pixel at this depth: the projection's y scale over the viewport, or over 720 lines if it has more,
+    // so that a point keeps its share of the picture, and a big one (a film's, a 4K screen's) isn't darker for it.
     float depth = max(vc.z, 0.05);
-    float mpp   = 2.0 * depth / (u_proj[1][1] * u_viewRect.w);
+    float mpp   = 2.0 * depth / (u_proj[1][1] * min(u_viewRect.w, 720.0));
     float core  = max(i_data0.w, i_data1.w * mpp);
     float reach = core * k_reach;
 
