@@ -1,5 +1,9 @@
 build/
 build-release/
+build-sniper/
+
+# Visual Studio's own state
+.vs/
 
 # Python bytecode
 __pycache__/

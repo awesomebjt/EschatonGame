@@ -330,10 +330,4 @@ Designed in `CLAUDE.md` but missing:
     have drifted: the root copy still gives the old monument counts (961 / 527 / 62) and
     a "~1 hour" export.
   - Keep one copy, and keep `docs/WORLD_PIPELINE.md` as the byte-level reference.
-- [ ] **Untracked files.** These predate the December work and were never committed:
-  `TILE_TODO.md` (the superseded tile-library plan), `cylinder_biome*.png`,
-  `src/cgltf_impl.cpp`, `src/stb_image_impl.cpp`, `src/cylinder1.glb`,
-  `shaders/{vs,fs}_mesh.sc`, `tools/generate_tilemap.py`, `world/Eschaton.blend`
-  (54 MB), `eschaton-server-rocky9.zip` and `.claude/skills/`. Decide for each: commit, ignore or delete.
-- [ ] **Ignore local build and IDE folders**: `build-sniper/` and `.vs/` aren't
-  in `.gitignore`.
+- [ ] **One untracked file to decide on**: `assets/GameAudioGDCPart9.torrent` (a 7.5 GB sound-effects pack).
