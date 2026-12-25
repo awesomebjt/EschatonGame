@@ -782,6 +782,7 @@ The snapshot format should be compact and versioned. Prefer flat binary over JSO
 
 - **This file** — project-wide architecture and invariants, loaded into every session. Keep it lean; move anything byte-level, tool-specific, or long-tail into a linked doc.
 - **`docs/WORLD_PIPELINE.md`** — byte-level world data reference and the placeholder-art replacement contract.
+- **`docs/CLIMATE.md`** — a design, not built: how the skyscrapers, a ring of brine and radiators at the south end keep the habitat cool.
 - **`TODO.md`** — the running list of what's broken, rough or not built yet. Add to it when you find a problem you aren't fixing on the spot; remove items when they're fixed.
 - **`docs/decisions/`** — one file per standing decision with rationale (format in `docs/decisions/README.md`), for things resolved mid-task that don't belong inlined here. Not auto-loaded; link from here when a decision should surface automatically.
 - **Per-module `CLAUDE.md`** (`src/*/CLAUDE.md`, `tools/CityGenerator/CLAUDE.md`) — module-scoped implementation notes and decisions, auto-loaded only when working in that directory.
