@@ -4,7 +4,8 @@
 //   ./build/net_check                          run the checks
 //   ./build/net_check --bot host[:port] invite x y [seconds]
 //                                              join a real server as a bot that
-//                                              walks a 3 m circle around (x, y)
+//                                              stands at (x, y), BOT_WALK=1 round a 3 m
+//                                              circle, BOT_HOLD=3 with a beach ball in hand
 
 #include <algorithm>
 #include <array>
@@ -179,6 +180,22 @@ void check_codec()
     check(!net::state_plausible(flier), "a place in a craft hundreds of metres along is implausible");
     s.x = std::nan("");
     check(!net::state_plausible(s), "NaN state is implausible");
+
+    net::ThrownState t;
+    t.id = 0xDEADBEEF, t.rev = 7, t.owner = 2, t.flags = net::ThrownState::k_event, t.kind = 3, t.age = 1.5f, t.time = 1234.5;
+    t.x = 40.5, t.y = -100.25, t.alt = 1.75, t.vel[1] = -31.5f, t.spin[2] = 88, t.hub = 0;
+    const std::vector<uint8_t> thrown = net::encode_thrown(t);
+    net::Reader tr(thrown.data(), thrown.size());
+    const bool             kind_ok = tr.u8() == static_cast<uint8_t>(net::MsgType::Thrown);
+    const net::ThrownState u = tr.thrown();
+    check(kind_ok && tr.done() && u.id == t.id && u.rev == 7 && u.owner == 2 && u.flags == t.flags && u.kind == 3 && u.age == t.age
+              && u.time == t.time && u.x == t.x && u.y == t.y && u.alt == t.alt && u.vel[1] == t.vel[1] && u.spin[2] == 88
+              && u.turn[3] == 1 && u.hub == 0 && u.train == -1 && u.craft == -1 && net::thrown_plausible(u),
+          "a thrown thing round-trips");
+    t.vel[0] = std::nanf("");
+    check(!net::thrown_plausible(t), "a thrown thing going nowhere sane is implausible");
+    t.vel[0] = 0, t.turn[3] = 3;
+    check(!net::thrown_plausible(t), "nor may it be turned by no rotation");
 }
 
 } // namespace
@@ -194,6 +211,8 @@ static int run_bot(int argc, char** argv)
     const double secs = argc > 6 ? std::atof(argv[6]) : 60.0;
     // Stand still facing +y unless asked to walk.
     const bool walk = std::getenv("BOT_WALK") != nullptr;
+    // Something in hand: BOT_HOLD=3 is a beach ball (game::ThrownKind).
+    const char* hold = std::getenv("BOT_HOLD");
 
     net::Client client;
     if (!client.connect(host, port, *code)) return 1;
@@ -207,6 +226,14 @@ static int run_bot(int argc, char** argv)
             s.flags = net::k_flag_grounded;
         }
         client.update(now(), &s);
+        if (hold && client.in_session()) {
+            net::ThrownState t;
+            t.id    = 0xB07;
+            t.flags = net::ThrownState::k_event | net::ThrownState::k_held;
+            t.kind  = static_cast<uint8_t>(std::atoi(hold));
+            client.send_thrown(t);
+            hold = nullptr;
+        }
         if (client.status() == net::Client::Status::Rejected || client.status() == net::Client::Status::Lost) {
             std::printf("bot: %s\n", client.describe().c_str());
             return 1;
@@ -394,6 +421,55 @@ int main(int argc, char** argv)
         pump(server, bots, 0.3, t0);
     }
 
+    // Thrown things: the server keeps them, the first to touch one has it, and nobody else's stale word counts.
+    {
+        const auto color = [&](int k) { return static_cast<uint8_t>(*bots[static_cast<size_t>(k)].client->color()); };
+        const auto say = [&](int k, uint32_t id, uint32_t rev, uint8_t flags, double x) {
+            net::ThrownState t;
+            t.id = id, t.rev = rev, t.flags = flags, t.x = x;
+            bots[static_cast<size_t>(k)].client->send_thrown(t);
+        };
+        const auto book = [&](uint32_t id) {
+            for (const net::ThrownState& t : server.thrown()) if (t.id == id) return t;
+            return net::ThrownState{};
+        };
+        constexpr uint8_t event = net::ThrownState::k_event, held = net::ThrownState::k_event | net::ThrownState::k_held;
+        say(0, 5, 0, event, 10);
+        pump(server, bots, 0.1, t0);
+        size_t heard = 0;
+        for (Bot& b : bots)
+            for (const net::ThrownState& t : b.client->take_thrown()) heard += t.id == 5 && t.rev == 1 && t.owner == color(0);
+        check(heard == 4 && book(5).rev == 1, "everyone hears of a throw, whoever threw it too");
+        say(0, 5, 0, 0, 12);       // its owner's correction, sent before the echo came
+        say(1, 5, 1, 0, 99);       // not theirs to correct
+        pump(server, bots, 0.1, t0);
+        check(book(5).x == 12 && book(5).rev == 1, "only its owner says where it is");
+        say(1, 5, 1, held, 0);
+        pump(server, bots, 0.05, t0);
+        say(2, 5, 1, held, 0);     // too late: they hadn't heard
+        say(0, 5, 1, 0, 50);
+        pump(server, bots, 0.1, t0);
+        check(book(5).owner == color(1) && book(5).rev == 2 && book(5).is(net::ThrownState::k_held), "the first to catch it has it");
+        say(1, 5, 1, event, 20);   // caught and thrown again before their catch came back
+        pump(server, bots, 0.1, t0);
+        check(book(5).rev == 3 && !book(5).is(net::ThrownState::k_held), "they may throw it again at once");
+        say(2, 5, 2, net::ThrownState::k_gone, 0);
+        pump(server, bots, 0.1, t0);
+        const bool kept = book(5).id == 5;
+        say(2, 5, 3, net::ThrownState::k_gone, 0);
+        pump(server, bots, 0.1, t0);
+        check(kept && book(5).id == 0, "it goes when someone who knows of it says so");
+        for (uint32_t k = 0; k < net::k_max_thrown + 5; ++k) say(0, 100 + k, 0, k == 0 ? held : event, k);
+        pump(server, bots, 0.4, t0);
+        check(server.thrown().size() == net::k_max_thrown && book(100).id == 100 && book(101).id == 0 && book(232).id == 232,
+              "the oldest makes room, but not out of a hand");
+        // Player 1 has one flying and one in hand when they leave, just below.
+        say(1, 900, 0, event, 1);
+        say(1, 901, 0, held, 1);
+        pump(server, bots, 0.2, t0);
+        for (Bot& b : bots) b.client->take_thrown();
+    }
+
     // One leaves; the others stop seeing them and the seat frees up.
     const net::PlayerColor gone = *bots[1].client->color();
     bots[1].client->disconnect();
@@ -402,12 +478,24 @@ int main(int argc, char** argv)
     bool vanished = true;
     for (Bot& b : bots) vanished = vanished && !b.client->remote(gone, now());
     check(server.player_count() == 3 && vanished, "a player who leaves disappears for the others");
+    {
+        const net::ThrownState* left = nullptr;
+        bool in_hand = false;
+        for (const net::ThrownState& t : server.thrown()) {
+            if (t.id == 900) left = &t;
+            in_hand = in_hand || t.id == 901;
+        }
+        check(left && left->owner != static_cast<uint8_t>(gone) && left->rev == 2 && !in_hand,
+              "what they threw passes to another, what they held goes");
+    }
 
     bots.push_back({7});
     bots.back().client->connect("127.0.0.1", k_port, invite);
     pump(server, bots, 0.5, t0);
     check(bots.back().client->in_session() && bots.back().client->color() == gone,
           "a new player takes the free colour");
+    check(bots.back().client->take_thrown().size() == server.thrown().size() && !server.thrown().empty(),
+          "and hears of everything thrown before");
 
     // A game that stalls (a load, a window the compositor stops presenting, a
     // debugger) stops calling update(); its network thread keeps the link up past

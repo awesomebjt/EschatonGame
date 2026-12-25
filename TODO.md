@@ -307,9 +307,9 @@ Designed in `CLAUDE.md` but missing:
   "Music by Eric Matyas" and "www.soundimage.org" on a credits screen (a store page doesn't count). The
   game has no credits screen yet. Details: `assets/audio/README.md` → "Music".
 - [ ] **Water flow** (thrown and floating things are done: `docs/decisions/0025-thrown-objects.md`).
-- [ ] **Thrown things have gaps.** In a session only whoever throws one sees it; they make no sound, cast no
-  shadow and don't hurt or startle anyone; they can't be picked up again, and pass through people, pigeons and each
-  other. A balloon rises straight through the clouds' wind, which moves nothing but the clouds.
+- [ ] **Thrown things have gaps.** They make no sound (nor does catching one), cast no shadow and don't hurt or
+  startle anyone; they pass through people, pigeons and each other. Avatars have no hands, so what a player holds
+  floats beside them. A balloon rises straight through the clouds' wind, which moves nothing but the clouds.
 - [ ] **Hairline gaps in some Forma building models**: thin blue lines between stones on a wall near a corner
   diner, seen from a few metres.
 - [ ] **The second cylinder**: cylinder transitions, persistent-state snapshots, save

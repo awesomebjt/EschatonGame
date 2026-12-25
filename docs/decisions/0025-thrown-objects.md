@@ -32,6 +32,8 @@ Status: decided
 - In a braking train a stone goes forward and a balloon back.
 - 128 bouncing about a street cost 0.34 ms a frame, and 0.01 once they lie still.
 
+Catching them, and sharing them in a session: 0026.
+
 ## Alternatives considered
 
 - **A physics library.** None has a rotating frame, and all would need the whole cylinder's collision again.

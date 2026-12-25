@@ -91,6 +91,15 @@ int main(int argc, char** argv)
         }
     }
 
+    // -- Playing catch (catch_check.cpp) ----------------------------------------------------
+    if (part.empty() || part == "catch") {
+        check_catch(m, cw);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
     // -- The people, cars and pigeons (life_check.cpp) -----------------------------------
     if (part.empty() || part == "life") {
         check_life(m, cw);

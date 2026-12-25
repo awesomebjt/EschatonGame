@@ -8,15 +8,16 @@
 #include <vector>
 
 // Wire protocol shared by the headless server and the game client. ENet carries
-// it over UDP: channel 0 is reliable and ordered (handshake), channel 1 is
+// it over UDP: channel 0 is reliable and ordered (handshake, thrown things), channel 1 is
 // unreliable and sequenced (player states and snapshots, where only the newest
 // matters). Every message starts with a MsgType byte; numbers are little-endian.
 namespace net {
 
 inline constexpr uint16_t k_default_port     = 47210;
 inline constexpr uint32_t k_magic            = 0x48435345;   // "ESCH" as little-endian bytes
-inline constexpr uint16_t k_protocol_version = 7;
+inline constexpr uint16_t k_protocol_version = 8;
 inline constexpr int      k_max_players      = 4;
+inline constexpr size_t   k_max_thrown       = 128;          // things in the world at once
 inline constexpr size_t   k_invite_bytes     = 16;           // 128 bits: not guessable
 
 // How often clients report their state and the server broadcasts the ledger.
@@ -86,6 +87,37 @@ struct PlayerState
     int8_t  craft = -1;                // the craft they are aboard, or -1
 };
 
+// One thrown thing (game/thrown.h). Every client flies it for itself, from the same state at the same moment of
+// the clock they share, and the server, which holds no world, only rules on who touched it first: whoever throws,
+// catches or knocks one says so (an event), and it is theirs if nobody else's word came between. Its owner is the
+// last to touch it, and says now and then where it really is (a correction), for flights part ways at a bounce.
+//
+// The place and velocity are in the frame it is in, exactly as a PlayerState's.
+struct ThrownState
+{
+    static constexpr uint8_t k_event   = 1 << 0;   // touched by its owner; else a correction
+    static constexpr uint8_t k_held    = 1 << 1;   // in its owner's hand: the place means nothing
+    static constexpr uint8_t k_resting = 1 << 2;   // lies still
+    static constexpr uint8_t k_gone    = 1 << 3;   // no more; the rest means nothing
+
+    uint32_t id    = 0;       // picked at random by whoever first throws it
+    uint32_t rev   = 0;       // from the server, how many times it has been touched; to it, the last the sender knew of
+    uint8_t  owner = 0;       // a PlayerColor; the server fills it in
+    uint8_t  flags = 0;
+    uint8_t  kind  = 0;       // game::ThrownKind
+    float    age   = 0;       // s since it was thrown
+    double   time  = 0;       // the shared clock's, that the rest is true of
+    double   x = 0, y = 0, alt = 0;
+    float    vel[3]  = {0, 0, 0};
+    float    spin[3] = {0, 0, 0};
+    float    turn[4] = {0, 0, 0, 1};
+    int16_t  train = -1;
+    int8_t   hub   = -1;
+    int8_t   craft = -1;
+
+    bool is(uint8_t flag) const { return (flags & flag) != 0; }
+};
+
 enum class MsgType : uint8_t
 {
     Hello    = 1,   // client → server: magic, version, invite code
@@ -93,6 +125,7 @@ enum class MsgType : uint8_t
     State    = 3,   // client → server: sequence number, PlayerState
     Snapshot = 4,   // server → client: tick, server time, every player's state and its age
     // 5 was Call, the elevators' and trams' trips (protocol 4), gone with them
+    Thrown   = 6,   // both ways, reliable: one ThrownState. An accepted event goes back to its sender too
 };
 
 // Sent as the ENet disconnect data when the server turns a client away.
@@ -127,6 +160,7 @@ bool parse_port(const char* text, uint16_t& port);
 
 // Sanity limits on a reported state: finite numbers, inside generous map bounds.
 bool state_plausible(const PlayerState& s);
+bool thrown_plausible(const ThrownState& t);
 
 // -- Encoding -----------------------------------------------------------------
 
@@ -140,6 +174,7 @@ struct Writer
     void f64(double v);
     void raw(const uint8_t* p, size_t n) { bytes.insert(bytes.end(), p, p + n); }
     void state(const PlayerState& s);
+    void thrown(const ThrownState& t);
 };
 
 // Reads fail softly: once short, every read returns zero and ok() stays false.
@@ -159,6 +194,7 @@ struct Reader
     double   f64();
     void     raw(uint8_t* out, size_t n);
     PlayerState state();
+    ThrownState thrown();
 };
 
 struct SnapshotEntry
@@ -171,6 +207,7 @@ struct SnapshotEntry
 std::vector<uint8_t> encode_hello(const Invite& code);
 std::vector<uint8_t> encode_welcome(PlayerColor color);
 std::vector<uint8_t> encode_state(uint32_t seq, const PlayerState& s);
+std::vector<uint8_t> encode_thrown(const ThrownState& t);
 std::vector<uint8_t> encode_snapshot(uint32_t tick, double server_time, const SnapshotEntry* entries, size_t count);
 
 } // namespace net

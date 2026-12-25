@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <vector>
 
 #include "net/protocol.h"
 
@@ -25,7 +26,8 @@ struct LedgerEntry
 // The headless server: authenticates clients by invite code, gives each a free
 // colour at random, keeps the latest state each one reports, and broadcasts the
 // whole ledger k_snapshot_hz times a second. It holds no world: positions are
-// relayed as reported, so it needs neither the map nor a GPU.
+// relayed as reported, so it needs neither the map nor a GPU. Of the thrown things it keeps the last
+// word on each, for whoever joins later, and says whose hand was first (ThrownState).
 class Server
 {
 public:
@@ -42,6 +44,7 @@ public:
     uint16_t port() const { return m_port; }
     int      player_count() const;
     const std::array<LedgerEntry, k_max_players>& ledger() const { return m_ledger; }
+    const std::vector<ThrownState>& thrown() const { return m_thrown; }   // oldest first
 
 private:
     struct Pending
@@ -55,6 +58,9 @@ private:
     void   on_hello(ENetPeer* peer, Reader& r);
     void   on_leave(ENetPeer* peer, const char* why);
     void   broadcast_snapshot();
+    void   on_thrown(int seat, ThrownState t);
+    void   inherit_thrown(int seat);                              // whose player has left
+    void   broadcast_thrown(const ThrownState& t, int except = -1);
     void   log(const char* fmt, ...) const;
 
     ENetHost*                              m_host = nullptr;
@@ -63,6 +69,7 @@ private:
     std::FILE*                             m_log  = nullptr;
     std::array<LedgerEntry, k_max_players> m_ledger{};
     std::array<Pending, 2 * k_max_players> m_pending{};   // connected, no Hello yet
+    std::vector<ThrownState>               m_thrown;
     uint32_t                               m_tick = 0;
     double                                 m_next_snapshot = 0;
     double                                 m_epoch = 0;

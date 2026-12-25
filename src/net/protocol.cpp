@@ -132,6 +132,23 @@ bool state_plausible(const PlayerState& s)
         && static_cast<uint8_t>(s.action) <= static_cast<uint8_t>(Action::UseItem);
 }
 
+bool thrown_plausible(const ThrownState& t)
+{
+    if (t.id == 0) return false;
+    if (t.is(ThrownState::k_gone)) return true;
+    PlayerState s;       // the same places are possible for both
+    s.x = t.x, s.y = t.y, s.alt = t.alt;
+    s.train = t.train, s.hub = t.hub, s.craft = t.craft;
+    if (!state_plausible(s)) return false;
+    float turn = 0;
+    for (const float q : t.turn) turn += q * q;
+    for (const float v : t.vel)
+        if (!(std::fabs(v) < 1e3f)) return false;
+    for (const float v : t.spin)
+        if (!(std::fabs(v) < 1e4f)) return false;
+    return std::fabs(turn - 1.0f) < 0.05f && t.age >= 0 && t.age < 1e5f && std::isfinite(t.time);
+}
+
 // -- Writer --------------------------------------------------------------------
 
 void Writer::u16(uint16_t v)
@@ -173,6 +190,24 @@ void Writer::state(const PlayerState& s)
     u16(static_cast<uint16_t>(s.train));
     u8(static_cast<uint8_t>(s.hub));
     u8(static_cast<uint8_t>(s.craft));
+}
+
+void Writer::thrown(const ThrownState& t)
+{
+    u32(t.id);
+    u32(t.rev);
+    u8(t.owner);
+    u8(t.flags);
+    u8(t.kind);
+    f32(t.age);
+    f64(t.time);
+    for (double v : {t.x, t.y, t.alt}) f64(v);
+    for (float v : t.vel) f32(v);
+    for (float v : t.spin) f32(v);
+    for (float v : t.turn) f32(v);
+    u16(static_cast<uint16_t>(t.train));
+    u8(static_cast<uint8_t>(t.hub));
+    u8(static_cast<uint8_t>(t.craft));
 }
 
 // -- Reader --------------------------------------------------------------------
@@ -240,6 +275,28 @@ PlayerState Reader::state()
     return s;
 }
 
+ThrownState Reader::thrown()
+{
+    ThrownState t;
+    t.id    = u32();
+    t.rev   = u32();
+    t.owner = u8();
+    t.flags = u8();
+    t.kind  = u8();
+    t.age   = f32();
+    t.time  = f64();
+    t.x     = f64();
+    t.y     = f64();
+    t.alt   = f64();
+    for (float& v : t.vel) v = f32();
+    for (float& v : t.spin) v = f32();
+    for (float& v : t.turn) v = f32();
+    t.train = static_cast<int16_t>(u16());
+    t.hub   = static_cast<int8_t>(u8());
+    t.craft = static_cast<int8_t>(u8());
+    return t;
+}
+
 // -- Messages --------------------------------------------------------------------
 
 std::vector<uint8_t> encode_hello(const Invite& code)
@@ -266,6 +323,14 @@ std::vector<uint8_t> encode_state(uint32_t seq, const PlayerState& s)
     w.u8(static_cast<uint8_t>(MsgType::State));
     w.u32(seq);
     w.state(s);
+    return std::move(w.bytes);
+}
+
+std::vector<uint8_t> encode_thrown(const ThrownState& t)
+{
+    Writer w;
+    w.u8(static_cast<uint8_t>(MsgType::Thrown));
+    w.thrown(t);
     return std::move(w.bytes);
 }
 

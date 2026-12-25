@@ -55,6 +55,11 @@ public:
     // Empty if that colour isn't playing, or is this client.
     std::optional<PlayerState> remote(PlayerColor c, double now) const;
 
+    // Says something about a thrown thing (ThrownState); dropped outside a session.
+    void send_thrown(const ThrownState& t);
+    // What has been said about them since the last call, in the server's order.
+    std::vector<ThrownState> take_thrown();
+
     // The server's clock at `now`, smoothed (late by the packets' travel time). Empty before the
     // first snapshot and outside a session.
     std::optional<double> server_time(double now) const;
@@ -104,6 +109,8 @@ private:
     PlayerState        m_local;
     uint32_t           m_local_version = 0;   // bumped by every update() with a state
     double             m_caller_offset = 0;   // caller's clock minus ours
+
+    std::vector<ThrownState> m_thrown_out, m_thrown_in;
 
     std::array<History, k_max_players> m_players{};
     uint32_t m_last_tick = 0;

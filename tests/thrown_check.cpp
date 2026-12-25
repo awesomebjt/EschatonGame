@@ -314,7 +314,8 @@ void check_thrown(const world::Manifest& m, const physics::CollisionWorld& cw)
         const auto v = th.view(thrown);
         const double out = std::hypot(world::wrap_dx(v.x - x), v.y - y);
         game::clear_thrown(th.reg);
-        // Walk through one lying in the way.
+        // Walk through one lying in the way, looking back: faced, it would be caught (catch_check.cpp).
+        th.w.yaw = std::numbers::pi_v<float>;
         const float still[3] = {0, 0, 0};
         const auto e = game::spawn_thrown(th.reg, m.radius, game::ThrownKind::beach_ball, x, y + 2.0, alt + 0.25, still);
         th.run(2.0, sim.player);

@@ -96,3 +96,8 @@ AI architecture, dialogue tree format, save-game format once chosen.
   `update_thrown` runs after the player, with the systems' clocks at the end of the frame. A thing still for half a
   second leaves the physics until something could touch it. To add a kind: a `ThrownKind`, a row in `k_specs`
   and, if it should look different, a pattern in `fs_ball.sc`; the keys and the console follow `count`.
+- **Catching, and thrown things in a session** (`thrown.*`, `thrown_link.*`, `docs/decisions/0026-playing-catch.md`):
+  a held thing is an entity with a `holder` and no physics. `Thrown::news` is what `ThrownLink::sync`, after
+  `update_thrown`, has to tell the session; whatever changes one at a stroke calls `moves_at_a_stroke` first, so it
+  is seen to ease over. Only an event may create a thing here: a late correction of one just deleted would bring it
+  back. `physics_check world catch` plays it out between two games and a server, on a slow link too.

@@ -122,7 +122,7 @@ Linux builds are unchanged):
   Fedora toolbox to an older system: with `libstdc++-static` installed it needs glibc 2.38,
   and without it the system's own libstdc++. Use the script above. It uses about 2 MB of RAM and
   under 2% of one core; four players
-  move about 11 KB/s in and 32 KB/s out, so the smallest instance is plenty and
+  move about 11 KB/s in and 32 KB/s out (thrown things add ~0.4 KB/s in for each one in the air), so the smallest instance is plenty and
   the region (latency to the players) matters more than the size.
   Open that port on the server: `firewall-cmd --add-port=47210/udp` on Fedora,
   `New-NetFirewallRule -DisplayName Eschaton -Direction Inbound -Protocol UDP -LocalPort 47210 -Action Allow`

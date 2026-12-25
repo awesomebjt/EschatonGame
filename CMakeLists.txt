@@ -384,6 +384,7 @@ add_executable(eschaton
     src/game/seats.cpp
     src/game/street_life.cpp
     src/game/thrown.cpp
+    src/game/thrown_link.cpp
     src/game/trains.cpp
     src/net/client.cpp
     src/net/dedicated.cpp
@@ -478,6 +479,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/life_check.cpp
     tests/suit_check.cpp
     tests/thrown_check.cpp
+    tests/catch_check.cpp
     tests/audio_check.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp
@@ -488,11 +490,15 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/seats.cpp
     src/game/street_life.cpp
     src/game/thrown.cpp
+    src/game/thrown_link.cpp
     src/game/trains.cpp
     src/physics/character.cpp
     src/physics/collision_world.cpp
     src/physics/drum_collision.cpp
     src/physics/free_body.cpp
+    src/net/client.cpp
+    src/net/protocol.cpp
+    src/net/server.cpp
     src/world/clouds.cpp
     src/world/formats.cpp
     src/world/craft_shape.cpp
@@ -505,7 +511,7 @@ target_compile_definitions(physics_check PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/
 target_include_directories(physics_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
 # bgfx only for headers (CameraPos lives beside the renderer); miniaudio for the sounds, mixed
 # without a device.
-target_link_libraries(physics_check PRIVATE Threads::Threads EnTT::EnTT bgfx miniaudio)
+target_link_libraries(physics_check PRIVATE Threads::Threads EnTT::EnTT bgfx miniaudio enet)
 
 add_executable(clouds_check EXCLUDE_FROM_ALL tests/clouds_check.cpp src/world/clouds.cpp)
 target_include_directories(clouds_check PRIVATE ${CMAKE_SOURCE_DIR}/src)

@@ -61,6 +61,7 @@ bool Server::start(uint16_t port, const Invite& invite, std::FILE* log_file)
     m_port   = port;
     m_ledger = {};
     m_pending = {};
+    m_thrown.clear();
     m_tick   = 0;
     using namespace std::chrono;
     m_epoch  = duration<double>(steady_clock::now().time_since_epoch()).count();
@@ -154,6 +155,11 @@ void Server::on_receive(ENetPeer* peer, const uint8_t* data, size_t size)
         else enet_peer_disconnect(peer, static_cast<uint32_t>(Reject::Malformed));
         return;
     }
+    if (type == MsgType::Thrown) {
+        const ThrownState t = r.thrown();
+        if (r.done() && thrown_plausible(t)) on_thrown(seat, t);
+        return;
+    }
     if (type != MsgType::State) return;   // nothing else is expected from a player
 
     const uint32_t    seq = r.u32();
@@ -208,6 +214,11 @@ void Server::on_hello(ENetPeer* peer, Reader& r)
     e.peer      = peer;
     peer->data  = reinterpret_cast<void*>(static_cast<intptr_t>(seat + 1));
     detail::send(peer, k_channel_control, encode_welcome(static_cast<PlayerColor>(seat)), true);
+    // What lies about and flies already, each as if just touched.
+    for (ThrownState t : m_thrown) {
+        t.flags |= ThrownState::k_event;
+        detail::send(peer, k_channel_control, encode_thrown(t), true);
+    }
     log("%s joined from %s:%u (%d/%d players)", color_name(static_cast<PlayerColor>(seat)), addr,
         unsigned(peer->address.port), player_count(), k_max_players);
 }
@@ -219,7 +230,87 @@ void Server::on_leave(ENetPeer* peer, const char* why)
     peer->data = nullptr;
     if (seat < 0) return;
     m_ledger[seat] = {};
+    inherit_thrown(seat);
     log("%s %s (%d/%d players)", color_name(static_cast<PlayerColor>(seat)), why, player_count(), k_max_players);
+}
+
+void Server::broadcast_thrown(const ThrownState& t, int except)
+{
+    const std::vector<uint8_t> bytes = encode_thrown(t);
+    for (int i = 0; i < k_max_players; ++i)
+        if (m_ledger[i].connected && i != except) detail::send(m_ledger[i].peer, k_channel_control, bytes, true);
+}
+
+void Server::on_thrown(int seat, ThrownState t)
+{
+    const auto it    = std::find_if(m_thrown.begin(), m_thrown.end(), [&](const ThrownState& o) { return o.id == t.id; });
+    const bool known = it != m_thrown.end();
+    // Its owner's word always counts: theirs come in order. Another's only if they knew of the last touch, or two
+    // who reach for it at once would both have it. Whoever loses has the winner's event on its way already.
+    const bool mine = known && it->owner == seat, fresh = known && it->rev == t.rev;
+    if (t.is(ThrownState::k_gone)) {
+        if (!mine && !fresh) return;
+        m_thrown.erase(it);
+        broadcast_thrown(t, seat);
+        return;
+    }
+    if (!t.is(ThrownState::k_event)) {
+        if (!mine || it->is(ThrownState::k_held)) return;
+        t.owner = it->owner;
+        t.rev   = it->rev;
+        *it     = t;
+        broadcast_thrown(t, seat);
+        return;
+    }
+    if (known ? !mine && !fresh : t.rev != 0) return;
+    t.owner = static_cast<uint8_t>(seat);
+    if (known) {
+        t.rev = it->rev + 1;
+        *it   = t;
+    } else {
+        if (m_thrown.size() >= k_max_thrown) {
+            // The oldest makes room, but not out of somebody's hand.
+            auto old = std::find_if(m_thrown.begin(), m_thrown.end(), [](const ThrownState& o) { return !o.is(ThrownState::k_held); });
+            if (old == m_thrown.end()) return;
+            ThrownState gone;
+            gone.id    = old->id;
+            gone.flags = ThrownState::k_gone;
+            m_thrown.erase(old);
+            broadcast_thrown(gone);
+        }
+        t.rev = 1;
+        m_thrown.push_back(t);
+    }
+    broadcast_thrown(t);
+}
+
+void Server::inherit_thrown(int seat)
+{
+    int heir = 0;
+    while (heir < k_max_players && !m_ledger[heir].connected) ++heir;
+    if (heir == k_max_players) {
+        m_thrown.clear();
+        return;
+    }
+    // What they held goes with them; the rest needs somebody to say where it is.
+    for (size_t i = 0; i < m_thrown.size();) {
+        ThrownState& t = m_thrown[i];
+        if (t.owner != seat) {
+            ++i;
+            continue;
+        }
+        if (t.is(ThrownState::k_held)) {
+            t.flags = ThrownState::k_gone;
+            broadcast_thrown(t);
+            m_thrown.erase(m_thrown.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
+        t.owner = static_cast<uint8_t>(heir);
+        t.rev  += 1;
+        t.flags |= ThrownState::k_event;
+        broadcast_thrown(t);
+        ++i;
+    }
 }
 
 void Server::broadcast_snapshot()

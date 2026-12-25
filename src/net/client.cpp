@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 #include "net/enet_util.h"
 #include "world/wrap.h"
@@ -70,6 +71,8 @@ bool Client::connect(const std::string& host, uint16_t port, const Invite& invit
         m_last_tick     = 0;
         m_snapshots     = 0;
         m_local_version = 0;
+        m_thrown_out.clear();
+        m_thrown_in.clear();
     }
     m_stop   = false;
     m_thread = std::thread(&Client::run, this);
@@ -155,6 +158,10 @@ void Client::run()
             }
         }
 
+        if (m_status == Status::InSession)
+            for (const ThrownState& o : m_thrown_out) detail::send(m_peer, k_channel_control, encode_thrown(o), true);
+        m_thrown_out.clear();
+
         // Only fresh states go out: while the game is stalled the others see this
         // player hold still (ENet's own pings keep the link up), not replay a frame.
         const double t = clock();
@@ -178,6 +185,22 @@ void Client::on_receive(const uint8_t* data, size_t size, double now)
         if (!r.done() || c >= k_max_players) return;
         m_color  = static_cast<PlayerColor>(c);
         m_status = Status::InSession;
+        return;
+    }
+    if (type == MsgType::Thrown && m_status == Status::InSession) {
+        const ThrownState t = r.thrown();
+        if (!r.done() || !thrown_plausible(t) || t.owner >= k_max_players) return;
+        // A game that stalls doesn't take them: only the last correction since a thing was touched is worth keeping.
+        if (!t.is(ThrownState::k_event) && !t.is(ThrownState::k_gone))
+            for (auto it = m_thrown_in.rbegin(); it != m_thrown_in.rend(); ++it) {
+                if (it->id != t.id) continue;
+                if (!it->is(ThrownState::k_event) && !it->is(ThrownState::k_gone)) {
+                    *it = t;
+                    return;
+                }
+                break;
+            }
+        m_thrown_in.push_back(t);
         return;
     }
     if (type != MsgType::Snapshot || m_status != Status::InSession) return;
@@ -219,6 +242,18 @@ void Client::on_receive(const uint8_t* data, size_t size, double now)
     // Absent from a snapshot means gone; a later return starts a fresh history.
     for (int c = 0; c < k_max_players; ++c)
         if (!seen[c]) m_players[c] = {};
+}
+
+void Client::send_thrown(const ThrownState& t)
+{
+    std::lock_guard lock(m_mutex);
+    if (m_status == Status::InSession) m_thrown_out.push_back(t);
+}
+
+std::vector<ThrownState> Client::take_thrown()
+{
+    std::lock_guard lock(m_mutex);
+    return std::exchange(m_thrown_in, {});
 }
 
 Client::Status Client::status() const

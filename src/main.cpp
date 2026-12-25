@@ -30,6 +30,7 @@
 #include "game/seats.h"
 #include "game/street_life.h"
 #include "game/thrown.h"
+#include "game/thrown_link.h"
 #include "game/trains.h"
 #include "net/client.h"
 #include "net/dedicated.h"
@@ -214,6 +215,9 @@ static std::vector<render::Avatar> g_avatar_list;
 
 // Thrown things (game/thrown.h): the kind in hand, and how long the button has been down.
 static render::BallRenderer g_balls;
+static game::ThrownLink     g_thrown_link;            // in a session
+static std::vector<game::OtherPlayer> g_others;       // its other players, as drawn
+static bool                 g_holding = false;        // a caught one is in hand
 static int                  g_throw_kind   = static_cast<int>(game::ThrownKind::ball);
 static double               g_throw_held   = -1.0;   // s; < 0: not winding up
 static double               g_throw_notice = 0.0;    // s left of saying what is in hand
@@ -903,6 +907,11 @@ static void throw_in_hand(float power)
 {
     if (g_player == entt::null) return;
     const auto kind = static_cast<game::ThrownKind>(g_throw_kind);
+    if (!g_noclip && game::held_thrown(g_registry) != entt::null) {
+        game::throw_held(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch, power, &g_craft);
+        g_holding = false;
+        return;
+    }
     if (!g_noclip) {
         game::throw_one(g_registry, g_player, g_cylinder_radius, kind, g_cam_yaw, g_cam_pitch, power, &g_craft);
         return;
@@ -928,8 +937,15 @@ static void update_thrown(double dt)
     w.hubs          = &g_hub_walk;
     w.craft         = &g_craft;
     w.life          = &g_life;
+    w.yaw           = g_cam_yaw;
+    w.pitch         = g_cam_pitch;
+    w.others        = &g_others;
     // In free flight the player's body is wherever it was left: nothing to throw round.
     game::update_thrown(g_registry, g_noclip ? entt::entity{entt::null} : g_player, w, dt);
+    g_thrown_link.sync(g_registry, g_net, g_net_time, w);
+    const bool holding = game::held_thrown(g_registry) != entt::null;
+    if (holding && !g_holding) g_throw_notice = 2.0;
+    g_holding = holding;
 }
 
 static void submit_balls(bool reversed_z)
@@ -1178,12 +1194,24 @@ static void update_net(bool world_ready)
     }
 
     g_avatar_list.clear();
+    g_others.clear();
     for (int c = 0; c < net::k_max_players; ++c) {
         const auto color = static_cast<net::PlayerColor>(c);
         if (auto st = g_net.remote(color, g_net_time)) {
             if (st->train >= static_cast<int>(g_trains.count())) continue;   // no such train here
             if (st->hub >= static_cast<int>(g_hub_walk.count())) continue;
             if (st->craft >= static_cast<int>(g_craft.count())) continue;
+            if (!(st->flags & net::k_flag_noclip)) {
+                // Where they are to the thrown things, in their own frame.
+                game::OtherPlayer o;
+                o.color = static_cast<int8_t>(c);
+                o.yaw   = st->yaw;
+                if (st->train >= 0)      o.feet.pax    = {st->train, st->x, st->y, st->alt};
+                else if (st->hub >= 0)   o.feet.hub    = {st->hub, st->x, st->y, st->alt};
+                else if (st->craft >= 0) o.feet.aboard = {st->craft, st->x, st->y, st->alt};
+                else o.feet.pos = {g_cylinder_radius - st->alt, world::wrap_x(st->x) / g_cylinder_radius, st->y};
+                g_others.push_back(o);
+            }
             if (st->craft >= 0) {
                 // Drawn upright where they are, facing where they look.
                 g_craft.rider_to_map({st->craft, st->x, st->y, st->alt}, g_craft.clock, st->x, st->y, st->alt);
@@ -1261,7 +1289,9 @@ static void draw_prompt()
 {
     if (g_throw_held >= 0 || g_throw_notice > 0) {
         // What is in hand, and how hard it would go.
-        const char* name = game::thrown_spec(static_cast<game::ThrownKind>(g_throw_kind)).name;
+        const entt::entity held = g_noclip ? entt::entity{entt::null} : game::held_thrown(g_registry);
+        const auto  kind = held != entt::null ? g_registry.get<game::Thrown>(held).kind : static_cast<game::ThrownKind>(g_throw_kind);
+        const char* name = game::thrown_spec(kind).name;
         const int   bars = static_cast<int>(10.0 * std::clamp(g_throw_held / k_throw_windup, 0.0, 1.0) + 0.5);
         bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(26)), k_rows * 3 / 4 + 2, 0x8F, " %-10s [%.*s%.*s] ", name, bars,
                             "==========", 10 - bars, "          ");
@@ -1638,6 +1668,9 @@ int main(int argc, char* argv[])
                                    && g_player != entt::null) {
                             game::toggle_suit(g_registry, g_player, g_cam_yaw);
                         } else if (sc >= SDL_SCANCODE_1 && sc < SDL_SCANCODE_1 + static_cast<int>(game::ThrownKind::count)) {
+                            // Whatever was caught is let go of, for this instead.
+                            if (g_player != entt::null && !g_noclip)
+                                game::throw_held(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch, 0.0f, &g_craft);
                             g_throw_kind   = sc - SDL_SCANCODE_1;
                             g_throw_notice = 2.0;
                         }
@@ -1766,8 +1799,8 @@ int main(int argc, char* argv[])
                     } else {
                         update_player(dt, take_input);
                     }
-                    update_thrown(dt);
                     update_net(true);
+                    update_thrown(dt);
                     find_target();
                     render_scene();
                     g_hurt_time += dt;
