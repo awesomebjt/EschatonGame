@@ -553,14 +553,18 @@ palette's `p0` and `p1` (their own light stays). Anything that only takes the he
 ## Street Life
 
 `tools/street_life.py` writes two files and three manifest blocks; `tools/figures.py` the models,
-`assets/models/figures/` (`person_stand`, `person_sit`, `person_drive`, `pigeon`, `car`, `van`, two
-LODs each, written straight to glb: vertex colour alpha says what a vertex is, 1.0 plain, 0.8 and 0.6
-the two tints (clothes and trousers, a car's paint), 0.4 skin, 0.2 hair, 0.1 a wing, so the shader
-can colour each figure by its seed and flap the wings). `index.json` has each model's `lod_bands`,
-and for the car and van their `length`, `width`, `height` and `seats` (`[x, y, z, fx, fy]`, the
-driver's first). A seated person's origin is the seat under the hips.
+`assets/models/figures/` (`person_stand`, `person_sit`, `person_drive`, `pigeon`, `car`, `van`).
+`index.json` (version 2) gives each model its `variants`, each with `lods` (`glb`, `triangles`, and
+for cars a `glass` glb of their windows, drawn blended), and its `lod_bands`; for the car and van also
+their `length`, `width`, `height` and `seats` (`[x, y, z, fx, fy]`, the driver's first). A seated
+person's origin is the seat under the hips.
 
-`people.bin` (little-endian): `"LIFE"`, u32 version 1, u32 columns, rows, count; u32
+A vertex's colour is `rgb` times what its alpha says (`tools/figure_kit.py`, `shaders/vs_figure.sc`):
+1.0 as it is, 0.9 alight (a car's lamps, a phone's screen), 0.8 and 0.6 the two tints (clothes and
+trousers; a car's paint), 0.7 polished, 0.5 glass, 0.4 skin, 0.3 a third tint (scarf, shirt), 0.2 hair,
+0.1 a wing. The figure's seed picks each tint, and `rgb` carries the shade baked into the creases.
+
+`people.bin` (little-endian): `"LIFE"`, u32 version 2, u32 columns, rows, count; u32
 offsets[columns × rows + 1] (chunk (i, j) at j × columns + i); then count records of 10 bytes:
 
 | Field | Type | Meaning |
@@ -568,7 +572,7 @@ offsets[columns × rows + 1] (chunk (i, j) at j × columns + i); then count reco
 | x, y | u16 | across the chunk: (x / 65535 − 0.5) × chunk_x from its centre |
 | z | i16 | centimetres over the floor |
 | yaw | u16 | / 65536 × 2π, atan2(dx, dy) of the way it faces |
-| kind | u8 | 0 standing, 1 seated, 4 car, 5 van (`world::Figure`) |
+| kind | u8 | 0 standing, 1 seated, 4 car, 5 van (`world::Figure`); + 128 indoors, lit by the room's lamps |
 | seed | u8 | colours, and for a car whether someone sits in it (`StreetLife::parked_rider`) |
 
 `traffic.bin`: `"TRAF"`, u32 version 1, u32 lanes, u32 cars; each lane a u32 point count, f32 speed

@@ -111,7 +111,8 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   - **Format.** `docs/WORLD_PIPELINE.md` → "Trees".
 - **Figures** (`figure_models.*`): `load_figure_models(<assets>/models/figures)` reads `index.json` and
   the people's, pigeon's, car's and van's glbs with the trees' reader (`load_vertex_color_glb`, public
-  in `tree_models.h`), indexed by `world::Figure`, which is also the `kind` in `people.bin`.
+  in `tree_models.h`), indexed by `world::Figure`, which is also the `kind` in
+  `people.bin`. Each model has `variants`, each with its LODs and, for cars, its glass.
 - **Transfer tables** (`formats.*`, `Manifest::tables`): read from the manifest's `maglev.tables`.
 - **Road markings** (`markings.*`): `load_markings` reads `markings.bin` into per-chunk ranges.
   `terrain_facet(chunk_x)` (`world_loader.*`) is the width the loader cuts the ground at, which whatever lies on

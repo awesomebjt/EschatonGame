@@ -96,7 +96,7 @@ lifetime/threading rules.
   console line without showing the console. PNGs come from the bgfx callback in
   `main.cpp`. The startup lines all run in one frame, before the shot waits for the tree shadows to
   settle: game time runs meanwhile (about 0.35 s; the shot prints the clock it was taken at), so to
-  catch a moving train or craft, set `Trains.clock` that much early. Their output goes to the
+  catch a moving train or craft, set `Trains.clock` that much early. `Trains.rate = 0` holds the clock instead. Their output goes to the
   console, not stdout: use `--console` to see it in the picture.
 - **Clouds are sorted sphere-impostor puffs** (`cloud_renderer.*`, `vs_cloud`/`fs_cloud`):
   ~370 cumulus × ~14 puffs from `world/clouds.*` (seeded, wraps in x and y). Each frame
@@ -342,19 +342,24 @@ lifetime/threading rules.
   `FigureInstance` list each frame (still ones and moving cars within 1.1 km, nothing from higher than
   that, pigeons within 500 m, the riders in train and craft seats within 200 m, the drivers and
   passengers), and the renderer buckets
-  it by (kind, LOD) into transient buffers, 64 bytes an instance: position (x, y relative, altitude
+  it by (kind, variant, LOD) into transient buffers, 64 bytes an instance: position (x, y relative, altitude
   absolute) and scale, then the right, forward and up axes, carrying the wings' flap, a seed and the
   palette. Orienting by axes, not a yaw, lets a pigeon bank and a craft's rider tilt with the cabin.
-  - `vs_figure` colours a vertex by its alpha code (`tools/figures.py`): the tints from 8-entry
-    palettes picked by a hash of the seed (clothes and trousers, a car's paint), skin, hair, or the
-    plain vertex colour; a wing vertex turns about its root by the flap angle.
+  - `vs_figure` colours a vertex by its alpha code (`tools/figure_kit.py`): the tints from 8-entry
+    palettes picked by a hash of the seed, skin, hair, or the plain vertex colour; a wing vertex turns
+    about its root by the flap angle. It hands `fs_figure` what the surface is in `v_color0.a`.
   - `fs_figure` is lit as floor (`column_light`) under `u_lightColor`, plus the street lamps' light
-    (`lamp_light`, from the trees' shade maps; it doesn't take the crowns' shade), then hazed. The wings are
-    two-sided in the mesh, so there is no back-face flip. Cull CW, as the trees.
+    (`lamp_light`, from the trees' shade maps; it doesn't take the crowns' shade), then hazed. Someone
+    indoors (`FigureInstance::indoors`, palette 2) gets a room's lamps instead of the street's. Paint and
+    polished parts mirror `surroundings()` (`shaders/surroundings.sh`, shared with `fs_train`); a moving
+    car's lights brighten with the street lamps (`FigureInstance::lights`), a parked one's are off. The
+    wings are two-sided in the mesh, so there is no back-face flip. Cull CW, as the trees.
+  - Glass is a mesh of its own, drawn in the same instances after what is solid, premultiplied.
   - LOD per instance by distance with the bands from `index.json`, no hysteresis; nothing past
-    `far` (650 m for people standing, 300 seated, 250 for drivers, 450 for pigeons, 1,100 for cars and
-    vans). LOD2 for people, cars and vans is a few boxes (30, 20 triangles), so the far ones cost
-    little.
+    `far` (650 m for people standing, 300 seated, 85 for drivers, 450 for pigeons, 1,100 for cars and
+    vans), and those indoors only within 260 m (`StreetLife::still_near`). `submit` culls each to the view.
+    The last LOD of people and cars is ~50 triangles. All of it is ~0.1–0.2 ms of GPU in a busy
+    street (`Figures.enabled = false` to compare; `Figures.drawn` counts them and their triangles).
 - **Hubs** (`hub_renderer.*`, `vs_hub`/`fs_hub`): both ends' shells, drums and spars (the column's
   cap and trusses), from `assets/models/hub/` (`world::load_hub_models`), and the drums' furniture.
   Each part is one rigid draw (`bgfx::setTransform`) from its hub's frame to render space:
@@ -399,7 +404,11 @@ lifetime/threading rules.
   space's are, so the craft cull CW like the trains and buildings, not CCW like the hubs. `vs_craft`
   takes up from the render position toward the axis, for the haze and light; `u_craft` carries its
   map offset from the camera, for the cloud and tree shadows on it, and its accent (one stripe
-  colour a pad). The headlamps are white in front and red behind.
+  colour a pad), and colours the lights' lenses by where they are.
+- **Craft lights** (`craft_lights.*`): the navigation lights, beacons, strobes and landing light as
+  points (`point_lights.*`, `vs_beacon`/`fs_beacon`, shared with the monuments' lights), up to 8 a craft,
+  worked out on the CPU from `CraftShape::lights` (the model's `index.json`), the pose and the craft's
+  clock. Sectors are by the eye's bearing in the craft's own axes. On by day too, weaker.
 - **The tablet** (`tablet_renderer.*`, `vs_held`/`fs_held`): boxes in eye space, the view matrix the
   identity and a projection of its own (near 2 cm), in view 3 with the depth cleared, so nothing in
   the world can cut into it. Lit from the axis (`u_held`, render space's +Y in eye space) with a
@@ -465,7 +474,9 @@ lifetime/threading rules.
     map metres, altitude, core radius), one draw, additive, after the opaque world in view 0. The
     vertex shader wraps x against `u_lampCam`, takes the clear air's transmittance and the least
     size in pixels as `vs_beacon` does, but keeps only core_m / core of a far lamp's light (at least
-    7%), so the far side isn't a sheet of light; a lamp too faint to see is collapsed. Skipped by
+    7%), and past `k_near`, 5 km, less with the square of the distance: a pixel at the far end holds
+    several lamps, which made it a ring of gold. Where that is under `k_least`, too faint for 8 bits, a
+    share of the lamps shows for all. The monuments' lights fall off likewise past 9 km (`k_full`). Skipped by
     day.
   - **Pools** ride on the tree shade maps. In the near window `TreeRenderer::draw_lamps` draws
     each lamp within it (`TreeRenderer::lamps`, from `LampLights::pools`) as a quad

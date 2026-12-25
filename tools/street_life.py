@@ -56,6 +56,7 @@ SEED_SALT = 0x51FE
 
 FIGURES = ["person_stand", "person_sit", "person_drive", "pigeon", "car", "van"]
 STAND, SIT, CAR, VAN = 0, 1, 4, 5
+INDOORS = 0x80                    # added to the kind of whoever is in a lit room
 
 # The pavements
 PERSON_PITCH = 13.0             # m of curb per person standing behind it, on average
@@ -185,6 +186,9 @@ def chunk_life(args):
             if not shapely.contains_xy(ground, p[0], p[1]):
                 continue
             yaw = rng.uniform(0, 2 * math.pi) if rng.random() < 0.5 else math.atan2(*(d * rng.choice([-1, 1])))
+            # Round the other way, if whoever they talk to would be in the wall behind or on the road.
+            if not PAVEMENT[0] <= u - 0.65 * float(n @ (math.sin(yaw), math.cos(yaw))) <= PAVEMENT[1]:
+                yaw += math.pi
             out.append((STAND, p[0] + ox, p[1] + oy, 0.0, yaw, int(rng.integers(256))))
             if rng.random() < COMPANY:
                 q = p + 0.65 * np.array([math.sin(yaw), math.cos(yaw)])
@@ -298,17 +302,17 @@ def diner_people(world, manifest, rows, rng):
                 if rng.random() < DINER_GUESTS[module]:
                     p = ds.turn((x, y), deg, (px, py))
                     # A figure's yaw is its forward's angle from y toward x.
-                    out.append((SIT, p[0] % W, p[1], z, math.radians(90.0 - h - deg), int(rng.integers(256))))
+                    out.append((SIT | (INDOORS if module == "diner_room" else 0), p[0] % W, p[1], z, math.radians(90.0 - h - deg), int(rng.integers(256))))
         for x, y in ds.STAFF:
             p = ds.turn((x + rng.uniform(-1.5, 1.5), y), deg, (px, py))
-            out.append((STAND, p[0] % W, p[1], 0.02, math.radians(180.0 - deg), int(rng.integers(256))))
+            out.append((STAND | INDOORS, p[0] % W, p[1], 0.02, math.radians(180.0 - deg), int(rng.integers(256))))
     return [r for r, g in zip(rows, gone) if not g], out
 
 
 def ground_people(world, manifest, rows, rng):
-    """Who is in the skyscrapers' ground floors: the restaurants' guests and staff, and the visitors of the
-    office buildings' halls (the shopkeepers and the porters are part of the models); and `rows` without
-    whoever stood on the pavement where the restaurants' tables are."""
+    """Who is in the skyscrapers' ground floors: the restaurants' guests and staff, the visitors of the office
+    buildings' halls, the shopkeepers and their customers, and the lobbies' porters; and `rows` without whoever
+    stood on the pavement where the restaurants' tables are."""
     import ground_floors as gf
     import ground_shapes as gs
     W, out = manifest["map"]["width"], []
@@ -316,7 +320,7 @@ def ground_people(world, manifest, rows, rng):
     def add(kind, x, y, z, h, at):
         px, py, pz, rot = at
         p = gs.turn((x, y), math.degrees(rot), (px, py))
-        out.append((kind, p[0] % W, p[1], pz + z, math.radians(90.0 - h) - rot, int(rng.integers(256))))
+        out.append((kind | (INDOORS if y > gs.FRONT else 0), p[0] % W, p[1], pz + z, math.radians(90.0 - h) - rot, int(rng.integers(256))))
     places = gf.find(world, manifest, "eateries")
     who = [k for k, r in enumerate(rows) if r[0] == STAND]
     tree = shapely.STRtree(shapely.points(np.array([(rows[k][1] % W, rows[k][2]) for k in who])))
@@ -344,6 +348,16 @@ def ground_people(world, manifest, rows, rng):
         for k, ((x, y, h), u) in enumerate(zip(stand, rng.random(len(stand)))):
             if k == 0 or u < HALL_VISITORS:
                 add(STAND, x, y, 0.02, h + rng.uniform(-25.0, 25.0), at)
+    # The shops' and lobbies' own, where their models leave room for them.
+    import forma_lobbies
+    import forma_shops
+    for which, model in (("shops", forma_shops.Shop), ("lobbies", forma_lobbies.Lobby)):
+        stand = {}
+        for name, *at in gf.find(world, manifest, which):
+            if name not in stand:
+                stand[name] = model(name, 0).people
+            for x, y, h, seat in stand[name]:
+                add(STAND if seat is None else SIT, x, y, seat or 0.02, h + (rng.uniform(-20.0, 20.0) if seat is None else 0.0), at)
     return [r for k, r in enumerate(rows) if k not in gone], out
 
 
@@ -388,11 +402,11 @@ def write_people(world, manifest, rows_all):
     rec["kind"] = a[:, 0].astype(np.uint8)
     rec["seed"] = a[:, 5].astype(np.uint8)
     with open(os.path.join(world, "people.bin.tmp"), "wb") as f:
-        f.write(b"LIFE" + struct.pack("<4I", 1, cols, rows, len(a)))
+        f.write(b"LIFE" + struct.pack("<4I", 2, cols, rows, len(a)))
         f.write(offsets.astype("<u4").tobytes())
         f.write(rec.tobytes())
     os.replace(os.path.join(world, "people.bin.tmp"), os.path.join(world, "people.bin"))
-    return np.bincount(rec["kind"], minlength=len(FIGURES))
+    return np.bincount(rec["kind"] & 0x7F, minlength=len(FIGURES))
 
 
 # --------------------------------------------------------------------------- #

@@ -165,8 +165,8 @@
    "lods": [
     {
      "glb": "00_watches/lod0.glb",
-     "triangles": 2272,
-     "vertices": 4040,
+     "triangles": 2152,
+     "vertices": 3800,
      "min": [
       -2.0,
       -0.26,
@@ -180,8 +180,8 @@
     },
     {
      "glb": "00_watches/lod1.glb",
-     "triangles": 1428,
-     "vertices": 2492,
+     "triangles": 1368,
+     "vertices": 2372,
      "min": [
       -2.0,
       -0.26,
@@ -195,8 +195,8 @@
     },
     {
      "glb": "00_watches/lod2.glb",
-     "triangles": 624,
-     "vertices": 1176,
+     "triangles": 588,
+     "vertices": 1104,
      "min": [
       -2.0,
       -0.26,
@@ -231,8 +231,8 @@
    "lods": [
     {
      "glb": "01_news/lod0.glb",
-     "triangles": 4356,
-     "vertices": 8616,
+     "triangles": 4236,
+     "vertices": 8376,
      "min": [
       -2.0,
       -1.18,
@@ -246,8 +246,8 @@
     },
     {
      "glb": "01_news/lod1.glb",
-     "triangles": 1812,
-     "vertices": 3528,
+     "triangles": 1752,
+     "vertices": 3408,
      "min": [
       -2.0,
       -1.18,
@@ -261,8 +261,8 @@
     },
     {
      "glb": "01_news/lod2.glb",
-     "triangles": 840,
-     "vertices": 1588,
+     "triangles": 804,
+     "vertices": 1516,
      "min": [
       -2.0,
       -1.18,
@@ -297,8 +297,8 @@
    "lods": [
     {
      "glb": "02_sweets/lod0.glb",
-     "triangles": 7380,
-     "vertices": 13402,
+     "triangles": 7260,
+     "vertices": 13162,
      "min": [
       -2.0,
       -1.18,
@@ -312,8 +312,8 @@
     },
     {
      "glb": "02_sweets/lod1.glb",
-     "triangles": 1992,
-     "vertices": 3866,
+     "triangles": 1932,
+     "vertices": 3746,
      "min": [
       -2.0,
       -1.18,
@@ -327,8 +327,8 @@
     },
     {
      "glb": "02_sweets/lod2.glb",
-     "triangles": 900,
-     "vertices": 1686,
+     "triangles": 864,
+     "vertices": 1614,
      "min": [
       -2.0,
       -1.18,
@@ -363,8 +363,8 @@
    "lods": [
     {
      "glb": "03_tobacco/lod0.glb",
-     "triangles": 3940,
-     "vertices": 7722,
+     "triangles": 3820,
+     "vertices": 7482,
      "min": [
       -2.0,
       -0.26,
@@ -378,8 +378,8 @@
     },
     {
      "glb": "03_tobacco/lod1.glb",
-     "triangles": 1896,
-     "vertices": 3714,
+     "triangles": 1836,
+     "vertices": 3594,
      "min": [
       -2.0,
       -0.26,
@@ -393,8 +393,8 @@
     },
     {
      "glb": "03_tobacco/lod2.glb",
-     "triangles": 744,
-     "vertices": 1414,
+     "triangles": 708,
+     "vertices": 1342,
      "min": [
       -2.0,
       -0.26,
@@ -429,8 +429,8 @@
    "lods": [
     {
      "glb": "04_books/lod0.glb",
-     "triangles": 7776,
-     "vertices": 15416,
+     "triangles": 7536,
+     "vertices": 14936,
      "min": [
       -4.0,
       -0.26,
@@ -444,8 +444,8 @@
     },
     {
      "glb": "04_books/lod1.glb",
-     "triangles": 3060,
-     "vertices": 5984,
+     "triangles": 2940,
+     "vertices": 5744,
      "min": [
       -4.0,
       -0.26,
@@ -459,8 +459,8 @@
     },
     {
      "glb": "04_books/lod2.glb",
-     "triangles": 1056,
-     "vertices": 2000,
+     "triangles": 984,
+     "vertices": 1856,
      "min": [
       -4.0,
       -0.26,
@@ -495,8 +495,8 @@
    "lods": [
     {
      "glb": "05_shoes/lod0.glb",
-     "triangles": 14052,
-     "vertices": 25859,
+     "triangles": 13932,
+     "vertices": 25619,
      "min": [
       -4.0,
       -0.26,
@@ -510,8 +510,8 @@
     },
     {
      "glb": "05_shoes/lod1.glb",
-     "triangles": 2724,
-     "vertices": 5315,
+     "triangles": 2664,
+     "vertices": 5195,
      "min": [
       -4.0,
       -0.26,
@@ -525,8 +525,8 @@
     },
     {
      "glb": "05_shoes/lod2.glb",
-     "triangles": 924,
-     "vertices": 1739,
+     "triangles": 888,
+     "vertices": 1667,
      "min": [
       -4.0,
       -0.26,
@@ -561,8 +561,8 @@
    "lods": [
     {
      "glb": "06_records/lod0.glb",
-     "triangles": 2904,
-     "vertices": 5648,
+     "triangles": 2664,
+     "vertices": 5168,
      "min": [
       -4.0,
       -0.26,
@@ -576,8 +576,8 @@
     },
     {
      "glb": "06_records/lod1.glb",
-     "triangles": 1620,
-     "vertices": 3080,
+     "triangles": 1500,
+     "vertices": 2840,
      "min": [
       -4.0,
       -0.26,
@@ -591,8 +591,8 @@
     },
     {
      "glb": "06_records/lod2.glb",
-     "triangles": 1152,
-     "vertices": 2168,
+     "triangles": 1080,
+     "vertices": 2024,
      "min": [
       -4.0,
       -0.26,
@@ -627,8 +627,8 @@
    "lods": [
     {
      "glb": "07_flowers/lod0.glb",
-     "triangles": 5184,
-     "vertices": 9418,
+     "triangles": 5064,
+     "vertices": 9178,
      "min": [
       -4.0,
       -1.18,
@@ -642,8 +642,8 @@
     },
     {
      "glb": "07_flowers/lod1.glb",
-     "triangles": 2884,
-     "vertices": 5248,
+     "triangles": 2824,
+     "vertices": 5128,
      "min": [
       -4.0,
       -1.18,
@@ -657,8 +657,8 @@
     },
     {
      "glb": "07_flowers/lod2.glb",
-     "triangles": 1216,
-     "vertices": 2236,
+     "triangles": 1180,
+     "vertices": 2164,
      "min": [
       -4.0,
       -1.18,
@@ -693,8 +693,8 @@
    "lods": [
     {
      "glb": "08_bakery/lod0.glb",
-     "triangles": 5380,
-     "vertices": 10482,
+     "triangles": 5020,
+     "vertices": 9762,
      "min": [
       -4.0,
       -1.18,
@@ -708,8 +708,8 @@
     },
     {
      "glb": "08_bakery/lod1.glb",
-     "triangles": 2152,
-     "vertices": 4116,
+     "triangles": 1972,
+     "vertices": 3756,
      "min": [
       -4.0,
       -1.18,
@@ -723,8 +723,8 @@
     },
     {
      "glb": "08_bakery/lod2.glb",
-     "triangles": 1180,
-     "vertices": 2196,
+     "triangles": 1072,
+     "vertices": 1980,
      "min": [
       -4.0,
       -1.18,
@@ -759,8 +759,8 @@
    "lods": [
     {
      "glb": "09_pharmacy/lod0.glb",
-     "triangles": 14528,
-     "vertices": 26345,
+     "triangles": 14288,
+     "vertices": 25865,
      "min": [
       -4.0,
       -1.07,
@@ -774,8 +774,8 @@
     },
     {
      "glb": "09_pharmacy/lod1.glb",
-     "triangles": 3048,
-     "vertices": 5939,
+     "triangles": 2928,
+     "vertices": 5699,
      "min": [
       -4.0,
       -1.07,
@@ -789,8 +789,8 @@
     },
     {
      "glb": "09_pharmacy/lod2.glb",
-     "triangles": 1092,
-     "vertices": 2051,
+     "triangles": 1020,
+     "vertices": 1907,
      "min": [
       -4.0,
       -1.07,
@@ -825,8 +825,8 @@
    "lods": [
     {
      "glb": "10_hats/lod0.glb",
-     "triangles": 14272,
-     "vertices": 23900,
+     "triangles": 14152,
+     "vertices": 23660,
      "min": [
       -4.0,
       -0.26,
@@ -840,8 +840,8 @@
     },
     {
      "glb": "10_hats/lod1.glb",
-     "triangles": 2384,
-     "vertices": 4622,
+     "triangles": 2324,
+     "vertices": 4502,
      "min": [
       -4.0,
       -0.26,
@@ -855,8 +855,8 @@
     },
     {
      "glb": "10_hats/lod2.glb",
-     "triangles": 1028,
-     "vertices": 1958,
+     "triangles": 992,
+     "vertices": 1886,
      "min": [
       -4.0,
       -0.26,
@@ -891,8 +891,8 @@
    "lods": [
     {
      "glb": "11_jewels/lod0.glb",
-     "triangles": 3132,
-     "vertices": 5746,
+     "triangles": 2772,
+     "vertices": 5026,
      "min": [
       -4.0,
       -0.26,
@@ -906,8 +906,8 @@
     },
     {
      "glb": "11_jewels/lod1.glb",
-     "triangles": 1176,
-     "vertices": 2218,
+     "triangles": 996,
+     "vertices": 1858,
      "min": [
       -4.0,
       -0.26,
@@ -921,8 +921,8 @@
     },
     {
      "glb": "11_jewels/lod2.glb",
-     "triangles": 816,
-     "vertices": 1522,
+     "triangles": 708,
+     "vertices": 1306,
      "min": [
       -4.0,
       -0.26,
@@ -957,8 +957,8 @@
    "lods": [
     {
      "glb": "12_barber/lod0.glb",
-     "triangles": 2480,
-     "vertices": 4541,
+     "triangles": 2216,
+     "vertices": 4013,
      "min": [
       -4.0,
       -0.26,
@@ -972,8 +972,8 @@
     },
     {
      "glb": "12_barber/lod1.glb",
-     "triangles": 1616,
-     "vertices": 3023,
+     "triangles": 1472,
+     "vertices": 2735,
      "min": [
       -4.0,
       -0.26,
@@ -987,8 +987,8 @@
     },
     {
      "glb": "12_barber/lod2.glb",
-     "triangles": 1280,
-     "vertices": 2399,
+     "triangles": 1184,
+     "vertices": 2207,
      "min": [
       -4.0,
       -0.26,
@@ -1023,8 +1023,8 @@
    "lods": [
     {
      "glb": "13_fashion/lod0.glb",
-     "triangles": 5748,
-     "vertices": 10973,
+     "triangles": 5388,
+     "vertices": 10253,
      "min": [
       -6.0,
       -0.26,
@@ -1038,8 +1038,8 @@
     },
     {
      "glb": "13_fashion/lod1.glb",
-     "triangles": 3148,
-     "vertices": 5978,
+     "triangles": 2968,
+     "vertices": 5618,
      "min": [
       -6.0,
       -0.26,
@@ -1053,8 +1053,8 @@
     },
     {
      "glb": "13_fashion/lod2.glb",
-     "triangles": 1428,
-     "vertices": 2686,
+     "triangles": 1320,
+     "vertices": 2470,
      "min": [
       -6.0,
       -0.26,
@@ -1089,8 +1089,8 @@
    "lods": [
     {
      "glb": "14_market/lod0.glb",
-     "triangles": 17208,
-     "vertices": 31648,
+     "triangles": 16848,
+     "vertices": 30928,
      "min": [
       -6.0,
       -1.18,
@@ -1104,8 +1104,8 @@
     },
     {
      "glb": "14_market/lod1.glb",
-     "triangles": 4440,
-     "vertices": 8604,
+     "triangles": 4260,
+     "vertices": 8244,
      "min": [
       -6.0,
       -1.18,
@@ -1119,8 +1119,8 @@
     },
     {
      "glb": "14_market/lod2.glb",
-     "triangles": 2016,
-     "vertices": 3800,
+     "triangles": 1908,
+     "vertices": 3584,
      "min": [
       -6.0,
       -1.18,
@@ -1155,8 +1155,8 @@
    "lods": [
     {
      "glb": "15_toys/lod0.glb",
-     "triangles": 14436,
-     "vertices": 25932,
+     "triangles": 14196,
+     "vertices": 25452,
      "min": [
       -6.0,
       -0.26,
@@ -1170,8 +1170,8 @@
     },
     {
      "glb": "15_toys/lod1.glb",
-     "triangles": 3032,
-     "vertices": 5888,
+     "triangles": 2912,
+     "vertices": 5648,
      "min": [
       -6.0,
       -0.26,
@@ -1185,8 +1185,8 @@
     },
     {
      "glb": "15_toys/lod2.glb",
-     "triangles": 1040,
-     "vertices": 1960,
+     "triangles": 968,
+     "vertices": 1816,
      "min": [
       -6.0,
       -0.26,
@@ -1221,8 +1221,8 @@
    "lods": [
     {
      "glb": "16_radio/lod0.glb",
-     "triangles": 3840,
-     "vertices": 7512,
+     "triangles": 3600,
+     "vertices": 7032,
      "min": [
       -6.0,
       -0.26,
@@ -1236,8 +1236,8 @@
     },
     {
      "glb": "16_radio/lod1.glb",
-     "triangles": 2268,
-     "vertices": 4368,
+     "triangles": 2148,
+     "vertices": 4128,
      "min": [
       -6.0,
       -0.26,
@@ -1251,8 +1251,8 @@
     },
     {
      "glb": "16_radio/lod2.glb",
-     "triangles": 1908,
-     "vertices": 3692,
+     "triangles": 1836,
+     "vertices": 3548,
      "min": [
       -6.0,
       -0.26,
@@ -1287,8 +1287,8 @@
    "lods": [
     {
      "glb": "17_furniture/lod0.glb",
-     "triangles": 1904,
-     "vertices": 3562,
+     "triangles": 1784,
+     "vertices": 3322,
      "min": [
       -6.0,
       -0.26,
@@ -1302,8 +1302,8 @@
     },
     {
      "glb": "17_furniture/lod1.glb",
-     "triangles": 1660,
-     "vertices": 3094,
+     "triangles": 1600,
+     "vertices": 2974,
      "min": [
       -6.0,
       -0.26,
@@ -1317,8 +1317,8 @@
     },
     {
      "glb": "17_furniture/lod2.glb",
-     "triangles": 1324,
-     "vertices": 2466,
+     "triangles": 1288,
+     "vertices": 2394,
      "min": [
       -6.0,
       -0.26,
@@ -1353,8 +1353,8 @@
    "lods": [
     {
      "glb": "18_bank/lod0.glb",
-     "triangles": 3536,
-     "vertices": 6656,
+     "triangles": 2816,
+     "vertices": 5216,
      "min": [
       -6.0,
       -0.26,
@@ -1368,8 +1368,8 @@
     },
     {
      "glb": "18_bank/lod1.glb",
-     "triangles": 1896,
-     "vertices": 3556,
+     "triangles": 1536,
+     "vertices": 2836,
      "min": [
       -6.0,
       -0.26,
@@ -1383,8 +1383,8 @@
     },
     {
      "glb": "18_bank/lod2.glb",
-     "triangles": 1380,
-     "vertices": 2592,
+     "triangles": 1164,
+     "vertices": 2160,
      "min": [
       -6.0,
       -0.26,

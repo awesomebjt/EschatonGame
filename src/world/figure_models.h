@@ -10,7 +10,7 @@
 
 namespace world {
 
-// The low-polygon people, pigeons and cars of tools/figures.py, in its order (people.bin's kinds).
+// The people, pigeons and cars of tools/figures.py, in its order (people.bin's kinds).
 enum class Figure : uint8_t { Stand = 0, Sit = 1, Drive = 2, Pigeon = 3, Car = 4, Van = 5 };
 inline constexpr int k_figures = 6;
 
@@ -18,9 +18,15 @@ inline constexpr int k_figures = 6;
 // a vertex takes (shaders/vs_figure.sc).
 struct FigureModel
 {
-    std::string           name;
-    std::vector<TreeMesh> lods;               // nearest first
-    std::vector<float>    lod_bands;          // where each but the last ends, m
+    // One person or body of several: they dress and stand differently, or are another make of car.
+    struct Variant
+    {
+        std::vector<TreeMesh> lods;           // nearest first
+        std::vector<TreeMesh> glass;          // a car's windows, to blend over it; empty on a LOD without
+    };
+    std::string          name;
+    std::vector<Variant> variants;            // each with as many LODs
+    std::vector<float>   lod_bands;           // where each LOD but the last ends, m
     float length = 0, width = 0, height = 0;  // a car's
     std::vector<Seat> seats;                  // a car's: where a person_drive sits, facing +y
 };

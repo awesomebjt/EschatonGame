@@ -8,3 +8,6 @@ build-sniper/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Downloads kept beside the assets
+*.torrent

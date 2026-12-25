@@ -77,6 +77,7 @@ class Kit(fbr.Module):
         self.lod = lod
         self.units, self.placements = {}, []
         self.where = (0.0, 0.0, 0.0)
+        self.people = []                     # (x, y, heading, seat's height or None) of whoever is in it
 
     def put(self, key, expr, mat, at=(0.0, 0.0, 0.0), heading=0.0):
         if key not in self.units:
@@ -131,25 +132,11 @@ class Kit(fbr.Module):
                          (p[0], p[1], at[2] + cz), heading)
 
     # -- things that are everywhere ----------------------------------------------------------------
-    def person(self, x, y, h, coat, legs, skin, hair):
-        """Someone standing, facing `h` (degrees from x), as tools/figures.py has them but part of the model."""
-        t = h - 90.0
-        at = (x, y)
-        if self.lod >= 2:
-            self.bx(coat, -0.22, 0.22, -0.13, 0.13, 0.75, 1.45, at, t)
-            self.bx(skin, -0.10, 0.10, -0.10, 0.10, 1.45, 1.74, at, t)
-            self.bx(legs, -0.17, 0.17, -0.10, 0.10, 0.02, 0.75, at, t)
-            return
-        for s in (-1, 1):
-            self.bx(legs, s * 0.09 - 0.075, s * 0.09 + 0.075, -0.09, 0.09, 0.02, 0.84, at, t)
-        self.bx(coat, -0.21, 0.21, -0.12, 0.12, 0.82, 1.44, at, t)
-        self.bx(skin, -0.095, 0.095, -0.11, 0.10, 1.47, 1.70, at, t)
-        self.bx(hair, -0.105, 0.105, -0.125, 0.06, 1.64, 1.76, at, t)
-        if self.lod == 0:
-            for s in (-1, 1):
-                self.bx(coat, s * 0.26 - 0.05, s * 0.26 + 0.05, -0.07, 0.07, 0.86, 1.42, at, t)
-                self.bx(skin, s * 0.26 - 0.04, s * 0.26 + 0.04, -0.05, 0.05, 0.76, 0.87, at, t)
-            self.bx(skin, -0.05, 0.05, -0.05, 0.05, 1.42, 1.50, at, t)
+    def person(self, x, y, h, seat=None):
+        """Someone standing, or on a seat at that height, facing `h` (degrees from x). Not part of the model: street_life.py puts one of
+        tools/figures.py's people there, with the rest of the city's."""
+        px, py = turn((x, y), self.where[2], self.where[:2])
+        self.people.append((px, py, h + self.where[2], seat))
 
     def plant(self, x, y, pot, leaf, size=1.0, r=0.28):
         segs = (10, 6, 4, 4)[self.lod]

@@ -41,6 +41,7 @@
 #include "render/cloud_renderer.h"
 #include "render/crt_text.h"
 #include "render/light_modes.h"
+#include "render/craft_lights.h"
 #include "render/monument_lights.h"
 #include "render/lamp_lights.h"
 #include "render/marking_renderer.h"
@@ -136,6 +137,7 @@ static game::TrainSystem       g_trains;
 static game::HubSystem         g_hub_walk;   // the hubs' drums as somewhere to walk; its clock is g_trains'.
 static render::HubRenderer      g_hubs;      // the hubs at the apexes
 static game::CraftSystem       g_craft;     // the passenger craft from the north hub; its clock is g_trains'.
+static render::CraftLights     g_craft_lights;    // their navigation lights, beacons and strobes
 static render::CraftRenderer   g_craft_models;
 static bool                    g_noclip = false;     // F toggles free-fly
 static render::CameraPos       g_cam_written;        // camera as the player last set it
@@ -534,6 +536,8 @@ static bool load_scene()
             if (auto models = world::load_craft_models(dir, *shape)) {
                 if (!g_craft_models.create(m, g_craft, std::move(*models)))
                     fprintf(stderr, "load_scene: craft shaders missing; the craft fly unseen\n");
+                else if (!g_craft_lights.create(m.radius))
+                    fprintf(stderr, "load_scene: beacon shaders missing; the craft fly without lights\n");
             }
         }
     }
@@ -676,6 +680,9 @@ static void gather_figures()
             f.y = s.y;
             f.alt = s.alt;
             f.face(s.yaw);
+            f.indoors = s.indoors;
+            // No two people the same height: 1.64 to 1.85 m.
+            if (f.kind == world::Figure::Stand) f.scale = 0.93f + 0.12f * static_cast<float>((s.seed * 37u) & 255u) / 255.0f;
             g_figure_list.push_back(f);
             if ((s.kind == 4 || s.kind == 5) && g_life.parked_rider(s.seed) && !car_seats(s.kind).empty())
                 seat_in_car(f, car_seats(s.kind)[0], rider_seed(s.seed, 1));
@@ -689,6 +696,7 @@ static void gather_figures()
             f.y = c.y;
             f.alt = c.alt;
             f.face(c.yaw, c.pitch);
+            f.lights = 0.5f + 0.5f * g_world.light.lamps;    // running lights by day
             g_figure_list.push_back(f);
             const auto& seats = car_seats(c.kind);
             for (size_t q = 0; q < seats.size(); ++q)    // a driver, and now and then a passenger or more
@@ -723,6 +731,7 @@ static void gather_figures()
                 render::FigureInstance f;
                 f.kind = world::Figure::Sit;
                 f.seed = rider_seed(static_cast<uint32_t>(k), static_cast<uint32_t>(q));
+                f.indoors = true;
                 game::TrainSystem::to_map(st, {s.x, s.y, s.z}, f.x, f.y, f.alt);
                 // Train-local s, t to the map's x, y (TrainSystem::to_map).
                 const double dx = st.axial ? -s.fy : s.fx, dy = st.axial ? s.fx : s.fy;
@@ -751,6 +760,7 @@ static void gather_figures()
             render::FigureInstance f;
             f.kind = world::Figure::Sit;
             f.seed = rider_seed(0x40000000u + static_cast<uint32_t>(c), static_cast<uint32_t>(q));
+            f.indoors = true;
             const double at[3] = {s.x, s.y, s.z};
             fr.to_map(game::CraftSystem::to_hub(p, at), f.x, f.y, f.alt);
             const double axes[3][3] = {{s.fy, -s.fx, 0}, {s.fx, s.fy, 0}, {0, 0, 1}};   // right, forward, up
@@ -1076,12 +1086,13 @@ static void render_scene()
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     submit_balls(reversed_z);
     gather_figures();
-    g_figures.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow, world::kMapW,
+    g_figures.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow, world::kMapW,
                      g_map_h, g_figure_list);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_markings.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                       g_world.tree_shadow);
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
+    g_craft_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_craft);
     g_lamp_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
     g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
     // The light comes from the axis: render space's +Y, in eye space.
@@ -1376,6 +1387,7 @@ static void free_scene()
     g_hubs.destroy();
     g_hub_walk = {};
     g_craft_models.destroy();
+    g_craft_lights.destroy();
     g_craft = {};
     g_tablet.destroy();
     g_tint.shutdown();
@@ -1574,7 +1586,7 @@ int main(int argc, char* argv[])
         g_debug_host = {&g_cam, &g_cam_yaw, &g_cam_pitch, k_pitch_max, &g_fly_speed,
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
-                        &g_net, &g_net_time, &g_trees, &g_light, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
+                        &g_net, &g_net_time, &g_trees, &g_light, &g_figures, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
                         &g_telemetry, &g_tablet_up};
         debug::install_bindings(g_console, g_debug_host);
     }

@@ -1,13 +1,17 @@
 {
- "version": 1,
+ "version": 2,
  "generator": "tools/figures.py",
- "note": "Low-polygon people, pigeons and cars; model-local x right, y forward, z up.",
+ "note": "People, pigeons and cars; model-local x right, y forward, z up.",
  "axes": "glTF Y-up; model-local (x, y, z) = (x, -z, y) of glTF",
  "codes": {
   "plain": 1.0,
+  "glow": 0.9,
   "tint_a": 0.8,
+  "shiny": 0.7,
   "tint_b": 0.6,
+  "glass": 0.5,
   "skin": 0.4,
+  "tint_c": 0.3,
   "hair": 0.2,
   "wing": 0.1
  },
@@ -16,53 +20,391 @@
   {
    "name": "person_stand",
    "lod_bands": [
-    60.0,
-    180.0
+    11.0,
+    40.0,
+    130.0
    ],
-   "lods": [
+   "variants": [
     {
-     "glb": "person_stand_lod0.glb",
-     "triangles": 170
+     "name": "jacket",
+     "lods": [
+      {
+       "glb": "person_stand_jacket_lod0.glb",
+       "triangles": 10543
+      },
+      {
+       "glb": "person_stand_jacket_lod1.glb",
+       "triangles": 1566
+      },
+      {
+       "glb": "person_stand_jacket_lod2.glb",
+       "triangles": 464
+      },
+      {
+       "glb": "person_stand_jacket_lod3.glb",
+       "triangles": 48
+      }
+     ]
     },
     {
-     "glb": "person_stand_lod1.glb",
-     "triangles": 54
+     "name": "blouse",
+     "lods": [
+      {
+       "glb": "person_stand_blouse_lod0.glb",
+       "triangles": 10516
+      },
+      {
+       "glb": "person_stand_blouse_lod1.glb",
+       "triangles": 1740
+      },
+      {
+       "glb": "person_stand_blouse_lod2.glb",
+       "triangles": 556
+      },
+      {
+       "glb": "person_stand_blouse_lod3.glb",
+       "triangles": 48
+      }
+     ]
     },
     {
-     "glb": "person_stand_lod2.glb",
-     "triangles": 30
+     "name": "suit",
+     "lods": [
+      {
+       "glb": "person_stand_suit_lod0.glb",
+       "triangles": 10982
+      },
+      {
+       "glb": "person_stand_suit_lod1.glb",
+       "triangles": 1650
+      },
+      {
+       "glb": "person_stand_suit_lod2.glb",
+       "triangles": 464
+      },
+      {
+       "glb": "person_stand_suit_lod3.glb",
+       "triangles": 48
+      }
+     ]
+    },
+    {
+     "name": "bob",
+     "lods": [
+      {
+       "glb": "person_stand_bob_lod0.glb",
+       "triangles": 10170
+      },
+      {
+       "glb": "person_stand_bob_lod1.glb",
+       "triangles": 1472
+      },
+      {
+       "glb": "person_stand_bob_lod2.glb",
+       "triangles": 448
+      },
+      {
+       "glb": "person_stand_bob_lod3.glb",
+       "triangles": 48
+      }
+     ]
+    },
+    {
+     "name": "hoodie",
+     "lods": [
+      {
+       "glb": "person_stand_hoodie_lod0.glb",
+       "triangles": 9567
+      },
+      {
+       "glb": "person_stand_hoodie_lod1.glb",
+       "triangles": 1598
+      },
+      {
+       "glb": "person_stand_hoodie_lod2.glb",
+       "triangles": 452
+      },
+      {
+       "glb": "person_stand_hoodie_lod3.glb",
+       "triangles": 48
+      }
+     ]
+    },
+    {
+     "name": "coat",
+     "lods": [
+      {
+       "glb": "person_stand_coat_lod0.glb",
+       "triangles": 11354
+      },
+      {
+       "glb": "person_stand_coat_lod1.glb",
+       "triangles": 1712
+      },
+      {
+       "glb": "person_stand_coat_lod2.glb",
+       "triangles": 484
+      },
+      {
+       "glb": "person_stand_coat_lod3.glb",
+       "triangles": 48
+      }
+     ]
+    },
+    {
+     "name": "elder",
+     "lods": [
+      {
+       "glb": "person_stand_elder_lod0.glb",
+       "triangles": 10292
+      },
+      {
+       "glb": "person_stand_elder_lod1.glb",
+       "triangles": 1474
+      },
+      {
+       "glb": "person_stand_elder_lod2.glb",
+       "triangles": 428
+      },
+      {
+       "glb": "person_stand_elder_lod3.glb",
+       "triangles": 48
+      }
+     ]
+    },
+    {
+     "name": "dress",
+     "lods": [
+      {
+       "glb": "person_stand_dress_lod0.glb",
+       "triangles": 9932
+      },
+      {
+       "glb": "person_stand_dress_lod1.glb",
+       "triangles": 1668
+      },
+      {
+       "glb": "person_stand_dress_lod2.glb",
+       "triangles": 556
+      },
+      {
+       "glb": "person_stand_dress_lod3.glb",
+       "triangles": 48
+      }
+     ]
     }
    ]
   },
   {
    "name": "person_sit",
    "lod_bands": [
-    60.0
+    8.0,
+    32.0,
+    110.0
    ],
-   "lods": [
+   "variants": [
     {
-     "glb": "person_sit_lod0.glb",
-     "triangles": 222
+     "name": "jacket",
+     "lods": [
+      {
+       "glb": "person_sit_jacket_lod0.glb",
+       "triangles": 10544
+      },
+      {
+       "glb": "person_sit_jacket_lod1.glb",
+       "triangles": 1566
+      },
+      {
+       "glb": "person_sit_jacket_lod2.glb",
+       "triangles": 464
+      },
+      {
+       "glb": "person_sit_jacket_lod3.glb",
+       "triangles": 60
+      }
+     ]
     },
     {
-     "glb": "person_sit_lod1.glb",
-     "triangles": 66
+     "name": "blouse",
+     "lods": [
+      {
+       "glb": "person_sit_blouse_lod0.glb",
+       "triangles": 10244
+      },
+      {
+       "glb": "person_sit_blouse_lod1.glb",
+       "triangles": 1672
+      },
+      {
+       "glb": "person_sit_blouse_lod2.glb",
+       "triangles": 556
+      },
+      {
+       "glb": "person_sit_blouse_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    },
+    {
+     "name": "suit",
+     "lods": [
+      {
+       "glb": "person_sit_suit_lod0.glb",
+       "triangles": 10924
+      },
+      {
+       "glb": "person_sit_suit_lod1.glb",
+       "triangles": 1594
+      },
+      {
+       "glb": "person_sit_suit_lod2.glb",
+       "triangles": 464
+      },
+      {
+       "glb": "person_sit_suit_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    },
+    {
+     "name": "bob",
+     "lods": [
+      {
+       "glb": "person_sit_bob_lod0.glb",
+       "triangles": 10226
+      },
+      {
+       "glb": "person_sit_bob_lod1.glb",
+       "triangles": 1528
+      },
+      {
+       "glb": "person_sit_bob_lod2.glb",
+       "triangles": 448
+      },
+      {
+       "glb": "person_sit_bob_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    },
+    {
+     "name": "hoodie",
+     "lods": [
+      {
+       "glb": "person_sit_hoodie_lod0.glb",
+       "triangles": 10191
+      },
+      {
+       "glb": "person_sit_hoodie_lod1.glb",
+       "triangles": 1594
+      },
+      {
+       "glb": "person_sit_hoodie_lod2.glb",
+       "triangles": 476
+      },
+      {
+       "glb": "person_sit_hoodie_lod3.glb",
+       "triangles": 60
+      }
+     ]
+    },
+    {
+     "name": "elder",
+     "lods": [
+      {
+       "glb": "person_sit_elder_lod0.glb",
+       "triangles": 10292
+      },
+      {
+       "glb": "person_sit_elder_lod1.glb",
+       "triangles": 1474
+      },
+      {
+       "glb": "person_sit_elder_lod2.glb",
+       "triangles": 428
+      },
+      {
+       "glb": "person_sit_elder_lod3.glb",
+       "triangles": 60
+      }
+     ]
     }
    ]
   },
   {
    "name": "person_drive",
    "lod_bands": [
-    60.0
+    7.0,
+    32.0
    ],
-   "lods": [
+   "variants": [
     {
-     "glb": "person_drive_lod0.glb",
-     "triangles": 222
+     "name": "jacket",
+     "lods": [
+      {
+       "glb": "person_drive_jacket_lod0.glb",
+       "triangles": 10543
+      },
+      {
+       "glb": "person_drive_jacket_lod1.glb",
+       "triangles": 1566
+      },
+      {
+       "glb": "person_drive_jacket_lod2.glb",
+       "triangles": 464
+      }
+     ]
     },
     {
-     "glb": "person_drive_lod1.glb",
-     "triangles": 66
+     "name": "suit",
+     "lods": [
+      {
+       "glb": "person_drive_suit_lod0.glb",
+       "triangles": 10925
+      },
+      {
+       "glb": "person_drive_suit_lod1.glb",
+       "triangles": 1594
+      },
+      {
+       "glb": "person_drive_suit_lod2.glb",
+       "triangles": 464
+      }
+     ]
+    },
+    {
+     "name": "bob",
+     "lods": [
+      {
+       "glb": "person_drive_bob_lod0.glb",
+       "triangles": 10170
+      },
+      {
+       "glb": "person_drive_bob_lod1.glb",
+       "triangles": 1472
+      },
+      {
+       "glb": "person_drive_bob_lod2.glb",
+       "triangles": 448
+      }
+     ]
+    },
+    {
+     "name": "elder",
+     "lods": [
+      {
+       "glb": "person_drive_elder_lod0.glb",
+       "triangles": 10292
+      },
+      {
+       "glb": "person_drive_elder_lod1.glb",
+       "triangles": 1474
+      },
+      {
+       "glb": "person_drive_elder_lod2.glb",
+       "triangles": 428
+      }
+     ]
     }
    ]
   },
@@ -71,35 +413,75 @@
    "lod_bands": [
     40.0
    ],
-   "lods": [
+   "variants": [
     {
-     "glb": "pigeon_lod0.glb",
-     "triangles": 84
-    },
-    {
-     "glb": "pigeon_lod1.glb",
-     "triangles": 36
+     "name": "pigeon",
+     "lods": [
+      {
+       "glb": "pigeon_lod0.glb",
+       "triangles": 84
+      },
+      {
+       "glb": "pigeon_lod1.glb",
+       "triangles": 36
+      }
+     ]
     }
    ]
   },
   {
    "name": "car",
    "lod_bands": [
-    90.0,
+    22.0,
+    85.0,
     260.0
    ],
-   "lods": [
+   "variants": [
     {
-     "glb": "car_lod0.glb",
-     "triangles": 398
+     "name": "sedan",
+     "lods": [
+      {
+       "glb": "car_sedan_lod0.glb",
+       "triangles": 9964,
+       "glass": "car_sedan_lod0_glass.glb"
+      },
+      {
+       "glb": "car_sedan_lod1.glb",
+       "triangles": 2535,
+       "glass": "car_sedan_lod1_glass.glb"
+      },
+      {
+       "glb": "car_sedan_lod2.glb",
+       "triangles": 524
+      },
+      {
+       "glb": "car_sedan_lod3.glb",
+       "triangles": 60
+      }
+     ]
     },
     {
-     "glb": "car_lod1.glb",
-     "triangles": 142
-    },
-    {
-     "glb": "car_lod2.glb",
-     "triangles": 20
+     "name": "hatch",
+     "lods": [
+      {
+       "glb": "car_hatch_lod0.glb",
+       "triangles": 10076,
+       "glass": "car_hatch_lod0_glass.glb"
+      },
+      {
+       "glb": "car_hatch_lod1.glb",
+       "triangles": 2496,
+       "glass": "car_hatch_lod1_glass.glb"
+      },
+      {
+       "glb": "car_hatch_lod2.glb",
+       "triangles": 524
+      },
+      {
+       "glb": "car_hatch_lod3.glb",
+       "triangles": 60
+      }
+     ]
     }
    ],
    "length": 4.4,
@@ -108,29 +490,29 @@
    "seats": [
     [
      -0.37,
-     0.1,
-     0.45,
+     0.12,
+     0.4,
      0.0,
      1.0
     ],
     [
      0.37,
-     0.1,
-     0.45,
+     0.12,
+     0.4,
      0.0,
      1.0
     ],
     [
      -0.37,
      -0.8,
-     0.47,
+     0.385,
      0.0,
      1.0
     ],
     [
      0.37,
      -0.8,
-     0.47,
+     0.385,
      0.0,
      1.0
     ]
@@ -139,21 +521,33 @@
   {
    "name": "van",
    "lod_bands": [
-    90.0,
+    22.0,
+    85.0,
     260.0
    ],
-   "lods": [
+   "variants": [
     {
-     "glb": "van_lod0.glb",
-     "triangles": 470
-    },
-    {
-     "glb": "van_lod1.glb",
-     "triangles": 142
-    },
-    {
-     "glb": "van_lod2.glb",
-     "triangles": 20
+     "name": "pod",
+     "lods": [
+      {
+       "glb": "van_pod_lod0.glb",
+       "triangles": 10242,
+       "glass": "van_pod_lod0_glass.glb"
+      },
+      {
+       "glb": "van_pod_lod1.glb",
+       "triangles": 2539,
+       "glass": "van_pod_lod1_glass.glb"
+      },
+      {
+       "glb": "van_pod_lod2.glb",
+       "triangles": 484
+      },
+      {
+       "glb": "van_pod_lod3.glb",
+       "triangles": 60
+      }
+     ]
     }
    ],
    "length": 4.7,
@@ -162,43 +556,43 @@
    "seats": [
     [
      -0.4,
-     0.35,
-     0.55,
+     0.62,
+     0.56,
      0.0,
      1.0
     ],
     [
      0.4,
-     0.35,
-     0.55,
+     0.62,
+     0.56,
      0.0,
      1.0
     ],
     [
      -0.4,
-     -0.65,
-     0.57,
+     -0.42,
+     0.56,
      0.0,
      1.0
     ],
     [
      0.4,
-     -0.65,
-     0.57,
+     -0.42,
+     0.56,
      0.0,
      1.0
     ],
     [
      -0.4,
-     -1.55,
-     0.57,
+     -1.36,
+     0.56,
      0.0,
      1.0
     ],
     [
      0.4,
-     -1.55,
-     0.57,
+     -1.36,
+     0.56,
      0.0,
      1.0
     ]

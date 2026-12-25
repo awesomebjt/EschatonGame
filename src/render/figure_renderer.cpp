@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "render/culling.h"
 #include "render/shader.h"
 #include "render/world_renderer.h"
 #include "world/wrap.h"
@@ -50,13 +51,24 @@ bool FigureRenderer::create(double radius, const world::FigureModels& models)
         const world::FigureModel& src = models.models[static_cast<size_t>(k)];
         Model& m = m_models[static_cast<size_t>(k)];
         m.bands = src.lod_bands;
-        for (const world::TreeMesh& mesh : src.lods) {
-            Lod l;
-            l.vb = bgfx::createVertexBuffer(
-                bgfx::copy(mesh.vertices.data(), uint32_t(mesh.vertices.size() * sizeof(world::Vertex))), layout);
-            l.ib = bgfx::createIndexBuffer(
-                bgfx::copy(mesh.indices.data(), uint32_t(mesh.indices.size() * sizeof(uint32_t))), BGFX_BUFFER_INDEX32);
-            m.lods.push_back(l);
+        const auto upload = [&](const std::vector<world::TreeMesh>& meshes) {
+            std::vector<Lod> lods;
+            for (const world::TreeMesh& mesh : meshes) {
+                Lod l;
+                if (!mesh.indices.empty()) {
+                    l.vb = bgfx::createVertexBuffer(
+                        bgfx::copy(mesh.vertices.data(), uint32_t(mesh.vertices.size() * sizeof(world::Vertex))), layout);
+                    l.triangles = static_cast<uint32_t>(mesh.indices.size() / 3);
+                    l.ib = bgfx::createIndexBuffer(
+                        bgfx::copy(mesh.indices.data(), uint32_t(mesh.indices.size() * sizeof(uint32_t))), BGFX_BUFFER_INDEX32);
+                }
+                lods.push_back(l);
+            }
+            return lods;
+        };
+        for (const world::FigureModel::Variant& v : src.variants) {
+            m.variants.push_back(upload(v.lods));
+            m.glass.push_back(upload(v.glass));
         }
     }
     u_cylinder    = bgfx::createUniform("u_cylinder", bgfx::UniformType::Vec4);
@@ -71,10 +83,12 @@ bool FigureRenderer::create(double radius, const world::FigureModels& models)
 void FigureRenderer::destroy()
 {
     for (Model& m : m_models) {
-        for (Lod& l : m.lods) {
-            if (bgfx::isValid(l.vb)) bgfx::destroy(l.vb);
-            if (bgfx::isValid(l.ib)) bgfx::destroy(l.ib);
-        }
+        for (auto* set : {&m.variants, &m.glass})
+            for (auto& lods : *set)
+                for (Lod& l : lods) {
+                    if (bgfx::isValid(l.vb)) bgfx::destroy(l.vb);
+                    if (bgfx::isValid(l.ib)) bgfx::destroy(l.ib);
+                }
         m = {};
     }
     if (bgfx::isValid(m_prog)) bgfx::destroy(m_prog);
@@ -85,28 +99,43 @@ void FigureRenderer::destroy()
     u_cylinder = u_shadow_uv = u_fog = u_fog_color = u_light_color = BGFX_INVALID_HANDLE;
 }
 
-void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z, const FogParams& fog,
+void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z, const FogParams& fog,
                             const LightParams& light, const TreeShadowBinding& shade, double map_w, double map_h,
                             const std::vector<FigureInstance>& figures)
 {
     m_drawn = 0;
-    if (!ready() || figures.empty()) return;
-    // Sort into (model, LOD) by distance.
-    constexpr size_t k_max_lods = 4;
-    m_buckets.resize(world::k_figures * k_max_lods);
+    m_triangles = 0;
+    if (!enabled || !ready() || figures.empty()) return;
+    float planes[4][4];
+    frustum_planes(view_proj, planes);
+    // Sort into (model, variant, LOD), by seed and distance.
+    constexpr size_t k_max_lods = 4, k_max_variants = 8, k_per_model = k_max_lods * k_max_variants;
+    m_buckets.resize(world::k_figures * k_per_model);
     for (auto& b : m_buckets) b.clear();
     for (uint32_t i = 0; i < figures.size(); ++i) {
         const FigureInstance& f = figures[i];
         const size_t kind = static_cast<size_t>(f.kind);
-        if (kind >= world::k_figures || m_models[kind].lods.empty()) continue;
+        if (kind >= world::k_figures || m_models[kind].variants.empty()) continue;
         const double dx = world::wrap_dx(f.x - cam.x), dy = f.y - cam.y, dz = f.alt - cam.alt;
         const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
         if (d > far[kind]) continue;
+        {
+            // Out of view: a sphere of its reach round its middle, in render space (as cyl_position).
+            const bool   car = kind >= static_cast<size_t>(world::Figure::Car);
+            const double mid = car ? 0.8 : f.kind == world::Figure::Stand ? 0.9 : 0.4;
+            const double r = m_radius - f.alt - mid, th = dx / m_radius, sh = std::sin(0.5 * th);
+            const float  c[3] = {static_cast<float>(r * std::sin(th)), static_cast<float>(dz + mid + 2.0 * r * sh * sh),
+                                 static_cast<float>(dy)};
+            if (!sphere_visible(planes, c, car ? 2.8f : 1.2f)) continue;
+        }
         const Model& m = m_models[kind];
         size_t lod = 0;
         while (lod < m.bands.size() && d > m.bands[lod]) ++lod;
-        lod = std::min(lod, std::min(m.lods.size(), k_max_lods) - 1);
-        m_buckets[kind * k_max_lods + lod].push_back(i);
+        lod = std::min(lod, std::min(m.variants[0].size(), k_max_lods) - 1);
+        // Not the seed itself, whose hashes pick the colours: a step of its own, so that any two seeds next to
+        // each other differ.
+        const size_t variant = (f.seed * 5u + (f.seed >> 3)) % std::min(m.variants.size(), k_max_variants);
+        m_buckets[kind * k_per_model + variant * k_max_lods + lod].push_back(i);
     }
 
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
@@ -119,14 +148,16 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
                                 static_cast<float>(1.0 / map_w), static_cast<float>(1.0 / map_h)};
     const uint16_t stride = 64;
     for (size_t kind = 0; kind < world::k_figures; ++kind) {
-        for (size_t lod = 0; lod < m_models[kind].lods.size() && lod < k_max_lods; ++lod) {
-            const auto& bucket = m_buckets[kind * k_max_lods + lod];
+        for (size_t slot = 0; slot < k_per_model; ++slot) {
+            const auto& bucket = m_buckets[kind * k_per_model + slot];
+            const size_t variant = slot / k_max_lods, lod = slot % k_max_lods;
             const uint32_t n = static_cast<uint32_t>(bucket.size());
             if (n == 0 || bgfx::getAvailInstanceDataBuffer(n, stride) < n) continue;
             bgfx::InstanceDataBuffer idb;
             bgfx::allocInstanceDataBuffer(&idb, n, stride);
             float* out = reinterpret_cast<float*>(idb.data);
-            const float palette = kind >= static_cast<size_t>(world::Figure::Car) ? 1.0f : 0.0f;
+            const bool  car     = kind >= static_cast<size_t>(world::Figure::Car);
+            const float palette = car ? 1.0f : 0.0f;
             for (uint32_t i : bucket) {
                 const FigureInstance& f = figures[i];
                 // Camera-relative in double first, so only small numbers reach the GPU.
@@ -137,7 +168,7 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
                 out[4]  = f.right[0];
                 out[5]  = f.right[1];
                 out[6]  = f.right[2];
-                out[7]  = f.flap;
+                out[7]  = car ? f.lights : f.flap;
                 out[8]  = f.fwd[0];
                 out[9]  = f.fwd[1];
                 out[10] = f.fwd[2];
@@ -145,23 +176,28 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
                 out[12] = f.up[0];
                 out[13] = f.up[1];
                 out[14] = f.up[2];
-                out[15] = palette;
+                out[15] = !car && f.indoors ? 2.0f : palette;
                 out += 16;
             }
-            const Lod& l = m_models[kind].lods[lod];
-            bgfx::setUniform(u_cylinder, cylinder);
-            bgfx::setUniform(u_fog, fog_u, 2);
-            bgfx::setUniform(u_fog_color, fog_color);
-            bgfx::setUniform(u_light_color, light_color);
-            bgfx::setUniform(u_shadow_uv, shadow_uv);
-            m_shade.bind(shade, cam, shadow_uv, map_w, map_h);
-            bgfx::setVertexBuffer(0, l.vb);
-            bgfx::setIndexBuffer(l.ib);
-            bgfx::setInstanceDataBuffer(&idb);
-            bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_MSAA
-                           | BGFX_STATE_CULL_CW
-                           | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS));
-            bgfx::submit(view, m_prog);
+            const uint64_t depth = reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS;
+            const auto draw = [&](const Lod& l, uint64_t state) {
+                if (!bgfx::isValid(l.vb)) return;
+                bgfx::setUniform(u_cylinder, cylinder);
+                bgfx::setUniform(u_fog, fog_u, 2);
+                bgfx::setUniform(u_fog_color, fog_color);
+                bgfx::setUniform(u_light_color, light_color);
+                bgfx::setUniform(u_shadow_uv, shadow_uv);
+                m_shade.bind(shade, cam, shadow_uv, map_w, map_h);
+                bgfx::setVertexBuffer(0, l.vb);
+                bgfx::setIndexBuffer(l.ib);
+                bgfx::setInstanceDataBuffer(&idb);
+                bgfx::setState(state | depth | BGFX_STATE_WRITE_RGB | BGFX_STATE_MSAA | BGFX_STATE_CULL_CW);
+                bgfx::submit(view, m_prog);
+                m_triangles += uint64_t(l.triangles) * n;
+            };
+            draw(m_models[kind].variants[variant][lod], BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z);
+            // Premultiplied, and sorted by bgfx after what is solid in the view.
+            draw(m_models[kind].glass[variant][lod], BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA));
             m_drawn += n;
         }
     }

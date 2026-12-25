@@ -9,7 +9,7 @@ namespace game { class TrainSystem; class HubSystem; class CraftSystem; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
 namespace world { struct HubManifest; }
-namespace render { struct CameraPos; class CloudRenderer; class LightControl; class MonumentLights; class TrainRenderer; class TreeRenderer; class WorldRenderer; }
+namespace render { struct CameraPos; class CloudRenderer; class FigureRenderer; class LightControl; class MonumentLights; class TrainRenderer; class TreeRenderer; class WorldRenderer; }
 
 namespace debug {
 
@@ -43,6 +43,7 @@ struct DebugHost
 
     render::TreeRenderer*           trees     = nullptr;
     render::LightControl*           light     = nullptr;   // the column's mode (Light)
+    render::FigureRenderer*         figures   = nullptr;   // people, pigeons and cars (Figures)
     render::MonumentLights*         beacons   = nullptr;   // the monuments' night lights (Beacons)
     game::TrainSystem*              trains    = nullptr;
     const render::TrainRenderer*    train_models = nullptr;

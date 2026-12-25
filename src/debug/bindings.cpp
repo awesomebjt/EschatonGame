@@ -32,6 +32,7 @@
 #include "physics/rotating_frame.h"
 #include "render/cloud_renderer.h"
 #include "render/light_modes.h"
+#include "render/figure_renderer.h"
 #include "render/monument_lights.h"
 #include "render/train_renderer.h"
 #include "render/tree_renderer.h"
@@ -547,6 +548,26 @@ mrb_value light_set_cycle(mrb_state* mrb, mrb_value)
     return mrb_float_value(mrb, v);
 }
 
+// -- Figures -------------------------------------------------------------------
+
+mrb_value figures_enabled(mrb_state*, mrb_value) { return mrb_bool_value(g_host->figures->enabled); }
+
+mrb_value figures_set_enabled(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    g_host->figures->enabled = on;
+    return mrb_bool_value(on);
+}
+
+// Figures.drawn → [how many last frame, their triangles]
+mrb_value figures_drawn(mrb_state* mrb, mrb_value)
+{
+    const mrb_value v[2] = {mrb_int_value(mrb, static_cast<mrb_int>(g_host->figures->drawn())),
+                            mrb_int_value(mrb, static_cast<mrb_int>(g_host->figures->triangles()))};
+    return mrb_ary_new_from_values(mrb, 2, v);
+}
+
 // -- Beacons -------------------------------------------------------------------
 
 mrb_value beacons_enabled(mrb_state*, mrb_value) { return mrb_bool_value(g_host->beacons->enabled); }
@@ -864,6 +885,16 @@ mrb_value trains_set_enabled(mrb_state* mrb, mrb_value)
     mrb_get_args(mrb, "b", &on);
     g_host->trains->enabled = on;
     return mrb_bool_value(on);
+}
+
+mrb_value trains_rate(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, g_host->trains->rate); }
+
+mrb_value trains_set_rate(mrb_state* mrb, mrb_value)
+{
+    const mrb_float v = arg_float(mrb);
+    if (!(v >= 0 && v <= 100)) mrb_raise(mrb, E_ARGUMENT_ERROR, "rate must be within 0..100 (0 holds the clock)");
+    g_host->trains->rate = v;
+    return mrb_float_value(mrb, v);
 }
 
 mrb_value trains_count(mrb_state* mrb, mrb_value)
@@ -1692,6 +1723,10 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, beacons, "scale", beacons_scale, beacons_set_scale);
     mrb_define_module_function(mrb, beacons, "drawn", beacons_drawn, MRB_ARGS_NONE());
 
+    RClass* figures = mrb_define_module(mrb, "Figures");
+    define_accessor(mrb, figures, "enabled", figures_enabled, figures_set_enabled);
+    mrb_define_module_function(mrb, figures, "drawn", figures_drawn, MRB_ARGS_NONE());
+
     RClass* world = mrb_define_module(mrb, "World");
     define_accessor(mrb, world, "culling", world_culling, world_set_culling);
     mrb_define_module_function(mrb, world, "counts", world_counts, MRB_ARGS_NONE());
@@ -1715,6 +1750,7 @@ void install_bindings(Console& console, DebugHost& host)
     RClass* trains = mrb_define_module(mrb, "Trains");
     define_accessor(mrb, trains, "enabled", trains_enabled, trains_set_enabled);
     define_accessor(mrb, trains, "clock", trains_clock, trains_set_clock);
+    define_accessor(mrb, trains, "rate", trains_rate, trains_set_rate);
     mrb_define_module_function(mrb, trains, "count", trains_count, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, trains, "nearest", trains_nearest, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, trains, "ride", trains_ride, MRB_ARGS_NONE());

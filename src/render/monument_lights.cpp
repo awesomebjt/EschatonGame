@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "render/shader.h"
 #include "render/world_renderer.h"
 #include "world/world_loader.h"
 #include "world/wrap.h"
@@ -31,27 +30,8 @@ constexpr LightClass k_class[4] = {
     {3.0f, 5.0f, 2.00f, 1.80f, {1.00f, 0.94f, 0.84f}},
     {1.5f, 0.5f, 1.10f, 1.40f, {1.00f, 0.10f, 0.05f}},
 };
+constexpr double k_full = 9000.0;  // m: as far as a light keeps its strength, a little over the diameter
 constexpr float k_blink = 2.8f;   // s: a beacon's slow pulse, each tower at its own phase
-
-struct LightInstance
-{
-    float x, y, alt, core_m;    // map position relative to the camera (x wrapped), altitude
-    float r, g, b, core_px;     // colour times brightness, after the air
-};
-static_assert(sizeof(LightInstance) == 32);
-
-// Metres of floor-density air from the eye to render-space p: air_path in
-// shaders/fog.sh, in double.
-double air_path(const double p[3], double R, double cam_alt, double falloff)
-{
-    const double rc = 1.0 - cam_alt / R;
-    const double qx = p[0] / R, qy = p[1] / R;
-    auto density = [falloff](double ex, double ey) { return std::exp(-falloff * (1.0 - (ex * ex + ey * ey))); };
-    const double d0 = density(0.0, rc);
-    const double d1 = density(0.5 * qx, rc - 0.5 * qy);
-    const double d2 = density(qx, rc - qy);
-    return std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) * (d0 + 4.0 * d1 + d2) / 6.0;
-}
 
 double smoothstep(double a, double b, double x)
 {
@@ -67,14 +47,7 @@ bool MonumentLights::create(const world::WorldData& w)
     m_radius = m.radius;
     m_map_w  = m.map_w;
 
-    m_prog = load_program("vs_beacon.sc", "fs_beacon.sc");
-    if (!bgfx::isValid(m_prog)) return false;
-
-    bgfx::VertexLayout layout;
-    layout.begin().add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float).end();
-    const float quad[6][3] = {{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, -1, 0}, {1, 1, 0}, {-1, 1, 0}};
-    m_quad = bgfx::createVertexBuffer(bgfx::copy(quad, sizeof(quad)), layout);
-    u_cylinder = bgfx::createUniform("u_cylinder", bgfx::UniformType::Vec4);
+    if (!m_points.create()) return false;
 
     m_lights.clear();
     auto add = [this](double x, double y, float top, uint8_t kind) {
@@ -106,12 +79,7 @@ bool MonumentLights::create(const world::WorldData& w)
 
 void MonumentLights::destroy()
 {
-    if (bgfx::isValid(m_prog))       bgfx::destroy(m_prog);
-    if (bgfx::isValid(m_quad))       bgfx::destroy(m_quad);
-    if (bgfx::isValid(u_cylinder))   bgfx::destroy(u_cylinder);
-    m_prog = BGFX_INVALID_HANDLE;
-    m_quad = BGFX_INVALID_HANDLE;
-    u_cylinder = BGFX_INVALID_HANDLE;
+    m_points.destroy();
     m_lights.clear();
 }
 
@@ -120,7 +88,7 @@ void MonumentLights::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
 {
     m_drawn = 0;
     const float strength = light.beacons * scale;
-    if (!enabled || strength <= 1e-3f || !bgfx::isValid(m_prog) || m_lights.empty()) return;
+    if (!enabled || strength <= 1e-3f || m_lights.empty()) return;
 
     float beta[3];
     fog.extinction(beta);
@@ -129,7 +97,7 @@ void MonumentLights::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
     const double cam_x   = world::wrap_x(cam.x);
     const double t       = m_time;
 
-    std::vector<LightInstance> out;
+    std::vector<PointLight> out;
     out.reserve(m_lights.size());
     for (const Light& l : m_lights) {
         const double dx = world::wrap_dx(l.x - cam_x), dy = l.y - cam.y;
@@ -144,7 +112,10 @@ void MonumentLights::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
         const double twinkle = 1.0 + w * (0.5 * std::sin(t * 5.1 + l.phase) + 0.3 * std::sin(t * 8.7 + 2.3 * l.phase)
                                           + 0.2 * std::sin(t * 13.9 + 4.1 * l.phase));
         const LightClass& c = k_class[l.kind];
-        double b = strength * c.level * twinkle;
+        // Overhead, across the cylinder, they keep their strength: they are the stars. Toward the ends they
+        // dim with the square of the distance, or crowded together there they make a ring of gold.
+        const double b_far = std::min(1.0, k_full * k_full / std::max(d * d, 1.0));
+        double b = strength * c.level * twinkle * b_far;
         if (l.kind == 3) {
             // Rising and falling smoothly, never quite out.
             const double s = 0.5 + 0.5 * std::sin(6.283185307 * t / k_blink + l.phase);
@@ -156,22 +127,7 @@ void MonumentLights::submit(bgfx::ViewId view, const CameraPos& cam, bool revers
         out.push_back({static_cast<float>(dx), static_cast<float>(dy), l.alt, c.core_m, rgb[0], rgb[1], rgb[2],
                        c.core_px});
     }
-    if (out.empty()) return;
-
-    const uint32_t n = bgfx::getAvailInstanceDataBuffer(static_cast<uint32_t>(out.size()), sizeof(LightInstance));
-    if (n == 0) return;
-    bgfx::InstanceDataBuffer idb;
-    bgfx::allocInstanceDataBuffer(&idb, n, sizeof(LightInstance));
-    std::copy_n(out.data(), n, reinterpret_cast<LightInstance*>(idb.data));
-    m_drawn = n;
-
-    const float cylinder[4] = {static_cast<float>(R), static_cast<float>(cam.alt), 0, 0};
-    bgfx::setUniform(u_cylinder, cylinder);
-    bgfx::setVertexBuffer(0, m_quad);
-    bgfx::setInstanceDataBuffer(&idb);
-    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD | BGFX_STATE_MSAA
-                   | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS));
-    bgfx::submit(view, m_prog);
+    m_drawn = m_points.submit(view, cam, R, reversed_z, out);
 }
 
 } // namespace render

@@ -49,7 +49,6 @@ PALETTE = [
 ACCENTS = [(0.52, 0.07, 0.07), (0.07, 0.13, 0.30), (0.06, 0.24, 0.15), (0.07, 0.07, 0.08),
            (0.64, 0.43, 0.08), (0.30, 0.08, 0.26), (0.06, 0.33, 0.35), (0.62, 0.24, 0.07)]
 assert len(ACCENTS) == gs.ACCENTS
-SKIN, HAIR = "p4", "p5"
 MIX = ["p11", "p12", "p13", "p14", "p6", "p1", "p4", "p5"]
 LOD_BANDS = [25.0, 70.0, 200.0]
 kit.materials(PALETTE)
@@ -327,8 +326,8 @@ class Shop(kit.Kit):
         self._row(x0 + 0.05, x1 - 0.05, pitch, lambda x, k: self.bx(self.rng.choice(MIX), x - 0.40 * pitch, x + 0.40 * pitch, y - 0.20, y + 0.20,
                                                                 self.rng.choice((0.5, 0.6, 0.75)), 1.48))
 
-    def keeper(self, x, y, h=-90.0, coat="p6", legs="p5"):
-        self.person(x, y, h, coat, legs, SKIN, HAIR)
+    def keeper(self, x, y, h=-90.0):
+        self.person(x, y, h)
 
     def picture(self, x, z, w, t, mat, y=D - 0.06):
         self.bx("p7", x - w / 2 - 0.04, x + w / 2 + 0.04, y - 0.03, y, z - 0.04, z + t + 0.04)
@@ -358,7 +357,7 @@ class Shop(kit.Kit):
             return
         self.wall_shelves(Shop.g_books, [0.5, 0.95, 1.4, 1.85, 2.3], 0.22)
         self.counter(-1.0, 1.0, 2.6)
-        self.keeper(0.0, 3.6, coat="p12")
+        self.keeper(0.0, 3.6)
         for x in (-1.2, -0.4, 0.4, 1.2):       # stacks of papers in the window
             self.bx("p6", x - 0.2, x + 0.2, 0.6, 0.95, 0.45, 0.45 + 0.1 * self.rng.randint(2, 5))
         self.bx("p4", -1.6, 1.6, 0.5, 1.05, 0.02, 0.45)
@@ -379,7 +378,7 @@ class Shop(kit.Kit):
             return
         self.wall_shelves(Shop.g_boxes, [0.6, 1.0, 1.4, 1.8, 2.2, 2.6], 0.25, frame="p5")
         self.counter(-1.4, 1.1, 2.8, "p5", "p4")
-        self.keeper(-0.2, 3.8, coat="p13")
+        self.keeper(-0.2, 3.8)
         self.case(-1.6, 1.6, 0.6, 1.1, 0.9)
 
     # -- two bays --------------------------------------------------------------------------------------------
@@ -399,8 +398,8 @@ class Shop(kit.Kit):
                                 0.68 + 0.05 * self.rng.randint(1, 5))
         self.shelves(-3.6, -0.4, 1.1, 0.3, [0.5, 0.9], Shop.g_books)
         self.counter(1.6, 3.2, 3.6)
-        self.keeper(2.3, 4.6, coat="p13")
-        self.person(-1.4, 4.4, 95.0, "p12", "p5", SKIN, HAIR)
+        self.keeper(2.3, 4.6)
+        self.person(-1.4, 4.4, 95.0)
 
     def shoes(self):
         self.front("SHOES", door=0)
@@ -412,7 +411,7 @@ class Shop(kit.Kit):
         for y in (2.6, 3.7):                    # the benches for trying them on
             self.bx("p1", -0.6, 1.8, y, y + 0.45, 0.35, 0.46)
             self.bx("p7", -0.4, 1.6, y + 0.1, y + 0.35, 0.02, 0.35)
-        self.keeper(2.5, 3.4, 180.0, "p12")
+        self.keeper(2.5, 3.4, 180.0)
 
     def records(self):
         self.front("RECORDS", door=1)
@@ -435,8 +434,8 @@ class Shop(kit.Kit):
                     if self.lod == 0:
                         self.bx(self.rng.choice(MIX), x - 0.16, x + 0.16, D - 0.10, D - 0.085, z + 0.16, z + 0.48)
         self.counter(1.4, 3.3, 3.5, "p1")
-        self.keeper(2.2, 4.5, coat="p11")
-        self.person(-2.0, 2.65, -90.0, "p14", "p12", SKIN, HAIR)
+        self.keeper(2.2, 4.5)
+        self.person(-2.0, 2.65, -90.0)
 
     def flowers(self):
         self.front("FLOWERS", door=0, awning=True, sill=0.25)
@@ -462,7 +461,7 @@ class Shop(kit.Kit):
             tier(0.4, 3.7, 0.6 + 0.45 * k, 0.40 + 0.38 * k)
             tier(-3.6, -0.2, D - 0.6 - 0.45 * k, 1.5 - 0.42 * k)
         self.counter(0.8, 3.0, 3.4)
-        self.keeper(1.8, 4.4, coat="p13")
+        self.keeper(1.8, 4.4)
         for x in (-3.4, 3.4):
             self.plant(x, 4.9, "p4", "p13", 1.4, 0.32)
 
@@ -477,7 +476,7 @@ class Shop(kit.Kit):
         self.shelves(-3.6, -0.4, 1.05, 0.4, [0.55, 0.9, 1.25], Shop.g_loaves, "p4")
         self.keeper(-1.2, 4.5)
         self.keeper(2.7, 4.5)
-        self.person(0.3, 2.5, 90.0, "p11", "p12", SKIN, HAIR)
+        self.person(0.3, 2.5, 90.0)
 
     def pharmacy(self):
         self.front("PHARMACY", door=0)
@@ -505,7 +504,7 @@ class Shop(kit.Kit):
             self.cy(MIX[k], 0.19, x, 0.9, z, z + 0.03, 12 if self.lod == 0 else 6)
             self.cy(MIX[k], 0.11, x, 0.9, z + 0.03, z + 0.17, 10 if self.lod == 0 else 5, r1=0.09)
         self.counter(-2.6, 0.2, 3.3)
-        self.keeper(-1.2, 4.3, coat="p5")
+        self.keeper(-1.2, 4.3)
         self.dummy(2.6, 3.4, "p11", "p11", hat=True)
 
     def jewels(self):
@@ -515,9 +514,9 @@ class Shop(kit.Kit):
         self.case(0.4, 3.6, 0.6, 1.1)
         self.case(-3.4, 3.4, 3.3, 3.8)
         self.case(2.9, 3.5, 1.5, 3.1)
-        self.keeper(-1.5, 4.4, coat="p5")
-        self.keeper(1.5, 4.4, coat="p5")
-        self.person(-0.8, 2.6, 90.0, "p6", "p5", SKIN, HAIR)
+        self.keeper(-1.5, 4.4)
+        self.keeper(1.5, 4.4)
+        self.person(-0.8, 2.6, 90.0)
         for x in (-2.6, 0.0, 2.6):
             self.bx("p14", x - 0.75, x + 0.75, D - 0.09, D - 0.06, 1.5, 3.0)
             self.bx("p7", x - 0.68, x + 0.68, D - 0.10, D - 0.08, 1.57, 2.93)
@@ -551,7 +550,7 @@ class Shop(kit.Kit):
             self.bx("p8", x - 0.7, x + 0.7, D - 0.14, D - 0.06, 2.62, 2.72)
             if k != 1:                          # a customer under a sheet, and who cuts
                 self.cy("p6", 0.32, x, 3.75, 0.60, 1.20, 8 if self.lod == 0 else 5, r1=0.16)
-                self.bx(SKIN, x - 0.09, x + 0.09, 3.65, 3.85, 1.22, 1.46)
+                self.person(x, 3.76, -90.0, seat=0.62)
                 self.keeper(x + 0.1, 3.0, 90.0)
         for x in (-3.0, -2.2, -1.4, -0.6):      # waiting
             self.bx("p1", x - 0.25, x + 0.25, 0.75, 1.2, 0.40, 0.48)
@@ -571,9 +570,9 @@ class Shop(kit.Kit):
             self.rail(x - 0.9, x + 0.9, 3.0 if abs(x) > 3 else 3.6)
         self.wall_shelves(Shop.g_folded, [0.5, 0.9, 1.3, 1.7, 2.1], 0.4, sides=False, frame="p6")
         self.counter(-0.9, 0.9, 4.2, "p1")
-        self.keeper(0.0, 4.95, coat="p5")
-        self.person(-3.4, 2.3, 60.0, "p14", "p12", SKIN, HAIR)
-        self.person(1.3, 2.6, 0.0, "p11", "p5", SKIN, HAIR)
+        self.keeper(0.0, 4.95)
+        self.person(-3.4, 2.3, 60.0)
+        self.person(1.3, 2.6, 0.0)
 
     def market(self):
         self.front("MARKET", door=2, awning=True)
@@ -601,8 +600,8 @@ class Shop(kit.Kit):
         self.wall_shelves(self._jar(MIX, 0.06, 0.24, 0.18), [0.6, 1.0, 1.4, 1.8, 2.2], 0.3, sides=False, frame="p6")
         self.counter(2.4, 4.6, 3.2, "p13")
         self.keeper(3.4, 4.2)
-        self.person(-3.4, 2.2, -60.0, "p12", "p5", SKIN, HAIR)
-        self.person(3.1, 2.4, 80.0, "p11", "p4", SKIN, HAIR)
+        self.person(-3.4, 2.2, -60.0)
+        self.person(3.1, 2.4, 80.0)
 
     def toys(self):
         self.front("TOYS", door=0)
@@ -620,8 +619,8 @@ class Shop(kit.Kit):
         for k in range(5):
             self.bx(MIX[k], 2.2 - 0.3 + 0.03 * k, 2.8 + 0.03 * k, 2.7, 3.3, 0.02 + 0.5 * k, 0.5 + 0.5 * k)
         self.counter(3.6, 5.2, 3.6, "p11")
-        self.keeper(4.4, 4.6, coat="p12")
-        self.person(-2.6, 2.6, 30.0, "p11", "p5", SKIN, HAIR)
+        self.keeper(4.4, 4.6)
+        self.person(-2.6, 2.6, 30.0)
 
     def radio(self):
         self.front("RADIO", door=2)
@@ -646,8 +645,8 @@ class Shop(kit.Kit):
                 self.bx("p8", x - 0.3, x + 0.3, 0.66, 0.70, 0.55, 0.68)
         self.bx("p6", -5.6, 1.6, 0.6, 1.35, 0.02, 0.45)
         self.counter(-3.6, 0.6, 3.1, "p1")
-        self.keeper(-1.4, 4.0, coat="p12")
-        self.person(1.8, 3.2, 110.0, "p13", "p5", SKIN, HAIR)
+        self.keeper(-1.4, 4.0)
+        self.person(1.8, 3.2, 110.0)
 
     def furniture(self):
         self.front("FURNITURE", door=1, sill=0.25)
@@ -687,7 +686,7 @@ class Shop(kit.Kit):
             if self.lod == 0:
                 self.bx("p5", 2.195 + 1.4 * k, 2.205 + 1.4 * k, 4.88, 4.91, 0.1, 2.15)
         self.counter(-1.2, 0.8, 4.0)
-        self.keeper(-0.2, 4.9, coat="p13")
+        self.keeper(-0.2, 4.9)
         for x, m in ((-1.9, "p12"), (0.0, "p14")):
             self.picture(x, 1.7, 1.2, 0.8, m)
 
@@ -705,7 +704,7 @@ class Shop(kit.Kit):
                 for q in range(9):
                     self.bx("p14", x - 0.72 + 0.18 * q, x - 0.705 + 0.18 * q, 3.43, 3.45, 1.35, 2.2)
             if k != 3:
-                self.keeper(x, 4.4, coat=("p5", "p12", "p6")[k % 3])
+                self.keeper(x, 4.4)
         self.bx("p14", -5.4, 5.4, 3.38, 3.5, 2.28, 2.40)
         for s in (-1, 1):                       # ropes to the counter, and desks in the windows
             for q in range(3):
@@ -715,8 +714,8 @@ class Shop(kit.Kit):
             self.bx("p4", s * 4.0 - 0.7, s * 4.0 + 0.7, 1.3, 1.8, 0.02, 0.68)
             self.cy("p13", 0.12, s * 4.0 + 0.5, 1.5, 0.76, 1.05, 8, r1=0.18)
             self.plant(s * 5.4, 0.9, "p14", "p13", 1.4, 0.3)
-        self.person(0.6, 2.5, 90.0, "p1", "p5", SKIN, HAIR)
-        self.person(-2.1, 2.6, 90.0, "p13", "p4", SKIN, HAIR)
+        self.person(0.6, 2.5, 90.0)
+        self.person(-2.1, 2.6, 90.0)
         self.cy("p14", 1.1, 0.0, D - 0.12, 2.75, 2.8, 4)       # the vault's door
         self.put("vault", "cyl(0.85, 0.16, segs=20, axis=y, at=(0,0,0))", "p7", (0.0, D - 0.12, 2.9 - 1.1))
 

@@ -20,6 +20,7 @@ namespace {
 
 constexpr double k_two_pi = 2.0 * std::numbers::pi;
 constexpr int    k_record = 10;       // people.bin: u16 x, y; i16 z; u16 yaw; u8 kind, seed
+constexpr uint8_t k_indoors = 0x80;   // in the kind
 // Pigeons: how fast they fly, how far apart in a flock, how often their wings beat.
 constexpr double k_bird_speed = 13.0;
 constexpr double k_flap_hz    = 6.0;
@@ -117,9 +118,9 @@ void StreetLife::load(const std::string& world_dir, const world::Manifest& m)
         }
     }
 
-    // people.bin: "LIFE", version 1, columns, rows, count; offsets per chunk; the records.
+    // people.bin: "LIFE", version 2, columns, rows, count; offsets per chunk; the records.
     std::vector<uint8_t> b = read_file(world_dir + "/people.bin");
-    if (b.size() >= 20 && std::memcmp(b.data(), "LIFE", 4) == 0 && get<uint32_t>(b, 4) == 1) {
+    if (b.size() >= 20 && std::memcmp(b.data(), "LIFE", 4) == 0 && get<uint32_t>(b, 4) == 2) {
         const uint32_t cols = get<uint32_t>(b, 8), rows = get<uint32_t>(b, 12), n = get<uint32_t>(b, 16);
         const size_t   base = 20 + 4 * (size_t(cols) * rows + 1);
         if (int(cols) == m_cols && int(rows) == m_rows && b.size() == base + size_t(n) * k_record) {
@@ -203,14 +204,14 @@ size_t StreetLife::pigeon_count() const
 
 // -- Standing still ------------------------------------------------------------------------
 
-void StreetLife::still_near(double x, double y, double reach, std::vector<StillFigure>& out) const
+void StreetLife::still_near(double x, double y, double reach, std::vector<StillFigure>& out, double indoors) const
 {
     if (m_still.empty()) return;
     const int i0 = static_cast<int>(std::floor((x - reach) / m_chunk_x));
     const int i1 = static_cast<int>(std::floor((x + reach) / m_chunk_x));
     const int j0 = std::max(0, static_cast<int>(std::floor((y - reach) / m_chunk_y)));
     const int j1 = std::min(m_rows - 1, static_cast<int>(std::floor((y + reach) / m_chunk_y)));
-    const double r2 = reach * reach;
+    const double r2 = reach * reach, in2 = std::min(r2, indoors * indoors);
     for (int j = j0; j <= j1; ++j) {
         for (int ii = i0; ii <= i1; ++ii) {
             const int    i = ((ii % m_cols) + m_cols) % m_cols;
@@ -227,10 +228,11 @@ void StreetLife::still_near(double x, double y, double reach, std::vector<StillF
                 f.x = (i + rx / 65535.0) * m_chunk_x;
                 f.y = (j + ry / 65535.0) * m_chunk_y;
                 const double dx = world::wrap_dx(f.x - x), dy = f.y - y;
-                if (dx * dx + dy * dy > r2) continue;
+                f.indoors = (r[8] & k_indoors) != 0;
+                if (dx * dx + dy * dy > (f.indoors ? in2 : r2)) continue;
                 f.alt  = rz / 100.0;
                 f.yaw  = static_cast<float>(yaw / 65536.0 * k_two_pi);
-                f.kind = r[8];
+                f.kind = r[8] & uint8_t(~k_indoors);
                 f.seed = r[9];
                 out.push_back(f);
             }

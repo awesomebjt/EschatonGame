@@ -67,7 +67,7 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 - **Skyscraper strips** — three, 2 km wide and ~22 km long, a third of the circumference apart: a Manhattan grid of 60–400 m towers of tinted glass between slim fins, stepped back in tiers, thin slabs on podiums or round drums on stone bases, with Gothic pinnacles, gables and glass crowns, their heights in a noisy wave; where they are lowest, six stretches are a stadium, a park, a fair or a zoo (see "Skyscraper Strips and Maglev" under World Generation)
 - **Maglev lines** — straight viaducts down each strip and round the cylinder, with trains one can ride and sit in and a station at each of the 18 crossings (see "Trains and Stations")
 - **Street lamps** — ~386k, along every kerb of the old city and the strips and by the park benches, lit at night with the windows (see "Street Lamps and Lit Windows")
-- **Street life** — people on the pavements, platforms, benches and in the seats of trains and craft, parked cars at the curbs, traffic on the boulevards, and flocks of pigeons, all of them low-poly figures placed offline (see "Street Life")
+- **Street life** — people on the pavements, platforms, benches and in the seats of trains and craft, parked cars at the curbs, traffic on the boulevards, and flocks of pigeons, all of them figures placed offline (see "Street Life")
 - **Corner diners** — 1,594 buildings of the old city have a diner in the ground floor at a major junction, with a room to walk into and tables outside (see "Corner Diners")
 - **Shops, restaurants and lobbies** — every ground floor of every skyscraper: 233k shopfronts to look into, 5.6k restaurants and 25k lobbies with lifts to walk into (see "Skyscraper Ground Floors")
 - **Hubs** — at each cap's apex, round a 10 m hatch on the axis, a cylinder 100 m across and 180 m long: a weightless docking bay, a steel wall, and the Control Can, a furnished drum spinning for 0.5 g where the player starts, with a hangar at its end, turning in the open, for eighteen passenger craft, three taking turns in each of its six bays, that drop out of it through trap doors, fly down to pads at the three north end stations and come back in along the axis, on a timetable (see "Hubs" and "Passenger Craft")
@@ -257,9 +257,9 @@ LOD is **per instance** within a 7 × 7 chunk ring around the camera (±10% hyst
 
 **Trains** are 300 cars of two kinds, four LODs each (10k triangles with the inside, to 300; bands 70 / 300 / 1,300 m), drawn like the bridges plus a blended pass for near windows (`src/render/train_renderer.*`).
 
-**Figures** — people (standing, seated, driving), pigeons, cars and vans, from `tools/figures.py` (`assets/models/figures/`; 84–470 triangles at LOD0, 36–142 at LOD1, bands 40–90 m): ~2.70M still ones and 95k moving cars, picked on the CPU within 650 m of the camera for people standing, 1.1 km for cars (pigeons 450, seated 300, drivers 250; nothing from above 1.1 km) and drawn in a draw per (kind, LOD), coloured by a hash of each one's seed (`src/render/figure_renderer.*`, `vs_figure`/`fs_figure`).
+**Figures** — people (standing, seated, driving; eight, six and four of them, with faces, hands and clothes), pigeons, and electric cars and vans with glass canopies, from `tools/figures.py` (`assets/models/figures/`; people and cars ~10k triangles at LOD0, ~1.6k / 2.5k, ~0.5k and ~50; bands from 7–22 m to 130–260 m): ~3.2M still ones and 95k moving cars, picked on the CPU within 650 m of the camera for people standing, 1.1 km for cars (pigeons 450, seated 300, those indoors 260, drivers 85; nothing from above 1.1 km), culled to the view and drawn in a draw per (kind, variant, LOD), coloured by a hash of each one's seed, the cars' glass blended after (`src/render/figure_renderer.*`, `vs_figure`/`fs_figure`; `docs/decisions/0027-detailed-people-and-electric-cars.md`).
 
-**Craft** are eighteen, four LODs each (10.4k triangles with the cabin, to 900; bands 70 / 300 / 1,300 m), drawn like the trains, each nose door turned about its hinge (`src/render/craft_renderer.*`). The bays' trap-door leaves, harnesses and gates are drawn by the hub renderer, two LODs each.
+**Craft** are eighteen, four LODs each (10.4k triangles with the cabin, to 900; bands 70 / 300 / 1,300 m), drawn like the trains, each nose door turned about its hinge (`src/render/craft_renderer.*`). The bays' trap-door leaves, harnesses and gates are drawn by the hub renderer, two LODs each. Their lights are an airplane's: red and green navigation lights at the fore wingtips and a white one in the tail, each showing only over its own sector, flashing red beacons, white strobes and a landing light, seen across the cylinder (`src/render/craft_lights.*`; `docs/decisions/0028-aircraft-lights-and-far-lamps.md`).
 
 **Hubs** are three parts, the shell, the turning drum and the spar (the column's cap and trusses), four LODs each (6.9k, 27.4k and 46.1k triangles at LOD0, to 576, 692 and 204; bands 300 / 1,500 / 6,000 m), placed rigidly from the hub's frame, plus the drum's furniture baked into one mesh a hub (1,936 props in the north drum, drawn at LOD0 only): at most 16 draws for both (`src/render/hub_renderer.*`).
 
@@ -444,7 +444,7 @@ Every seat in a train or craft answers **E**: one sits, the eye 1 m over the cus
 
 `tools/street_lamps.py` (after the paths; ~1 min) places a cast-iron street lamp every 34 m along every kerb of the old city and the skyscraper strips (378,909 on the default seed: none in the factory belts or the forests between them, none on bridges, within 4 m of a corner or in front of a door), and a park lamp by every second bench on the paved paths (7,490), in `lamps.bin` and the manifest's `lamps` block (each type's glow point, reach and power; shapes `tools/lamp_shapes.py`). At night (`LightParams::lamps`: dusk 0.5, night 1, dawn 0.25):
 
-- **glows**: a warm point with a halo at every lantern on the cylinder, one draw from a static buffer (`render::LampLights`, `vs_lamp_glow`), a far lamp keeping only a share of its light, so the far side's streets are strings of faint points
+- **glows**: a warm point with a halo at every lantern on the cylinder, one draw from a static buffer (`render::LampLights`, `vs_lamp_glow`), a far lamp keeping only a share of its light, falling with the square of the distance past 5 km, so the far side's streets are strings of faint points and the far end is dark (`docs/decisions/0028-aircraft-lights-and-far-lamps.md`)
 - **pools**: each lamp's light on the ground, walls and trees, carried by the trees' shade maps, which every lit shader samples: the near window's g and b, drawn per lamp (`TreeRenderer::lamps`, `fs_lamp_pool`), and the far map's b, averaged at load; `lamp_light` in `shaders/tree_shadow.sh`
 - **windows**: 16–40% of a building's windows lit, mostly warm, by a hash of the window and the building, the same at every LOD and fading to the average far off (`window_glow` in `fs_building.sc`); a tower's shops nearly all
 - lit things keep their colour through the night's desaturation (`haze_apply`)
@@ -464,6 +464,7 @@ They cost ~0.25–1 ms of GPU at night and nothing by day. Rationale: `docs/deci
 `tools/street_life.py` (after the export, the paths and the stations; ~2 min) places the people, cars and pigeons, in `world/people.bin`, `world/traffic.bin` and the manifest's `people`, `traffic` and `pigeons` blocks; `tools/figures.py` models them. On the default seed:
 
 - **People** stand on the pavements, 0.5–2.5 m from the curb, about one per 13 m of it (a third in pairs facing each other), 1.4M; on the platforms and the end concourses; on a quarter of the benches.
+- Everyone inside a shop, restaurant, diner or lobby is one of them too, the shopkeepers and customers from the shops' own definitions (`Kit.person`), marked as indoors so that the room's lamps light them.
 - **Parked cars** along the curbs of straight streets in 5.8 m bays, 55% taken, none on a crossing, a fifth vans, 1.14M with the stadium's car park (rows, two in three bays taken); 8% have someone at the wheel.
 - **Traffic**: 95k cars on 3,516 lanes (9,900 km), each a closed loop along the boulevards, the avenues and the works' roads, keeping right in two lanes a way, counter-clockwise round the roundabouts, turning back where a road ends; a car keeps its place on its loop at 12 m/s, so it is a pure function of the clock like the trains. Cars don't see one another, the people or the player (TODO.md).
 - **Pigeons**: 2,657 flocks of 10–36, each wheeling round a home 450 m from the next (over the strips too), 45–190 m up and at least 15 m over the roofs, its centre wandering; also a pure function of the clock.
@@ -553,7 +554,7 @@ python3 forma_hub.py
 # the trains (under a second, no forma needed)
 python3 trains.py
 
-# the people, pigeons and cars (under a second, no forma needed; writes assets/models/figures/)
+# the people, pigeons and cars (needs the `forma` CLI; ~15 s, writes assets/models/figures/)
 python3 figures.py
 
 # where they all are (~2 min; writes world/people.bin, traffic.bin and the manifest's people, traffic and
@@ -899,6 +900,8 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **The road markings, crossings and manhole covers, and the walls' textures**: `docs/decisions/0024-road-markings-and-wall-textures.md`
 - **How thrown and floating things fly**: `docs/decisions/0025-thrown-objects.md`
 - **How players catch them and a session shares them**: `docs/decisions/0026-playing-catch.md`
+- **How the people and cars are modelled, and drawn in detail**: `docs/decisions/0027-detailed-people-and-electric-cars.md`
+- **The aircraft's lights, and why far lamps dim**: `docs/decisions/0028-aircraft-lights-and-far-lamps.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`

@@ -28,8 +28,9 @@ A back or side wall with another tower within 7.5 m is a blind one of loading do
 - **LODs** follow what one can see through a window: shops 25 / 70 / 200 m, restaurants 30 / 90 / 280, lobbies
   45 / 110 / 280. LOD3 is lit panes and a signboard. Past 440 m the shell itself is closed and `fs_building`
   (`tower_strip`) draws the same panes and signs flat; the units stop at 620 m.
-- **People.** Shopkeepers, their customers and the lobbies' porters are part of the models, since nobody can get
-  round them; the restaurants' guests and the halls' visitors are figures from `street_life.py`.
+- **People** are all figures from `street_life.py`. Shopkeepers, their customers and the lobbies' porters used to be
+  boxes in the models; since [0027](0027-detailed-people-and-electric-cars.md) the models only say where they stand
+  (`Kit.person`).
 - **Light.** Rooms are lit by their colours' own light, as the diners are (0021). A cover the size of each tower
   goes in the trees' shade window at 7.7 m, so no sun falls through the floors above, and the restaurants, lobbies
   and halls throw some light on the pavement at night.

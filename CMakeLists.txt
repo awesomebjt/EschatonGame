@@ -401,6 +401,8 @@ add_executable(eschaton
     src/render/crt_text.cpp
     src/render/light_modes.cpp
     src/render/monument_lights.cpp
+    src/render/point_lights.cpp
+    src/render/craft_lights.cpp
     src/render/lamp_lights.cpp
     src/render/marking_renderer.cpp
     src/render/shader.cpp

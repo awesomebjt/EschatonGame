@@ -61,7 +61,8 @@ what the frame took before.
 - [ ] **Street life: 2.0–2.4 ms in a strip** (5.6 ms Debug), the largest CPU cost. `cars_near` is 1.4–1.8 ms of it: it
   works out the place of every car on every lane whose bounding box is in reach (~7,000 cars), then drops the far
   ones. Bucket lane segments by chunk and evaluate only the cars on those.
-  - 17–19k figures are gathered and uploaded with no frustum test. Cull before building `FigureInstance`.
+  - 17–19k figures are gathered with no frustum test (`FigureRenderer::submit` culls them after). Cull before
+    building `FigureInstance`.
   - The player's physics calls `cars_near` twice per 120 Hz step (`StreetLife::meet` and `gather`), up to 893
     cars a call by the lanes' boxes. Query once a frame with a margin and reuse it. *(from the code)*
 - [ ] **Bridges, maglev, stations and features: 0.75–1.05 ms** (up to 2.9 ms Debug). `BridgeRenderer::submit` visits every
@@ -166,6 +167,8 @@ what the frame took before.
   them (worst 0.60 m), where a curb's face misleads the placement (`physics_check world life`).
 - [ ] The figures have no shadows and no LOD hysteresis; past 450 m there are none at all, so a street seen
   from a tower is empty.
+- [ ] The cars' headlights light nothing: a moving car at night has bright bars but no pool on the road.
+- [ ] The craft's lights light nothing either: the landing light leaves the pad dark.
 - [ ] The transfer table's deck has no collision: one can fall through it to the frame. Nothing stops a
   player walking off the end of a line past the express's buffers either.
 

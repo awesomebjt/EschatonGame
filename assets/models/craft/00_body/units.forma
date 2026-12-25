@@ -209,7 +209,19 @@ lug = box(0.24, 0.5, 0.7, at=(0,0,0), z0=3.8)
 
 # ---- lod0 tip_lamp, placed 4x, op order 0
 tip_lamp = box(0.16, 0.3, 0.32, at=(0,0,0), z0=3.68)
-  | mat("lamp", color=(1,0.96,0.88), metallic=0, roughness=0.3)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod0 tail_lamp, placed 1x, op order 0
+tail_lamp = box(0.28, 0.08, 0.18, at=(0,-7.49,0), z0=2.36)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod0 beacon, placed 1x, op order 0
+beacon = cyl(0.11, 0.18, segs=20, z0=-0.05)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod0 beacon_low, placed 1x, op order 0
+beacon_low = cyl(0.11, 0.18, segs=20, z0=-0.13)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
 
 # ---- lod0 head_lamp, placed 1x, op order 0
 head_lamp = box(1.8, 0.04, 0.08, at=(0,7.49,0), z0=1)
@@ -395,7 +407,19 @@ lug = box(0.24, 0.5, 0.7, at=(0,0,0), z0=3.8)
 
 # ---- lod1 tip_lamp, placed 4x, op order 0
 tip_lamp = box(0.16, 0.3, 0.32, at=(0,0,0), z0=3.68)
-  | mat("lamp", color=(1,0.96,0.88), metallic=0, roughness=0.3)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod1 tail_lamp, placed 1x, op order 0
+tail_lamp = box(0.28, 0.08, 0.18, at=(0,-7.49,0), z0=2.36)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod1 beacon, placed 1x, op order 0
+beacon = cyl(0.11, 0.18, segs=12, z0=-0.05)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod1 beacon_low, placed 1x, op order 0
+beacon_low = cyl(0.11, 0.18, segs=12, z0=-0.13)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
 
 # ---- lod1 head_lamp, placed 1x, op order 0
 head_lamp = box(1.8, 0.04, 0.08, at=(0,7.49,0), z0=1)
@@ -477,7 +501,19 @@ lug = box(0.24, 0.5, 0.7, at=(0,0,0), z0=3.8)
 
 # ---- lod2 tip_lamp, placed 4x, op order 0
 tip_lamp = box(0.16, 0.3, 0.32, at=(0,0,0), z0=3.68)
-  | mat("lamp", color=(1,0.96,0.88), metallic=0, roughness=0.3)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod2 tail_lamp, placed 1x, op order 0
+tail_lamp = box(0.28, 0.08, 0.18, at=(0,-7.49,0), z0=2.36)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod2 beacon, placed 1x, op order 0
+beacon = cyl(0.11, 0.18, segs=8, z0=-0.05)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
+
+# ---- lod2 beacon_low, placed 1x, op order 0
+beacon_low = cyl(0.11, 0.18, segs=8, z0=-0.13)
+  | mat("headlamp", color=(1,1,1), metallic=0, roughness=0.3)
 
 # ---- lod2 head_lamp, placed 1x, op order 0
 head_lamp = box(1.8, 0.04, 0.08, at=(0,7.49,0), z0=1)

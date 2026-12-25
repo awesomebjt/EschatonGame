@@ -53,6 +53,10 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
     // seat, the road.
     {
         std::vector<game::StillFigure> still;
+        // A barber's customer: his chair (Shop.barber in tools/forma_shops.py) has no collision, being behind a
+        // shut shopfront, so what is under him is the floor, that far down.
+        constexpr double k_barber_seat = 0.62;
+        int barbers = 0;
         int n = 0, off = 0, kinds[6] = {}, offk[6] = {};
         double worst = 0, wx = 0, wy = 0;
         for (int k = 0; k < 400; ++k) {
@@ -64,15 +68,19 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
                 if (f.kind > 5) { ++off; continue; }
                 ++kinds[f.kind];
                 const auto g = cw.raycast_down(f.x, f.y, f.alt + 0.6);
-                const double gap = g ? std::fabs(f.alt - g->alt) : 99.0;   // a bench's seat collides, so is the hit
+                double gap = g ? std::fabs(f.alt - g->alt) : 99.0;   // a bench's seat collides, so is the hit
+                if (f.kind == 1 && f.indoors && std::fabs(f.alt - k_barber_seat) < 0.006 && gap > 0.15) {
+                    ++barbers;
+                    gap = std::fabs(gap - k_barber_seat);
+                }
                 ++n;
                 if (gap > 0.15) { ++off; ++offk[f.kind]; }
                 if (gap > worst) { worst = gap; wx = f.x; wy = f.y; }
             }
         }
         std::snprintf(buf, sizeof buf, "%d sampled (%d standing, %d on benches, %d cars, %d vans), %d off the ground "
-                      "by over 15 cm (%d, %d, %d, %d; worst %.2f m at %.0f, %.0f)", n, kinds[0], kinds[1], kinds[4], kinds[5], off,
-                      offk[0], offk[1], offk[4], offk[5], worst, wx, wy);
+                      "by over 15 cm (%d, %d, %d, %d; worst %.2f m at %.0f, %.0f); %d in barbers' chairs", n, kinds[0], kinds[1], kinds[4], kinds[5], off,
+                      offk[0], offk[1], offk[4], offk[5], worst, wx, wy, barbers);
         check(n > 1000 && off <= n / 200, "people and parked cars stand on something", buf);
     }
 

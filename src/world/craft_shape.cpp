@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <numbers>
 #include <sstream>
 
@@ -61,6 +62,16 @@ std::optional<CraftShape> load_craft_shape(const std::string& dir)
         if (seats[k].size() != 5) return bad("a seat isn't five numbers");
         s.seats.push_back({number(seats[k][0]), number(seats[k][1]), number(seats[k][2]), number(seats[k][3]),
                            number(seats[k][4])});
+    }
+    static constexpr const char* k_lights[] = {"left", "right", "tail", "beacon", "strobe", "landing"};   // CraftLight::Kind
+    const json::Value& lights = d["lights"];
+    for (size_t k = 0; k < lights.size(); ++k) {
+        const std::string  kind = lights[k]["kind"].as_string();
+        const json::Value& at   = lights[k]["at"];
+        size_t             i    = 0;
+        while (i < std::size(k_lights) && kind != k_lights[i]) ++i;
+        if (i == std::size(k_lights) || at.size() != 3) return bad("a light is of no known kind, or nowhere");
+        s.lights.push_back({static_cast<CraftLight::Kind>(i), {number(at[0]), number(at[1]), number(at[2])}});
     }
     for (const auto& [key, to] : {std::pair{"hull", &s.hull}, std::pair{"boxes", &s.boxes}}) {
         const json::Value& list = d[key];

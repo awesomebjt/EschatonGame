@@ -4,25 +4,13 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 #include "fog.sh"
 #include "lighting.sh"
 #include "tree_shadow.sh"
+#include "surroundings.sh"
 
 // The trains, lifts and shuttles. v_tangent.xyz is the place in the car (x along, y across, z up from the running
 // surface), .w the world::TrainMaterial: 0-4 the outside, 5-9 the inside, 10-11 lamps, 12 a
 // window drawn dark on the far LODs, 13 glass, which is drawn in a blended pass of its own.
 SAMPLER2D(s_cloudShadow, 0);
 uniform vec4 u_cloudShadow;   // x: strength, y: camera y, z: map length
-
-// What the paint and the glass mirror: the lit air above, the darker ground below, and the
-// column as a bright line along the axis.
-vec3 surroundings(vec3 r, vec3 up)
-{
-    float h     = dot(r, up);
-    vec3  air   = u_fogColor.rgb;
-    vec3  ground = vec3(0.30, 0.29, 0.26) * u_lightColor.rgb;
-    vec3  c     = mix(ground, air, smoothstep(-0.25, 0.35, h));
-    vec3  s     = vec3(r.xy, 0.0);
-    float beam  = max(dot(s / max(length(s), 1e-3), up), 0.0) * smoothstep(0.05, 0.3, length(s));
-    return c + u_lightColor.rgb * (1.6 * pow(beam, 900.0) + 0.25 * pow(beam, 60.0));
-}
 
 void main()
 {
@@ -32,7 +20,7 @@ void main()
     float mat  = v_tangent.w;
     vec3  car  = v_tangent.xyz;
     vec3  base = v_color0.rgb;
-    float fres = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(view, n)), 0.0, 1.0), 5.0);
+    float fres = mirror_share(view, n);
 
     if (mat > 12.5) {
         // Glass, seen from either side: a slight tint and what it mirrors. Premultiplied alpha.

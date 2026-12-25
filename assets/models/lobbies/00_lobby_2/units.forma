@@ -221,34 +221,6 @@ b_p0_3500_410_50 = box(3.5, 0.41, 0.05, at=(0,0,0), z0=0)
 b_p4_30_20_900 = box(0.03, 0.02, 0.9, at=(0,0,0), z0=0)
   | mat("p4", color=(0.78,0.58,0.24), metallic=0, roughness=0.5)
 
-# ---- lod0 b_p5_150_180_820, placed 2x, op order 0
-b_p5_150_180_820 = box(0.15, 0.18, 0.82, at=(0,0,0), z0=0)
-  | mat("p5", color=(0.07,0.07,0.08), metallic=0, roughness=0.5)
-
-# ---- lod0 b_p10_420_240_620, placed 1x, op order 0
-b_p10_420_240_620 = box(0.42, 0.24, 0.62, at=(0,0,0), z0=0)
-  | mat("p10", color=(0.48,0.16,0.1), metallic=0, roughness=0.5)
-
-# ---- lod0 b_p15_190_210_230, placed 1x, op order 0
-b_p15_190_210_230 = box(0.19, 0.21, 0.23, at=(0,0,0), z0=0)
-  | mat("p15", color=(0.6,0.42,0.3), metallic=0, roughness=0.5)
-
-# ---- lod0 b_p5_210_185_120, placed 1x, op order 0
-b_p5_210_185_120 = box(0.21, 0.185, 0.12, at=(0,0,0), z0=0)
-  | mat("p5", color=(0.07,0.07,0.08), metallic=0, roughness=0.5)
-
-# ---- lod0 b_p10_100_140_560, placed 2x, op order 0
-b_p10_100_140_560 = box(0.1, 0.14, 0.56, at=(0,0,0), z0=0)
-  | mat("p10", color=(0.48,0.16,0.1), metallic=0, roughness=0.5)
-
-# ---- lod0 b_p15_80_100_110, placed 2x, op order 0
-b_p15_80_100_110 = box(0.08, 0.1, 0.11, at=(0,0,0), z0=0)
-  | mat("p15", color=(0.6,0.42,0.3), metallic=0, roughness=0.5)
-
-# ---- lod0 b_p15_100_100_80, placed 1x, op order 0
-b_p15_100_100_80 = box(0.1, 0.1, 0.08, at=(0,0,0), z0=0)
-  | mat("p15", color=(0.6,0.42,0.3), metallic=0, roughness=0.5)
-
 # ---- lod0 b_p11_2200_780_340, placed 1x, op order 0
 b_p11_2200_780_340 = box(2.2, 0.78, 0.34, at=(0,0,0), z0=0)
   | mat("p11", color=(0.14,0.28,0.36), metallic=0, roughness=0.5)
@@ -509,22 +481,6 @@ b_p3_3400_600_1060 = box(3.4, 0.6, 1.06, at=(0,0,0), z0=0)
 b_p0_3500_410_50 = box(3.5, 0.41, 0.05, at=(0,0,0), z0=0)
   | mat("p0", color=(0.8,0.77,0.7), metallic=0, roughness=0.5)
 
-# ---- lod1 b_p5_150_180_820, placed 2x, op order 0
-b_p5_150_180_820 = box(0.15, 0.18, 0.82, at=(0,0,0), z0=0)
-  | mat("p5", color=(0.07,0.07,0.08), metallic=0, roughness=0.5)
-
-# ---- lod1 b_p10_420_240_620, placed 1x, op order 0
-b_p10_420_240_620 = box(0.42, 0.24, 0.62, at=(0,0,0), z0=0)
-  | mat("p10", color=(0.48,0.16,0.1), metallic=0, roughness=0.5)
-
-# ---- lod1 b_p15_190_210_230, placed 1x, op order 0
-b_p15_190_210_230 = box(0.19, 0.21, 0.23, at=(0,0,0), z0=0)
-  | mat("p15", color=(0.6,0.42,0.3), metallic=0, roughness=0.5)
-
-# ---- lod1 b_p5_210_185_120, placed 1x, op order 0
-b_p5_210_185_120 = box(0.21, 0.185, 0.12, at=(0,0,0), z0=0)
-  | mat("p5", color=(0.07,0.07,0.08), metallic=0, roughness=0.5)
-
 # ---- lod1 b_p11_2200_780_340, placed 1x, op order 0
 b_p11_2200_780_340 = box(2.2, 0.78, 0.34, at=(0,0,0), z0=0)
   | mat("p11", color=(0.14,0.28,0.36), metallic=0, roughness=0.5)
@@ -700,18 +656,6 @@ b_p3_3400_600_1060 = box(3.4, 0.6, 1.06, at=(0,0,0), z0=0)
 # ---- lod2 b_p0_3500_410_50, placed 1x, op order 0
 b_p0_3500_410_50 = box(3.5, 0.41, 0.05, at=(0,0,0), z0=0)
   | mat("p0", color=(0.8,0.77,0.7), metallic=0, roughness=0.5)
-
-# ---- lod2 b_p10_440_260_700, placed 1x, op order 0
-b_p10_440_260_700 = box(0.44, 0.26, 0.7, at=(0,0,0), z0=0)
-  | mat("p10", color=(0.48,0.16,0.1), metallic=0, roughness=0.5)
-
-# ---- lod2 b_p15_200_200_290, placed 1x, op order 0
-b_p15_200_200_290 = box(0.2, 0.2, 0.29, at=(0,0,0), z0=0)
-  | mat("p15", color=(0.6,0.42,0.3), metallic=0, roughness=0.5)
-
-# ---- lod2 b_p5_340_200_730, placed 1x, op order 0
-b_p5_340_200_730 = box(0.34, 0.2, 0.73, at=(0,0,0), z0=0)
-  | mat("p5", color=(0.07,0.07,0.08), metallic=0, roughness=0.5)
 
 # ---- lod2 b_p11_2200_780_340, placed 1x, op order 0
 b_p11_2200_780_340 = box(2.2, 0.78, 0.34, at=(0,0,0), z0=0)

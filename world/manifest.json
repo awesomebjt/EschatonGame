@@ -64420,7 +64420,7 @@
  },
  "people": {
   "file": "people.bin",
-  "count": 2700540,
+  "count": 3275003,
   "figures": [
    "person_stand",
    "person_sit",
@@ -64430,10 +64430,10 @@
    "van"
   ],
   "kinds": {
-   "person_stand": 1427218,
-   "person_sit": 130142,
-   "car": 938025,
-   "van": 205155
+   "person_stand": 1971582,
+   "person_sit": 160130,
+   "car": 938102,
+   "van": 205189
   },
   "parked_riders": 0.08
  },

@@ -21,8 +21,15 @@ void main()
     vec3  rgb = u_train[int(mat)].rgb;
     if (mat > 0.5 && mat < 1.5)
         rgb = u_accent[int(u_craft.z + 0.5)].rgb;
-    if (mat > 10.5 && mat < 11.5)           // headlamps: white ahead, red behind
-        rgb = a_position.y > 0.0 ? vec3(1.0, 1.0, 0.94) : vec3(0.95, 0.06, 0.03);
+    if (mat > 10.5 && mat < 11.5) {
+        // Its lights' lenses (CraftLights draws their light): the fore wingtips' red on the left and green
+        // on the right, the beacons' red on its back and belly, the rest white.
+        rgb = vec3(1.0, 1.0, 0.94);
+        if (abs(a_position.x) > 3.0 && a_position.y > 0.0)
+            rgb = a_position.x < 0.0 ? vec3(0.95, 0.06, 0.03) : vec3(0.04, 0.85, 0.28);
+        else if (abs(a_position.x) < 0.3 && abs(a_position.y) < 6.0)
+            rgb = vec3(0.80, 0.05, 0.03);
+    }
 
     // The habitat's up where the vertex is: toward the axis, which runs through (0, R - alt) of render
     // space. A craft can come within a few metres of it.

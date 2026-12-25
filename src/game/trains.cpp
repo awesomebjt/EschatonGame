@@ -603,7 +603,7 @@ void TrainSystem::advance(double dt, std::optional<double> shared)
 {
     constexpr double k_jump = 1.0;     // s off: just joined, or back from a stall
     constexpr double k_slew = 0.02;    // of real time, the most the clock runs fast or slow
-    clock += dt;
+    clock += shared ? dt : dt * rate;
     if (!shared) return;
     const double off = *shared - clock;
     clock += std::fabs(off) > k_jump ? off : std::clamp(off, -k_slew * dt, k_slew * dt);

@@ -25,8 +25,8 @@ std::optional<FigureModels> load_figure_models(const std::string& dir)
     std::stringstream text;
     text << in.rdbuf();
     const auto doc = json::parse(text.str());
-    if (!doc || (*doc)["version"].as_int() != 1) {
-        std::fprintf(stderr, "figures: %s is not a version-1 figure index\n", path.c_str());
+    if (!doc || (*doc)["version"].as_int() != 2) {
+        std::fprintf(stderr, "figures: %s is not a version-2 figure index; regenerate with tools/figures.py\n", path.c_str());
         return std::nullopt;
     }
     FigureModels out;
@@ -42,17 +42,34 @@ std::optional<FigureModels> load_figure_models(const std::string& dir)
         }
         FigureModel& m = out.models[static_cast<size_t>(k)];
         m.name = k_names[k];
-        const json::Value& lods = (*e)["lods"];
+        const json::Value& variants = (*e)["variants"];
         const json::Value& bands = (*e)["lod_bands"];
-        if (lods.size() == 0 || bands.size() + 1 != lods.size()) {
-            std::fprintf(stderr, "figures: '%s' needs one LOD band end fewer than LODs\n", k_names[k]);
+        if (variants.size() == 0) {
+            std::fprintf(stderr, "figures: '%s' has no variants\n", k_names[k]);
             return std::nullopt;
         }
         for (size_t i = 0; i < bands.size(); ++i) m.lod_bands.push_back(static_cast<float>(bands[i].as_double()));
-        for (size_t i = 0; i < lods.size(); ++i) {
-            auto mesh = load_vertex_color_glb(dir + "/" + lods[i]["glb"].as_string());
-            if (!mesh) return std::nullopt;
-            m.lods.push_back(std::move(*mesh));
+        for (size_t v = 0; v < variants.size(); ++v) {
+            const json::Value& lods = variants[v]["lods"];
+            if (bands.size() + 1 != lods.size()) {
+                std::fprintf(stderr, "figures: '%s' needs one LOD band end fewer than LODs\n", k_names[k]);
+                return std::nullopt;
+            }
+            FigureModel::Variant out_v;
+            for (size_t i = 0; i < lods.size(); ++i) {
+                auto mesh = load_vertex_color_glb(dir + "/" + lods[i]["glb"].as_string());
+                if (!mesh) return std::nullopt;
+                out_v.lods.push_back(std::move(*mesh));
+                const std::string glass = lods[i]["glass"].as_string();
+                if (glass.empty()) {
+                    out_v.glass.emplace_back();
+                    continue;
+                }
+                auto pane = load_vertex_color_glb(dir + "/" + glass);
+                if (!pane) return std::nullopt;
+                out_v.glass.push_back(std::move(*pane));
+            }
+            m.variants.push_back(std::move(out_v));
         }
         m.length = static_cast<float>((*e)["length"].as_double());
         m.width  = static_cast<float>((*e)["width"].as_double());

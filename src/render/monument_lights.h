@@ -5,6 +5,8 @@
 
 #include <bgfx/bgfx.h>
 
+#include "render/point_lights.h"
+
 namespace world {
 struct WorldData;
 }
@@ -55,9 +57,7 @@ private:
     double                   m_radius = 0, m_map_w = 0, m_time = 0;
     std::vector<Light>       m_lights;
     uint32_t                 m_drawn = 0;
-    bgfx::ProgramHandle      m_prog = BGFX_INVALID_HANDLE;
-    bgfx::VertexBufferHandle m_quad = BGFX_INVALID_HANDLE;
-    bgfx::UniformHandle      u_cylinder = BGFX_INVALID_HANDLE;
+    PointLights              m_points;
 };
 
 } // namespace render

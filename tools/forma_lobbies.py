@@ -215,7 +215,7 @@ class Lobby(kit.Kit):
             for q in range(8):
                 self.bx("p4", -1.5 + 0.42 * q, -1.47 + 0.42 * q, -0.32, -0.30, 0.1, 1.0)
         self.where = (0.0, 0.0, 0.0)
-        self.person(-hw + 0.45, 6.4, 0.0, "p10", "p5", "p15", "p5")
+        self.person(-hw + 0.45, 6.4, 0.0)
         self.where = (hw - 0.55, 5.5, -90.0)
         self.sofa(0.0, 0.0, 1, "p11")
         self.where = (0.0, 0.0, 0.0)

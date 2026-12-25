@@ -1,7 +1,7 @@
 # 0006: The night sky is the far side, darkened, with the monuments as stars
 
 Date: 2026-12-20
-Status: decided; [0010](0010-skyscraper-strips-and-maglev.md) made it 646 monuments (26 domes), and lit 403 skyscrapers
+Status: decided; [0028](0028-aircraft-lights-and-far-lamps.md) dims the lights past 9 km; [0010](0010-skyscraper-strips-and-maglev.md) made it 646 monuments (26 domes), and lit 403 skyscrapers
 
 ## Decision
 

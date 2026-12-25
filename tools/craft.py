@@ -80,6 +80,7 @@ DUCT_Z = (3.55, 4.13)
 DUCTS_X = (2.15, 3.30, 4.45)
 LEGS = [(sx * 1.25, y) for sx in (-1.0, 1.0) for y in (-3.9, 4.8)]
 LUG = hs.CLAMP_AT
+BEACON_Y = 1.0                      # the beacons, between the wings and clear of the lugs
 MIDDLE = LUGS / 2                   # the middle of its height: what flies along the hub's axis
 
 LOD_BANDS = [70.0, 300.0, 1300.0]
@@ -172,10 +173,13 @@ class Craft(fbr.Module):
         lug = box(-0.12, 0.12, -0.25, 0.25, AXIS + R - 0.4, LUGS)
         self.solid("lug", lug, [(sx * LUG[0], sy * LUG[1], 0.0) for sx in (-1.0, 1.0) for sy in (-1.0, 1.0)],
                    mat="metal")
-        if lod < 3:     # lights at the wingtips and under the tail
+        if lod < 3:     # the lights' lenses (lights() below, vs_craft colours them)
             tips = [(sx * (SPAN / 2 - 0.08), yc + chord(SPAN / 2)[0] - 0.15, 0.0)
                     for yc, _, _ in WINGS for sx in (-1.0, 1.0)]
-            self.solid("tip_lamp", box(-0.08, 0.08, -0.15, 0.15, WING_Z[0] - 0.02, WING_Z[1] + 0.02), tips, mat="lamp")
+            self.solid("tip_lamp", box(-0.08, 0.08, -0.15, 0.15, WING_Z[0] - 0.02, WING_Z[1] + 0.02), tips, mat="headlamp")
+            self.solid("tail_lamp", box(-0.14, 0.14, TAIL - 0.03, TAIL + 0.05, AXIS - 0.09, AXIS + 0.09), mat="headlamp")
+            self.solid("beacon", cyl(0.11, -0.05, 0.13, SEGS[lod] // 2), [(0.0, BEACON_Y, AXIS + R)], mat="headlamp")
+            self.solid("beacon_low", cyl(0.11, -0.13, 0.05, SEGS[lod] // 2), [(0.0, BEACON_Y, AXIS - R)], mat="headlamp")
             self.solid("head_lamp", box(-0.9, 0.9, FACE - 0.03, FACE + 0.01, 1.0, 1.08), mat="headlamp")
 
     def wings(self):
@@ -296,6 +300,19 @@ def hull_boxes():
     return out
 
 
+def lights():
+    """Where its lights are, as an airplane's: red and green at the fore wingtips, strobes at the aft ones, white
+    in the tail, beacons on its back and belly, the landing light under the door. Each just clear of its lens,
+    so the hull hides it from the other side."""
+    z = (WING_Z[0] + WING_Z[1]) / 2
+    fore, aft = [yc + chord(SPAN / 2)[0] - 0.15 for yc, _, _ in WINGS]
+    x = SPAN / 2 + 0.06
+    out = [("left", -x, fore, z), ("right", x, fore, z), ("strobe", -x, aft, z), ("strobe", x, aft, z),
+           ("tail", 0.0, TAIL - 0.08, AXIS), ("beacon", 0.0, BEACON_Y, AXIS + R + 0.18),
+           ("beacon", 0.0, BEACON_Y, AXIS - R - 0.18), ("landing", 0.0, FACE + 0.06, 1.04)]
+    return [dict(kind=k, at=[round(v, 4) for v in p]) for k, *p in out]
+
+
 def cabin_boxes():
     """What a rider walks into: floor, ceiling, walls following the skin roughly, the back, the front
     with its doorway, and the seats."""
@@ -361,7 +378,7 @@ def write(out, forma, jobs):
         # Every seat: the middle of its cushion's top (craft-local) and the way one sitting faces.
         seats=[[round(sx * (SEAT[0] + (SEAT[1] - SEAT[0]) * q), 4), y, round(FLOOR + 0.45, 4), 0.0, 1.0]
                for y in ROWS for sx in (-1.0, 1.0) for q in (0.25, 0.75)],
-        parts=parts)
+        lights=lights(), parts=parts)
     with open(os.path.join(out, "index.json"), "w") as fh:
         json.dump(index, fh, indent=1)
     print(f"  reaches {reach:.2f} m from its middle; the ramp is {slope:.1f} degrees; "

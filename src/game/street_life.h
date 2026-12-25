@@ -18,6 +18,7 @@ struct StillFigure
     double  x = 0, y = 0, alt = 0;
     float   yaw = 0;            // 0 facing +y, a quarter turn facing +x
     uint8_t kind = 0, seed = 0;
+    bool    indoors = false;    // in a lit room
 };
 
 struct MovingCar
@@ -60,7 +61,8 @@ public:
     // Whether a parked car has someone in it (in its first seat).
     bool parked_rider(uint8_t seed) const { return seed < m_parked_riders * 256.0f; }
 
-    void still_near(double x, double y, double reach, std::vector<StillFigure>& out) const;
+    // Those indoors only within `indoors`: no further off is there a room to see them in.
+    void still_near(double x, double y, double reach, std::vector<StillFigure>& out, double indoors = 260.0) const;
     void cars_near(double x, double y, double reach, double t, std::vector<MovingCar>& out) const;
     void pigeons_near(double x, double y, double reach, double t, std::vector<Pigeon>& out) const;
 

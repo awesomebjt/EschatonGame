@@ -160,6 +160,7 @@ public:
     // Simulated seconds; in a session, every client's is the server's.
     double clock   = 0;
     bool   enabled = true;
+    double rate    = 1;      // of real time, for the clock out of a session; 0 holds it, for a picture
 
 private:
     struct Stop

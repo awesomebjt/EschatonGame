@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,6 +12,15 @@ namespace world {
 
 constexpr int k_craft_lods    = 4;
 constexpr int k_craft_accents = 3;
+
+// One of a craft's lights (render::CraftLights): the navigation lights, the anticollision beacons, the strobes
+// and the landing light.
+struct CraftLight
+{
+    enum class Kind : uint8_t { Left, Right, Tail, Beacon, Strobe, Landing };
+    Kind                 kind = Kind::Left;
+    std::array<float, 3> at{};
+};
 
 // What there is to know of a passenger craft besides its looks (tools/craft.py), from
 // assets/models/craft/index.json. Physics and the timetable use only this. Craft-local metres: x to its
@@ -31,6 +41,7 @@ struct CraftShape
     std::vector<std::array<float, 6>> hull;     // what one outside walks into; the doorway left open
     std::vector<std::array<float, 6>> boxes;    // and one inside
     std::vector<Seat>                 seats;
+    std::vector<CraftLight>           lights;
     std::array<float, k_craft_lods - 1> lod_bands{};
     std::vector<std::array<float, 3>>   colors;     // by world::TrainMaterial
     std::array<std::array<float, 3>, k_craft_accents> accents{};   // one to a pad
