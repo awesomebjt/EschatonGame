@@ -395,7 +395,7 @@ static bool load_scene()
         printf("facades: %zu blocks in %zu finishes\n", blocks, world->manifest.facades.size());
     const uint64_t t1 = SDL_GetTicksNS();
 
-    if (!g_world.create(*world)) {
+    if (!g_world.create(*world, g_assets_dir)) {
         fprintf(stderr, "load_scene: failed to create world GPU resources\n");
         return false;
     }

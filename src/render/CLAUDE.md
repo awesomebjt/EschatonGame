@@ -241,9 +241,16 @@ lifetime/threading rules.
   `fs_building`'s `wall_finish` draws it: ashlar-like regolith, red brick, plaster or
   concrete, each fading to its average before it nears pixel size.
 - **Terrain surfaces.** The loader puts a `TerrainSurface` in the vertex alpha (0 plain, 1
-  grass, 2 water, 3 bank, 4 earth path, 5 paved path) and `fs_world` branches on it. The paths (4
-  and 5) take no branch yet and are drawn in their flat vertex colour (TODO.md). Rationale and cost for both:
-  `docs/decisions/0008-surfaces-and-facades.md`.
+  grass, 2 water, 3 bank, 4 earth path, 5 paved path, 6 road, 7 hexagonal paving, 8 slabs) and
+  `fs_world` branches on it. The paths (4 and 5) take no branch yet and are drawn in their flat
+  vertex colour (TODO.md). Rationale and cost: `docs/decisions/0008-surfaces-and-facades.md`, and
+  0023 for roads and pavements.
+  - **Roads and pavements** (`paving.sh`, samplers 6 to 8): the textures
+    (`assets/textures/ground`, `tools/surface_textures.py`) hold the difference from the average,
+    0.5 for none, and multiply the vertex colour. Each must average 0.5, or streets change colour
+    with distance. `k_paving` in `world_renderer.cpp` has their sizes, rounded to whole repeats
+    around the circumference; `u_paving` carries the camera's place in the tile, from doubles.
+    Each fades out as a pixel nears the size of its detail and then isn't sampled.
   - **Grass** (`grass.sh`, sampler 3): patch numbers are integers counted from the
     camera's honeycomb cell (`u_ground`) and wrapped around the circumference, so there is
     no seam at x = 0 and no large coordinate in float. The texture (`surface_textures.*`)

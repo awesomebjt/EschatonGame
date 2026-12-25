@@ -178,7 +178,7 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
                 if (!have_lawn && hit->surface == world::k_surface_grass) {
                     lawn[0] = x, lawn[1] = y, lawn[2] = hit->alt;
                     have_lawn = true;
-                } else if (!have_road && hit->surface == world::k_surface_plain && hit->alt < 0.0) {
+                } else if (!have_road && hit->surface == world::k_surface_road && hit->alt < 0.0) {
                     road[0] = x, road[1] = y, road[2] = hit->alt;   // sunk below the pavement: a roadway
                     have_road = true;
                 }

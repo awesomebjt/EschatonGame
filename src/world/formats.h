@@ -39,6 +39,11 @@ enum TerrainSurface : uint8_t
     k_surface_bank  = 3,   // the river channel's concrete: rgb is its slab pattern (shaders/bank.sh)
     k_surface_dirt  = 4,   // the forests' footpaths (tools/paths.py; 252 in the files)
     k_surface_paved = 5,   // the parks' (251 in the files)
+    // Asphalt, and the ground of the city: hexagonal paving where streets run at every angle, slabs where
+    // they follow the map's axes (Manifest::strips, works). shaders/paving.sh.
+    k_surface_road     = 6,
+    k_surface_hexagons = 7,
+    k_surface_slabs    = 8,
 };
 
 struct BuildingInst                        // chunk-local, placed as translate · rotateZ(rot)
@@ -416,7 +421,9 @@ struct Manifest
     std::vector<BuildingType> building_types;
     float                     building_rgb[3] = {1, 1, 1};   // the building material
     std::vector<Facade>       facades;   // empty in older worlds: all building_rgb
-    uint8_t                   park_rgb[3] = {0, 0, 0}, water_rgb[3] = {0, 0, 0};   // as in the chunks
+    // As in the chunks, for tag_surfaces. Without them (older worlds) nothing is a road or pavement.
+    std::optional<std::array<uint8_t, 3>> road_rgb, ground_rgb;
+    uint8_t                   park_rgb[3] = {0, 0, 0}, water_rgb[3] = {0, 0, 0};
     float                     bank_rgb[3] = {1, 1, 1};   // the river channel's concrete (its vertices carry data)
     float                     water_z = 0;               // the river's level, metres from the ground
     std::vector<ChunkEntry>   chunks;
@@ -440,6 +447,8 @@ struct Manifest
     // The skyscraper strips, as map rectangles (x0, y0, x1, y1; x within the map, not wrapping). Empty in
     // worlds from before them.
     std::vector<std::array<double, 4>> strips;
+    // The factories' belts, likewise, but these may reach past the map's width.
+    std::vector<std::array<double, 4>> works;
     // The light column: its radius, and how far short of each apex it stops (0 in worlds from before
     // the hubs, where it ran to the poles).
     float                         column_radius = 30, column_gap = 0;

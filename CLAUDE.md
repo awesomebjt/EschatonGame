@@ -199,6 +199,7 @@ The visual strategy prioritizes **shaders over high-resolution textures** to kee
 
 - **Procedural texturing** — noise-based materials for terrain, concrete, vegetation
 - **Grass and water** — a hex-tiled blade texture that never visibly repeats; a rippling river that reflects the far side of the cylinder (`shaders/grass.sh`, `shaders/water.sh`)
+- **Roads and pavements** — photographed asphalt, hexagonal paving (old city) and slabs (strips, factories) as close-up detail over the world's own colours, fading out with distance (`shaders/paving.sh`, `assets/textures/ground/`)
 - **River banks** — cast concrete slabs with joints, rain streaks and a weedy waterline (`shaders/bank.sh`)
 - **Facades** — four finishes (regolith beige, plaster white, brick red, concrete grey), one per city block; four more (limestone, white stone, silver, bronze) for the skyscrapers' fins, one per tower (`src/world/facades.*`); the skyscrapers' storeys, tinted glass and lancets are drawn by the shader (`tower_strip`)
 - **Atmospheric scattering** — clear-air haze, per colour, thinning toward the axis; the far side stays in view with a faint blue cast
@@ -616,6 +617,10 @@ python3 forma_trees.py
 # assets/audio/, sources cached in ~/.cache/eschaton-sounds)
 python3 sounds.py
 
+# the roads' and pavements' textures, from pinned CC0 photographs (needs ffmpeg and a built texturec; seconds,
+# writes assets/textures/ground/, sources cached in ~/.cache/eschaton-textures)
+python3 surface_textures.py
+
 # only the 10 tiles at the two ends (mountains, rows beyond the ends), patched into an
 # existing export; the rest of the world is untouched
 python3 export_chunks.py --all --ends --out assets/world/
@@ -880,6 +885,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **The skyscrapers' shops, restaurants, lobbies and office halls**: `docs/decisions/0022-skyscraper-ground-floors.md`
 - **Why the green grows toward the ends, and how the hills are raised**: `docs/decisions/0007-green-ends-and-hills.md`
 - **How the grass, water and facade colours work, and why walls stand inside their plots**: `docs/decisions/0008-surfaces-and-facades.md`
+- **The roads' and pavements' textures, and how to add more**: `docs/decisions/0023-road-and-pavement-textures.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`

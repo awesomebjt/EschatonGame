@@ -7,6 +7,7 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0
 #include "grass.sh"
 #include "water.sh"
 #include "bank.sh"
+#include "paving.sh"
 
 uniform vec4 u_material;      // x: 1 = emissive (the light column), 0 = lit; yzw: the column's glow
 uniform vec4 u_cloudShadow;   // x: shadow strength (0 = off), y: camera map y, z: map length
@@ -42,6 +43,8 @@ void main()
                     (1.0 - shadow) * (1.0 - trees));
     } else if (surface == 3.0) {
         col = bank(v_color0.rgb, rel, dx, dy, alt, dot(n, up)) * lit;
+    } else if (surface >= 6.0) {
+        col = paving(surface, v_color0.rgb, rel, dx, dy) * lit;
     } else {
         col = v_color0.rgb * lit;
     }

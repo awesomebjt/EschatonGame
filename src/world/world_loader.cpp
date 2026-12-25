@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <thread>
 
+#include "world/wrap.h"
+
 namespace world {
 
 namespace {
@@ -65,8 +67,19 @@ void emit_fan(const std::vector<Vertex>& poly, float ox, float oy, std::vector<V
 // Replaces each vertex's alpha with its TerrainSurface, by the palette colours the
 // exporter wrote. The hills' grass is tinted per vertex, so hills.py marks it instead; so
 // does the exporter the river's banks, which carry their slab pattern, and paths.py its paths.
-void tag_surfaces(const Manifest& m, std::vector<Vertex>& vertices)
+// cx, cy: the chunk's centre on the map.
+void tag_surfaces(const Manifest& m, double cx, double cy, std::vector<Vertex>& vertices)
 {
+    // Where the streets follow the map's axes, slabs can too; the works may reach past the map's width.
+    const auto on_grid = [&](double x, double y) {
+        for (const auto* rects : {&m.strips, &m.works})
+            for (const std::array<double, 4>& r : *rects)
+                if (y >= r[1] && y <= r[3] && std::abs(wrap_dx(x - 0.5 * (r[0] + r[2]))) <= 0.5 * (r[2] - r[0])) return true;
+        return false;
+    };
+    const auto is = [](const std::optional<std::array<uint8_t, 3>>& rgb, const Vertex& v) {
+        return rgb && std::equal(rgb->begin(), rgb->end(), v.rgba);
+    };
     constexpr uint8_t k_hill_alpha  = 254;   // HILL_ALPHA in tools/hills.py
     constexpr uint8_t k_bank_alpha  = 253;   // BANK_ALPHA in tools/export_chunks.py
     constexpr uint8_t k_dirt_alpha  = 252;   // DIRT_ALPHA in tools/paths.py
@@ -78,7 +91,10 @@ void tag_surfaces(const Manifest& m, std::vector<Vertex>& vertices)
                   : v.rgba[3] == k_paved_alpha                             ? k_surface_paved
                   : hill || std::equal(m.park_rgb, m.park_rgb + 3, v.rgba) ? k_surface_grass
                   : std::equal(m.water_rgb, m.water_rgb + 3, v.rgba)       ? k_surface_water
-                                                                            : k_surface_plain;
+                  : is(m.road_rgb, v)                                      ? k_surface_road
+                  : !is(m.ground_rgb, v)                                   ? k_surface_plain
+                  : on_grid(cx + v.pos[0], cy + v.pos[1])                  ? k_surface_slabs
+                                                                            : k_surface_hexagons;
     }
 }
 
@@ -253,9 +269,9 @@ std::optional<WorldData> load_world(const std::string& dir)
                     failed = true;
                     return;
                 }
-                tag_surfaces(m, chunk->vertices);
                 const double cx = (e->i + 0.5) * m.chunk_x;
                 const double cy = (e->j + 0.5) * m.chunk_y;
+                tag_surfaces(m, cx, cy, chunk->vertices);
                 cut_circumferential(*chunk, cut_origin, step,
                                     static_cast<float>(cx - g.centre_x),
                                     static_cast<float>(cy - g.centre_y), g.vertices, g.indices);

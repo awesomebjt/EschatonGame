@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -189,7 +190,8 @@ struct WorldStats
 class WorldRenderer
 {
 public:
-    bool create(const world::WorldData& world);
+    // assets_dir: for the ground's textures (textures/ground).
+    bool create(const world::WorldData& world, const std::string& assets_dir);
     void destroy();
 
     // Draws the plate, the plan of the whole floor the river reflects, the first time
@@ -285,6 +287,7 @@ private:
     // Surface textures (surface_textures.h) and the plate: a plan of the floor, drawn
     // once. It can be sampled the frame after, when its view has run.
     bgfx::TextureHandle     m_grass   = BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle     m_paving[3] = {BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE};   // k_paving_files
     bgfx::TextureHandle     m_ripples = BGFX_INVALID_HANDLE;
     bgfx::FrameBufferHandle m_plate   = BGFX_INVALID_HANDLE;   // colour (with mips) and depth
     enum class Plate { none, drawn, ready } m_plate_state = Plate::none;
@@ -297,6 +300,8 @@ private:
     bgfx::UniformHandle u_bank          = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_water         = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_grass         = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle s_paving[3]     = {BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE};
+    bgfx::UniformHandle u_paving        = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_ripples       = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_plate         = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_terrain_prog  = BGFX_INVALID_HANDLE;

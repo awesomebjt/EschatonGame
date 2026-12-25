@@ -40,6 +40,12 @@ constexpr RippleLayer k_ripples[4] = {
     {25100.0 / 400.0, 0.90, 0.35},     // 63 m
 };
 
+// Roads and pavements (shaders/paving.sh): how far each texture's tile reaches, in metres, rounded in submit to a
+// whole number around the circumference. The paving is laid a little larger than life: its joints last further off.
+constexpr double k_paving[4] = {4.0, 31.0, 2.2, 2.7};   // asphalt, its slow patches, hexagons, slabs
+constexpr const char* k_paving_files[3]    = {"asphalt", "hexagons", "slabs"};
+constexpr const char* k_paving_samplers[3] = {"s_asphalt", "s_hexagons", "s_slabs"};
+
 // The plate: ~12 m a texel.
 constexpr uint16_t k_plate_w = 2048;
 constexpr uint16_t k_plate_h = 2612;
@@ -155,7 +161,7 @@ void destroy_handle(H& h)
 
 } // namespace
 
-bool WorldRenderer::create(const world::WorldData& w)
+bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_dir)
 {
     const world::Manifest& m = w.manifest;
     m_radius  = m.radius;
@@ -208,6 +214,11 @@ bool WorldRenderer::create(const world::WorldData& w)
     s_plate        = bgfx::createUniform("s_plate",       bgfx::UniformType::Sampler);
     m_grass        = create_grass_texture();
     m_ripples      = create_ripple_texture();
+    u_paving       = bgfx::createUniform("u_paving", bgfx::UniformType::Vec4, 4);
+    for (int k = 0; k < 3; ++k) {
+        s_paving[k] = bgfx::createUniform(k_paving_samplers[k], bgfx::UniformType::Sampler);
+        m_paving[k] = load_detail_texture(assets_dir + "/textures/ground/" + k_paving_files[k] + ".dds");
+    }
     {
         // Repeats around, clamps along the axis. The mips blur the reflection.
         bgfx::Attachment at[2];
@@ -491,6 +502,11 @@ void WorldRenderer::destroy()
     destroy_handle(s_ripples);
     destroy_handle(s_plate);
     destroy_handle(m_grass);
+    destroy_handle(u_paving);
+    for (int k = 0; k < 3; ++k) {
+        destroy_handle(s_paving[k]);
+        destroy_handle(m_paving[k]);
+    }
     destroy_handle(m_ripples);
     destroy_handle(m_plate);   // and its textures
     m_plate_state = Plate::none;
@@ -622,7 +638,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
 
     // Where the camera is on the ground's patterns, split into whole cells and the rest
     // in double, so the shaders only ever add small floats to it.
-    float ground[2][4], water[4][4];
+    float ground[2][4], water[4][4], paving[4][4];
     {
         // grass.sh's honeycomb: map metres skewed so its patches sit at whole numbers.
         const double qx = (cam.x - cam.y * 0.57735026918962576) / k_grass_cell;
@@ -644,6 +660,14 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
             water[k / 2][2 * (k % 2) + 1] = static_cast<float>(v - std::floor(v));
             water[2][k] = static_cast<float>(1.0 / r.size);
         }
+        for (int k = 0; k < 4; ++k) {
+            const double per_m = std::round(m_map_w / k_paving[k]) / m_map_w;
+            // The asphalt's slow patches (1) are turned a quarter, so that they don't line up with the grain.
+            const double u = (k == 1 ? cam.y : cam.x) * per_m, v = (k == 1 ? cam.x : cam.y) * per_m;
+            paving[k][0] = static_cast<float>(u - std::floor(u));
+            paving[k][1] = static_cast<float>(v - std::floor(v));
+            paving[k][2] = paving[k][3] = static_cast<float>(per_m);
+        }
         water[3][0] = static_cast<float>(m_column_radius);
         water[3][1] = m_plate_state == Plate::ready ? static_cast<float>(m_map_w / k_plate_w) : 0.0f;
         water[3][2] = water[3][3] = 0;
@@ -653,6 +677,8 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         bgfx::setUniform(u_bank, m_bank.data());
         bgfx::setUniform(u_water, water, 4);
         bgfx::setTexture(3, s_grass, m_grass);
+        bgfx::setUniform(u_paving, paving, 4);
+        for (uint8_t k = 0; k < 3; ++k) bgfx::setTexture(6 + k, s_paving[k], m_paving[k]);
         bgfx::setTexture(4, s_ripples, m_ripples);
         bgfx::setTexture(5, s_plate, m_plate_state == Plate::ready ? bgfx::getTexture(m_plate) : m_no_shadow);
     };

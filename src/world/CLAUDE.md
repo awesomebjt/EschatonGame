@@ -32,7 +32,9 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   the river's banks, 252 on earth footpaths and 251 on paved ones, from `tools/paths.py`) is
   replaced at load by a `TerrainSurface`: grass where the colour is the palette's park or the
   alpha 254, water where it is the palette's water, bank where the alpha is 253, dirt at 252,
-  paved at 251, else plain. Collision copies the tag per face after it is set (`col.surfaces`),
+  paved at 251, road where it is the palette's road, and where it is the palette's ground slabs
+  inside the manifest's `strips` and `works` (streets along the map's axes) and hexagons elsewhere;
+  else plain. Collision copies the tag per face after it is set (`col.surfaces`),
   which is what the footsteps go by: earth sounds as grass, paving as concrete. A pass that tints park or water vertices must mark them, or they
   lose their texture. Bank vertices carry a slab pattern in rgb, so `lerp_at_x` interpolates
   it across the cuts.

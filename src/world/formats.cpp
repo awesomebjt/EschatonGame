@@ -178,6 +178,16 @@ std::optional<Manifest> load_manifest(const std::string& path)
         m.park_rgb[k]  = static_cast<uint8_t>(park[k].as_double() * 255.0 + 0.5);
         m.water_rgb[k] = static_cast<uint8_t>(water[k].as_double() * 255.0 + 0.5);
     }
+    // Likewise the pavements and the roads (MAT_GROUND, MAT_ROAD).
+    const auto palette_rgb = [&](const char* id) -> std::optional<std::array<uint8_t, 3>> {
+        const json::Value& c = (*doc)["materials"][id];
+        if (c.size() != 3) return std::nullopt;
+        std::array<uint8_t, 3> rgb8;
+        for (size_t k = 0; k < 3; ++k) rgb8[k] = static_cast<uint8_t>(c[k].as_double() * 255.0 + 0.5);
+        return rgb8;
+    };
+    m.ground_rgb = palette_rgb("0");
+    m.road_rgb   = palette_rgb("2");
     const json::Value& bank = (*doc)["materials"]["10"];   // MAT_BANK
     for (size_t k = 0; k < 3 && bank.size() == 3; ++k)
         m.bank_rgb[k] = static_cast<float>(bank[k].as_double());
@@ -373,6 +383,11 @@ std::optional<Manifest> load_manifest(const std::string& path)
     for (size_t k = 0; k < strips.size(); ++k) {
         const json::Value& r = strips[k]["rect"];
         if (r.size() == 4) m.strips.push_back({r[0].as_double(), r[1].as_double(), r[2].as_double(), r[3].as_double()});
+    }
+    const json::Value& works = (*doc)["works"];
+    for (size_t k = 0; k < works.size(); ++k) {
+        const json::Value& r = works[k]["rect"];
+        if (r.size() == 4) m.works.push_back({r[0].as_double(), r[1].as_double(), r[2].as_double(), r[3].as_double()});
     }
     const json::Value& stations = (*doc)["maglev"]["stations"];
     for (size_t k = 0; k < stations.size(); ++k)

@@ -89,6 +89,11 @@ if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/audio/music")
     file(COPY "${ASSETS_DIR}/audio/" DESTINATION "${DIST_DIR}/assets/audio" FILES_MATCHING PATTERN "*.ogg")
 endif()
 
+# The roads' and pavements' textures (CC0).
+if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/textures/ground")
+    file(COPY "${ASSETS_DIR}/textures/ground/" DESTINATION "${DIST_DIR}/assets/textures/ground" FILES_MATCHING PATTERN "*.dds")
+endif()
+
 # The menus' font, with the licence that has to travel with it.
 if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/fonts")
     file(COPY "${ASSETS_DIR}/fonts/" DESTINATION "${DIST_DIR}/assets/fonts"

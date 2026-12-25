@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <random>
 #include <vector>
@@ -154,6 +155,26 @@ bgfx::TextureHandle create_ripple_texture()
     }
     return upload_with_mips(std::move(image), n, 4, bgfx::TextureFormat::RGBA8,
                             BGFX_SAMPLER_MIN_ANISOTROPIC | BGFX_SAMPLER_MAG_ANISOTROPIC);
+}
+
+bgfx::TextureHandle load_detail_texture(const std::string& path)
+{
+    constexpr uint64_t flags = BGFX_SAMPLER_MIN_ANISOTROPIC | BGFX_SAMPLER_MAG_ANISOTROPIC;
+    if (std::FILE* f = std::fopen(path.c_str(), "rb")) {
+        std::fseek(f, 0, SEEK_END);
+        const long size = std::ftell(f);
+        std::fseek(f, 0, SEEK_SET);
+        std::vector<uint8_t> bytes(size > 0 ? static_cast<size_t>(size) : 0);
+        const bool ok = !bytes.empty() && std::fread(bytes.data(), 1, bytes.size(), f) == bytes.size();
+        std::fclose(f);
+        if (ok) {
+            const bgfx::TextureHandle h = bgfx::createTexture(bgfx::copy(bytes.data(), static_cast<uint32_t>(bytes.size())), flags);
+            if (bgfx::isValid(h)) return h;
+        }
+    }
+    std::fprintf(stderr, "render: can't read %s; that ground is drawn plain\n", path.c_str());
+    const uint8_t grey[4] = {128, 128, 128, 255};
+    return bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::RGBA8, 0, bgfx::copy(grey, sizeof grey));
 }
 
 } // namespace render

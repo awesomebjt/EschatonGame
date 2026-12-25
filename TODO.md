@@ -184,8 +184,10 @@ what the frame took before.
 - [ ] No building shadows (box proxies are planned).
 - [ ] The river doesn't reflect the buildings, trees and bridges over it: it reads a plan view
   of the floor (`docs/decisions/0008-surfaces-and-facades.md`).
-- [ ] Pavements and roads are still flat colours beside the textured grass, water, river
-  banks and walls.
+- [ ] Roads have a texture but nothing painted on them: no lane lines, crossings, drains or
+  manholes. The paving runs straight up to the kerb and round corners with no edging course, the
+  curb faces and the paths through parks and forests are still flat colours, and none of it has
+  any relief in the light (only colour is textured, `docs/decisions/0023-road-and-pavement-textures.md`).
 - [ ] The far side is in plain view now that the air is clear, but only checked in still
   frames: its 1-pixel streets and 6–10-pixel buildings may shimmer in motion. The cost
   of the whole-cylinder view on GTX 1060-class hardware is also unmeasured (draw counts
@@ -204,8 +206,8 @@ what the frame took before.
   beyond, and reads as a red line from 70 m up.
 - [ ] Rides collide only where they don't turn: their bases. The wheel's cars, the swings and
   the coaster track are walk-through. Nothing can be ridden.
-- [ ] A feature's empty ground is pavement concrete: the fair and zoo walks have no
-  paving pattern, and the stadium's column has no plaza or trees.
+- [ ] A feature's empty ground is the strips' slab paving throughout: the fair and zoo walks have
+  no pattern of their own, and the stadium's column has no plaza or trees.
 - [ ] Module faces are chords (`vs_bridge` bends vertex by vertex): any future module with a
   flat face wider than ~10 m stacked on another needs `Features.flat`-style strips.
 - [ ] Tower glass reflects a guess at the world (haze colour, and the column when looking up),

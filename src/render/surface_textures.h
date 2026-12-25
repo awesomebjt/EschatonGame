@@ -1,11 +1,13 @@
 #pragma once
 
+#include <string>
+
 #include <bgfx/bgfx.h>
 
 namespace render {
 
-// Small repeating textures for the terrain, drawn here at startup rather than shipped
-// as files. Both wrap seamlessly; the shaders keep the repeat from showing (grass.sh
+// Small repeating textures for the terrain. The first two are drawn here at startup rather
+// than shipped as files. Both wrap seamlessly; the shaders keep the repeat from showing (grass.sh
 // lays rotated patches of it, water.sh slides four layers of different sizes).
 
 // Grass from above, k_grass_tile metres across. r: the blades' tone, g: how dry each
@@ -18,5 +20,9 @@ bgfx::TextureHandle create_grass_texture();
 // mips keep the roughness the averaged slopes lose (water.sh turns it into blur).
 inline constexpr float k_ripple_range = 4.0f;
 bgfx::TextureHandle create_ripple_texture();
+
+// A texture from a file that bgfx can read (assets/textures/ground/*.dds, tools/surface_textures.py), filtered as
+// the two above. If it can't be read it says so and gives a single 0.5, which changes nothing it multiplies.
+bgfx::TextureHandle load_detail_texture(const std::string& path);
 
 } // namespace render
