@@ -81,6 +81,9 @@ its outer edges pull at 1 g and it faces the other cylinder part of the time; st
 joint that passes both loops across the spin. Several fins round the axis would
 save length but no area, since they radiate into each other.
 
+The Heat Works' window looks along the axis at the Moon (`docs/decisions/0034-the-window.md`), which one blade through the axis would
+hide. So it must be two, with ~0.8 km between them: 13 km off, that is the Moon's 3.4°. It costs a tenth of the area, or ~1.4 km more length.
+
 - Today: pumped loops and heat pipes, [~5 kg/m²](https://ntrs.nasa.gov/api/citations/19820007493/downloads/19820007493.pdf);
   carbon fibre is [projected at ~2.2](https://scholarworks.umass.edu/server/api/core/bitstreams/9f18d694-5b95-4a0e-bb3e-4224537f81d9/content).
   0.2–0.5 million tonnes.

@@ -85,6 +85,11 @@ void main()
         float fres = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(view, n)), 0.0, 1.0), 5.0);
         float a    = 0.10 + 0.75 * fres;
         vec3  env  = u_fogColor.rgb * 1.1;
+        // The Heat Works' window mirrors only the dim tunnel, and nothing tints the dark behind it.
+        if (works && rho < 6.5 && p.z < 1.0) {
+            a   *= 0.35;
+            env *= 0.10;
+        }
         vec3  col  = mix(base * 0.25 * (inside ? lamps * own : u_lightColor.rgb), env, fres / a);
         gl_FragColor = vec4(haze_apply(col, t) * a, a);
         return;

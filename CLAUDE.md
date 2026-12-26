@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Eschaton is a first-person 3D game set inside a pair of counter-rotating O'Neill cylinders in deep space. The player explores two massive enclosed habitats — cylindrical worlds with cities, parks, lakes, and rivers built along the inner wall. The game is built in C++ using bgfx for cross-platform rendering, SDL3 for windowing/input, and EnTT for Entity Component System architecture.
+Eschaton is a first-person 3D game set inside a pair of counter-rotating O'Neill cylinders at the Earth-Moon L1 point, their south ends facing the Moon for ever. The player explores two massive enclosed habitats — cylindrical worlds with cities, parks, lakes, and rivers built along the inner wall. The game is built in C++ using bgfx for cross-platform rendering, SDL3 for windowing/input, and EnTT for Entity Component System architecture.
 
 The project is code-first with no visual editor. All scene composition, entity placement, and asset pipelines are defined in code or declarative data files.
 
@@ -57,7 +57,7 @@ The game world consists of two O'Neill cylinders. Only one cylinder is loaded in
 
 > **Reconciliation note.** Earlier drafts specified a 4,000 m radius, implying a 25,132.7 m circumference. The generator uses a circumference of **25,100 m** because it factors cleanly into 50 chunk columns of 502 m, which the seamless wrap depends on. The resulting radius is 3,994.8 m — 5.2 m under the nominal 4 km, which changes ω by 0.05% and is invisible in play. **25,100 m is now canonical.** Do not reintroduce 25,132.7 anywhere; the wrap arithmetic depends on the exact figure.
 
-The cylinders are **fully enclosed** — there is no sky, no windows. Each end is closed by a **concave hemispherical cap** (rough whitish metal plating), and a **slate mountain range** runs around the circumference at each end: from its foot 500 m in front of the end it climbs steeply to ~850 m peaks within about 1 km of the green strip, then falls away to pass under the cap ~1 km beyond the end, leaving an empty bowl behind it lined only by the cap. The interior is lit by a **central luminous column** suspended along the rotational axis, stopping 500 m short of each cap's apex in a dark metal cap held by three trusses from the hub where a hatch opens (see "Hubs"). This column provides the day/night cycle and all ambient light; its colour (`LightParams`, `u_lightColor`) tints everything, the haze included, and shows most in the caps' metal. Four light modes set it (`src/render/light_modes.*`): white day, warm dimmer dawn and dusk, and a dim, cool silver night with the colour partly drained, as moonlight looks to the eye. At night a dark mist takes the far side overhead nearly to black, and a light on every monument turns the far side into a star field, the 22 domed halls brightest (`docs/decisions/0006-night-sky.md`); the 400-odd tallest skyscrapers carry small red beacons, blinking softly. The city lights itself: street lamps along the kerbs and the park paths glow and light pools on the ground and walls, and a share of the windows are lit (see "Street Lamps and Lit Windows"). **The day runs on the world clock**: noon at 0, then dusk, night, dawn and noon again, each fading into the next over 300 s, a 1,200 s day (`light_cycle`; `docs/decisions/0019-night-lights-and-the-day.md`). The console switches or fades between modes (`Light.mode`, `Light.dusk(30)`), which stops the cycle; `Light.cycle = 1200` starts it again.
+The cylinders are **fully enclosed** — there is no sky, and no window but the Heat Works' one, onto the Moon. Each end is closed by a **concave hemispherical cap** (rough whitish metal plating), and a **slate mountain range** runs around the circumference at each end: from its foot 500 m in front of the end it climbs steeply to ~850 m peaks within about 1 km of the green strip, then falls away to pass under the cap ~1 km beyond the end, leaving an empty bowl behind it lined only by the cap. The interior is lit by a **central luminous column** suspended along the rotational axis, stopping 500 m short of each cap's apex in a dark metal cap held by three trusses from the hub where a hatch opens (see "Hubs"). This column provides the day/night cycle and all ambient light; its colour (`LightParams`, `u_lightColor`) tints everything, the haze included, and shows most in the caps' metal. Four light modes set it (`src/render/light_modes.*`): white day, warm dimmer dawn and dusk, and a dim, cool silver night with the colour partly drained, as moonlight looks to the eye. At night a dark mist takes the far side overhead nearly to black, and a light on every monument turns the far side into a star field, the 22 domed halls brightest (`docs/decisions/0006-night-sky.md`); the 400-odd tallest skyscrapers carry small red beacons, blinking softly. The city lights itself: street lamps along the kerbs and the park paths glow and light pools on the ground and walls, and a share of the windows are lit (see "Street Lamps and Lit Windows"). **The day runs on the world clock**: noon at 0, then dusk, night, dawn and noon again, each fading into the next over 300 s, a 1,200 s day (`light_cycle`; `docs/decisions/0019-night-lights-and-the-day.md`). The console switches or fades between modes (`Light.mode`, `Light.dusk(30)`), which stops the cycle; `Light.cycle = 1200` starts it again.
 
 The "floor" is the **inner wall** of the cylinder. Gravity points radially outward from the axis of rotation. The player walks on the concave interior surface. Looking up, the landscape curves away and eventually arcs overhead.
 
@@ -480,7 +480,7 @@ At the north cap's apex a hatch 10 m across opens into a hub: a cylinder 100 m a
 
 ### Heat Works
 
-At the south apex, in place of a hub (`docs/decisions/0032-heat-works.md`): twelve stacks of exchanger plates in an open frame 100 m across and 150 m long, fixed to the habitat, with ring mains that the pipes meet, a closed wall at the apex and a collar for the column's trusses. No drum, no craft, no way out. Beyond the stacks, toward the city, rooms are kept for visitors, empty, joined by open passages, where one floats at 1/80 g and less: a glass ring (the gallery), a glass sphere on the axis (the garden), a tunnel to a window onto space (dark: nothing outside is drawn), a dock for a cable car. Dimensions: `WORKS_*`, `GALLERY`, `GARDEN` in `tools/hub_shapes.py`; the model `works` in `tools/forma_hub.py`; its pipes in `tools/brine_pipes.py`. The console's `Hub.go(:south)` goes to the gallery.
+At the south apex, in place of a hub (`docs/decisions/0032-heat-works.md`): twelve stacks of exchanger plates in an open frame 100 m across and 150 m long, fixed to the habitat, with ring mains that the pipes meet, a closed wall at the apex and a collar for the column's trusses. No drum, no craft, no way out. Beyond the stacks, toward the city, rooms are kept for visitors, empty, joined by open passages, where one floats at 1/80 g and less: a glass ring (the gallery), a glass sphere on the axis (the garden), a tunnel to a window onto space with the Moon dead ahead, at its true size from L1, the Milky Way and the stars wheeling round it as the habitat turns (`render::SkyWindow`, `tools/sky.py`; `docs/decisions/0034-the-window.md`), a dock for a cable car. Dimensions: `WORKS_*`, `GALLERY`, `GARDEN` in `tools/hub_shapes.py`; the model `works` in `tools/forma_hub.py`; its pipes in `tools/brine_pipes.py`. The console's `Hub.go(:south)` goes to the gallery.
 
 ### Passenger Craft
 
@@ -639,6 +639,10 @@ python3 sounds.py
 # the roads', pavements' and walls' textures, from pinned CC0 photographs (needs ffmpeg and a built texturec;
 # seconds, writes assets/textures/ground/ and walls/, sources cached in ~/.cache/eschaton-textures)
 python3 surface_textures.py
+
+# the Moon, Milky Way and stars out of the Heat Works' window, from pinned NASA and ESA data (needs ffmpeg and a built
+# texturec; ~15 s, writes assets/textures/sky/, sources cached in ~/.cache/eschaton-sky)
+python3 sky.py
 
 # the road markings and manhole covers alone on an existing export (writes world/markings.bin and the manifest's
 # markings block; rerun street_life.py after, which parks nobody on a crossing)
@@ -923,6 +927,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **The cooling's pipes on the struts and the domes**: `docs/decisions/0031-brine-pipes.md`
 - **The Heat Works at the south end, and the gallery to come**: `docs/decisions/0032-heat-works.md`
 - **How one floats, turns and pushes off beside the axis**: `docs/decisions/0033-weightless.md`
+- **The Moon and stars out of the Heat Works' window, and where the station is**: `docs/decisions/0034-the-window.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`

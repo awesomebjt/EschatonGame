@@ -171,7 +171,8 @@ WORKS_HOOPS = (4.0, 28.0, 54.0, 80.0, 92.0)
 GALLERY = (39.0, 47.5, 104.0, 126.0)    # the ring's inside: ceiling and floor from the axis, and along it
 GARDEN = (114.0, 20.0)              # the garden's middle on the axis, and its radius
 TUNNEL_R = 4.0
-WINDOW_R = 6.0
+WINDOW_R = 6.0                      # it looks at the Moon (tools/sky.py); what is outside is drawn on the disc at
+WINDOW_Z = 0.15                     # this z, just before the dark one that closes the hole
 SPOKES = (30.0, 150.0, 270.0)       # passages from the garden to the ring, between the trusses
 DOCK_AT = 30.0                      # where a cable car up the dome would arrive, on the ring's outside
 WARM_HEADER = (52.6, 40.0, 2.6)     # the ring mains round the frame that the pipes meet (brine_pipes.py):
@@ -203,7 +204,7 @@ def block():
         trusses=dict(count=TRUSSES, at=TRUSS_AT, foot=list(TRUSS_FOOT), head=list(TRUSS_HEAD),
                      reach=round(CONDUITS[1] + CONDUIT_R, 4)),
         cap=dict(radius=CAP_R, z=list(CAP_Z)),
-        works=dict(gallery=list(GALLERY), garden=list(GARDEN)),
+        works=dict(gallery=list(GALLERY), garden=list(GARDEN), window=[WINDOW_R, WINDOW_Z]),
         hangar=dict(bays=DOORS, middle=BAY_MID, trapdoor=dict(z=list(TRAPDOOR_Z), half=TRAPDOOR_HALF,
                                                              leaf=list(LEAF_R), slide=LEAF_SLIDE),
                     gate=dict(z=GATE_Z, width=GATE_W, height=GATE_H, leaf=GATE_LEAF),

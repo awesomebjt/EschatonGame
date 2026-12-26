@@ -472,7 +472,7 @@ class Hub(fbr.Module):
                         f(v) for v in (r * math.cos(t), -turn * r * math.sin(t), a, r * math.cos(t), turn * r * math.sin(t), b)),
                         hs.WORKS_BANKS, "steel")
 
-        # The window at the apex: nothing of what is outside is drawn yet, so behind it is the dark.
+        # The window at the apex. render::SkyWindow draws the sky just before this disc; from afar it is the dark.
         w = hs.WINDOW_R
         ends = max(24, n // 4)
         if lod < 3:

@@ -330,6 +330,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
         if (const json::Value& w = h["works"]; w.is_object()) {
             for (size_t k = 0; k < 4; ++k) hub.works.gallery[k] = f(w["gallery"][k]);
             for (size_t k = 0; k < 2; ++k) hub.works.garden[k] = f(w["garden"][k]);
+            if (const json::Value& o = w["window"]; o.size() == 2)      // an older export has none: a dark window
+                for (size_t k = 0; k < 2; ++k) hub.works.window[k] = f(o[k]);
         }
         if (const json::Value& p = h["pipes"]; p.is_object()) {
             hub.pipes.bundles      = p["bundles"].as_int();

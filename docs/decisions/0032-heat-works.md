@@ -34,5 +34,5 @@ Status: decided (replaces the south hub of 0015)
 
 ## Still to come
 
-The rooms are solid and one floats about in them (0033), but there is nothing in them, no cable car, and nothing drawn
-outside the window.
+The rooms are solid and one floats about in them (0033), and the window looks at the Moon (0034), but there is nothing in
+them and no way to get there.

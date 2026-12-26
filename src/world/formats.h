@@ -385,6 +385,7 @@ struct HubWorks
 {
     float gallery[4] = {0, 0, 0, 0};
     float garden[2]  = {0, 0};
+    float window[2]  = {0, 0};     // its radius, and the z where what is outside is drawn
 };
 
 struct HubManifest
