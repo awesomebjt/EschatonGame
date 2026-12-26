@@ -18,8 +18,10 @@
 #include "game/trains.h"
 #include "physics/character.h"
 #include "physics/collision_world.h"
+#include "physics/float_body.h"
 #include "physics/rotating_frame.h"
 #include "render/world_renderer.h"
+#include "world/air.h"
 #include "world/wrap.h"
 
 namespace game {
@@ -57,6 +59,7 @@ entt::entity spawn_player(entt::registry& reg, double radius, double x, double y
     reg.emplace<ecs::InHub>(e);
     reg.emplace<ecs::InCraft>(e);
     reg.emplace<ecs::Seated>(e);
+    reg.emplace<ecs::Floating>(e);
     reg.emplace<ecs::Wingsuit>(e);
     reg.emplace<ecs::Injury>(e);
     return e;
@@ -69,6 +72,7 @@ void place_player(entt::registry& reg, entt::entity e, double radius, double x, 
     reg.get<ecs::Velocity>(e)            = {};
     reg.get<ecs::CharacterState>(e)      = {};
     reg.get<ecs::Wingsuit>(e)            = {};
+    reg.get<ecs::Floating>(e)            = {};
     auto& pax = reg.get<ecs::Passenger>(e);
     pax       = {};
     reg.get<ecs::InHub>(e) = {};
@@ -98,6 +102,7 @@ void place_in_hub(entt::registry& reg, entt::entity e, double radius, const HubS
     reg.get<ecs::Velocity>(e)            = {};
     reg.get<ecs::CharacterState>(e)      = {};
     reg.get<ecs::Wingsuit>(e)            = {};
+    reg.get<ecs::Floating>(e)            = {};
     reg.get<ecs::Passenger>(e)           = {};
     reg.get<ecs::InCraft>(e)             = {};
     reg.get<ecs::Seated>(e)              = {};
@@ -112,6 +117,7 @@ void board_craft(entt::registry& reg, entt::entity e, double radius, const Craft
     reg.get<ecs::Velocity>(e)            = {};
     reg.get<ecs::CharacterState>(e)      = {};
     reg.get<ecs::Wingsuit>(e)            = {};
+    reg.get<ecs::Floating>(e)            = {};
     reg.get<ecs::Passenger>(e)           = {};
     reg.get<ecs::InHub>(e)               = {};
     reg.get<ecs::InCraft>(e)             = {at.craft, at.x, at.y, at.z};
@@ -299,7 +305,7 @@ bool toggle_suit(entt::registry& reg, entt::entity e, float yaw)
     }
     const bool free = reg.get<ecs::Passenger>(e).train < 0 && reg.get<ecs::InHub>(e).hub < 0
                    && reg.get<ecs::InCraft>(e).craft < 0 && reg.get<ecs::Seated>(e).seat < 0;
-    if (!free || reg.get<ecs::CharacterState>(e).grounded) return false;
+    if (!free || reg.get<ecs::CharacterState>(e).grounded || reg.get<ecs::Floating>(e).on) return false;
     suit = {true, yaw, 0.0f, 0.0f, 0.0f};
     return true;
 }
@@ -310,6 +316,107 @@ void launch_suit(entt::registry& reg, entt::entity e, double radius, double x, d
     place_player(reg, e, radius, x, y, feet_alt);
     reg.get<ecs::Velocity>(e) = {speed * std::sin(yaw), speed * std::cos(yaw), 0.0f};
     reg.get<ecs::Wingsuit>(e) = {true, yaw, 0.0f, 0.0f, 0.0f};
+}
+
+// -- Weightless ---------------------------------------------------------------------------------------------
+
+namespace {
+
+const physics::FloatParams k_float;
+
+// The habitat's own Cartesian frame, H in world/hub.h, as a hub's: that of a hub at map y = 0 facing up the axis.
+world::HubFrame habitat_frame(double radius) { return {radius, 0.0, 1}; }
+
+// A direction from H to a hub's frame or back: the same either way.
+void turn_over(const double d[3], int inward, double out[3])
+{
+    out[0] = d[0], out[1] = inward * d[1], out[2] = inward * d[2];
+}
+
+// Who floats, in the frame of the end they are nearer.
+physics::FloatBody float_body(const entt::registry& reg, entt::entity e, const world::HubFrame& f)
+{
+    const auto& at = reg.get<ecs::Floating>(e);
+    double x, y, alt;
+    to_map(reg.get<ecs::CylindricalPosition>(e), f.radius, x, y, alt);
+    const world::HubPoint p = f.from_map(x, y, alt);
+    const auto&  vel  = reg.get<ecs::Velocity>(e);
+    const double l[3] = {vel.x, vel.y, vel.z};
+    const world::HubPoint v = f.dir_from_local(l, x);
+    physics::FloatBody b;
+    b.p[0] = p.x, b.p[1] = p.y, b.p[2] = p.z;
+    b.v[0] = v.x, b.v[1] = v.y, b.v[2] = v.z;
+    turn_over(at.f, f.inward, b.f);
+    turn_over(at.u, f.inward, b.u);
+    return b;
+}
+
+void store(entt::registry& reg, entt::entity e, const world::HubFrame& f, const physics::FloatBody& b)
+{
+    double x, y, alt, v[3];
+    f.to_map({b.p[0], b.p[1], b.p[2]}, x, y, alt);
+    reg.get<ecs::CylindricalPosition>(e) = to_cylindrical(f.radius, x, y, alt);
+    f.dir_to_local({b.v[0], b.v[1], b.v[2]}, x, v);
+    reg.get<ecs::Velocity>(e) = {static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2])};
+}
+
+} // namespace
+
+bool player_floating(const entt::registry& reg, entt::entity e) { return reg.get<ecs::Floating>(e).on; }
+
+Look float_look(const entt::registry& reg, entt::entity e, double radius)
+{
+    const auto& at = reg.get<ecs::Floating>(e);
+    const double x = reg.get<ecs::CylindricalPosition>(e).theta * radius;
+    double f[3], u[3];
+    habitat_frame(radius).dir_to_local({at.f[0], at.f[1], at.f[2]}, x, f);
+    habitat_frame(radius).dir_to_local({at.u[0], at.u[1], at.u[2]}, x, u);
+    const double yaw = std::atan2(f[0], f[1]), pitch = std::asin(std::clamp(f[2], -1.0, 1.0));
+    const double sy = std::sin(yaw), cy = std::cos(yaw), sp = std::sin(pitch), cp = std::cos(pitch);
+    return {static_cast<float>(yaw), static_cast<float>(pitch),
+            static_cast<float>(std::atan2(u[0] * cy - u[1] * sy, -sp * sy * u[0] - sp * cy * u[1] + cp * u[2]))};
+}
+
+void set_float_look(entt::registry& reg, entt::entity e, double radius, float yaw, float pitch)
+{
+    auto& at = reg.get<ecs::Floating>(e);
+    const double x = reg.get<ecs::CylindricalPosition>(e).theta * radius;
+    const double sy = std::sin(yaw), cy = std::cos(yaw), sp = std::sin(pitch), cp = std::cos(pitch);
+    const double f[3] = {sy * cp, cy * cp, sp}, u[3] = {-sp * sy, -sp * cy, cp};
+    const world::HubPoint hf = habitat_frame(radius).dir_from_local(f, x), hu = habitat_frame(radius).dir_from_local(u, x);
+    at.f[0] = hf.x, at.f[1] = hf.y, at.f[2] = hf.z;
+    at.u[0] = hu.x, at.u[1] = hu.y, at.u[2] = hu.z;
+}
+
+void float_turn(entt::registry& reg, entt::entity e, double right, double up, double roll)
+{
+    auto& at = reg.get<ecs::Floating>(e);
+    physics::FloatBody b;
+    std::copy(at.f, at.f + 3, b.f);
+    std::copy(at.u, at.u + 3, b.u);
+    physics::turn_float(b, right, up, roll);
+    std::copy(b.f, b.f + 3, at.f);
+    std::copy(b.u, b.u + 3, at.u);
+}
+
+bool can_push_off(const entt::registry& reg, entt::entity e, const HubSystem& hubs)
+{
+    if (!player_floating(reg, e) || !hubs.has_axis()) return false;
+    const int end = hubs.axis_end(reg.get<ecs::CylindricalPosition>(e).z);
+    static std::vector<physics::Tri> scratch;
+    double n[3];
+    return physics::float_reach(float_body(reg, e, hubs.axis_frame(end)), k_float, hubs.axis_solids(end), scratch, n);
+}
+
+bool push_off(entt::registry& reg, entt::entity e, const HubSystem& hubs)
+{
+    if (!player_floating(reg, e) || !hubs.has_axis()) return false;
+    const int end = hubs.axis_end(reg.get<ecs::CylindricalPosition>(e).z);
+    static std::vector<physics::Tri> scratch;
+    physics::FloatBody b = float_body(reg, e, hubs.axis_frame(end));
+    if (!physics::push_off(b, k_float, hubs.axis_solids(end), scratch)) return false;
+    store(reg, e, hubs.axis_frame(end), b);
+    return true;
 }
 
 void queue_jump(entt::registry& reg, entt::entity e) { reg.get<ecs::PlayerControl>(e).jump_queued = true; }
@@ -329,6 +436,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     auto& seated  = reg.get<ecs::Seated>(e);
     auto& suit    = reg.get<ecs::Wingsuit>(e);
     auto& injury  = reg.get<ecs::Injury>(e);
+    auto& adrift  = reg.get<ecs::Floating>(e);
     const auto& capsule = reg.get<ecs::CapsuleCollider>(e);
     if (trains && !trains->enabled) trains = nullptr;
     if (!trains) pax = {};
@@ -386,6 +494,43 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         // A press waits for the next step even if this frame was too short to have one.
         intent.jump = control.jump_queued;
         control.jump_queued = false;
+
+        // In the open beside the axis they float: from when their eyes come within k_float_in of it until they have
+        // fallen out past k_float_out, where they are upright again.
+        const bool open = hubs && hubs->has_axis() && pax.train < 0 && hub.hub < 0 && aboard.craft < 0 && !suit.on;
+        if (!open || (adrift.on && pos.r > k_float_out)) {
+            if (adrift.on) pos.r += k_eye_height;
+            adrift.on = false;
+        } else if (!adrift.on && std::fabs(pos.r - k_eye_height) < k_float_in) {
+            // The eyes, k_eye_height in from the feet: past the axis if those are nearer to it than that.
+            const world::HubFrame h = habitat_frame(frame.radius);
+            const double x = pos.theta * frame.radius, l[3] = {vel.x, vel.y, vel.z};
+            const world::HubPoint v = h.dir_from_local(l, x);
+            double ex, ey, ealt, el[3];
+            h.to_map(h.from_map(x, pos.z, frame.radius - pos.r + k_eye_height), ex, ey, ealt);
+            h.dir_to_local(v, ex, el);
+            pos = to_cylindrical(frame.radius, ex, ey, ealt);
+            vel = {static_cast<float>(el[0]), static_cast<float>(el[1]), static_cast<float>(el[2])};
+            adrift.on = true;
+            set_float_look(reg, e, frame.radius, input.yaw, input.gaze);
+        }
+        if (adrift.on) {
+            const int              end = hubs->axis_end(pos.z);
+            const world::HubFrame& h   = hubs->axis_frame(end);
+            if (intent.jump) push_off(reg, e, *hubs);
+            physics::FloatBody b = float_body(reg, e, h);
+            double swim[3];
+            const double r[3] = {b.u[1] * b.f[2] - b.u[2] * b.f[1], b.u[2] * b.f[0] - b.u[0] * b.f[2], b.u[0] * b.f[1] - b.u[1] * b.f[0]};
+            const double most = std::max(1.0f, std::hypot(input.forward, input.right));
+            for (int k = 0; k < 3; ++k) swim[k] = (input.forward * b.f[k] + input.right * r[k]) / most;
+            physics::step_float(b, k_float, h.inward * frame.omega * frame.spin,
+                                world::Air::density(frame.radius - pos.r, frame.radius), swim, hubs->axis_solids(end), k_step,
+                                scratch);
+            store(reg, e, h, b);
+            impact         = std::max(impact, b.impact);
+            state.grounded = false;
+            continue;
+        }
 
         physics::CharacterBody body;
         to_map(pos, frame.radius, body.x, body.y, body.alt);
@@ -557,6 +702,8 @@ PlayerView player_view(const entt::registry& reg, entt::entity e, double radius)
     v.v[1] = vel.y;
     v.v[2] = vel.z;
     v.grounded = reg.get<ecs::CharacterState>(e).grounded;
+    v.floating = player_floating(reg, e);
+    if (v.floating) v.alt -= k_eye_height;     // from the eyes, to where feet would be
     const auto& suit = reg.get<ecs::Wingsuit>(e);
     v.suit    = suit.on;
     v.heading = suit.heading;

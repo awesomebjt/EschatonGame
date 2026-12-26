@@ -34,5 +34,5 @@ Status: decided (replaces the south hub of 0015)
 
 ## Still to come
 
-The rooms don't collide and there is nothing in them; there is no way to move about without weight (1/80 g at the gallery's
-floor), no cable car, and nothing drawn outside the window.
+The rooms are solid and one floats about in them (0033), but there is nothing in them, no cable car, and nothing drawn
+outside the window.

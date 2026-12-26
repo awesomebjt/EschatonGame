@@ -42,6 +42,16 @@ struct InCraft
     double x = 0, y = 0, z = 0;       // game::CraftPlace
 };
 
+// Next to weightless beside the axis (game::update_player, docs/decisions/0033-weightless.md). While `on`, the
+// CylindricalPosition is the eyes', not the feet's, and they face any way: `f` is the way they look and `u` their up,
+// in the habitat's own Cartesian frame (H in world/hub.h). The Velocity is along the map's axes at the eyes.
+struct Floating
+{
+    bool   on = false;
+    double f[3] = {0, 0, 1};
+    double u[3] = {0, 1, 0};
+};
+
 // Sitting in a seat of the train (Passenger) or craft (InCraft) the player is aboard: not simulated,
 // carried with it, free only to turn their head (game::sit, game::stand). The place in Passenger or InCraft
 // is then the feet's, on the floor in front of the seat; `eye` is the eyes' height over that, 1 m over

@@ -135,6 +135,7 @@ struct ThrownWorld
     const CraftSystem*             craft  = nullptr;
     const StreetLife*              life   = nullptr;
     float                          yaw = 0, pitch = 0;    // the way the player looks, in their frame
+    float                          roll = 0;              // and how far their head is over to the right, if they float
     const std::vector<OtherPlayer>* others = nullptr;     // of the session
 };
 void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& world, double dt);

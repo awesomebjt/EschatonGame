@@ -1,13 +1,15 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <vector>
 
+#include "physics/axis_world.h"
 #include "physics/drum_collision.h"
 #include "physics/rotating_frame.h"
 #include "world/hub.h"
 
-namespace world { struct Manifest; struct HubInterior; }
+namespace world { struct Manifest; struct HubInterior; struct HubModels; struct PipeBundle; }
 
 namespace game {
 
@@ -65,6 +67,16 @@ public:
     };
     std::optional<Spawn> spawn() const;
 
+    // Beside the axis (docs/decisions/0033-weightless.md): what is solid there, by end, from what is drawn, and where
+    // one floats rather than walks. Without `add_solids` there is nowhere to float.
+    void add_solids(const world::Manifest& m, const world::HubModels& models,
+                    const std::vector<world::PipeBundle>* pipes);
+    bool has_axis() const { return !m_axis.empty(); }
+    // The nearer end to map y, for the frame and the solids there.
+    int                       axis_end(double y) const { return y > 0.5 * m_map_h ? m_far_end : 1 - m_far_end; }
+    const world::HubFrame&    axis_frame(int end) const { return m_axis_frames[static_cast<size_t>(end)]; }
+    const physics::AxisWorld& axis_solids(int end) const { return m_axis[static_cast<size_t>(end)]; }
+
 private:
     struct Hub
     {
@@ -79,6 +91,16 @@ private:
         double                 spawn[3] = {0, 0, 0};
     };
     std::vector<Hub> m_hubs;
+
+    std::vector<physics::AxisWorld> m_axis;          // two, or none
+    std::array<world::HubFrame, 2>  m_axis_frames{};
+    double                          m_map_h   = 0;
+    int                             m_far_end = 0;   // which of them is at map_h
 };
+
+// Within this of the axis (m, the eyes) one floats, at under a twentieth of a g; past the second, falling out, one is
+// upright again.
+inline constexpr double k_float_in  = 180.0;
+inline constexpr double k_float_out = 200.0;
 
 } // namespace game

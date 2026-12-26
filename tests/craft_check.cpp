@@ -11,6 +11,7 @@
 
 #include "game/craft.h"
 #include "sim.h"
+#include "world/hub_models.h"
 #include "world/craft_shape.h"
 #include "world/hub_interior.h"
 #include "world/pipes.h"
@@ -86,6 +87,10 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
     game::HubSystem hubs;
     game::CraftSystem craft;
     const bool made = shape && interior && hubs.create(m, *interior) && craft.create(m, *shape, hubs);
+    // What is solid by the axis too: whoever falls out of a bay floats past it.
+    const auto solid = world::load_hub_models(std::string(ASSETS_DIR) + "/models/hub");
+    const auto brine = world::load_pipes(world_dir, m);
+    if (made && solid) hubs.add_solids(m, *solid, brine ? &*brine : nullptr);
     const double omega = physics::RotatingFrame::for_radius(m.radius).omega;
     const double turn  = 2.0 * k_pi / (h.spin - omega);
     {

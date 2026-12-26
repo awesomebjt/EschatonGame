@@ -92,6 +92,11 @@ tricks, tuning constants that deviate from the reference formulas and why.
   in the mover's local metres, x scaled by (R − alt) / R about the origin it is given, and
   `step_character` moves in those and converts at the end. The hubs at the apexes, where even that
   fails, have a frame of their own (`docs/decisions/0015-hubs-at-the-apexes.md`).
+- **Beside the axis** (`AxisWorld`, `FloatBody`, `docs/decisions/0033-weightless.md`): the open air within 180 m of the axis
+  is stepped in a hub's Cartesian frame, right-handed where map space is a mirror (`to_axis` in `game/thrown.cpp` turns
+  spins over for that). Balls go through `step_ball` with a `Carrier` that has the frame's pull and spin, its air's
+  density and which way is up. `contact.h` has the maths the capsule and the floating ball share. Models that close an
+  opening with a hidden pane do so for the player too: forma's `revolve` caps a profile's open ends.
 - **The drums** (the hubs' Control Cans) are walked on a map of their own floor (`world::DrumMap`),
   whose axes are the habitat map's, so the controller is the same one:
   - `step_character` takes a `StaticWorld` (`CollisionWorld` or `DrumCollision`) and `MapBounds`:

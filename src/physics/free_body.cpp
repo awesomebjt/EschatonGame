@@ -174,7 +174,7 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
 {
     const Carrier ride = carrier ? *carrier : Carrier{};
     const double  R    = frame.radius;
-    const double  rho  = world::Air::density(body.alt, R);
+    const double  rho  = ride.air > 0 ? ride.air : world::Air::density(body.alt, R);
     const double  mf   = rho * volume(shape);          // the air it takes the place of
     const double  inertia = shape.mass + 0.5 * mf;     // a sphere drags half of that along as it speeds up
     const D3      w0   = load(body.spin);
@@ -281,7 +281,7 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
             dv = dv - into;
             bounce(v, w, h, shape, 1e9, impact);
         }
-        if (h.n.z > 0.5) {
+        if (dot(h.n, load(ride.up)) > 0.5) {
             body.touching = true;
             up = h.n;
         }
@@ -290,7 +290,7 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
     if (near.empty()) p = d;
     if (body.touching) {
         // Rolling costs a little: the ball and the ground both give.
-        const double speed = length(v), lost = shape.rolling * std::max(0.0, weight * up.z) * dt;
+        const double speed = length(v), lost = shape.rolling * std::max(0.0, weight * dot(up, load(ride.up))) * dt;
         const double keep  = speed > lost ? 1.0 - lost / speed : 0.0;
         v = v * keep;
         w = w * keep;

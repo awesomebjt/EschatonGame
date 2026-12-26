@@ -101,6 +101,10 @@ struct Carrier
     // mirror (the map's, the cabin's) it is the true spin turned round.
     float w[3] = {0, 0, 0};
     bool  inside = false;     // the air around the body goes along with it
+    // For a ball in a frame of its own beside the axis (physics::AxisWorld): the density of its air, kg/m³ (0: the
+    // step's frame says), and which way is up, for what may lie still on something.
+    double air   = 0;
+    float  up[3] = {0, 0, 1};
 };
 
 // Where the map a character moves in wraps, and what bounds it besides what it collides with: in the

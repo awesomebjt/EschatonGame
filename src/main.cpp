@@ -166,6 +166,10 @@ static bool   g_suit_was     = false;
 static double g_mouse_still  = 0.0;
 static float  g_view_roll    = 0.0f;
 
+// Floating beside the axis (ecs::Floating) one faces any way: g_cam_yaw, g_cam_pitch and g_view_roll then only follow
+// the body; where they don't, somebody (the console) has looked elsewhere.
+static bool g_afloat = false;
+
 // The red pulse of the last hurt (game/injury.h): its level, the time since it, and the injury count seen.
 static int      g_hurt_level = 0;
 static double   g_hurt_time  = 1e9;
@@ -545,6 +549,8 @@ static bool load_scene()
             printf("hub drums: %zu, %zu collision triangles\n", g_hub_walk.count(), tris);
         }
         if (auto models = world::load_hub_models(dir)) {
+            const auto pipes = world::load_pipes(g_world_dir, m);
+            g_hub_walk.add_solids(m, *models, pipes ? &*pipes : nullptr);
             if (g_hubs.create(m, std::move(*models), interior ? &*interior : nullptr))
                 printf("hubs: %zu\n", m.hubs->ends.size());
             else
@@ -900,6 +906,14 @@ static int riding_craft()
     return game::player_craft(g_registry, g_player).craft;
 }
 
+static void follow_float_look()
+{
+    const game::Look l = game::float_look(g_registry, g_player, g_cylinder_radius);
+    g_cam_yaw   = l.yaw;
+    g_cam_pitch = l.pitch;
+    g_view_roll = l.roll;
+}
+
 // Walking: feed WASD to the player's controller and put the camera at its eyes.
 static void update_player(double dt, bool take_input)
 {
@@ -909,7 +923,13 @@ static void update_player(double dt, bool take_input)
                            g_cam.alt - game::k_eye_height, &g_trains, &g_hub_walk);
 
     game::PlayerInput in;
-    in.yaw = g_cam_yaw;
+    in.yaw  = g_cam_yaw;
+    in.gaze = g_cam_pitch;
+    if (game::player_floating(g_registry, g_player)) {
+        const game::Look l = game::float_look(g_registry, g_player, g_cylinder_radius);
+        if (g_cam_yaw != l.yaw || g_cam_pitch != l.pitch)
+            game::set_float_look(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch);
+    }
     if (take_input) {
         const bool* keys = SDL_GetKeyboardState(nullptr);
         in.forward = float(keys[SDL_SCANCODE_W]) - float(keys[SDL_SCANCODE_S]);
@@ -927,7 +947,10 @@ static void update_player(double dt, bool take_input)
     // In the wingsuit the view turns with the heading, rolls with the bank and, once the mouse has been
     // still for 0.7 s, eases back to look along the flight; the mouse looks round meanwhile.
     const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
-    const float roll_k = 1.0f - std::exp(-static_cast<float>(dt) / 0.12f);
+    // Coming upright again after floating takes a little longer than a bank.
+    static bool s_righting = false;
+    s_righting = s_righting && g_view_roll != 0.0f && !pv.suit;
+    const float roll_k = 1.0f - std::exp(-static_cast<float>(dt) / (s_righting ? 0.5f : 0.12f));
     if (pv.suit) {
         if (!g_suit_was) g_suit_heading = pv.heading;
         g_cam_yaw = std::remainder(g_cam_yaw + std::remainder(pv.heading - g_suit_heading, bx::kPi2), bx::kPi2);
@@ -940,11 +963,15 @@ static void update_player(double dt, bool take_input)
             g_cam_pitch += (bx::clamp(0.8f * path, -1.0f, 0.4f) - g_cam_pitch) * k;
         }
         g_view_roll += (pv.bank - g_view_roll) * roll_k;
+    } else if (pv.floating) {
+        follow_float_look();
+        s_righting = true;
     } else {
         g_view_roll -= g_view_roll * roll_k;
         if (std::fabs(g_view_roll) < 1e-4f) g_view_roll = 0.0f;
     }
     g_suit_was = pv.suit;
+    g_afloat   = pv.floating;
 
     // A new hurt: its sound, and the red pulse starts over.
     const auto& injury = g_registry.get<ecs::Injury>(g_player);
@@ -994,6 +1021,7 @@ static void update_thrown(double dt)
     w.life          = &g_life;
     w.yaw           = g_cam_yaw;
     w.pitch         = g_cam_pitch;
+    w.roll          = g_afloat ? g_view_roll : 0.0f;
     w.others        = &g_others;
     // In free flight the player's body is wherever it was left: nothing to throw round.
     game::update_thrown(g_registry, g_noclip ? entt::entity{entt::null} : g_player, w, dt);
@@ -1309,6 +1337,11 @@ static void find_target()
             g_target = Target{"[E] stand up", [] { game::stand(g_registry, g_player, &g_trains, &g_craft); }};
         return;
     }
+    if (game::player_floating(g_registry, g_player)) {
+        if (game::can_push_off(g_registry, g_player, g_hub_walk))
+            g_target = Target{"[E] push off", [] { game::push_off(g_registry, g_player, g_hub_walk); }};
+        return;
+    }
     // The look, along the map's axes (or, in a craft, the cabin's).
     const double cp = std::cos(g_cam_pitch);
     const double d[3] = {std::sin(g_cam_yaw) * cp, std::cos(g_cam_yaw) * cp, std::sin(g_cam_pitch)};
@@ -1406,6 +1439,14 @@ static void draw_craft(uint16_t row)
     case game::CraftPhase::Dock: snprintf(what, sizeof what, "docking in bay %d, %.0f s", c, std::ceil(left)); break;
     }
     bgfx::dbgTextPrintf(1, row, 0x0E, "CRAFT %d  %s, %.2f g", c, what, weight);
+}
+
+// What one who floats weighs there, at rest.
+static void draw_afloat(uint16_t row)
+{
+    if (!game::player_floating(g_registry, g_player)) return;
+    bgfx::dbgTextPrintf(1, row, 0x0E, "%.0f m from the axis, %.3f g", g_cylinder_radius - g_cam.alt,
+                        (g_cylinder_radius - g_cam.alt) / g_cylinder_radius);
 }
 
 // -----------------------------------------------------------------------
@@ -1784,6 +1825,14 @@ int main(int argc, char* argv[])
             // --shot frames are scripted; a live mouse must not swing the camera.
             if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && !g_shot_path && !g_film_path) {
                 g_mouse_still = 0.0;
+                if (!g_noclip && g_player != entt::null && game::player_floating(g_registry, g_player)) {
+                    // Next to weightless, the whole body turns, about its own axes; with R held, over sideways.
+                    const double x = ev.motion.xrel * k_mouse_sens, y = -ev.motion.yrel * k_mouse_sens;
+                    const bool   rolling = SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_R];
+                    game::float_turn(g_registry, g_player, rolling ? 0.0 : x, rolling ? 0.0 : y, rolling ? x : 0.0);
+                    follow_float_look();
+                    continue;
+                }
                 g_cam_yaw   += ev.motion.xrel * k_mouse_sens;
                 g_cam_pitch -= ev.motion.yrel * k_mouse_sens;
                 g_cam_yaw    = std::remainder(g_cam_yaw, bx::kPi2);   // keep in [-π, π]
@@ -1934,6 +1983,10 @@ int main(int argc, char* argv[])
                                                     "aoa %5.1f  bank %4.0f  W dive, S pull up, A/D bank, Q off",
                                                     std::hypot(fwd, sink), fwd, sink, sink > 0.5f ? fwd / sink : 99.0f,
                                                     bx::toDeg(pv.alpha), bx::toDeg(pv.bank));
+                            } else if (pv.floating) {
+                                bgfx::dbgTextPrintf(1, 2, 0x07, "FLOAT %4.1f m/s  mouse turns, hold R to roll, E or Space push off what is in reach, "
+                                                    "WASD paddle, 1-6 and left button throw, Tab tablet, F noclip, F3 hide, Esc menu",
+                                                    std::hypot(pv.v[0], pv.v[1], pv.v[2]));
                             } else {
                                 bgfx::dbgTextPrintf(1, 2, 0x07, "WALK %s %4.1f m/s  WASD move, Space jump, Shift sprint, "
                                                     "E use, 1-6 and left button throw, Q suit (in the air), Tab tablet, F noclip, F3 hide, Esc menu",
@@ -1948,6 +2001,7 @@ int main(int argc, char* argv[])
                             }
                             draw_ride(5);
                             draw_craft(5);
+                            draw_afloat(5);
                         }
                     }
 

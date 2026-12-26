@@ -92,6 +92,9 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
 void check_hubs(const world::Manifest& m);
 void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw);
 
+// float_check.cpp: weightless beside the axis, and the Heat Works' rooms.
+void check_float(const world::Manifest& m, const physics::CollisionWorld& cw, const char* world_dir);
+
 // craft_check.cpp: the passenger craft, their flights, and riding them.
 void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, const char* world_dir);
 

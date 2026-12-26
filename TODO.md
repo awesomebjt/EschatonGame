@@ -251,9 +251,11 @@ what the frame took before.
   their outer corners.
 - [ ] The cooling's pipes on the struts and domes don't collide (nor do the hubs' outsides or the trusses), and
   cast no shadow on the dome they lie on. Nothing of the rest of `docs/CLIMATE.md` is built.
-- [ ] The Heat Works' gallery, garden and tunnel (`docs/decisions/0032-heat-works.md`) are empty glass: nothing in them
-  collides, one can't move about in them without weight, no cable car comes up the dome to the dock, and behind the window
-  is a dark disc, since nothing outside the hull is drawn.
+- [ ] The Heat Works' gallery, garden and tunnel (`docs/decisions/0032-heat-works.md`) are empty: no cable car comes up the
+  dome to the dock, so one gets there by the console only, and behind the window is a dark disc, since nothing outside
+  the hull is drawn.
+- [ ] Beside the axis (`docs/decisions/0033-weightless.md`) the turning drum and hangar, and craft in flight, aren't solid from
+  outside, and other players see someone who floats upright, whichever way they are turned (`net::PlayerState` has no roll).
 - [ ] E does nothing: `g_target` in `main.cpp` waits for something to offer itself.
 - [ ] The light column lights what is beside it no more than the ground: `column_light` treats it as
   an endless line and has no falloff, and it still lights as though it ran to the poles. Only the

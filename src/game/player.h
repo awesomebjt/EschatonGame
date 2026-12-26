@@ -25,6 +25,7 @@ struct PlayerInput
     bool  sprint  = false;
     float pitch   = 0;              // the wingsuit's: +1 pulls up, −1 dives
     float bank    = 0;              // +1 right
+    float gaze    = 0;              // the look's pitch, radians: how one is turned who starts to float
 };
 
 // Map-space snapshot of the player, feet position. Aboard a train the velocity is relative
@@ -35,6 +36,7 @@ struct PlayerView
     float  v[3] = {0, 0, 0};
     bool   grounded = false;
     bool   suit = false;            // the wingsuit is on
+    bool   floating = false;        // next to weightless; x, y and alt are then k_eye_height outward from the eyes
     float  heading = 0, bank = 0, alpha = 0, stick = 0;
 };
 
@@ -84,7 +86,21 @@ std::optional<double> ground_at(const physics::CollisionWorld& world, double x, 
 bool find_spawn(const physics::CollisionWorld& world, double& x, double& y, double& feet_alt,
                 double search = 400.0);
 
+// Pushes off, floating.
 void queue_jump(entt::registry& reg, entt::entity e);
+
+// Floating beside the axis (ecs::Floating): the look, as a camera has it at the eyes, with its roll (+ the up leaning
+// right); turning in place, by so many radians to one's own right, upward and clockwise; and looking somewhere outright,
+// with the axis overhead.
+struct Look { float yaw = 0, pitch = 0, roll = 0; };
+bool player_floating(const entt::registry& reg, entt::entity e);
+Look float_look(const entt::registry& reg, entt::entity e, double radius);
+void float_turn(entt::registry& reg, entt::entity e, double right, double up, double roll);
+void set_float_look(entt::registry& reg, entt::entity e, double radius, float yaw, float pitch);
+// Whether something is within arm's reach of one who floats, or under their feet; and pushing off it, the way they
+// look as far as that leads away from it.
+bool can_push_off(const entt::registry& reg, entt::entity e, const HubSystem& hubs);
+bool push_off(entt::registry& reg, entt::entity e, const HubSystem& hubs);
 
 // Q: puts the wingsuit on, facing `yaw` (the camera's) until the flight has a direction of its own, or takes
 // it off. It goes on only in the air of the habitat (not standing, in a train, a drum or a craft); touching
@@ -105,6 +121,8 @@ void launch_suit(entt::registry& reg, entt::entity e, double radius, double x, d
 // (ecs::InHub), with its walls and its spin, and `hubs->clock` places them in the habitat after; through
 // an open trap door they fall out of it. Aboard a craft (ecs::InCraft) they are simulated in its cabin; they
 // board one standing in a bay or on a pad by walking in at its door, and leave it the same way.
+// In the open within k_float_in of the axis they weigh next to nothing, and float (physics::step_float), among what
+// `hubs` says is solid there.
 // `column_gap` is how far short of each apex the light column stops: beyond it one may rise to the axis.
 void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input,
                    const physics::CollisionWorld& world, const physics::RotatingFrame& frame,

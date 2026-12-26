@@ -2,15 +2,19 @@
 
 #include <cmath>
 #include <cstdio>
+#include <numbers>
 
 #include "world/formats.h"
 #include "world/hub_interior.h"
+#include "world/hub_models.h"
+#include "world/pipes.h"
 
 namespace game {
 
 bool HubSystem::create(const world::Manifest& m, const world::HubInterior& interior)
 {
     m_hubs.clear();
+    m_axis.clear();
     if (!m.hubs || m.hubs->ends.size() != interior.ends.size()) return false;
     const world::HubManifest& h = *m.hubs;
     if (std::fabs(interior.floor_radius - h.floor_radius) > 1e-3) {
@@ -38,6 +42,82 @@ bool HubSystem::create(const world::Manifest& m, const world::HubInterior& inter
         m_hubs.push_back(std::move(hub));
     }
     return true;
+}
+
+namespace {
+
+// A pipe as a twelve-sided tube, its cross-section carried along without twisting.
+void add_pipe(physics::AxisWorld& to, const world::Pipe& pipe, double turn)
+{
+    constexpr int k_sides = 12;
+    const double c = std::cos(turn), s = std::sin(turn);
+    std::vector<float> ring[2], tris;
+    double across[3] = {pipe.top[0], pipe.top[1], pipe.top[2]};
+    const size_t n = pipe.stations.size();
+    for (size_t k = 0; k < n; ++k) {
+        const world::PipeStation& p = pipe.stations[k];
+        const world::PipeStation &a = pipe.stations[k ? k - 1 : 0], &b = pipe.stations[std::min(k + 1, n - 1)];
+        double t[3] = {double{b.x} - a.x, double{b.y} - a.y, double{b.z} - a.z};
+        const double len = std::hypot(t[0], t[1], t[2]);
+        if (len < 1e-9) continue;
+        for (double& v : t) v /= len;
+        const double lean = across[0] * t[0] + across[1] * t[1] + across[2] * t[2];
+        for (int i = 0; i < 3; ++i) across[i] -= lean * t[i];
+        const double al = std::hypot(across[0], across[1], across[2]);
+        if (al < 1e-6) return;
+        for (double& v : across) v /= al;
+        const double side[3] = {t[1] * across[2] - t[2] * across[1], t[2] * across[0] - t[0] * across[2],
+                                t[0] * across[1] - t[1] * across[0]};
+        ring[1].clear();
+        for (int i = 0; i < k_sides; ++i) {
+            const double q = 2.0 * std::numbers::pi * i / k_sides, cq = p.r * std::cos(q), sq = p.r * std::sin(q);
+            const double x = p.x + across[0] * cq + side[0] * sq, y = p.y + across[1] * cq + side[1] * sq;
+            const double z = p.z + across[2] * cq + side[2] * sq;
+            for (const double v : {c * x - s * y, s * x + c * y, z}) ring[1].push_back(static_cast<float>(v));
+        }
+        if (!ring[0].empty())
+            for (int i = 0; i < k_sides; ++i) {
+                const float *a0 = &ring[0][static_cast<size_t>(i) * 3], *a1 = &ring[0][static_cast<size_t>((i + 1) % k_sides) * 3];
+                const float *b0 = &ring[1][static_cast<size_t>(i) * 3], *b1 = &ring[1][static_cast<size_t>((i + 1) % k_sides) * 3];
+                for (const float* v : {a0, a1, b1, a0, b1, b0}) tris.insert(tris.end(), v, v + 3);
+            }
+        std::swap(ring[0], ring[1]);
+    }
+    to.add(tris.data(), tris.size() / 9);
+}
+
+void add_mesh(physics::AxisWorld& to, const world::PrototypeMesh& mesh)
+{
+    std::vector<float> tris;
+    tris.reserve(mesh.indices.size() * 3);
+    for (const uint32_t i : mesh.indices) tris.insert(tris.end(), mesh.vertices[i].pos, mesh.vertices[i].pos + 3);
+    to.add(tris.data(), tris.size() / 9);
+}
+
+} // namespace
+
+void HubSystem::add_solids(const world::Manifest& m, const world::HubModels& models,
+                           const std::vector<world::PipeBundle>* pipes)
+{
+    m_axis.clear();
+    if (!m.hubs || m.hubs->ends.size() != 2) return;
+    m_map_h = m.map_h;
+    m_axis.resize(2);
+    for (size_t e = 0; e < 2; ++e) {
+        const world::HubEnd& end = m.hubs->ends[e];
+        m_axis_frames[e] = {m.radius, end.apex_y, end.inward};
+        if (end.inward < 0) m_far_end = static_cast<int>(e);
+        physics::AxisWorld& to = m_axis[e];
+        to.begin(m.radius, m.column_radius, m.column_gap);
+        // As drawn close to. The drum turns, and isn't in it.
+        add_mesh(to, (end.works ? models.works : models.shell)[0].mesh);
+        add_mesh(to, models.spar[0].mesh);
+        if (pipes && e < pipes->size() && m.hubs->pipes.bundles > 0)
+            for (int b = 0; b < m.hubs->pipes.bundles; ++b)
+                for (const world::Pipe& p : (*pipes)[e].pipes)
+                    add_pipe(to, p, 2.0 * std::numbers::pi * b / m.hubs->pipes.bundles);
+        to.finish();
+    }
 }
 
 double HubSystem::angle(int hub, double t) const

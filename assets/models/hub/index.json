@@ -530,8 +530,8 @@
    "lods": [
     {
      "glb": "08_works/lod0.glb",
-     "triangles": 55728,
-     "vertices": 94881,
+     "triangles": 56774,
+     "vertices": 97288,
      "min": [
       -60.0,
       -60.0,
@@ -545,8 +545,8 @@
     },
     {
      "glb": "08_works/lod1.glb",
-     "triangles": 23570,
-     "vertices": 40075,
+     "triangles": 24314,
+     "vertices": 41437,
      "min": [
       -60.0,
       -60.0,
@@ -560,8 +560,8 @@
     },
     {
      "glb": "08_works/lod2.glb",
-     "triangles": 13878,
-     "vertices": 22851,
+     "triangles": 14418,
+     "vertices": 23813,
      "min": [
       -60.0,
       -60.0,
@@ -575,8 +575,8 @@
     },
     {
      "glb": "08_works/lod3.glb",
-     "triangles": 5900,
-     "vertices": 9530,
+     "triangles": 5996,
+     "vertices": 9672,
      "min": [
       -60.0,
       -60.0,

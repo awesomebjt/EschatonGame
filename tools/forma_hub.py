@@ -505,7 +505,9 @@ class Hub(fbr.Module):
         inner = [(max(r, 0.0), z) for r, z in bow(garden - 0.12)]
         outer = [(max(r, 0.0), z) for r, z in bow(garden)]
         inner[-1], outer[-1] = (0.0, inner[-1][1]), (0.0, outer[-1][1])
-        self.solid("garden", f"revolve({plist(outer + inner[::-1])}, segs={around})", mat="glass")
+        glass = self.solid("garden", f"revolve({plist(outer + inner[::-1])}, segs={around})", mat="glass")
+        # Forma closes a profile's ends to the axis: open again, into the tunnel.
+        glass.cut(disc(hs.TUNNEL_R - 0.3, g_near - 1.0, g_near + 1.0, ends))
         rib = 0.16 if lod < 2 else 0.3
         for k, a in enumerate((25.0, 50.0, 75.0, 105.0, 130.0, 155.0) if lod < 3 else (90.0,)):
             t = math.radians(a)
@@ -514,8 +516,8 @@ class Hub(fbr.Module):
         steps = (16, 10, 6, 4)[lod]
         arc_ = [(garden * math.sin(a), mid - garden * math.cos(a)) for a in (open_ + (math.pi - open_ - 0.02) * k / steps for k in range(steps + 1))]
         self.around("meridian", f"tube([{','.join(f'({f(r)},0,{f(z)})' for r, z in arc_)}], r={f(rib * 1.15)}, segs={(6, 4, 4, 4)[lod]})",
-                    (24, 12, 12, 6)[lod], "hull")
-        self.ring("bed", garden - 0.9, garden - 1.4, mid - 6.0, mid + 6.0, "deck", around)
+                    (24, 12, 12, 6)[lod], "hull", (7.5, 15.0, 15.0, 0.0)[lod])     # clear of the passages' mouths
+        bed = self.ring("bed", garden - 0.9, garden - 1.4, mid - 6.0, mid + 6.0, "deck", around)
         if lod == 0:
             for k, z in enumerate((mid - 6.2, mid + 6.2)):
                 self.ring(f"bed_lamp{k}", garden - 1.3, garden - 1.6, z - 0.15, z + 0.15, "lamp", around)
@@ -530,7 +532,7 @@ class Hub(fbr.Module):
             self.ring(f"strip_lamp{k}", c_out + 0.45, c_out + 0.12, edge - 0.12, edge + 0.12, "lamp", n)
         self.ring("strip", c_out + 0.32, c_out + 0.2, s0, s1, "glass", n)
         self.around("strip_rib", box(c_out + 0.1, c_out + 0.65, -0.15, 0.15, s0, s1), (48, 24, 24, 12)[lod], "hull")
-        self.ring("gallery_glass", c_in, c_in - 0.12, g0, g1, "glass", n)
+        ceiling = self.ring("gallery_glass", c_in, c_in - 0.12, g0, g1, "glass", n)
         for k, z in enumerate((g0, g1)):
             self.ring(f"gallery_end{k}", c_out + 0.05, c_in - 0.12, z - 0.05, z + 0.05, "glass", n)
             self.ring(f"gallery_top{k}", c_in + 0.05, c_in - 0.45, z - 0.3, z + 0.3, "hull", n)
@@ -540,19 +542,25 @@ class Hub(fbr.Module):
             count = (48, 24, 24)[lod]
             for k, z in enumerate((g0, g1)):
                 self.around(f"gallery_post{k}", box(c_in - 0.1, c_out + 0.1, -0.1, 0.1, z - 0.15, z + 0.15), count, "hull")
-            self.around("gallery_rib", box(c_in - 0.3, c_in - 0.05, -0.12, 0.12, g0, g1), count, "hull")
+            # Half a bay round from the passages, whose mouths come between two.
+            self.around("gallery_rib", box(c_in - 0.3, c_in - 0.05, -0.12, 0.12, g0, g1), count, "hull", 180.0 / count)
         if lod == 0:
-            for k in range(1, 4):
+            for k in (1, 3):
                 z = g0 + (g1 - g0) * k / 4
                 self.ring(f"gallery_hoop{k}", c_in - 0.1, c_in - 0.25, z - 0.08, z + 0.08, "hull", n)
             for k, z in enumerate((g0 + 0.5, g1 - 0.5)):
                 self.ring(f"hand{k}", c_out - 1.05, c_out - 1.12, z - 0.04, z + 0.04, "steel", n)
 
-        # The passages between them, and where a cable car up the dome would dock.
-        length = c_in - garden + 1.2
+        # The passages between them, open at both ends, and where a cable car up the dome would dock.
+        r_in, r_out = garden - 1.45, c_in + 0.05
         for k, at in enumerate(hs.SPOKES if lod < 3 else ()):
-            self.around(f"spoke{k}", f"cyl(2.2, {f(length)}, segs={(24, 12, 8)[lod]}, axis=x, at=({f(garden - 0.6 + length / 2)},0,{f(mid)}))",
-                        1, "hull", at)
+            segs, t = (24, 12, 8)[lod], math.radians(at)
+            def bore(r, a, b, z=mid):
+                return (f"cyl({f(r)}, {f(b - a)}, segs={segs}, axis=x, at=({f((a + b) / 2)},0,0)) | rot(0, 0, {f(at)})"
+                        f" | move(0, 0, {f(z)})")
+            self.solid(f"spoke{k}", bore(2.2, r_in, r_out), mat="hull").cut(bore(2.0, r_in - 1.0, r_out + 1.0))
+            for wall in (glass, bed, ceiling):
+                wall.cut(bore(2.1, r_in - 1.0, r_out + 1.0))
         if lod < 3:
             self.around("dock", box(c_out + 0.5, 56.0, -4.0, 4.0, mid - 7.0, mid + 7.0), 1, "plate", hs.DOCK_AT)
             self.around("dock_door", box(55.9, 56.1, -2.4, 2.4, mid - 3.5, mid + 3.5), 1, "dark", hs.DOCK_AT)

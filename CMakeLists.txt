@@ -395,9 +395,12 @@ add_executable(eschaton
     src/net/dedicated.cpp
     src/net/protocol.cpp
     src/net/server.cpp
+    src/physics/axis_world.cpp
     src/physics/character.cpp
     src/physics/collision_world.cpp
+    src/physics/contact.cpp
     src/physics/drum_collision.cpp
+    src/physics/float_body.cpp
     src/physics/free_body.cpp
     src/render/avatar_renderer.cpp
     src/render/ball_renderer.cpp
@@ -485,6 +488,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/physics_check.cpp
     tests/maglev_check.cpp
     tests/hub_check.cpp
+    tests/float_check.cpp
     tests/craft_check.cpp
     tests/life_check.cpp
     tests/suit_check.cpp
@@ -502,24 +506,29 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/thrown.cpp
     src/game/thrown_link.cpp
     src/game/trains.cpp
+    src/physics/axis_world.cpp
     src/physics/character.cpp
     src/physics/collision_world.cpp
+    src/physics/contact.cpp
     src/physics/drum_collision.cpp
+    src/physics/float_body.cpp
     src/physics/free_body.cpp
     src/net/client.cpp
     src/net/protocol.cpp
     src/net/server.cpp
+    src/world/building_models.cpp
     src/world/clouds.cpp
     src/world/formats.cpp
     src/world/craft_shape.cpp
     src/world/hub_interior.cpp
+    src/world/hub_models.cpp
     src/world/pipes.cpp
     src/world/train_shape.cpp
     src/world/world_loader.cpp
 )
 target_compile_definitions(physics_check PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/world"
                                                  ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
-target_include_directories(physics_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(physics_check PRIVATE ${CMAKE_SOURCE_DIR}/src ${cgltf_SOURCE_DIR})
 # bgfx only for headers (CameraPos lives beside the renderer); miniaudio for the sounds, mixed
 # without a device.
 target_link_libraries(physics_check PRIVATE Threads::Threads EnTT::EnTT bgfx miniaudio enet)

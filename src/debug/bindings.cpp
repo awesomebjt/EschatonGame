@@ -164,6 +164,19 @@ void follow_player()
 {
     *g_host->cam = *g_host->cam_written =
         game::player_eye(*g_host->registry, *g_host->player, g_host->radius, g_host->craft);
+    if (!game::player_floating(*g_host->registry, *g_host->player)) return;
+    const game::Look l = game::float_look(*g_host->registry, *g_host->player, g_host->radius);
+    *g_host->yaw   = l.yaw;
+    *g_host->pitch = l.pitch;
+}
+
+// A look the console has given the camera, to the body of one who floats, before it is turned or pushes off.
+void take_look()
+{
+    if (!game::player_floating(*g_host->registry, *g_host->player)) return;
+    const game::Look l = game::float_look(*g_host->registry, *g_host->player, g_host->radius);
+    if (*g_host->yaw != l.yaw || *g_host->pitch != l.pitch)
+        game::set_float_look(*g_host->registry, *g_host->player, g_host->radius, *g_host->yaw, *g_host->pitch);
 }
 
 mrb_value vec3_value(mrb_state* mrb, double a, double b, double c)
@@ -192,6 +205,33 @@ mrb_value player_grounded(mrb_state* mrb, mrb_value)
     return mrb_bool_value(game::player_view(*g_host->registry, *g_host->player, g_host->radius).grounded);
 }
 
+// Player.floating?: next to weightless beside the axis. Player.push: E there, pushing off what is in reach; whether
+// anything was. Player.roll(degrees): R and the mouse, clockwise in place.
+mrb_value player_floating(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    return mrb_bool_value(!*g_host->noclip && game::player_floating(*g_host->registry, *g_host->player));
+}
+
+mrb_value player_push(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    take_look();
+    return mrb_bool_value(!*g_host->noclip && g_host->hub_walk && game::push_off(*g_host->registry, *g_host->player, *g_host->hub_walk));
+}
+
+mrb_value player_roll(mrb_state* mrb, mrb_value)
+{
+    mrb_float degrees;
+    mrb_get_args(mrb, "f", &degrees);
+    require_player(mrb);
+    if (!game::player_floating(*g_host->registry, *g_host->player)) mrb_raise(mrb, E_RUNTIME_ERROR, "only floating beside the axis");
+    take_look();
+    game::float_turn(*g_host->registry, *g_host->player, 0.0, 0.0, degrees * 3.14159265358979 / 180.0);
+    follow_player();
+    return mrb_nil_value();
+}
+
 mrb_value player_noclip(mrb_state*, mrb_value) { return mrb_bool_value(g_host->noclip && *g_host->noclip); }
 
 mrb_value player_set_noclip(mrb_state* mrb, mrb_value)
@@ -203,7 +243,7 @@ mrb_value player_set_noclip(mrb_state* mrb, mrb_value)
     if (*g_host->noclip && !on) {
         const render::CameraPos& c = *g_host->cam;
         game::place_player(*g_host->registry, *g_host->player, g_host->radius, c.x, c.y,
-                           c.alt - game::k_eye_height, g_host->trains);
+                           c.alt - game::k_eye_height, g_host->trains, g_host->hub_walk);
     }
     *g_host->noclip = on;
     return mrb_bool_value(on);
@@ -342,15 +382,24 @@ mrb_value player_simulate(mrb_state* mrb, mrb_value)
     in.forward = static_cast<float>(fwd);
     in.right   = static_cast<float>(right);
     in.yaw     = *g_host->yaw;
+    in.gaze    = *g_host->pitch;
     in.sprint  = sprint;
     in.pitch   = -in.forward;    // in the wingsuit, as the keys: S pulls up, D banks right
     in.bank    = in.right;
     if (jump) game::queue_jump(*g_host->registry, *g_host->player);
+    // The camera moved by the console takes the player along, as main.cpp does at the next frame.
+    const render::CameraPos &c = *g_host->cam, &w = *g_host->cam_written;
+    if (!*g_host->noclip && (c.x != w.x || c.y != w.y || c.alt != w.alt))
+        game::place_player(*g_host->registry, *g_host->player, g_host->radius, c.x, c.y, c.alt - game::k_eye_height,
+                           g_host->trains, g_host->hub_walk);
     // update_player caps a single call's catch-up, so feed it slices.
     for (double left = secs; left > 0; left -= 0.1) {
         g_host->trains->clock += std::min(left, 0.1);
+        for (double* clock : {g_host->hub_clock, g_host->craft_clock})
+            if (clock) *clock = g_host->trains->clock;
         game::update_player(*g_host->registry, *g_host->player, in, *g_host->collision, *g_host->frame,
-                            g_host->map_h, std::min(left, 0.1), g_host->trains);
+                            g_host->map_h, std::min(left, 0.1), g_host->trains, g_host->hub_walk, g_host->craft,
+                            g_host->column_gap);
     }
     if (!*g_host->noclip) follow_player();
     return mrb_nil_value();
@@ -1498,13 +1547,17 @@ module Hub
   end
 
   # To a hub's drum: walking, one stands in its reception, looking at the hangar's doorway. At the south
-  # end, where there is none, to the Heat Works' gallery, noclip, looking at the city. With z, the camera to (x, y, z) in the hub's frame instead,
+  # end, where there is none, into the Heat Works' gallery, next to weightless, looking at the city. With z,
+  # the camera to (x, y, z) in the hub's frame instead,
   # z metres in from the apex along the axis and x and y across it, looking along the axis into the
   # habitat; in noclip unless one would stand in the drum there, since only the drums are walkable.
   def self.go(where = :north, z = nil, x = 0.0, y = -46.35)
     i = index(where)
-    z ||= 120.0 if __ends[i][2]
-    if z
+    if z.nil? && __ends[i][2]
+      __place(i, 0.0, -45.85, 121.0)       # its eyes 1.65 m over the gallery's floor
+      Player.noclip = false
+      look(__ends[i][1] > 0 ? 0 : 180, 0)
+    elsif z
       __place(i, x.to_f, y.to_f, z.to_f)
       Player.noclip = true unless __in_drum
       look(__ends[i][1] > 0 ? 0 : 180, 0)
@@ -1671,6 +1724,7 @@ def help
     look(yaw, pitch = cur)      orient the camera, degrees (yaw 0 = along +Y)
     Player                      Player.pos .vel (map metres, feet), .grounded?, .noclip (settable; F key)
     Player.drop(x, y)           put the player on the nearest street near (x, y)
+    Player.floating?            beside the axis; Player.push (E there, off what is in reach), Player.roll(degrees) (R)
     Player.suit = true          the wingsuit on (Q; only in the air) / off
     Camera.fov = 40             the lens, degrees top to bottom (70); Camera.look_at(x, y, alt) turns to a place
     Throw.it(kind, power)       throws one the way one looks (Throw.kinds; power 0..1); Throw.drop(kind) lets
@@ -1756,6 +1810,9 @@ void install_bindings(Console& console, DebugHost& host)
     RClass* player = mrb_define_module(mrb, "Player");
     mrb_define_module_function(mrb, player, "pos", player_pos, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, player, "vel", player_vel, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, player, "floating?", player_floating, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, player, "push", player_push, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, player, "roll", player_roll, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, player, "grounded?", player_grounded, MRB_ARGS_NONE());
     define_accessor(mrb, player, "noclip", player_noclip, player_set_noclip);
     mrb_define_module_function(mrb, player, "drop", player_drop, MRB_ARGS_REQ(2));

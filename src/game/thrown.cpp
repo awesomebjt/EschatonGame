@@ -1,6 +1,7 @@
 #include "game/thrown.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include <numbers>
@@ -17,6 +18,7 @@
 #include "game/player.h"
 #include "game/street_life.h"
 #include "game/trains.h"
+#include "world/air.h"
 #include "world/wrap.h"
 
 namespace game {
@@ -76,7 +78,9 @@ void shift(Place& p, const double d[3], const ThrownWorld& w)
         const bool axial = w.trains->state(p.pax.train, w.clock).axial;
         p.pax.s += axial ? d[1] : d[0], p.pax.t += axial ? -d[0] : d[1], p.pax.z += d[2];
     } else {
-        p.pos.theta += d[0] / std::max(1.0, p.pos.r), p.pos.z += d[1], p.pos.r -= d[2];
+        // Along the tangent there, and so in and round: near the axis those are far from the same.
+        const double in = p.pos.r - d[2];
+        p.pos.theta += std::atan2(d[0], in), p.pos.z += d[1], p.pos.r = std::hypot(d[0], in);
     }
 }
 
@@ -94,15 +98,24 @@ ecs::CylindricalPosition on_map(const Place& p, const ThrownWorld& w)
 // From a to b in metres along the axes there.
 void metres(const ecs::CylindricalPosition& a, const ecs::CylindricalPosition& b, double out[3])
 {
-    out[0] = std::remainder(b.theta - a.theta, 2.0 * std::numbers::pi) * b.r;
+    const double turn = std::remainder(b.theta - a.theta, 2.0 * std::numbers::pi);
+    if (std::min(a.r, b.r) > 500.0) {
+        // Round the floor: from one side of the habitat to the other is a long way, and all of it is x.
+        out[0] = turn * b.r;
+        out[2] = a.r - b.r;
+    } else {
+        out[0] = b.r * std::sin(turn);
+        out[2] = a.r - b.r * std::cos(turn);
+    }
     out[1] = b.z - a.z;
-    out[2] = a.r - b.r;
 }
 
 // In front of the player and to their right, clear of the near plane; a big thing is held farther out.
-void hand(Place& p, float yaw, float pitch, double eye, float radius, const ThrownWorld& w)
+void hand(Place& p, float yaw, float pitch, float roll, double eye, float radius, const ThrownWorld& w)
 {
-    const double fwd = 0.45 + 1.5 * radius, right = 0.22 + 0.5 * radius, up = -0.16 - 0.6 * radius;
+    const double fwd = 0.45 + 1.5 * radius, aside = 0.22 + 0.5 * radius, over = -0.16 - 0.6 * radius;
+    const double cr = std::cos(roll), sr = std::sin(roll);       // the head's, if they float
+    const double right = aside * cr + over * sr, up = over * cr - aside * sr;
     const double cp = std::cos(pitch), sp = std::sin(pitch), sy = std::sin(yaw), cy = std::cos(yaw);
     const double ahead = fwd * cp - up * sp;
     const double d[3] = {ahead * sy + right * cy, ahead * cy - right * sy, eye + fwd * sp + up * cp};
@@ -140,6 +153,42 @@ bool faces(float yaw, const double d[3], const double v[3])
     if (side > 0.1) return (d[0] * look[0] + d[1] * look[1]) / side > k_face;
     const double flat = std::hypot(v[0], v[1]);
     return flat < 0.1 || -(v[0] * look[0] + v[1] * look[1]) / flat > k_face;
+}
+
+// Likewise for one who floats, with no up of their own: whether they look toward it, `look` in d's axes.
+bool faces_adrift(const double look[3], const double d[3])
+{
+    const double far = std::hypot(d[0], d[1], d[2]);
+    return far < 0.1 || (d[0] * look[0] + d[1] * look[1] + d[2] * look[2]) / far > k_face;
+}
+
+// A ball beside the axis is stepped in the hub's Cartesian frame, `out` true, and comes back to the map after. The
+// map's axes are a mirror of that frame, so what turns turns the other way in them.
+void to_axis(physics::BallBody& b, const world::HubFrame& f, bool out, double& map_x)
+{
+    const auto turn = [&](float* a, double sign) {
+        const double l[3] = {a[0], a[1], a[2]};
+        double r[3];
+        if (out) {
+            const world::HubPoint q = f.dir_from_local(l, map_x);
+            r[0] = q.x, r[1] = q.y, r[2] = q.z;
+        } else {
+            f.dir_to_local({l[0], l[1], l[2]}, map_x, r);
+        }
+        for (int k = 0; k < 3; ++k) a[k] = static_cast<float>(sign * r[k]);
+    };
+    if (out) {
+        map_x = b.x;
+        const world::HubPoint p = f.from_map(b.x, b.y, b.alt);
+        b.x = p.x, b.y = p.y, b.alt = p.z;
+    } else {
+        const world::HubPoint p{b.x, b.y, b.alt};
+        f.to_map(p, b.x, b.y, b.alt);
+        map_x = b.x;
+    }
+    turn(b.v, 1.0);
+    turn(b.spin, -1.0);
+    turn(b.turn, -1.0);
 }
 
 // Whether the ball is in the player `on` seconds into the step, and if so, once it has left them after a throw, out of
@@ -193,6 +242,14 @@ entt::entity spawn_thrown(entt::registry& reg, double radius, ThrownKind kind, d
     return e;
 }
 
+// Where the player's feet are, or would be under the eyes of one who floats (ecs::Floating).
+static Place feet_of(const entt::registry& reg, entt::entity player)
+{
+    Place p = place_of(reg, player);
+    if (player_floating(reg, player)) p.pos.r += k_eye_height;
+    return p;
+}
+
 // From the player's eyes, with their velocity and `power` of its kind's hardest throw.
 static void launch(entt::registry& reg, entt::entity player, entt::entity e, float yaw, float pitch,
                    float power, const CraftSystem* craft)
@@ -203,7 +260,7 @@ static void launch(entt::registry& reg, entt::entity player, entt::entity e, flo
     // they stand against is still ahead of it.
     const auto&  seated = reg.get<ecs::Seated>(player);
     const double eye    = (seated.seat >= 0 ? seated.eye : k_eye_height) - 0.15;
-    Place at = place_of(reg, player);
+    Place at = feet_of(reg, player);
     at.pos.r    -= eye;
     at.pax.z    += eye;
     at.hub.alt  += eye;
@@ -331,19 +388,21 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
     Bystander      me;
     Place          my_place;
     double         my_eye = k_eye_height;
+    bool           adrift = false;
     bool           hand_free = has_player && held_thrown(reg) == entt::null;
     // As the frames may go without saying, below: one of a system that is off is no frame.
     ThrownWorld    world = w;
     world.trains = trains, world.hubs = hubs, world.craft = craft;
     if (has_player) {
-        mine     = reg.get<ecs::CylindricalPosition>(player);
+        my_place = feet_of(reg, player);
+        mine     = my_place.pos;
+        adrift   = player_floating(reg, player);
         my_train = reg.get<ecs::Passenger>(player);
         my_hub   = reg.get<ecs::InHub>(player);
         my_craft = reg.get<ecs::InCraft>(player);
         const auto& v = reg.get<ecs::Velocity>(player);
         const auto& c = reg.get<ecs::CapsuleCollider>(player);
         me = {true, 0, 0, 0, {v.x, v.y, v.z}, c.radius, c.height};
-        my_place = place_of(reg, player);
         if (const auto& seated = reg.get<ecs::Seated>(player); seated.seat >= 0) my_eye = seated.eye;
     }
 
@@ -371,7 +430,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
             if (thrown.holder == k_me) {
                 if (!has_player) return;
                 at = my_place;
-                hand(at, w.yaw, w.pitch, my_eye, radius, world);
+                hand(at, w.yaw, w.pitch, w.roll, my_eye, radius, world);
             } else {
                 const OtherPlayer* who = nullptr;
                 if (w.others)
@@ -379,7 +438,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                         if (o.color == thrown.holder) who = &o;
                 if (!who) return;
                 at = who->feet;
-                hand(at, who->yaw, 0.0f, k_eye_height, radius, world);
+                hand(at, who->yaw, 0.0f, 0.0f, k_eye_height, radius, world);
             }
             pos = at.pos, pax = at.pax, hub = at.hub, aboard = at.aboard;
             vel = {}, spin = {};
@@ -432,7 +491,27 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                 TrainSystem::to_map(trains->state(pax.train, t0), {pax.s, pax.t, pax.z}, b.x, b.y, b.alt);
                 TrainSystem::to_map(trains->state(pax.train, t0), {my_train.s, my_train.t, my_train.z}, who.x, who.y, who.alt);
             }
-            const bool wraps = hub.hub < 0 && aboard.craft < 0;
+            // In the open beside the axis, among what is solid there, in the hub's frame.
+            const bool axis = hubs && hubs->has_axis() && pax.train < 0 && hub.hub < 0 && aboard.craft < 0 && pos.r < k_float_in;
+            const int  end  = axis ? hubs->axis_end(pos.z) : 0;
+            double     at_x = 0, look[3] = {0, 0, 0};
+            if (axis) {
+                const world::HubFrame& f = hubs->axis_frame(end);
+                to_axis(b, f, true, at_x);
+                who.here = who.here && adrift;
+                if (who.here) {
+                    const world::HubPoint q = f.from_map(who.x, who.y, who.alt + k_eye_height), v = f.dir_from_local(
+                        std::array<double, 3>{who.v[0], who.v[1], who.v[2]}.data(), who.x);
+                    // As far as an arm goes round their head and chest: a ball, in no axes at all.
+                    who.radius = 0.5f, who.height = 1.0f;
+                    who.x = q.x, who.y = q.y, who.alt = q.z - who.radius;
+                    who.v[0] = static_cast<float>(v.x), who.v[1] = static_cast<float>(v.y), who.v[2] = static_cast<float>(v.z);
+                    const double cp = std::cos(w.pitch), l[3] = {std::sin(w.yaw) * cp, std::cos(w.yaw) * cp, std::sin(w.pitch)};
+                    const world::HubPoint g = f.dir_from_local(l, mine.theta * R);
+                    look[0] = g.x, look[1] = g.y, look[2] = g.z;
+                }
+            }
+            const bool wraps = hub.hub < 0 && aboard.craft < 0 && !axis;
             // When in the step it first touches them: a hard throw goes the capsule's radius in one.
             double on = 0.0;
             if (who.here && thrown.clear) {
@@ -444,7 +523,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                 }
                 if (!met) on = 0.0;
                 const double come[3] = {b.v[0] - who.v[0], b.v[1] - who.v[1], b.v[2] - who.v[2]};
-                if (met && hand_free && faces(w.yaw, d, come)) {
+                if (met && hand_free && (axis ? faces_adrift(look, d) : faces(w.yaw, d, come))) {
                     moves_at_a_stroke(reg, e);
                     // Here and now, part way through the frame: not to be moved on by the whole of it.
                     std::fill(thrown.was_v, thrown.was_v + 3, 0.0f);
@@ -522,6 +601,26 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                     std::copy(v, v + 3, b.v);
                     hub = {};
                 }
+            } else if (axis) {
+                if (thrown.still >= 0.5) {
+                    vel = {}, spin = {};
+                    continue;
+                }
+                const world::HubFrame& f = hubs->axis_frame(end);
+                // The frame turns about its z; what it does to a ball there comes in the carrier, as a cabin's does.
+                const double omega = f.inward * w.frame->omega * w.frame->spin, rho = std::max(1e-6, std::hypot(b.x, b.y));
+                physics::Carrier c;
+                c.a[0]   = static_cast<float>(-omega * omega * b.x);
+                c.a[1]   = static_cast<float>(-omega * omega * b.y);
+                c.w[2]   = static_cast<float>(omega);
+                c.inside = true;
+                c.air    = world::Air::density(R - rho, R);
+                c.up[0]  = static_cast<float>(-b.x / rho);
+                c.up[1]  = static_cast<float>(-b.y / rho);
+                c.up[2]  = 0.0f;
+                around.world = &hubs->axis_solids(end);
+                physics::step_ball(b, shape, k_cabin, around, physics::MapBounds::of_cabin(), h, scratch, &c);
+                to_axis(b, f, false, at_x);
             } else if (pax.train >= 0) {
                 // In a car: only its own boxes, which stand still in its frame. What goes by outside can't come in.
                 const TrainState s0 = trains->state(pax.train, t0), s1 = trains->state(pax.train, t1);
