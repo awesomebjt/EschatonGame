@@ -25,6 +25,11 @@ assets/world/
 ├── shops.bin, eateries.bin, lobbies.bin   the skyscrapers' ground floors (tools/ground_floors.py), likewise
 ├── fronts.bin               the old city's ground floors (tools/fronts.py), likewise
 ├── cathedrals.bin           the cathedrals (tools/cathedrals.py), likewise
+├── riverwalk.bin            what stands on the walks by the river (tools/riverwalk.py), likewise
+├── marina.bin               the marinas' docks and boats, likewise
+├── boats.bin                the boats under way and their lanes, laid out as traffic.bin is; the manifest's `boats` has their speed and
+│                            each type's marina module (`name`), `crew` (x, y, z, heading, seated, chance) and `lights`, and whether it is `lit`
+├── riverwalk.json           the walks' trees, lamps, people and ways; only the tools read it
 ├── cathedrals.json          the buildings that stood there, and their closes' trees and benches; only the tools read it
 ├── landmarks.bin            the roundabouts' statues, domed halls and steps, in the same format
 ├── features.bin             the strips' stadium, fairs and zoo, in the same format
@@ -50,6 +55,8 @@ assets/models/shops/, eateries/, lobbies/   the skyscrapers' ground floors' (too
 
 assets/models/fronts/        the old city's (tools/forma_fronts.py)
 assets/models/cathedrals/    the six cathedrals (tools/forma_cathedrals.py)
+assets/models/riverwalk/     the riverwalks' pavilions, stairs, railings and stages (tools/forma_riverwalk.py)
+assets/models/marina/        docks and boats (tools/forma_marina.py)
 
 assets/models/hub/
 ├── index.json               part → glb per LOD, LOD bands, materials (colours) in order, props
@@ -623,6 +630,12 @@ building. **`cathedrals.bin`** (`tools/cathedrals.py`) has one module a cathedra
 `cathedrals` are as the others'. In the buildings' LOD2 and LOD3 the street front's ground floor is a strip of its own whose u has 5,000 added (`prototypes.FAR_UV`), which
 `fs_building` reads as the fronts to draw there.
 
+## Riverwalks and Marinas
+
+**`riverwalk.bin`** and **`marina.bin`** (`tools/riverwalk.py`) are laid out as `shops.bin` is, whole turns for a colour included. Axes: `tools/riverwalk_shapes.py`. The manifest's
+`riverwalk` and `marina` blocks are as the others'; `marina.places` has each marina's middle (`at`), its `strip` and `length`. The ground they stand on is terrain in the chunks, marked by
+vertex alpha: 249 the quay over the bank (its colour is the ground's), 248 the walk (paved), 247 its walls and kerb, whose colour is the banks' slab pattern.
+
 **Seats.** Any module type may have `seats` (`tools/module_seats.py`): `[x, y, z of the cushion, the way one faces in degrees from x]`, module-local. They are what
 `game::GroundSeats` offers to E.
 
@@ -658,8 +671,8 @@ and that many (f32 x, y, z) map points, a closed loop (x may pass the map's widt
 cars × 12 bytes: u32 lane, f32 s0 (metres along the lane at time 0), u8 kind, u8 seed, u16 0. A car
 is at s0 + speed × t along its lane.
 
-`walks.bin`: `"WALK"`, u32 version 1, u32 ways, u32 points; ways × (u32 first point, u32 points, u32 people);
-points × (f32 x, f32 y), each way closed (x may pass the map's width; it wraps). The people of a way are spread
+`walks.bin`: `"WALK"`, u32 version 2, u32 ways, u32 points; ways × (u32 first point, u32 points, u32 people);
+points × (f32 x, f32 y), each way closed (x may pass the map's width; it wraps); ways × f32 height (not in version 1). The people of a way are spread
 round it, and where each is at a time is the engine's (`game::StreetLife::walkers_near`).
 
 The manifest's `people` and `traffic` blocks name the files and give counts; `pigeons` lists the

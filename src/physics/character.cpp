@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include "physics/contact.h"
 #include "world/air.h"
@@ -80,6 +81,43 @@ struct Mover
         }
     }
 };
+
+// Where someone swimming at (x, y) toward (dx, dy) could pull themself out: the lowest place to stand within an arm's
+// reach ahead that is over the water but no more than `most` above it, with room over it to stand. None: nothing to climb.
+std::optional<float> edge_ahead(const StaticWorld& world, const CharacterBody& body, double level, float dx, float dy, float most,
+                                const CapsuleShape& shape, float max_slope, std::vector<Tri>& tris)
+{
+    tris.clear();
+    world.gather(body.x, body.y, level, 3.2, tris);     // in metres from there
+    // Only when something is in the way: a stroke's length on, there would be no room.
+    float still[3] = {0, 0, 0};
+    {
+        const V3 on{dx * 0.12f, dy * 0.12f, static_cast<float>(body.alt - level)};
+        V3       p = on;
+        Mover{tris, shape.radius, shape.height, max_slope}.resolve(p, still);
+        if (std::hypot(p.x - on.x, p.y - on.y) < 0.04f) return std::nullopt;
+    }
+    const float ax = dx * (2.0f * shape.radius + 0.15f), ay = dy * (2.0f * shape.radius + 0.15f);
+    float best = 1e9f;
+    for (const Tri& t : tris) {
+        const V3 a{t.a[0], t.a[1], t.a[2]}, b{t.b[0], t.b[1], t.b[2]}, c{t.c[0], t.c[1], t.c[2]};
+        const V3 u = b - a, v = c - a;
+        const V3 n{u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x};
+        const float len = length(n);
+        if (len < 1e-8f || std::fabs(n.z) < max_slope * len) continue;
+        const float det = u.x * v.y - u.y * v.x, px = ax - a.x, py = ay - a.y;
+        const float s = (px * v.y - py * v.x) / det, r = (u.x * py - u.y * px) / det;
+        if (s < 0 || r < 0 || s + r > 1) continue;
+        const float z = a.z + s * u.z + r * v.z;
+        if (z > 0.05f && z <= most) best = std::min(best, z);
+    }
+    if (best > most) return std::nullopt;
+    Mover room{tris, shape.radius, shape.height, max_slope};
+    V3    p{ax, ay, best + 0.03f};
+    room.resolve(p, still);
+    if (std::hypot(p.x - ax, p.y - ay) > 0.12f || p.z > best + 0.2f || room.touched_ceiling) return std::nullopt;
+    return best;
+}
 
 } // namespace
 
@@ -300,6 +338,30 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
             u[k] += (intent.swim[k] * want - u[k]) * hold;
             body.v[k] = u[k] + (k < 2 ? water->flow[k] : 0.0f);
         }
+    }
+    // Swimming at the surface against something with an edge not far over the water, one pulls oneself out: up, then in.
+    Haul& haul = body.haul;
+    if (carrier || !water) haul = {};
+    if (haul.left <= 0 && body.swimming && water && body.wet < shape.height) {
+        const float push = std::hypot(intent.swim[0], intent.swim[1]);
+        if (push > 0.4f) {
+            // Against it squarely or at a slant.
+            for (const float turn : {0.0f, 0.6f, -0.6f}) {
+                if (haul.left > 0) break;
+                const float c = std::cos(turn) / push, s = std::sin(turn) / push;
+                const float hx = c * intent.swim[0] - s * intent.swim[1], hy = s * intent.swim[0] + c * intent.swim[1];
+                if (const auto z = edge_ahead(world, body, water->level, hx, hy, sw.haul, shape, params.max_slope, scratch))
+                    haul = {2.5f, water->level + *z, hx, hy};
+            }
+        }
+    }
+    if (haul.left > 0) {
+        haul.left -= fdt;
+        const bool up = body.alt < haul.top + 0.02;
+        body.v[0] = haul.dx * (up ? 0.2f : 1.8f);
+        body.v[1] = haul.dy * (up ? 0.2f : 1.8f);
+        body.v[2] = up ? 1.9f : -0.3f;
+        if (body.grounded) haul = {};
     }
     const float v_in[3] = {body.v[0], body.v[1], body.v[2]};
 

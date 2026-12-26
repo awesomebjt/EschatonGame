@@ -85,11 +85,13 @@ void tag_surfaces(const Manifest& m, double cx, double cy, std::vector<Vertex>& 
     constexpr uint8_t k_dirt_alpha  = 252;   // DIRT_ALPHA in tools/paths.py
     constexpr uint8_t k_paved_alpha = 251;   // PAVED_ALPHA
     constexpr uint8_t k_shore_alpha = 250;   // SHORE_ALPHA in tools/export_chunks.py: the lakes' beaches
+    constexpr uint8_t k_walk_alpha  = 248;   // WALK_ALPHA in tools/riverwalk.py; its LID_ALPHA is the ground's own colour,
+    constexpr uint8_t k_quay_alpha  = 247;   // so paved as that is, and its STONE_ALPHA carries the banks' pattern
     for (Vertex& v : vertices) {
         const bool hill = v.rgba[3] == k_hill_alpha;
-        v.rgba[3] = v.rgba[3] == k_bank_alpha                              ? k_surface_bank
+        v.rgba[3] = v.rgba[3] == k_bank_alpha || v.rgba[3] == k_quay_alpha ? k_surface_bank
                   : v.rgba[3] == k_dirt_alpha || v.rgba[3] == k_shore_alpha ? k_surface_dirt
-                  : v.rgba[3] == k_paved_alpha                             ? k_surface_paved
+                  : v.rgba[3] == k_paved_alpha || v.rgba[3] == k_walk_alpha ? k_surface_paved
                   : hill || std::equal(m.park_rgb, m.park_rgb + 3, v.rgba) ? k_surface_grass
                   : std::equal(m.water_rgb, m.water_rgb + 3, v.rgba)       ? k_surface_water
                   : is(m.road_rgb, v)                                      ? k_surface_road
@@ -339,6 +341,8 @@ std::optional<WorldData> load_world(const std::string& dir)
         || (m.lobbies && !load_modules(dir, m, *m.lobbies, w.lobbies))
         || (m.fronts && !load_modules(dir, m, *m.fronts, w.fronts))
         || (m.cathedrals && !load_modules(dir, m, *m.cathedrals, w.cathedrals))
+        || (m.riverwalk && !load_modules(dir, m, *m.riverwalk, w.riverwalk))
+        || (m.marina && !load_modules(dir, m, *m.marina, w.marina))
         || (m.landmarks && !load_modules(dir, m, *m.landmarks, w.landmarks))
         || (m.features && !load_modules(dir, m, *m.features, w.features))
         || (m.lamps && !load_modules(dir, m, *m.lamps, w.lamps))

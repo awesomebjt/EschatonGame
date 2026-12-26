@@ -23,6 +23,7 @@ What a cylinder can set (`generate.py --cylinder NAME --settings` lists them wit
 | `city` | `tall` (the old city's mix of heights), `facades` (shares of the four finishes) |
 | `features` | `kinds`: what stands at the six places in the strips |
 | `cathedrals` | `columns`: how close together they are |
+| `riverwalk` | `build`, `marinas` (whether there are any), `pavilions` (how much of a walk they take), `boats` (metres between those under way, 0 for none) |
 | `names` | `strips`, `shuffle` (deals the themes to other districts), `list` (another file of names) |
 
 **What can't be set** is what the models, the routes and the timetable are built to: the three strips and where they stand, the stations, the maglev, the hubs, the Heat

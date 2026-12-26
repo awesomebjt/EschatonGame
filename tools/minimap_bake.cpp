@@ -91,6 +91,8 @@ const Rgb k_stone   = lin(0.88f, 0.83f, 0.72f);    // the bridges
 const Rgb k_guide   = lin(0.86f, 0.86f, 0.84f);    // the maglev's guideway
 const Rgb k_station = lin(0.70f, 0.71f, 0.74f);
 const Rgb k_church  = lin(0.93f, 0.90f, 0.82f);    // a cathedral's walls,
+const Rgb k_quay    = lin(0.80f, 0.60f, 0.46f);    // the riverwalks' pavilions, the docks and boats
+const Rgb k_boat    = lin(0.94f, 0.93f, 0.90f);
 const Rgb k_leads   = lin(0.42f, 0.47f, 0.56f);    // and its roofs
 constexpr float k_shadow = 0.70f;                  // light left in a building's shadow
 // Crowns flat in their species' colour: shaded, the forests' speckle cost a fifth more bytes.
@@ -372,6 +374,8 @@ struct Scene
         add_set(m.maglev, w.maglev, k_guide);
         add_set(m.platforms, w.platforms, k_station);
         add_set(m.cathedrals, w.cathedrals, k_church);
+        add_set(m.riverwalk, w.riverwalk, k_quay);
+        add_set(m.marina, w.marina, k_boat);
     }
 
     void draw(Band& band) const

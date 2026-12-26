@@ -81,6 +81,7 @@ void check_water(const world::Manifest& m, const physics::CollisionWorld& cw)
             ++holes, bx = x, by = y;
             continue;
         }
+        if (!hit->building && hit->surface == 0) continue;      // a boat's hull, or a dock
         // A pier may stand there, or the foot of the bank, which goes on a little way under the water.
         const double off = hit->alt - (w->level - w->depth);
         // By an island's tip the prow and its shoal are a little apart.
@@ -134,6 +135,14 @@ void check_water(const world::Manifest& m, const physics::CollisionWorld& cw)
         for (size_t k = 0; k < deep.size() && tried < 40; k += 9) {
             Spot s = deep[k];
             if (!toward_bank(cw, s)) continue;
+            // Not from beside a dock or a moored boat: nothing in the way of the first strokes.
+            bool open = true;
+            for (double d = 0; d < 7 && open; d += 0.5)
+                for (const double q : {-0.5, 0.5}) {
+                    const auto hit = cw.raycast_down(world::wrap_x(s.x + d * s.ux - q * s.uy), s.y + d * s.uy + q * s.ux, s.w.level + 3.0);
+                    open = open && (!hit || hit->alt < s.w.level - 1.6);
+                }
+            if (!open) continue;
             Swimmer sim(cw, m);
             sim.place(s.x, s.y, s.w.level - 1.4);
             const float yaw = std::atan2(s.ux, s.uy);

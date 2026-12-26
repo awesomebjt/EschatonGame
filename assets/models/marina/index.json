@@ -1,0 +1,889 @@
+{
+ "version": 1,
+ "generator": "tools/forma_marina.py",
+ "note": "Modelled in Forma. Placement is world/marina.bin (riverwalk.py); modules are matched by name.",
+ "axes": "glTF Y-up; module-local (x, y, z up) = (x, -z, y) of glTF; origin and axes: tools/riverwalk_shapes.py",
+ "color": [
+  0.86,
+  0.8,
+  0.68
+ ],
+ "iron": [
+  0.12,
+  0.13,
+  0.14
+ ],
+ "palette": [
+  [
+   0.6,
+   0.1,
+   0.08,
+   0.0
+  ],
+  [
+   0.6,
+   0.1,
+   0.08,
+   0.0
+  ],
+  [
+   0.05,
+   0.05,
+   0.06,
+   0.0
+  ],
+  [
+   0.9,
+   0.9,
+   0.87,
+   0.0
+  ],
+  [
+   0.72,
+   0.74,
+   0.76,
+   0.0
+  ],
+  [
+   0.36,
+   0.13,
+   0.05,
+   0.0
+  ],
+  [
+   0.55,
+   0.38,
+   0.22,
+   0.0
+  ],
+  [
+   1.0,
+   0.84,
+   0.58,
+   1.2
+  ],
+  [
+   0.09,
+   0.13,
+   0.17,
+   0.0
+  ],
+  [
+   0.88,
+   0.85,
+   0.76,
+   0.0
+  ],
+  [
+   0.06,
+   0.12,
+   0.26,
+   0.0
+  ],
+  [
+   0.52,
+   0.52,
+   0.5,
+   0.0
+  ],
+  [
+   0.16,
+   0.34,
+   0.12,
+   0.0
+  ],
+  [
+   0.9,
+   0.36,
+   0.08,
+   0.0
+  ],
+  [
+   0.7,
+   0.6,
+   0.42,
+   0.0
+  ],
+  [
+   0.88,
+   0.66,
+   0.4,
+   0.75
+  ]
+ ],
+ "accents": [
+  [
+   0.5,
+   0.07,
+   0.06
+  ],
+  [
+   0.06,
+   0.16,
+   0.34
+  ],
+  [
+   0.05,
+   0.27,
+   0.18
+  ],
+  [
+   0.75,
+   0.48,
+   0.08
+  ],
+  [
+   0.1,
+   0.36,
+   0.4
+  ],
+  [
+   0.62,
+   0.62,
+   0.6
+  ],
+  [
+   0.72,
+   0.26,
+   0.08
+  ],
+  [
+   0.09,
+   0.1,
+   0.12
+  ]
+ ],
+ "lod_bands": [
+  30.0,
+  90.0,
+  280.0
+ ],
+ "modules": [
+  {
+   "index": 0,
+   "name": "dock",
+   "lods": [
+    {
+     "glb": "00_dock/lod0.glb",
+     "triangles": 336,
+     "vertices": 640,
+     "min": [
+      0.0,
+      -1.25,
+      -0.45
+     ],
+     "max": [
+      6.0,
+      1.25,
+      0.59
+     ]
+    },
+    {
+     "glb": "00_dock/lod1.glb",
+     "triangles": 192,
+     "vertices": 352,
+     "min": [
+      0.0,
+      -1.25,
+      -0.45
+     ],
+     "max": [
+      6.0,
+      1.25,
+      0.59
+     ]
+    },
+    {
+     "glb": "00_dock/lod2.glb",
+     "triangles": 48,
+     "vertices": 80,
+     "min": [
+      0.0,
+      -1.2,
+      -0.45
+     ],
+     "max": [
+      6.0,
+      1.2,
+      0.5
+     ]
+    },
+    {
+     "glb": "00_dock/lod3.glb",
+     "triangles": 48,
+     "vertices": 80,
+     "min": [
+      0.0,
+      -1.2,
+      -0.45
+     ],
+     "max": [
+      6.0,
+      1.2,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "name": "finger",
+   "lods": [
+    {
+     "glb": "01_finger/lod0.glb",
+     "triangles": 384,
+     "vertices": 736,
+     "min": [
+      0.0,
+      -0.5,
+      -0.45
+     ],
+     "max": [
+      8.0,
+      0.5,
+      0.59
+     ]
+    },
+    {
+     "glb": "01_finger/lod1.glb",
+     "triangles": 192,
+     "vertices": 352,
+     "min": [
+      0.0,
+      -0.5,
+      -0.45
+     ],
+     "max": [
+      8.0,
+      0.5,
+      0.59
+     ]
+    },
+    {
+     "glb": "01_finger/lod2.glb",
+     "triangles": 48,
+     "vertices": 80,
+     "min": [
+      0.0,
+      -0.45,
+      -0.45
+     ],
+     "max": [
+      8.0,
+      0.45,
+      0.5
+     ]
+    },
+    {
+     "glb": "01_finger/lod3.glb",
+     "triangles": 48,
+     "vertices": 80,
+     "min": [
+      0.0,
+      -0.45,
+      -0.45
+     ],
+     "max": [
+      8.0,
+      0.45,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "name": "pile",
+   "lods": [
+    {
+     "glb": "02_pile/lod0.glb",
+     "triangles": 72,
+     "vertices": 120,
+     "min": [
+      -0.2,
+      -0.19,
+      -6.5
+     ],
+     "max": [
+      0.2,
+      0.19,
+      2.2
+     ]
+    },
+    {
+     "glb": "02_pile/lod1.glb",
+     "triangles": 40,
+     "vertices": 72,
+     "min": [
+      -0.2,
+      -0.173,
+      -6.5
+     ],
+     "max": [
+      0.2,
+      0.173,
+      2.2
+     ]
+    },
+    {
+     "glb": "02_pile/lod2.glb",
+     "triangles": 32,
+     "vertices": 60,
+     "min": [
+      -0.162,
+      -0.19,
+      -6.5
+     ],
+     "max": [
+      0.2,
+      0.19,
+      2.2
+     ]
+    },
+    {
+     "glb": "02_pile/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.2,
+      -0.2,
+      -6.5
+     ],
+     "max": [
+      0.2,
+      0.2,
+      2.2
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "name": "head",
+   "lods": [
+    {
+     "glb": "03_head/lod0.glb",
+     "triangles": 336,
+     "vertices": 640,
+     "min": [
+      0.0,
+      -1.65,
+      -0.45
+     ],
+     "max": [
+      6.0,
+      1.65,
+      0.59
+     ]
+    },
+    {
+     "glb": "03_head/lod1.glb",
+     "triangles": 192,
+     "vertices": 352,
+     "min": [
+      0.0,
+      -1.65,
+      -0.45
+     ],
+     "max": [
+      6.0,
+      1.65,
+      0.59
+     ]
+    },
+    {
+     "glb": "03_head/lod2.glb",
+     "triangles": 48,
+     "vertices": 80,
+     "min": [
+      0.0,
+      -1.6,
+      -0.45
+     ],
+     "max": [
+      6.0,
+      1.6,
+      0.5
+     ]
+    },
+    {
+     "glb": "03_head/lod3.glb",
+     "triangles": 48,
+     "vertices": 80,
+     "min": [
+      0.0,
+      -1.6,
+      -0.45
+     ],
+     "max": [
+      6.0,
+      1.6,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "name": "cruiser",
+   "lods": [
+    {
+     "glb": "04_cruiser/lod0.glb",
+     "triangles": 936,
+     "vertices": 1922,
+     "min": [
+      -5.225,
+      -1.829,
+      -0.6
+     ],
+     "max": [
+      5.225,
+      1.829,
+      3.9
+     ]
+    },
+    {
+     "glb": "04_cruiser/lod1.glb",
+     "triangles": 836,
+     "vertices": 1700,
+     "min": [
+      -5.225,
+      -1.829,
+      -0.6
+     ],
+     "max": [
+      5.225,
+      1.829,
+      3.9
+     ]
+    },
+    {
+     "glb": "04_cruiser/lod2.glb",
+     "triangles": 204,
+     "vertices": 432,
+     "min": [
+      -5.225,
+      -1.725,
+      -0.6
+     ],
+     "max": [
+      5.225,
+      1.725,
+      3.05
+     ]
+    },
+    {
+     "glb": "04_cruiser/lod3.glb",
+     "triangles": 56,
+     "vertices": 108,
+     "min": [
+      -5.2,
+      -1.7,
+      -0.2
+     ],
+     "max": [
+      5.2,
+      1.7,
+      2.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "name": "yacht",
+   "lods": [
+    {
+     "glb": "05_yacht/lod0.glb",
+     "triangles": 2148,
+     "vertices": 4379,
+     "min": [
+      -5.025,
+      -1.734,
+      -0.55
+     ],
+     "max": [
+      5.025,
+      1.734,
+      13.2
+     ]
+    },
+    {
+     "glb": "05_yacht/lod1.glb",
+     "triangles": 2040,
+     "vertices": 4111,
+     "min": [
+      -5.025,
+      -1.734,
+      -0.55
+     ],
+     "max": [
+      5.025,
+      1.734,
+      13.2
+     ]
+    },
+    {
+     "glb": "05_yacht/lod2.glb",
+     "triangles": 188,
+     "vertices": 402,
+     "min": [
+      -5.025,
+      -1.625,
+      -0.55
+     ],
+     "max": [
+      5.025,
+      1.625,
+      13.2
+     ]
+    },
+    {
+     "glb": "05_yacht/lod3.glb",
+     "triangles": 76,
+     "vertices": 150,
+     "min": [
+      -5.0,
+      -1.6,
+      -0.2
+     ],
+     "max": [
+      5.0,
+      1.6,
+      13.2
+     ]
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "name": "runabout",
+   "lods": [
+    {
+     "glb": "06_runabout/lod0.glb",
+     "triangles": 436,
+     "vertices": 948,
+     "min": [
+      -3.325,
+      -1.125,
+      -0.3
+     ],
+     "max": [
+      3.325,
+      1.125,
+      1.32
+     ]
+    },
+    {
+     "glb": "06_runabout/lod1.glb",
+     "triangles": 336,
+     "vertices": 726,
+     "min": [
+      -3.325,
+      -1.122,
+      -0.3
+     ],
+     "max": [
+      3.325,
+      1.122,
+      1.32
+     ]
+    },
+    {
+     "glb": "06_runabout/lod2.glb",
+     "triangles": 176,
+     "vertices": 378,
+     "min": [
+      -3.325,
+      -1.125,
+      -0.3
+     ],
+     "max": [
+      3.325,
+      1.125,
+      1.28
+     ]
+    },
+    {
+     "glb": "06_runabout/lod3.glb",
+     "triangles": 88,
+     "vertices": 174,
+     "min": [
+      -3.3,
+      -1.1,
+      -0.2
+     ],
+     "max": [
+      3.3,
+      1.1,
+      1.15
+     ]
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "name": "launch",
+   "lods": [
+    {
+     "glb": "07_launch/lod0.glb",
+     "triangles": 1568,
+     "vertices": 3165,
+     "min": [
+      -4.225,
+      -1.325,
+      -0.35
+     ],
+     "max": [
+      4.225,
+      1.325,
+      2.74
+     ]
+    },
+    {
+     "glb": "07_launch/lod1.glb",
+     "triangles": 1468,
+     "vertices": 2943,
+     "min": [
+      -4.225,
+      -1.319,
+      -0.35
+     ],
+     "max": [
+      4.225,
+      1.319,
+      2.74
+     ]
+    },
+    {
+     "glb": "07_launch/lod2.glb",
+     "triangles": 284,
+     "vertices": 554,
+     "min": [
+      -4.225,
+      -1.325,
+      -0.35
+     ],
+     "max": [
+      4.225,
+      1.325,
+      2.74
+     ]
+    },
+    {
+     "glb": "07_launch/lod3.glb",
+     "triangles": 136,
+     "vertices": 230,
+     "min": [
+      -4.2,
+      -1.3,
+      -0.2
+     ],
+     "max": [
+      4.2,
+      1.3,
+      2.74
+     ]
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "name": "rowboat",
+   "lods": [
+    {
+     "glb": "08_rowboat/lod0.glb",
+     "triangles": 428,
+     "vertices": 917,
+     "min": [
+      -2.025,
+      -0.725,
+      -0.15
+     ],
+     "max": [
+      2.025,
+      0.725,
+      0.62
+     ]
+    },
+    {
+     "glb": "08_rowboat/lod1.glb",
+     "triangles": 328,
+     "vertices": 695,
+     "min": [
+      -2.025,
+      -0.722,
+      -0.15
+     ],
+     "max": [
+      2.025,
+      0.722,
+      0.62
+     ]
+    },
+    {
+     "glb": "08_rowboat/lod2.glb",
+     "triangles": 140,
+     "vertices": 306,
+     "min": [
+      -2.025,
+      -0.725,
+      -0.15
+     ],
+     "max": [
+      2.025,
+      0.725,
+      0.62
+     ]
+    },
+    {
+     "glb": "08_rowboat/lod3.glb",
+     "triangles": 28,
+     "vertices": 54,
+     "min": [
+      -2.0,
+      -0.7,
+      -0.2
+     ],
+     "max": [
+      2.0,
+      0.7,
+      0.435
+     ]
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "name": "taxi",
+   "lods": [
+    {
+     "glb": "09_taxi/lod0.glb",
+     "triangles": 2688,
+     "vertices": 5380,
+     "min": [
+      -6.825,
+      -2.038,
+      -0.5
+     ],
+     "max": [
+      6.825,
+      2.038,
+      2.95
+     ]
+    },
+    {
+     "glb": "09_taxi/lod1.glb",
+     "triangles": 2588,
+     "vertices": 5160,
+     "min": [
+      -6.825,
+      -2.038,
+      -0.5
+     ],
+     "max": [
+      6.825,
+      2.038,
+      2.95
+     ]
+    },
+    {
+     "glb": "09_taxi/lod2.glb",
+     "triangles": 776,
+     "vertices": 1502,
+     "min": [
+      -6.825,
+      -1.925,
+      -0.5
+     ],
+     "max": [
+      6.825,
+      1.925,
+      2.95
+     ]
+    },
+    {
+     "glb": "09_taxi/lod3.glb",
+     "triangles": 232,
+     "vertices": 406,
+     "min": [
+      -6.8,
+      -1.9,
+      -0.2
+     ],
+     "max": [
+      6.8,
+      1.9,
+      2.95
+     ]
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "name": "houseboat",
+   "lods": [
+    {
+     "glb": "10_houseboat/lod0.glb",
+     "triangles": 2392,
+     "vertices": 4432,
+     "min": [
+      -7.525,
+      -2.238,
+      -0.5
+     ],
+     "max": [
+      7.525,
+      2.238,
+      4.1
+     ]
+    },
+    {
+     "glb": "10_houseboat/lod1.glb",
+     "triangles": 1320,
+     "vertices": 2566,
+     "min": [
+      -7.525,
+      -2.238,
+      -0.5
+     ],
+     "max": [
+      7.525,
+      2.238,
+      4.1
+     ]
+    },
+    {
+     "glb": "10_houseboat/lod2.glb",
+     "triangles": 556,
+     "vertices": 1084,
+     "min": [
+      -7.525,
+      -2.125,
+      -0.5
+     ],
+     "max": [
+      7.525,
+      2.125,
+      4.1
+     ]
+    },
+    {
+     "glb": "10_houseboat/lod3.glb",
+     "triangles": 232,
+     "vertices": 430,
+     "min": [
+      -7.5,
+      -2.1,
+      -0.2
+     ],
+     "max": [
+      7.5,
+      2.1,
+      3.14
+     ]
+    }
+   ]
+  }
+ ]
+}

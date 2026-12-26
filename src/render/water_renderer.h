@@ -51,6 +51,16 @@ public:
     // The haze, as it is with the eye that far under.
     void  immerse(FogParams& fog, LightParams& light, float depth) const;
 
+    // The wash behind each boat under way, set every frame: seen from much farther than `wake` reaches.
+    struct Trail
+    {
+        static constexpr int   k_points = 16;
+        static constexpr float k_step   = 4.8f;     // m between them
+        double x[k_points], y[k_points];            // where its bow was, from now back
+        float  beam = 2;
+    };
+    std::vector<Trail> trails;
+
     Wake  wake;
     bool  enabled = true;
     bool  mirrors = true;       // the banks in the water; off to compare
@@ -80,6 +90,7 @@ private:
         float  z, v[3], size, life, age, seed;
     };
     float  over(const CameraPos& cam) const;
+    void   submit_trails(bgfx::ViewId view, WorldRenderer& world, const CameraPos& cam, bool reversed_z);
     Chunk* chunk(int col, int row, int& budget);
     void   build(Chunk& c) const;
     void   bind(const CameraPos& cam, const Chunk& c, bool bed, float eye) const;
@@ -106,6 +117,7 @@ private:
     bgfx::ProgramHandle m_surface     = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_bed         = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_spray       = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_boat_wake   = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_offset      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_pool        = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_flow        = BGFX_INVALID_HANDLE;

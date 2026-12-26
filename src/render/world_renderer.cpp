@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <cstdio>
 #include <cstring>
 
@@ -161,6 +162,73 @@ void destroy_handle(H& h)
 
 } // namespace
 
+void WorldRenderer::add_water(const world::TerrainGroup& g, const std::vector<uint32_t>& wet, std::vector<world::Vertex>& vertices,
+                              std::vector<uint32_t>& indices, Group& out) const
+{
+    std::map<std::pair<int, int>, std::vector<uint32_t>> in;      // by (row, column)
+    // The loader has cut every face along the columns' edges (cut_circumferential); the rows' are cut here.
+    const auto file = [&](const std::vector<world::Vertex>& poly, const uint32_t* as) {
+        double x = 0, y = 0;
+        for (const world::Vertex& v : poly) x += v.pos[0], y += v.pos[1];
+        const double n = static_cast<double>(poly.size());
+        const int col = static_cast<int>(std::floor((g.centre_x + x / n) / m_chunk_x)), row = static_cast<int>(std::floor((g.centre_y + y / n) / m_chunk_y));
+        std::vector<uint32_t>& to = in[{row, col}];
+        if (as) {
+            to.insert(to.end(), as, as + 3);
+            return;
+        }
+        const uint32_t base = static_cast<uint32_t>(vertices.size());
+        vertices.insert(vertices.end(), poly.begin(), poly.end());
+        for (uint32_t k = 1; k + 1 < poly.size(); ++k) to.insert(to.end(), {base, base + k, base + k + 1});
+    };
+    std::vector<world::Vertex> tri(3), part, rest;
+    for (size_t k = 0; k + 2 < wet.size(); k += 3) {
+        for (int a = 0; a < 3; ++a) tri[a] = vertices[wet[k + a]];
+        const double lo = std::min({tri[0].pos[1], tri[1].pos[1], tri[2].pos[1]}) + g.centre_y;
+        const double hi = std::max({tri[0].pos[1], tri[1].pos[1], tri[2].pos[1]}) + g.centre_y;
+        const int    r0 = static_cast<int>(std::floor((lo + 1e-3) / m_chunk_y)), r1 = static_cast<int>(std::floor((hi - 1e-3) / m_chunk_y));
+        if (r1 <= r0) {
+            file(tri, &wet[k]);
+            continue;
+        }
+        for (int r = r0; r <= r1; ++r) {
+            part = tri;
+            for (const int side : {0, 1}) {         // what is over the row's near edge, then under its far one
+                const float line = static_cast<float>((r + side) * m_chunk_y - g.centre_y), way = side ? -1.0f : 1.0f;
+                rest.clear();
+                for (size_t q = 0; q < part.size(); ++q) {
+                    const world::Vertex& a = part[q];
+                    const world::Vertex& b = part[(q + 1) % part.size()];
+                    const float da = way * (a.pos[1] - line), db = way * (b.pos[1] - line);
+                    if (da >= 0) rest.push_back(a);
+                    if ((da >= 0) != (db >= 0)) {
+                        world::Vertex v = a;        // water is one colour and faces straight up
+                        const float   t = da / (da - db);
+                        for (int c = 0; c < 3; ++c) v.pos[c] = a.pos[c] + (b.pos[c] - a.pos[c]) * t;
+                        v.pos[1] = line;
+                        rest.push_back(v);
+                    }
+                }
+                part.swap(rest);
+            }
+            if (part.size() >= 3) file(part, nullptr);
+        }
+    }
+    for (const auto& [at, list] : in) {
+        double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
+        for (const uint32_t k : list)
+            for (int a = 0; a < 3; ++a) {
+                lo[a] = std::min<double>(lo[a], vertices[k].pos[a]);
+                hi[a] = std::max<double>(hi[a], vertices[k].pos[a]);
+            }
+        const int  col = ((at.second % m_columns) + m_columns) % m_columns;
+        const bool inside = at.first >= 0 && at.first < m_rows;
+        out.runs.push_back({static_cast<uint32_t>(indices.size()), static_cast<uint32_t>(list.size()), 0,
+                            inside ? at.first * m_columns + col : -1, cyl_box_sphere(m_radius, lo, hi)});
+        indices.insert(indices.end(), list.begin(), list.end());
+    }
+}
+
 bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_dir)
 {
     const world::Manifest& m = w.manifest;
@@ -250,10 +318,10 @@ bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_
         Group out;
         out.centre_x = g.centre_x;
         out.centre_y = g.centre_y;
-        out.vb = bgfx::createVertexBuffer(copy_vector(g.vertices), layout);
-        std::vector<uint32_t> indices, wet;   // a chunk's water after the rest of it, so that it can be left out
+        std::vector<world::Vertex> vertices = g.vertices;
+        std::vector<uint32_t> indices, wet;
         indices.reserve(g.indices.size());
-        uint32_t first = 0;
+        uint32_t first = 0, dry0 = 0;
         for (const uint32_t end : g.chunk_ends) {
             if (end == first) continue;
             double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
@@ -264,21 +332,24 @@ bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_
                     hi[a] = std::max(hi[a], p);
                 }
             }
-            wet.clear();
             for (uint32_t k = first; k + 2 < end; k += 3) {
                 const uint32_t* f = &g.indices[k];
                 std::vector<uint32_t>& to = g.vertices[f[0]].rgba[3] == world::k_surface_water ? wet : indices;
                 to.insert(to.end(), f, f + 3);
             }
-            const uint32_t dry = static_cast<uint32_t>(indices.size()) - first;
-            indices.insert(indices.end(), wet.begin(), wet.end());
             // The chunk by the middle of what is in it, which reaches past its edges by a few metres at most.
             const int col = static_cast<int>(std::floor((g.centre_x + 0.5 * (lo[0] + hi[0])) / m_chunk_x));
             const int row = static_cast<int>(std::floor((g.centre_y + 0.5 * (lo[1] + hi[1])) / m_chunk_y));
             const bool inside = col >= 0 && col < m_columns && row >= 0 && row < m_rows;
-            out.runs.push_back({first, end - first, dry, inside ? row * m_columns + col : -1, cyl_box_sphere(m_radius, lo, hi)});
+            const uint32_t at = static_cast<uint32_t>(indices.size());
+            out.runs.push_back({dry0, at - dry0, at - dry0, inside ? row * m_columns + col : -1, cyl_box_sphere(m_radius, lo, hi)});
             first = end;
+            dry0  = at;
         }
+        // The water after all of it, by the chunk it lies in, so that a chunk's can be left out: its faces are filed under
+        // the chunk their middle is in, and reach up to 140 m into the next.
+        add_water(g, wet, vertices, indices, out);
+        out.vb = bgfx::createVertexBuffer(copy_vector(vertices), layout);
         out.ib = bgfx::createIndexBuffer(copy_vector(indices), BGFX_BUFFER_INDEX32);
         m_groups.push_back(std::move(out));
         m_stats.terrain_triangles += g.indices.size() / 3;

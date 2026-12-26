@@ -302,7 +302,8 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw, con
             const world::Manifest& wm = w->manifest;
             for (const auto& [block, modules] : {std::pair{&wm.props, &w->props}, std::pair{&wm.diners, &w->diners},
                                                  std::pair{&wm.eateries, &w->eateries}, std::pair{&wm.lobbies, &w->lobbies},
-                                                 std::pair{&wm.fronts, &w->fronts}, std::pair{&wm.cathedrals, &w->cathedrals}})
+                                                 std::pair{&wm.fronts, &w->fronts}, std::pair{&wm.cathedrals, &w->cathedrals},
+                                                 std::pair{&wm.riverwalk, &w->riverwalk}, std::pair{&wm.marina, &w->marina}})
                 if (*block) seats.add(wm, **block, *modules);
         }
         // From in front of each seated guest, looking at them: taken. And a little to either side there are free ones.

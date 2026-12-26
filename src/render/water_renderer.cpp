@@ -104,7 +104,8 @@ bool WaterRenderer::create(const world::WorldData& w)
     m_surface = load_program("vs_water.sc", "fs_water.sc");
     m_bed     = load_program("vs_water.sc", "fs_bed.sc");
     m_spray   = load_program("vs_spray.sc", "fs_spray.sc");
-    if (!bgfx::isValid(m_surface) || !bgfx::isValid(m_bed) || !bgfx::isValid(m_spray)) {
+    m_boat_wake = load_program("vs_boat_wake.sc", "fs_boat_wake.sc");
+    if (!bgfx::isValid(m_boat_wake) || !bgfx::isValid(m_surface) || !bgfx::isValid(m_bed) || !bgfx::isValid(m_spray)) {
         destroy();
         return false;
     }
@@ -143,6 +144,7 @@ void WaterRenderer::destroy()
     drop(m_surface);
     drop(m_bed);
     drop(m_spray);
+    drop(m_boat_wake);
     for (bgfx::UniformHandle* h : {&u_offset, &u_pool, &u_flow, &u_pool_at, &u_wake_map, &u_water_body, &s_wake}) drop(*h);
 }
 
@@ -380,6 +382,7 @@ void WaterRenderer::submit_bed(bgfx::ViewId view, WorldRenderer& world, const Ca
 
 void WaterRenderer::submit(bgfx::ViewId view, WorldRenderer& world, const CameraPos& cam, bool reversed_z)
 {
+    bgfx::setViewMode(view, bgfx::ViewMode::Sequential);     // foam and drops over the surface, whatever their programs
     const float eye = m_grid ? over(cam) : 0.0f;
     for (const size_t k : m_drawn) {
         world.bind_ground(cam);
@@ -389,7 +392,48 @@ void WaterRenderer::submit(bgfx::ViewId view, WorldRenderer& world, const Camera
                        | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS));
         bgfx::submit(view, m_surface);
     }
+    if (under(cam) <= 0) submit_trails(view, world, cam, reversed_z);
     submit_drops(view, world, cam, reversed_z);
+}
+
+void WaterRenderer::submit_trails(bgfx::ViewId view, WorldRenderer& world, const CameraPos& cam, bool reversed_z)
+{
+    if (trails.empty() || !ready() || !enabled) return;
+    struct Vertex { float x, y, z, s, off, beam; };
+    static const bgfx::VertexLayout layout = [] {
+        bgfx::VertexLayout l;
+        l.begin().add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float).add(bgfx::Attrib::Normal, 3, bgfx::AttribType::Float).end();
+        return l;
+    }();
+    constexpr int  n  = Trail::k_points;
+    const uint32_t nv = static_cast<uint32_t>(trails.size()) * n * 2, ni = static_cast<uint32_t>(trails.size()) * (n - 1) * 6;
+    if (nv > 65535 || bgfx::getAvailTransientVertexBuffer(nv, layout) < nv || bgfx::getAvailTransientIndexBuffer(ni) < ni) return;
+    bgfx::TransientVertexBuffer vb;
+    bgfx::TransientIndexBuffer  ib;
+    bgfx::allocTransientVertexBuffer(&vb, nv, layout);
+    bgfx::allocTransientIndexBuffer(&ib, ni);
+    Vertex*   v = reinterpret_cast<Vertex*>(vb.data);
+    uint16_t* i = reinterpret_cast<uint16_t*>(ib.data);
+    uint16_t  base = 0;
+    for (const Trail& t : trails) {
+        for (int k = 0; k < n; ++k) {
+            const int    a = std::max(k - 1, 0), b = std::min(k + 1, n - 1);
+            const double dx = world::wrap_dx(t.x[a] - t.x[b]), dy = t.y[a] - t.y[b], d = std::max(std::hypot(dx, dy), 1e-6);
+            const float  s = Trail::k_step * static_cast<float>(k), half = 0.45f * t.beam + 0.7f + 0.38f * s;
+            const float  x = static_cast<float>(world::wrap_dx(t.x[k] - cam.x)), y = static_cast<float>(t.y[k] - cam.y);
+            for (const float side : {-half, half})      // to its right, (dy, -dx)
+                *v++ = {x + static_cast<float>(dy / d) * side, y - static_cast<float>(dx / d) * side, m_grid->level + 0.03f, s, side, t.beam};
+            if (k + 1 < n)
+                for (const int q : {0, 1, 2, 1, 3, 2}) *i++ = static_cast<uint16_t>(base + 2 * k + q);
+        }
+        base = static_cast<uint16_t>(base + 2 * n);
+    }
+    world.bind_ground(cam);
+    bgfx::setVertexBuffer(0, &vb);
+    bgfx::setIndexBuffer(&ib);
+    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_MSAA | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA)
+                   | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS));
+    bgfx::submit(view, m_boat_wake);
 }
 
 // -- What is thrown up ---------------------------------------------------------

@@ -67,6 +67,16 @@ def _paths(world, jobs, net):
     ec.paths.apply(world)
 
 
+def _riverwalk(world, jobs, net):
+    import riverwalk
+    riverwalk.apply(world, net())
+
+
+def _boats(world, jobs, net):
+    import boats
+    boats.apply(world, net())
+
+
 def _lamps(world, jobs, net):
     ec.street_lamps.apply(world, jobs=jobs)
 
@@ -114,6 +124,8 @@ STEPS = [
     ("fronts", _fronts, "the old city's shops, offices and halls"),
     ("hills", _hills, "in the green, whose extent needs the whole map"),
     ("paths", _paths, "on the hills: footpaths, clearings, benches"),
+    ("riverwalk", _riverwalk, "the walks along the river through the strips, and the marinas beside them; lamps, trees and people come to them after"),
+    ("boats", _boats, "under way on the river, clear of the bridges and the marinas' docks"),
     ("lamps", _lamps, "along the kerbs, and by the benches"),
     ("signs", _signs, "the streets' names, and signs on the corners"),
     ("markings", _markings, "the paint on the roads"),

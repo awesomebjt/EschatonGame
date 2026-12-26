@@ -286,7 +286,8 @@ lifetime/threading rules.
   - A depth attachment can't use `BGFX_ATTACHMENT_AUTO_GEN_MIPS`, `init`'s default: pass
     `BGFX_ATTACHMENT_NONE` or bgfx asserts.
 - **Water near by** (`water_renderer.*`, `wake.*`; `docs/decisions/0042-water.md`): a mesh per chunk from the grid, 48 kept, 2 built a frame;
-  `begin` picks them and `WorldRenderer::water_elsewhere` leaves those chunks' far water out, so the two never overlap.
+  `begin` picks them and `WorldRenderer::water_elsewhere` leaves those chunks' far water out, so the two never overlap. The exported water reaches up to 138 m over a chunk's border, so
+  `WorldRenderer::add_water` cuts it there at load and gives each piece a run of its own under the chunk it lies in. The boats' wash (`trails`) is drawn after the surface: `k_view_water` is Sequential.
   - Order: `k_view_mirror` first (`submit_mirror`, and the bridges' and trees' `submit` with a `Mirrored`), then the world with the bed in it,
     then `k_view_water` (surface, premultiplied, then spray), then the glows. The mirror is skipped with no water in view, or above it all.
   - The mirror's vertex shaders are the ordinary ones with `MIRROR` defined: the bodies are in `body_*.sh`, and `cyl_seen` turns a point over
@@ -330,6 +331,7 @@ lifetime/threading rules.
     floor in the trees' shade window.
   - `g_fronts` (the old city's, `docs/decisions/0039-old-city-ground-floors.md`) is the same again, with `street_front` for the far. `g_cathedrals`
     (`docs/decisions/0040-cathedrals.md`) has no `far`: 1.3–3.9k triangles each at LOD3, 128 of them.
+  - `g_riverwalk` and `g_marina` (`docs/decisions/0043-riverwalks-and-marinas.md`) end at 4 km, and are drawn in the water's mirror too.
   - With `far`, a frame visits only the chunks within it and in view (`m_near`); without that test, ~10,000 units
     were looked at a frame, 0.4 ms.
   - **Rides.** A feature type with a `spin` turns. `main.cpp` (`find_rides`, `move_rides`) keeps each

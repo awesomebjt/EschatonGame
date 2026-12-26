@@ -6048,8 +6048,8 @@
     251.0,
     11250.0
    ],
-   "vertices": 7119,
-   "triangles": 2925,
+   "vertices": 7398,
+   "triangles": 3062,
    "buildings": 35,
    "monuments": 0
   },
@@ -6061,8 +6061,8 @@
     251.0,
     11750.0
    ],
-   "vertices": 8533,
-   "triangles": 3219,
+   "vertices": 8699,
+   "triangles": 3301,
    "buildings": 40,
    "monuments": 1
   },
@@ -6165,8 +6165,8 @@
     251.0,
     15750.0
    ],
-   "vertices": 5718,
-   "triangles": 2122,
+   "vertices": 5758,
+   "triangles": 2142,
    "buildings": 76,
    "monuments": 0
   },
@@ -6178,8 +6178,8 @@
     251.0,
     16250.0
    ],
-   "vertices": 6992,
-   "triangles": 2974,
+   "vertices": 7043,
+   "triangles": 2999,
    "buildings": 16,
    "monuments": 0
   },
@@ -6347,8 +6347,8 @@
     251.0,
     22750.0
    ],
-   "vertices": 1556,
-   "triangles": 566,
+   "vertices": 1736,
+   "triangles": 654,
    "buildings": 18,
    "monuments": 0
   },
@@ -6360,8 +6360,8 @@
     251.0,
     23250.0
    ],
-   "vertices": 4278,
-   "triangles": 1628,
+   "vertices": 4909,
+   "triangles": 1937,
    "buildings": 40,
    "monuments": 0
   },
@@ -17813,8 +17813,8 @@
     5773.0,
     23750.0
    ],
-   "vertices": 8190,
-   "triangles": 2978,
+   "vertices": 8467,
+   "triangles": 3113,
    "buildings": 65,
    "monuments": 1
   },
@@ -17826,8 +17826,8 @@
     5773.0,
     24250.0
    ],
-   "vertices": 5055,
-   "triangles": 1885,
+   "vertices": 6108,
+   "triangles": 2404,
    "buildings": 102,
    "monuments": 0
   },
@@ -18398,8 +18398,8 @@
     6275.0,
     6250.0
    ],
-   "vertices": 5222,
-   "triangles": 2034,
+   "vertices": 6340,
+   "triangles": 2592,
    "buildings": 37,
    "monuments": 0
   },
@@ -18541,8 +18541,8 @@
     6275.0,
     11750.0
    ],
-   "vertices": 3359,
-   "triangles": 1255,
+   "vertices": 3594,
+   "triangles": 1372,
    "buildings": 74,
    "monuments": 0
   },
@@ -18554,8 +18554,8 @@
     6275.0,
     12250.0
    ],
-   "vertices": 4377,
-   "triangles": 1681,
+   "vertices": 5356,
+   "triangles": 2170,
    "buildings": 42,
    "monuments": 0
   },
@@ -18697,8 +18697,8 @@
     6275.0,
     17750.0
    ],
-   "vertices": 4668,
-   "triangles": 1786,
+   "vertices": 5742,
+   "triangles": 2320,
    "buildings": 45,
    "monuments": 0
   },
@@ -18710,8 +18710,8 @@
     6275.0,
     18250.0
    ],
-   "vertices": 3099,
-   "triangles": 1171,
+   "vertices": 3310,
+   "triangles": 1276,
    "buildings": 24,
    "monuments": 0
   },
@@ -18866,8 +18866,8 @@
     6275.0,
     24250.0
    ],
-   "vertices": 6041,
-   "triangles": 2319,
+   "vertices": 7312,
+   "triangles": 2952,
    "buildings": 45,
    "monuments": 0
   },
@@ -19438,8 +19438,8 @@
     6777.0,
     6250.0
    ],
-   "vertices": 5316,
-   "triangles": 2090,
+   "vertices": 6636,
+   "triangles": 2750,
    "buildings": 24,
    "monuments": 0
   },
@@ -19594,8 +19594,8 @@
     6777.0,
     12250.0
    ],
-   "vertices": 5117,
-   "triangles": 2037,
+   "vertices": 6321,
+   "triangles": 2639,
    "buildings": 39,
    "monuments": 0
   },
@@ -19607,8 +19607,8 @@
     6777.0,
     12750.0
    ],
-   "vertices": 3107,
-   "triangles": 1183,
+   "vertices": 3761,
+   "triangles": 1505,
    "buildings": 28,
    "monuments": 0
   },
@@ -19724,8 +19724,8 @@
     6777.0,
     17250.0
    ],
-   "vertices": 2467,
-   "triangles": 913,
+   "vertices": 2759,
+   "triangles": 1059,
    "buildings": 34,
    "monuments": 0
   },
@@ -19737,8 +19737,8 @@
     6777.0,
     17750.0
    ],
-   "vertices": 4860,
-   "triangles": 1880,
+   "vertices": 5983,
+   "triangles": 2439,
    "buildings": 20,
    "monuments": 0
   },
@@ -19906,8 +19906,8 @@
     6777.0,
     24250.0
    ],
-   "vertices": 5075,
-   "triangles": 2013,
+   "vertices": 6394,
+   "triangles": 2670,
    "buildings": 28,
    "monuments": 0
   },
@@ -20478,8 +20478,8 @@
     7279.0,
     6250.0
    ],
-   "vertices": 5125,
-   "triangles": 1993,
+   "vertices": 6484,
+   "triangles": 2670,
    "buildings": 17,
    "monuments": 0
   },
@@ -20491,8 +20491,8 @@
     7279.0,
     6750.0
    ],
-   "vertices": 2093,
-   "triangles": 761,
+   "vertices": 2101,
+   "triangles": 765,
    "buildings": 68,
    "monuments": 0
   },
@@ -20647,8 +20647,8 @@
     7279.0,
     12750.0
    ],
-   "vertices": 3351,
-   "triangles": 1255,
+   "vertices": 4106,
+   "triangles": 1630,
    "buildings": 27,
    "monuments": 0
   },
@@ -20660,8 +20660,8 @@
     7279.0,
     13250.0
    ],
-   "vertices": 4794,
-   "triangles": 1892,
+   "vertices": 5994,
+   "triangles": 2492,
    "buildings": 12,
    "monuments": 0
   },
@@ -20764,8 +20764,8 @@
     7279.0,
     17250.0
    ],
-   "vertices": 2462,
-   "triangles": 898,
+   "vertices": 2590,
+   "triangles": 962,
    "buildings": 32,
    "monuments": 0
   },
@@ -20777,8 +20777,8 @@
     7279.0,
     17750.0
    ],
-   "vertices": 4355,
-   "triangles": 1677,
+   "vertices": 5592,
+   "triangles": 2288,
    "buildings": 14,
    "monuments": 0
   },
@@ -20946,8 +20946,8 @@
     7279.0,
     24250.0
    ],
-   "vertices": 3579,
-   "triangles": 1377,
+   "vertices": 4227,
+   "triangles": 1701,
    "buildings": 51,
    "monuments": 0
   },
@@ -20959,8 +20959,8 @@
     7279.0,
     24750.0
    ],
-   "vertices": 4867,
-   "triangles": 1873,
+   "vertices": 6051,
+   "triangles": 2465,
    "buildings": 40,
    "monuments": 0
   },
@@ -21518,8 +21518,8 @@
     7781.0,
     6250.0
    ],
-   "vertices": 3802,
-   "triangles": 1488,
+   "vertices": 4740,
+   "triangles": 1952,
    "buildings": 24,
    "monuments": 0
   },
@@ -21531,8 +21531,8 @@
     7781.0,
     6750.0
    ],
-   "vertices": 2758,
-   "triangles": 1046,
+   "vertices": 3138,
+   "triangles": 1236,
    "buildings": 58,
    "monuments": 0
   },
@@ -21700,8 +21700,8 @@
     7781.0,
     13250.0
    ],
-   "vertices": 4293,
-   "triangles": 1669,
+   "vertices": 5392,
+   "triangles": 2216,
    "buildings": 21,
    "monuments": 0
   },
@@ -21713,8 +21713,8 @@
     7781.0,
     13750.0
    ],
-   "vertices": 2875,
-   "triangles": 1113,
+   "vertices": 3147,
+   "triangles": 1249,
    "buildings": 29,
    "monuments": 0
   },
@@ -21817,8 +21817,8 @@
     7781.0,
     17750.0
    ],
-   "vertices": 5049,
-   "triangles": 1999,
+   "vertices": 6272,
+   "triangles": 2608,
    "buildings": 30,
    "monuments": 0
   },
@@ -21830,8 +21830,8 @@
     7781.0,
     18250.0
    ],
-   "vertices": 3255,
-   "triangles": 1221,
+   "vertices": 3746,
+   "triangles": 1464,
    "buildings": 24,
    "monuments": 0
   },
@@ -21999,8 +21999,8 @@
     7781.0,
     24750.0
    ],
-   "vertices": 3658,
-   "triangles": 1402,
+   "vertices": 4433,
+   "triangles": 1787,
    "buildings": 41,
    "monuments": 0
   },
@@ -22012,8 +22012,8 @@
     7781.0,
     25250.0
    ],
-   "vertices": 3150,
-   "triangles": 1196,
+   "vertices": 3734,
+   "triangles": 1488,
    "buildings": 55,
    "monuments": 0
   },
@@ -22558,8 +22558,8 @@
     8283.0,
     6250.0
    ],
-   "vertices": 5228,
-   "triangles": 2076,
+   "vertices": 6598,
+   "triangles": 2748,
    "buildings": 59,
    "monuments": 0
   },
@@ -22740,8 +22740,8 @@
     8283.0,
     13250.0
    ],
-   "vertices": 5826,
-   "triangles": 2178,
+   "vertices": 7105,
+   "triangles": 2807,
    "buildings": 62,
    "monuments": 0
   },
@@ -22753,8 +22753,8 @@
     8283.0,
     13750.0
    ],
-   "vertices": 1488,
-   "triangles": 554,
+   "vertices": 1616,
+   "triangles": 618,
    "buildings": 19,
    "monuments": 0
   },
@@ -22870,8 +22870,8 @@
     8283.0,
     18250.0
    ],
-   "vertices": 3680,
-   "triangles": 1454,
+   "vertices": 3898,
+   "triangles": 1562,
    "buildings": 10,
    "monuments": 0
   },
@@ -23039,8 +23039,8 @@
     8283.0,
     24750.0
    ],
-   "vertices": 5550,
-   "triangles": 1962,
+   "vertices": 6175,
+   "triangles": 2269,
    "buildings": 104,
    "monuments": 0
   },
@@ -23052,8 +23052,8 @@
     8283.0,
     25250.0
    ],
-   "vertices": 3807,
-   "triangles": 1445,
+   "vertices": 4505,
+   "triangles": 1789,
    "buildings": 89,
    "monuments": 0
   },
@@ -23598,8 +23598,8 @@
     8785.0,
     6250.0
    ],
-   "vertices": 6484,
-   "triangles": 2400,
+   "vertices": 6539,
+   "triangles": 2427,
    "buildings": 58,
    "monuments": 0
   },
@@ -23780,8 +23780,8 @@
     8785.0,
     13250.0
    ],
-   "vertices": 4611,
-   "triangles": 1725,
+   "vertices": 4698,
+   "triangles": 1768,
    "buildings": 44,
    "monuments": 0
   },
@@ -24092,8 +24092,8 @@
     8785.0,
     25250.0
    ],
-   "vertices": 2864,
-   "triangles": 1000,
+   "vertices": 2967,
+   "triangles": 1051,
    "buildings": 129,
    "monuments": 0
   },
@@ -34037,8 +34037,8 @@
     13805.0,
     7750.0
    ],
-   "vertices": 6999,
-   "triangles": 2675,
+   "vertices": 7161,
+   "triangles": 2755,
    "buildings": 43,
    "monuments": 1
   },
@@ -34206,8 +34206,8 @@
     13805.0,
     14250.0
    ],
-   "vertices": 5742,
-   "triangles": 2492,
+   "vertices": 5761,
+   "triangles": 2501,
    "buildings": 29,
    "monuments": 0
   },
@@ -34336,8 +34336,8 @@
     13805.0,
     19250.0
    ],
-   "vertices": 4598,
-   "triangles": 1708,
+   "vertices": 4713,
+   "triangles": 1765,
    "buildings": 92,
    "monuments": 0
   },
@@ -34518,8 +34518,8 @@
     13805.0,
     26250.0
    ],
-   "vertices": 6679,
-   "triangles": 3009,
+   "vertices": 6710,
+   "triangles": 3024,
    "buildings": 0,
    "monuments": 0
   },
@@ -35077,8 +35077,8 @@
     14307.0,
     7750.0
    ],
-   "vertices": 4764,
-   "triangles": 1830,
+   "vertices": 6156,
+   "triangles": 2516,
    "buildings": 44,
    "monuments": 0
   },
@@ -35246,8 +35246,8 @@
     14307.0,
     14250.0
    ],
-   "vertices": 4398,
-   "triangles": 1736,
+   "vertices": 5411,
+   "triangles": 2237,
    "buildings": 19,
    "monuments": 0
   },
@@ -35259,8 +35259,8 @@
     14307.0,
     14750.0
    ],
-   "vertices": 5845,
-   "triangles": 2285,
+   "vertices": 6321,
+   "triangles": 2523,
    "buildings": 61,
    "monuments": 0
   },
@@ -35363,8 +35363,8 @@
     14307.0,
     18750.0
    ],
-   "vertices": 5546,
-   "triangles": 1992,
+   "vertices": 5550,
+   "triangles": 1994,
    "buildings": 96,
    "monuments": 1
   },
@@ -35376,8 +35376,8 @@
     14307.0,
     19250.0
    ],
-   "vertices": 4959,
-   "triangles": 1875,
+   "vertices": 6290,
+   "triangles": 2530,
    "buildings": 55,
    "monuments": 0
   },
@@ -35558,8 +35558,8 @@
     14307.0,
     26250.0
    ],
-   "vertices": 6672,
-   "triangles": 2888,
+   "vertices": 7995,
+   "triangles": 3539,
    "buildings": 2,
    "monuments": 0
   },
@@ -36117,8 +36117,8 @@
     14809.0,
     7750.0
    ],
-   "vertices": 4038,
-   "triangles": 1590,
+   "vertices": 5266,
+   "triangles": 2194,
    "buildings": 26,
    "monuments": 0
   },
@@ -36130,8 +36130,8 @@
     14809.0,
     8250.0
    ],
-   "vertices": 2724,
-   "triangles": 1012,
+   "vertices": 2900,
+   "triangles": 1100,
    "buildings": 38,
    "monuments": 0
   },
@@ -36286,8 +36286,8 @@
     14809.0,
     14250.0
    ],
-   "vertices": 2041,
-   "triangles": 737,
+   "vertices": 2161,
+   "triangles": 797,
    "buildings": 37,
    "monuments": 0
   },
@@ -36299,8 +36299,8 @@
     14809.0,
     14750.0
    ],
-   "vertices": 4272,
-   "triangles": 1672,
+   "vertices": 5415,
+   "triangles": 2241,
    "buildings": 10,
    "monuments": 0
   },
@@ -36312,8 +36312,8 @@
     14809.0,
     15250.0
    ],
-   "vertices": 3091,
-   "triangles": 1181,
+   "vertices": 3681,
+   "triangles": 1475,
    "buildings": 52,
    "monuments": 0
   },
@@ -36403,8 +36403,8 @@
     14809.0,
     18750.0
    ],
-   "vertices": 2158,
-   "triangles": 854,
+   "vertices": 2182,
+   "triangles": 866,
    "buildings": 36,
    "monuments": 0
   },
@@ -36416,8 +36416,8 @@
     14809.0,
     19250.0
    ],
-   "vertices": 4630,
-   "triangles": 1852,
+   "vertices": 6043,
+   "triangles": 2551,
    "buildings": 15,
    "monuments": 0
   },
@@ -36429,8 +36429,8 @@
     14809.0,
     19750.0
    ],
-   "vertices": 1949,
-   "triangles": 709,
+   "vertices": 2021,
+   "triangles": 745,
    "buildings": 69,
    "monuments": 0
   },
@@ -36598,8 +36598,8 @@
     14809.0,
     26250.0
    ],
-   "vertices": 4598,
-   "triangles": 1882,
+   "vertices": 5757,
+   "triangles": 2459,
    "buildings": 6,
    "monuments": 0
   },
@@ -36611,8 +36611,8 @@
     14809.0,
     26750.0
    ],
-   "vertices": 2417,
-   "triangles": 887,
+   "vertices": 2629,
+   "triangles": 993,
    "buildings": 34,
    "monuments": 0
   },
@@ -37157,8 +37157,8 @@
     15311.0,
     7750.0
    ],
-   "vertices": 2721,
-   "triangles": 1005,
+   "vertices": 3012,
+   "triangles": 1148,
    "buildings": 58,
    "monuments": 0
   },
@@ -37170,8 +37170,8 @@
     15311.0,
     8250.0
    ],
-   "vertices": 4338,
-   "triangles": 1692,
+   "vertices": 5461,
+   "triangles": 2251,
    "buildings": 18,
    "monuments": 0
   },
@@ -37352,8 +37352,8 @@
     15311.0,
     15250.0
    ],
-   "vertices": 4181,
-   "triangles": 1611,
+   "vertices": 5414,
+   "triangles": 2226,
    "buildings": 30,
    "monuments": 0
   },
@@ -37456,8 +37456,8 @@
     15311.0,
     19250.0
    ],
-   "vertices": 3151,
-   "triangles": 1191,
+   "vertices": 3666,
+   "triangles": 1446,
    "buildings": 25,
    "monuments": 0
   },
@@ -37469,8 +37469,8 @@
     15311.0,
     19750.0
    ],
-   "vertices": 4080,
-   "triangles": 1610,
+   "vertices": 5247,
+   "triangles": 2191,
    "buildings": 22,
    "monuments": 0
   },
@@ -37482,8 +37482,8 @@
     15311.0,
     20250.0
    ],
-   "vertices": 2326,
-   "triangles": 872,
+   "vertices": 2446,
+   "triangles": 932,
    "buildings": 67,
    "monuments": 0
   },
@@ -37638,8 +37638,8 @@
     15311.0,
     26250.0
    ],
-   "vertices": 2972,
-   "triangles": 1112,
+   "vertices": 3400,
+   "triangles": 1326,
    "buildings": 28,
    "monuments": 0
   },
@@ -37651,8 +37651,8 @@
     15311.0,
     26750.0
    ],
-   "vertices": 4094,
-   "triangles": 1574,
+   "vertices": 5124,
+   "triangles": 2084,
    "buildings": 10,
    "monuments": 0
   },
@@ -38197,8 +38197,8 @@
     15813.0,
     7750.0
    ],
-   "vertices": 2838,
-   "triangles": 1048,
+   "vertices": 3197,
+   "triangles": 1225,
    "buildings": 55,
    "monuments": 0
   },
@@ -38210,8 +38210,8 @@
     15813.0,
     8250.0
    ],
-   "vertices": 3982,
-   "triangles": 1548,
+   "vertices": 4941,
+   "triangles": 2025,
    "buildings": 32,
    "monuments": 0
   },
@@ -38379,8 +38379,8 @@
     15813.0,
     14750.0
    ],
-   "vertices": 3445,
-   "triangles": 1313,
+   "vertices": 4041,
+   "triangles": 1611,
    "buildings": 26,
    "monuments": 0
   },
@@ -38392,8 +38392,8 @@
     15813.0,
     15250.0
    ],
-   "vertices": 3699,
-   "triangles": 1415,
+   "vertices": 4515,
+   "triangles": 1823,
    "buildings": 37,
    "monuments": 0
   },
@@ -38509,8 +38509,8 @@
     15813.0,
     19750.0
    ],
-   "vertices": 3076,
-   "triangles": 1166,
+   "vertices": 3560,
+   "triangles": 1408,
    "buildings": 49,
    "monuments": 0
   },
@@ -38522,8 +38522,8 @@
     15813.0,
     20250.0
    ],
-   "vertices": 3993,
-   "triangles": 1603,
+   "vertices": 4944,
+   "triangles": 2076,
    "buildings": 38,
    "monuments": 0
   },
@@ -38691,8 +38691,8 @@
     15813.0,
     26750.0
    ],
-   "vertices": 5018,
-   "triangles": 1946,
+   "vertices": 6242,
+   "triangles": 2558,
    "buildings": 12,
    "monuments": 0
   },
@@ -39237,8 +39237,8 @@
     16315.0,
     7750.0
    ],
-   "vertices": 2962,
-   "triangles": 1068,
+   "vertices": 3062,
+   "triangles": 1118,
    "buildings": 80,
    "monuments": 0
   },
@@ -39250,8 +39250,8 @@
     16315.0,
     8250.0
    ],
-   "vertices": 4938,
-   "triangles": 1902,
+   "vertices": 5859,
+   "triangles": 2359,
    "buildings": 46,
    "monuments": 0
   },
@@ -39419,8 +39419,8 @@
     16315.0,
     14750.0
    ],
-   "vertices": 5734,
-   "triangles": 2218,
+   "vertices": 7021,
+   "triangles": 2853,
    "buildings": 42,
    "monuments": 0
   },
@@ -39562,8 +39562,8 @@
     16315.0,
     20250.0
    ],
-   "vertices": 5878,
-   "triangles": 2300,
+   "vertices": 7019,
+   "triangles": 2867,
    "buildings": 41,
    "monuments": 0
   },
@@ -39718,8 +39718,8 @@
     16315.0,
     26250.0
    ],
-   "vertices": 5001,
-   "triangles": 1903,
+   "vertices": 6032,
+   "triangles": 2416,
    "buildings": 39,
    "monuments": 0
   },
@@ -39731,8 +39731,8 @@
     16315.0,
     26750.0
    ],
-   "vertices": 3264,
-   "triangles": 1248,
+   "vertices": 3811,
+   "triangles": 1519,
    "buildings": 26,
    "monuments": 0
   },
@@ -40758,8 +40758,8 @@
     16817.0,
     26250.0
    ],
-   "vertices": 5675,
-   "triangles": 2075,
+   "vertices": 6267,
+   "triangles": 2365,
    "buildings": 90,
    "monuments": 0
   },
@@ -51938,8 +51938,8 @@
     22339.0,
     16250.0
    ],
-   "vertices": 4800,
-   "triangles": 1708,
+   "vertices": 4915,
+   "triangles": 1765,
    "buildings": 99,
    "monuments": 0
   },
@@ -51951,8 +51951,8 @@
     22339.0,
     16750.0
    ],
-   "vertices": 6848,
-   "triangles": 2472,
+   "vertices": 7965,
+   "triangles": 3025,
    "buildings": 76,
    "monuments": 0
   },
@@ -52679,8 +52679,8 @@
     22841.0,
     4750.0
    ],
-   "vertices": 2284,
-   "triangles": 826,
+   "vertices": 2508,
+   "triangles": 938,
    "buildings": 38,
    "monuments": 0
   },
@@ -52692,8 +52692,8 @@
     22841.0,
     5250.0
    ],
-   "vertices": 4393,
-   "triangles": 1773,
+   "vertices": 4791,
+   "triangles": 1971,
    "buildings": 36,
    "monuments": 0
   },
@@ -52809,8 +52809,8 @@
     22841.0,
     9750.0
    ],
-   "vertices": 3994,
-   "triangles": 1556,
+   "vertices": 4340,
+   "triangles": 1728,
    "buildings": 23,
    "monuments": 0
   },
@@ -52822,8 +52822,8 @@
     22841.0,
     10250.0
    ],
-   "vertices": 4464,
-   "triangles": 1606,
+   "vertices": 4747,
+   "triangles": 1745,
    "buildings": 86,
    "monuments": 0
   },
@@ -52991,8 +52991,8 @@
     22841.0,
     16750.0
    ],
-   "vertices": 6496,
-   "triangles": 2412,
+   "vertices": 7851,
+   "triangles": 3087,
    "buildings": 59,
    "monuments": 0
   },
@@ -53108,8 +53108,8 @@
     22841.0,
     21250.0
    ],
-   "vertices": 6260,
-   "triangles": 2362,
+   "vertices": 6415,
+   "triangles": 2439,
    "buildings": 62,
    "monuments": 0
   },
@@ -53121,8 +53121,8 @@
     22841.0,
     21750.0
    ],
-   "vertices": 5536,
-   "triangles": 2014,
+   "vertices": 6381,
+   "triangles": 2431,
    "buildings": 67,
    "monuments": 0
   },
@@ -53719,8 +53719,8 @@
     23343.0,
     4750.0
    ],
-   "vertices": 4416,
-   "triangles": 1756,
+   "vertices": 5503,
+   "triangles": 2297,
    "buildings": 12,
    "monuments": 0
   },
@@ -53732,8 +53732,8 @@
     23343.0,
     5250.0
    ],
-   "vertices": 2891,
-   "triangles": 1085,
+   "vertices": 3231,
+   "triangles": 1255,
    "buildings": 24,
    "monuments": 0
   },
@@ -53849,8 +53849,8 @@
     23343.0,
     9750.0
    ],
-   "vertices": 3492,
-   "triangles": 1352,
+   "vertices": 4172,
+   "triangles": 1692,
    "buildings": 26,
    "monuments": 0
   },
@@ -53862,8 +53862,8 @@
     23343.0,
     10250.0
    ],
-   "vertices": 2873,
-   "triangles": 1103,
+   "vertices": 3461,
+   "triangles": 1397,
    "buildings": 24,
    "monuments": 0
   },
@@ -54018,8 +54018,8 @@
     23343.0,
     16250.0
    ],
-   "vertices": 2407,
-   "triangles": 895,
+   "vertices": 2726,
+   "triangles": 1052,
    "buildings": 64,
    "monuments": 0
   },
@@ -54031,8 +54031,8 @@
     23343.0,
     16750.0
    ],
-   "vertices": 4695,
-   "triangles": 1847,
+   "vertices": 5783,
+   "triangles": 2391,
    "buildings": 24,
    "monuments": 0
   },
@@ -54161,8 +54161,8 @@
     23343.0,
     21750.0
    ],
-   "vertices": 3714,
-   "triangles": 1460,
+   "vertices": 4449,
+   "triangles": 1825,
    "buildings": 29,
    "monuments": 0
   },
@@ -54174,8 +54174,8 @@
     23343.0,
     22250.0
    ],
-   "vertices": 4063,
-   "triangles": 1581,
+   "vertices": 5042,
+   "triangles": 2068,
    "buildings": 14,
    "monuments": 0
   },
@@ -54759,8 +54759,8 @@
     23845.0,
     4750.0
    ],
-   "vertices": 4675,
-   "triangles": 1785,
+   "vertices": 5985,
+   "triangles": 2435,
    "buildings": 4,
    "monuments": 0
   },
@@ -54889,8 +54889,8 @@
     23845.0,
     9750.0
    ],
-   "vertices": 3064,
-   "triangles": 1192,
+   "vertices": 3640,
+   "triangles": 1480,
    "buildings": 23,
    "monuments": 0
   },
@@ -54902,8 +54902,8 @@
     23845.0,
     10250.0
    ],
-   "vertices": 3674,
-   "triangles": 1396,
+   "vertices": 4481,
+   "triangles": 1797,
    "buildings": 19,
    "monuments": 0
   },
@@ -55045,8 +55045,8 @@
     23845.0,
     15750.0
    ],
-   "vertices": 2080,
-   "triangles": 744,
+   "vertices": 2156,
+   "triangles": 782,
    "buildings": 74,
    "monuments": 0
   },
@@ -55058,8 +55058,8 @@
     23845.0,
     16250.0
    ],
-   "vertices": 4179,
-   "triangles": 1611,
+   "vertices": 5294,
+   "triangles": 2166,
    "buildings": 10,
    "monuments": 0
   },
@@ -55071,8 +55071,8 @@
     23845.0,
     16750.0
    ],
-   "vertices": 2442,
-   "triangles": 884,
+   "vertices": 2738,
+   "triangles": 1032,
    "buildings": 51,
    "monuments": 0
   },
@@ -55214,8 +55214,8 @@
     23845.0,
     22250.0
    ],
-   "vertices": 4231,
-   "triangles": 1607,
+   "vertices": 5485,
+   "triangles": 2229,
    "buildings": 5,
    "monuments": 0
   },
@@ -55799,8 +55799,8 @@
     24347.0,
     4750.0
    ],
-   "vertices": 4895,
-   "triangles": 1923,
+   "vertices": 6155,
+   "triangles": 2553,
    "buildings": 6,
    "monuments": 0
   },
@@ -55929,8 +55929,8 @@
     24347.0,
     9750.0
    ],
-   "vertices": 1933,
-   "triangles": 695,
+   "vertices": 1957,
+   "triangles": 707,
    "buildings": 35,
    "monuments": 0
   },
@@ -55942,8 +55942,8 @@
     24347.0,
     10250.0
    ],
-   "vertices": 4605,
-   "triangles": 1847,
+   "vertices": 5771,
+   "triangles": 2425,
    "buildings": 6,
    "monuments": 0
   },
@@ -55955,8 +55955,8 @@
     24347.0,
     10750.0
    ],
-   "vertices": 3468,
-   "triangles": 1348,
+   "vertices": 4200,
+   "triangles": 1714,
    "buildings": 32,
    "monuments": 0
   },
@@ -55968,8 +55968,8 @@
     24347.0,
     11250.0
    ],
-   "vertices": 2058,
-   "triangles": 748,
+   "vertices": 2110,
+   "triangles": 774,
    "buildings": 70,
    "monuments": 0
   },
@@ -56085,8 +56085,8 @@
     24347.0,
     15750.0
    ],
-   "vertices": 2992,
-   "triangles": 1140,
+   "vertices": 3520,
+   "triangles": 1404,
    "buildings": 46,
    "monuments": 0
   },
@@ -56098,8 +56098,8 @@
     24347.0,
     16250.0
    ],
-   "vertices": 3825,
-   "triangles": 1531,
+   "vertices": 4593,
+   "triangles": 1915,
    "buildings": 34,
    "monuments": 0
   },
@@ -56254,8 +56254,8 @@
     24347.0,
     22250.0
    ],
-   "vertices": 4461,
-   "triangles": 1767,
+   "vertices": 5755,
+   "triangles": 2409,
    "buildings": 12,
    "monuments": 0
   },
@@ -56267,8 +56267,8 @@
     24347.0,
     22750.0
    ],
-   "vertices": 2819,
-   "triangles": 1043,
+   "vertices": 3015,
+   "triangles": 1141,
    "buildings": 28,
    "monuments": 0
   },
@@ -56839,8 +56839,8 @@
     24849.0,
     4750.0
    ],
-   "vertices": 4530,
-   "triangles": 1752,
+   "vertices": 5167,
+   "triangles": 2067,
    "buildings": 23,
    "monuments": 0
   },
@@ -56982,8 +56982,8 @@
     24849.0,
     10250.0
    ],
-   "vertices": 3946,
-   "triangles": 1370,
+   "vertices": 3950,
+   "triangles": 1372,
    "buildings": 89,
    "monuments": 0
   },
@@ -56995,8 +56995,8 @@
     24849.0,
     10750.0
    ],
-   "vertices": 3439,
-   "triangles": 1265,
+   "vertices": 4082,
+   "triangles": 1584,
    "buildings": 76,
    "monuments": 0
   },
@@ -57008,8 +57008,8 @@
     24849.0,
     11250.0
    ],
-   "vertices": 5660,
-   "triangles": 2192,
+   "vertices": 7017,
+   "triangles": 2863,
    "buildings": 39,
    "monuments": 0
   },
@@ -57021,8 +57021,8 @@
     24849.0,
     11750.0
    ],
-   "vertices": 4997,
-   "triangles": 2073,
+   "vertices": 5184,
+   "triangles": 2164,
    "buildings": 55,
    "monuments": 0
   },
@@ -57125,8 +57125,8 @@
     24849.0,
     15750.0
    ],
-   "vertices": 5757,
-   "triangles": 2267,
+   "vertices": 6344,
+   "triangles": 2558,
    "buildings": 43,
    "monuments": 1
   },
@@ -57138,8 +57138,8 @@
     24849.0,
     16250.0
    ],
-   "vertices": 5245,
-   "triangles": 2139,
+   "vertices": 5899,
+   "triangles": 2463,
    "buildings": 23,
    "monuments": 0
   },
@@ -57294,8 +57294,8 @@
     24849.0,
     22250.0
    ],
-   "vertices": 2752,
-   "triangles": 1004,
+   "vertices": 3004,
+   "triangles": 1130,
    "buildings": 53,
    "monuments": 0
   },
@@ -57307,8 +57307,8 @@
     24849.0,
     22750.0
    ],
-   "vertices": 3672,
-   "triangles": 1452,
+   "vertices": 4919,
+   "triangles": 2073,
    "buildings": 5,
    "monuments": 0
   },
@@ -57320,8 +57320,8 @@
     24849.0,
     23250.0
    ],
-   "vertices": 3807,
-   "triangles": 1435,
+   "vertices": 4261,
+   "triangles": 1657,
    "buildings": 51,
    "monuments": 0
   },
@@ -57672,7 +57672,7 @@
  "trees": {
   "file": "trees.bin",
   "version": 2,
-  "count": 2037605,
+  "count": 2039821,
   "island_z": 0.15,
   "park_spacing": 50.0,
   "forest_spacing": 6.588078458684123,
@@ -57911,7 +57911,7 @@
     "m2_per_tree": 157.3
    },
    "closes": {
-    "trees": 6153,
+    "trees": 8369,
     "area_km2": 0.0,
     "m2_per_tree": 0.0
    }
@@ -57948,7 +57948,7 @@
     "trunk_radius": 0.16,
     "collision_height": 1.6,
     "shadow": 0.8,
-    "count": 84024
+    "count": 84762
    },
    {
     "name": "birch",
@@ -57959,7 +57959,7 @@
     "trunk_radius": 0.21,
     "collision_height": 5.0,
     "shadow": 0.62,
-    "count": 565200
+    "count": 565944
    },
    {
     "name": "cherry",
@@ -57970,7 +57970,7 @@
     "trunk_radius": 0.3,
     "collision_height": 2.3,
     "shadow": 0.75,
-    "count": 90493
+    "count": 91227
    }
   ]
  },
@@ -65687,7 +65687,7 @@
  },
  "people": {
   "file": "people.bin",
-  "count": 3786598,
+  "count": 3812442,
   "figures": [
    "person_stand",
    "person_sit",
@@ -65697,8 +65697,8 @@
    "van"
   ],
   "kinds": {
-   "person_stand": 2129101,
-   "person_sit": 513575,
+   "person_stand": 2133676,
+   "person_sit": 534844,
    "car": 938838,
    "van": 205084
   },
@@ -104298,11 +104298,12 @@
  },
  "lamps": {
   "file": "lamps.bin",
-  "modules": 403606,
+  "modules": 408586,
   "width": 0.0,
   "street": 395372,
   "park": 7490,
   "stations": 744,
+  "river": 4980,
   "types": [
    {
     "name": "street_lamp",
@@ -104370,6 +104371,26 @@
     ],
     "reach": 11.0,
     "power": 0.8
+   },
+   {
+    "name": "dock_lamp",
+    "collision": [
+     [
+      -0.09,
+      -0.09,
+      0.0,
+      0.09,
+      0.09,
+      1.05
+     ]
+    ],
+    "glow": [
+     0.0,
+     0.0,
+     0.92
+    ],
+    "reach": 6.0,
+    "power": 0.5
    }
   ]
  },
@@ -118734,9 +118755,9 @@
  },
  "walks": {
   "file": "walks.bin",
-  "ways": 34320,
-  "people": 317930,
-  "km": 26690.1
+  "ways": 34491,
+  "people": 323264,
+  "km": 26828.2
  },
  "street_signs": {
   "file": "street_signs.bin",
@@ -158607,5 +158628,8713 @@
    "cylinder.seed": 7
   }
  },
- "lakes": []
+ "lakes": [],
+ "riverwalk": {
+  "file": "riverwalk.bin",
+  "modules": 25218,
+  "width": 0.0,
+  "types": [
+   {
+    "name": "quay_grill",
+    "collision": [
+     [
+      -5.85,
+      -5.5,
+      -0.25,
+      -5.57,
+      0.0,
+      3.95
+     ],
+     [
+      5.57,
+      -5.5,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -0.18,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.45,
+      5.85,
+      0.0,
+      4.0
+     ],
+     [
+      -2.12,
+      -5.5,
+      -0.2,
+      -1.78,
+      -5.2,
+      3.45
+     ],
+     [
+      1.78,
+      -5.5,
+      -0.2,
+      2.12,
+      -5.2,
+      3.45
+     ],
+     [
+      -5.68,
+      -5.5,
+      0.0,
+      -2.12,
+      -5.3,
+      2.85
+     ],
+     [
+      2.12,
+      -5.5,
+      0.0,
+      5.68,
+      -5.3,
+      2.85
+     ],
+     [
+      -3.25,
+      -1.72,
+      0.0,
+      5.35,
+      -1.22,
+      1.05
+     ],
+     [
+      -3.25,
+      -0.6,
+      0.0,
+      5.35,
+      -0.18,
+      0.95
+     ],
+     [
+      -2.91,
+      -2.3,
+      0.0,
+      -2.59,
+      -1.98,
+      0.76
+     ],
+     [
+      -2.06,
+      -2.3,
+      0.0,
+      -1.74,
+      -1.98,
+      0.76
+     ],
+     [
+      -1.21,
+      -2.3,
+      0.0,
+      -0.89,
+      -1.98,
+      0.76
+     ],
+     [
+      -0.36,
+      -2.3,
+      0.0,
+      -0.04,
+      -1.98,
+      0.76
+     ],
+     [
+      0.49,
+      -2.3,
+      0.0,
+      0.81,
+      -1.98,
+      0.76
+     ],
+     [
+      1.34,
+      -2.3,
+      0.0,
+      1.66,
+      -1.98,
+      0.76
+     ],
+     [
+      -5.15,
+      -4.55,
+      0.0,
+      -4.55,
+      -3.95,
+      0.74
+     ],
+     [
+      -5.05,
+      -3.83,
+      0.0,
+      -4.65,
+      -3.43,
+      0.46
+     ],
+     [
+      -5.05,
+      -5.07,
+      0.0,
+      -4.65,
+      -4.67,
+      0.46
+     ],
+     [
+      -3.25,
+      -4.55,
+      0.0,
+      -2.65,
+      -3.95,
+      0.74
+     ],
+     [
+      -3.15,
+      -3.83,
+      0.0,
+      -2.75,
+      -3.43,
+      0.46
+     ],
+     [
+      -3.15,
+      -5.07,
+      0.0,
+      -2.75,
+      -4.67,
+      0.46
+     ],
+     [
+      2.65,
+      -4.55,
+      0.0,
+      3.25,
+      -3.95,
+      0.74
+     ],
+     [
+      2.75,
+      -3.83,
+      0.0,
+      3.15,
+      -3.43,
+      0.46
+     ],
+     [
+      2.75,
+      -5.07,
+      0.0,
+      3.15,
+      -4.67,
+      0.46
+     ],
+     [
+      4.55,
+      -4.55,
+      0.0,
+      5.15,
+      -3.95,
+      0.74
+     ],
+     [
+      4.65,
+      -3.83,
+      0.0,
+      5.05,
+      -3.43,
+      0.46
+     ],
+     [
+      4.65,
+      -5.07,
+      0.0,
+      5.05,
+      -4.67,
+      0.46
+     ],
+     [
+      -5.1,
+      -6.85,
+      0.0,
+      -4.5,
+      -6.25,
+      0.74
+     ],
+     [
+      -5.0,
+      -6.13,
+      0.0,
+      -4.6,
+      -5.73,
+      0.46
+     ],
+     [
+      -5.0,
+      -7.37,
+      0.0,
+      -4.6,
+      -6.97,
+      0.46
+     ],
+     [
+      -3.3,
+      -6.85,
+      0.0,
+      -2.7,
+      -6.25,
+      0.74
+     ],
+     [
+      -3.2,
+      -6.13,
+      0.0,
+      -2.8,
+      -5.73,
+      0.46
+     ],
+     [
+      -3.2,
+      -7.37,
+      0.0,
+      -2.8,
+      -6.97,
+      0.46
+     ],
+     [
+      -1.9,
+      -6.85,
+      0.0,
+      -1.3,
+      -6.25,
+      0.74
+     ],
+     [
+      -1.8,
+      -6.13,
+      0.0,
+      -1.4,
+      -5.73,
+      0.46
+     ],
+     [
+      -1.8,
+      -7.37,
+      0.0,
+      -1.4,
+      -6.97,
+      0.46
+     ],
+     [
+      2.7,
+      -6.85,
+      0.0,
+      3.3,
+      -6.25,
+      0.74
+     ],
+     [
+      2.8,
+      -6.13,
+      0.0,
+      3.2,
+      -5.73,
+      0.46
+     ],
+     [
+      2.8,
+      -7.37,
+      0.0,
+      3.2,
+      -6.97,
+      0.46
+     ],
+     [
+      4.5,
+      -6.85,
+      0.0,
+      5.1,
+      -6.25,
+      0.74
+     ],
+     [
+      4.6,
+      -6.13,
+      0.0,
+      5.0,
+      -5.73,
+      0.46
+     ],
+     [
+      4.6,
+      -7.37,
+      0.0,
+      5.0,
+      -6.97,
+      0.46
+     ],
+     [
+      -5.8,
+      -8.0,
+      0.0,
+      -5.2,
+      -7.4,
+      0.55
+     ],
+     [
+      5.2,
+      -8.0,
+      0.0,
+      5.8,
+      -7.4,
+      0.55
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.9,
+      5.85,
+      0.0,
+      4.03
+     ],
+     [
+      -5.8,
+      -5.45,
+      4.0,
+      5.8,
+      -5.35,
+      5.05
+     ],
+     [
+      -5.85,
+      -5.4,
+      4.0,
+      -5.75,
+      -0.06,
+      5.05
+     ],
+     [
+      5.75,
+      -5.4,
+      4.0,
+      5.85,
+      -0.06,
+      5.05
+     ],
+     [
+      -5.8,
+      -0.11,
+      4.0,
+      -1.2,
+      -0.01,
+      5.05
+     ],
+     [
+      1.2,
+      -0.11,
+      4.0,
+      5.8,
+      -0.01,
+      5.05
+     ],
+     [
+      -1.2,
+      0.0,
+      2.0,
+      1.2,
+      0.3,
+      3.857
+     ],
+     [
+      -1.2,
+      0.3,
+      2.0,
+      1.2,
+      0.6,
+      3.684
+     ],
+     [
+      -1.2,
+      0.6,
+      2.0,
+      1.2,
+      0.9,
+      3.511
+     ],
+     [
+      -1.2,
+      0.9,
+      2.0,
+      1.2,
+      1.2,
+      3.338
+     ],
+     [
+      -1.2,
+      1.2,
+      2.0,
+      1.2,
+      1.5,
+      3.165
+     ],
+     [
+      -1.2,
+      1.5,
+      2.0,
+      1.2,
+      1.8,
+      2.992
+     ],
+     [
+      -1.2,
+      1.8,
+      2.0,
+      1.2,
+      2.1,
+      2.819
+     ],
+     [
+      -1.2,
+      2.1,
+      2.0,
+      1.2,
+      2.4,
+      2.646
+     ],
+     [
+      -1.2,
+      2.4,
+      2.0,
+      1.2,
+      2.7,
+      2.473
+     ],
+     [
+      -1.4,
+      0.0,
+      2.0,
+      -1.2,
+      2.7,
+      4.5
+     ],
+     [
+      1.2,
+      0.0,
+      2.0,
+      1.4,
+      2.7,
+      4.5
+     ],
+     [
+      -4.5,
+      -3.5,
+      4.0,
+      -3.9,
+      -2.9,
+      4.74
+     ],
+     [
+      -3.962,
+      -2.962,
+      4.0,
+      -3.562,
+      -2.562,
+      4.46
+     ],
+     [
+      -4.838,
+      -2.962,
+      4.0,
+      -4.438,
+      -2.562,
+      4.46
+     ],
+     [
+      -4.838,
+      -3.838,
+      4.0,
+      -4.438,
+      -3.438,
+      4.46
+     ],
+     [
+      -3.962,
+      -3.838,
+      4.0,
+      -3.562,
+      -3.438,
+      4.46
+     ],
+     [
+      -0.3,
+      -3.5,
+      4.0,
+      0.3,
+      -2.9,
+      4.74
+     ],
+     [
+      0.238,
+      -2.962,
+      4.0,
+      0.638,
+      -2.562,
+      4.46
+     ],
+     [
+      -0.638,
+      -2.962,
+      4.0,
+      -0.238,
+      -2.562,
+      4.46
+     ],
+     [
+      -0.638,
+      -3.838,
+      4.0,
+      -0.238,
+      -3.438,
+      4.46
+     ],
+     [
+      0.238,
+      -3.838,
+      4.0,
+      0.638,
+      -3.438,
+      4.46
+     ],
+     [
+      3.9,
+      -3.5,
+      4.0,
+      4.5,
+      -2.9,
+      4.74
+     ],
+     [
+      4.438,
+      -2.962,
+      4.0,
+      4.838,
+      -2.562,
+      4.46
+     ],
+     [
+      3.562,
+      -2.962,
+      4.0,
+      3.962,
+      -2.562,
+      4.46
+     ],
+     [
+      3.562,
+      -3.838,
+      4.0,
+      3.962,
+      -3.438,
+      4.46
+     ],
+     [
+      4.438,
+      -3.838,
+      4.0,
+      4.838,
+      -3.438,
+      4.46
+     ],
+     [
+      -2.4,
+      -4.85,
+      4.0,
+      -1.8,
+      -4.25,
+      4.74
+     ],
+     [
+      -1.68,
+      -4.75,
+      4.0,
+      -1.28,
+      -4.35,
+      4.46
+     ],
+     [
+      -2.92,
+      -4.75,
+      4.0,
+      -2.52,
+      -4.35,
+      4.46
+     ],
+     [
+      1.8,
+      -4.85,
+      4.0,
+      2.4,
+      -4.25,
+      4.74
+     ],
+     [
+      2.52,
+      -4.75,
+      4.0,
+      2.92,
+      -4.35,
+      4.46
+     ],
+     [
+      1.28,
+      -4.75,
+      4.0,
+      1.68,
+      -4.35,
+      4.46
+     ],
+     [
+      -5.6,
+      -0.9,
+      4.0,
+      -5.0,
+      -0.3,
+      4.55
+     ],
+     [
+      5.0,
+      -0.9,
+      4.0,
+      5.6,
+      -0.3,
+      4.55
+     ]
+    ],
+    "shade": [
+     [
+      -5.85,
+      -7.2,
+      5.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 13.8,
+    "power": 0.55,
+    "seats": [
+     [
+      -2.75,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.9,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.05,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -0.2,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      0.65,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      1.5,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -4.85,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      -4.85,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      -2.95,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      -2.95,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      2.95,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      2.95,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      4.85,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      4.85,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      -4.8,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -4.8,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -3.0,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -3.0,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.6,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -1.6,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      3.0,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      3.0,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      4.8,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      4.8,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -3.762,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      -4.638,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      -4.638,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      -3.762,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      0.438,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      -0.438,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      -0.438,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      0.438,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      4.638,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      3.762,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      3.762,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      4.638,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      -1.48,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      -2.72,
+      -4.55,
+      4.46,
+      360.0
+     ],
+     [
+      2.72,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      1.48,
+      -4.55,
+      4.46,
+      360.0
+     ]
+    ]
+   },
+   {
+    "name": "quay_oysters",
+    "collision": [
+     [
+      -5.85,
+      -5.5,
+      -0.25,
+      -5.57,
+      0.0,
+      3.95
+     ],
+     [
+      5.57,
+      -5.5,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -0.18,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.45,
+      5.85,
+      0.0,
+      4.0
+     ],
+     [
+      -2.12,
+      -5.5,
+      -0.2,
+      -1.78,
+      -5.2,
+      3.45
+     ],
+     [
+      1.78,
+      -5.5,
+      -0.2,
+      2.12,
+      -5.2,
+      3.45
+     ],
+     [
+      -5.68,
+      -5.5,
+      0.0,
+      -2.12,
+      -5.3,
+      2.85
+     ],
+     [
+      2.12,
+      -5.5,
+      0.0,
+      5.68,
+      -5.3,
+      2.85
+     ],
+     [
+      -3.25,
+      -1.72,
+      0.0,
+      5.35,
+      -1.22,
+      1.05
+     ],
+     [
+      -3.25,
+      -0.6,
+      0.0,
+      5.35,
+      -0.18,
+      0.95
+     ],
+     [
+      -2.91,
+      -2.3,
+      0.0,
+      -2.59,
+      -1.98,
+      0.76
+     ],
+     [
+      -2.06,
+      -2.3,
+      0.0,
+      -1.74,
+      -1.98,
+      0.76
+     ],
+     [
+      -1.21,
+      -2.3,
+      0.0,
+      -0.89,
+      -1.98,
+      0.76
+     ],
+     [
+      -0.36,
+      -2.3,
+      0.0,
+      -0.04,
+      -1.98,
+      0.76
+     ],
+     [
+      0.49,
+      -2.3,
+      0.0,
+      0.81,
+      -1.98,
+      0.76
+     ],
+     [
+      1.34,
+      -2.3,
+      0.0,
+      1.66,
+      -1.98,
+      0.76
+     ],
+     [
+      -5.15,
+      -4.55,
+      0.0,
+      -4.55,
+      -3.95,
+      0.74
+     ],
+     [
+      -5.05,
+      -3.83,
+      0.0,
+      -4.65,
+      -3.43,
+      0.46
+     ],
+     [
+      -5.05,
+      -5.07,
+      0.0,
+      -4.65,
+      -4.67,
+      0.46
+     ],
+     [
+      -3.25,
+      -4.55,
+      0.0,
+      -2.65,
+      -3.95,
+      0.74
+     ],
+     [
+      -3.15,
+      -3.83,
+      0.0,
+      -2.75,
+      -3.43,
+      0.46
+     ],
+     [
+      -3.15,
+      -5.07,
+      0.0,
+      -2.75,
+      -4.67,
+      0.46
+     ],
+     [
+      2.65,
+      -4.55,
+      0.0,
+      3.25,
+      -3.95,
+      0.74
+     ],
+     [
+      2.75,
+      -3.83,
+      0.0,
+      3.15,
+      -3.43,
+      0.46
+     ],
+     [
+      2.75,
+      -5.07,
+      0.0,
+      3.15,
+      -4.67,
+      0.46
+     ],
+     [
+      4.55,
+      -4.55,
+      0.0,
+      5.15,
+      -3.95,
+      0.74
+     ],
+     [
+      4.65,
+      -3.83,
+      0.0,
+      5.05,
+      -3.43,
+      0.46
+     ],
+     [
+      4.65,
+      -5.07,
+      0.0,
+      5.05,
+      -4.67,
+      0.46
+     ],
+     [
+      -5.1,
+      -6.85,
+      0.0,
+      -4.5,
+      -6.25,
+      0.74
+     ],
+     [
+      -5.0,
+      -6.13,
+      0.0,
+      -4.6,
+      -5.73,
+      0.46
+     ],
+     [
+      -5.0,
+      -7.37,
+      0.0,
+      -4.6,
+      -6.97,
+      0.46
+     ],
+     [
+      -3.3,
+      -6.85,
+      0.0,
+      -2.7,
+      -6.25,
+      0.74
+     ],
+     [
+      -3.2,
+      -6.13,
+      0.0,
+      -2.8,
+      -5.73,
+      0.46
+     ],
+     [
+      -3.2,
+      -7.37,
+      0.0,
+      -2.8,
+      -6.97,
+      0.46
+     ],
+     [
+      -1.9,
+      -6.85,
+      0.0,
+      -1.3,
+      -6.25,
+      0.74
+     ],
+     [
+      -1.8,
+      -6.13,
+      0.0,
+      -1.4,
+      -5.73,
+      0.46
+     ],
+     [
+      -1.8,
+      -7.37,
+      0.0,
+      -1.4,
+      -6.97,
+      0.46
+     ],
+     [
+      2.7,
+      -6.85,
+      0.0,
+      3.3,
+      -6.25,
+      0.74
+     ],
+     [
+      2.8,
+      -6.13,
+      0.0,
+      3.2,
+      -5.73,
+      0.46
+     ],
+     [
+      2.8,
+      -7.37,
+      0.0,
+      3.2,
+      -6.97,
+      0.46
+     ],
+     [
+      4.5,
+      -6.85,
+      0.0,
+      5.1,
+      -6.25,
+      0.74
+     ],
+     [
+      4.6,
+      -6.13,
+      0.0,
+      5.0,
+      -5.73,
+      0.46
+     ],
+     [
+      4.6,
+      -7.37,
+      0.0,
+      5.0,
+      -6.97,
+      0.46
+     ],
+     [
+      -5.8,
+      -8.0,
+      0.0,
+      -5.2,
+      -7.4,
+      0.55
+     ],
+     [
+      5.2,
+      -8.0,
+      0.0,
+      5.8,
+      -7.4,
+      0.55
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.9,
+      5.85,
+      0.0,
+      4.03
+     ],
+     [
+      -5.8,
+      -5.45,
+      4.0,
+      5.8,
+      -5.35,
+      5.05
+     ],
+     [
+      -5.85,
+      -5.4,
+      4.0,
+      -5.75,
+      -0.06,
+      5.05
+     ],
+     [
+      5.75,
+      -5.4,
+      4.0,
+      5.85,
+      -0.06,
+      5.05
+     ],
+     [
+      -5.8,
+      -0.11,
+      4.0,
+      -1.2,
+      -0.01,
+      5.05
+     ],
+     [
+      1.2,
+      -0.11,
+      4.0,
+      5.8,
+      -0.01,
+      5.05
+     ],
+     [
+      -1.2,
+      0.0,
+      2.0,
+      1.2,
+      0.3,
+      3.857
+     ],
+     [
+      -1.2,
+      0.3,
+      2.0,
+      1.2,
+      0.6,
+      3.684
+     ],
+     [
+      -1.2,
+      0.6,
+      2.0,
+      1.2,
+      0.9,
+      3.511
+     ],
+     [
+      -1.2,
+      0.9,
+      2.0,
+      1.2,
+      1.2,
+      3.338
+     ],
+     [
+      -1.2,
+      1.2,
+      2.0,
+      1.2,
+      1.5,
+      3.165
+     ],
+     [
+      -1.2,
+      1.5,
+      2.0,
+      1.2,
+      1.8,
+      2.992
+     ],
+     [
+      -1.2,
+      1.8,
+      2.0,
+      1.2,
+      2.1,
+      2.819
+     ],
+     [
+      -1.2,
+      2.1,
+      2.0,
+      1.2,
+      2.4,
+      2.646
+     ],
+     [
+      -1.2,
+      2.4,
+      2.0,
+      1.2,
+      2.7,
+      2.473
+     ],
+     [
+      -1.4,
+      0.0,
+      2.0,
+      -1.2,
+      2.7,
+      4.5
+     ],
+     [
+      1.2,
+      0.0,
+      2.0,
+      1.4,
+      2.7,
+      4.5
+     ],
+     [
+      -4.5,
+      -3.5,
+      4.0,
+      -3.9,
+      -2.9,
+      4.74
+     ],
+     [
+      -3.962,
+      -2.962,
+      4.0,
+      -3.562,
+      -2.562,
+      4.46
+     ],
+     [
+      -4.838,
+      -2.962,
+      4.0,
+      -4.438,
+      -2.562,
+      4.46
+     ],
+     [
+      -4.838,
+      -3.838,
+      4.0,
+      -4.438,
+      -3.438,
+      4.46
+     ],
+     [
+      -3.962,
+      -3.838,
+      4.0,
+      -3.562,
+      -3.438,
+      4.46
+     ],
+     [
+      -0.3,
+      -3.5,
+      4.0,
+      0.3,
+      -2.9,
+      4.74
+     ],
+     [
+      0.238,
+      -2.962,
+      4.0,
+      0.638,
+      -2.562,
+      4.46
+     ],
+     [
+      -0.638,
+      -2.962,
+      4.0,
+      -0.238,
+      -2.562,
+      4.46
+     ],
+     [
+      -0.638,
+      -3.838,
+      4.0,
+      -0.238,
+      -3.438,
+      4.46
+     ],
+     [
+      0.238,
+      -3.838,
+      4.0,
+      0.638,
+      -3.438,
+      4.46
+     ],
+     [
+      3.9,
+      -3.5,
+      4.0,
+      4.5,
+      -2.9,
+      4.74
+     ],
+     [
+      4.438,
+      -2.962,
+      4.0,
+      4.838,
+      -2.562,
+      4.46
+     ],
+     [
+      3.562,
+      -2.962,
+      4.0,
+      3.962,
+      -2.562,
+      4.46
+     ],
+     [
+      3.562,
+      -3.838,
+      4.0,
+      3.962,
+      -3.438,
+      4.46
+     ],
+     [
+      4.438,
+      -3.838,
+      4.0,
+      4.838,
+      -3.438,
+      4.46
+     ],
+     [
+      -2.4,
+      -4.85,
+      4.0,
+      -1.8,
+      -4.25,
+      4.74
+     ],
+     [
+      -1.68,
+      -4.75,
+      4.0,
+      -1.28,
+      -4.35,
+      4.46
+     ],
+     [
+      -2.92,
+      -4.75,
+      4.0,
+      -2.52,
+      -4.35,
+      4.46
+     ],
+     [
+      1.8,
+      -4.85,
+      4.0,
+      2.4,
+      -4.25,
+      4.74
+     ],
+     [
+      2.52,
+      -4.75,
+      4.0,
+      2.92,
+      -4.35,
+      4.46
+     ],
+     [
+      1.28,
+      -4.75,
+      4.0,
+      1.68,
+      -4.35,
+      4.46
+     ],
+     [
+      -5.6,
+      -0.9,
+      4.0,
+      -5.0,
+      -0.3,
+      4.55
+     ],
+     [
+      5.0,
+      -0.9,
+      4.0,
+      5.6,
+      -0.3,
+      4.55
+     ]
+    ],
+    "shade": [
+     [
+      -5.85,
+      -7.2,
+      5.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 13.8,
+    "power": 0.55,
+    "seats": [
+     [
+      -2.75,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.9,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.05,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -0.2,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      0.65,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      1.5,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -4.85,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      -4.85,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      -2.95,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      -2.95,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      2.95,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      2.95,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      4.85,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      4.85,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      -4.8,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -4.8,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -3.0,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -3.0,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.6,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -1.6,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      3.0,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      3.0,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      4.8,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      4.8,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -3.762,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      -4.638,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      -4.638,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      -3.762,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      0.438,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      -0.438,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      -0.438,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      0.438,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      4.638,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      3.762,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      3.762,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      4.638,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      -1.48,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      -2.72,
+      -4.55,
+      4.46,
+      360.0
+     ],
+     [
+      2.72,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      1.48,
+      -4.55,
+      4.46,
+      360.0
+     ]
+    ]
+   },
+   {
+    "name": "quay_trattoria",
+    "collision": [
+     [
+      -5.85,
+      -5.5,
+      -0.25,
+      -5.57,
+      0.0,
+      3.95
+     ],
+     [
+      5.57,
+      -5.5,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -0.18,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.45,
+      5.85,
+      0.0,
+      4.0
+     ],
+     [
+      -2.12,
+      -5.5,
+      -0.2,
+      -1.78,
+      -5.2,
+      3.45
+     ],
+     [
+      1.78,
+      -5.5,
+      -0.2,
+      2.12,
+      -5.2,
+      3.45
+     ],
+     [
+      -5.68,
+      -5.5,
+      0.0,
+      -2.12,
+      -5.3,
+      2.85
+     ],
+     [
+      2.12,
+      -5.5,
+      0.0,
+      5.68,
+      -5.3,
+      2.85
+     ],
+     [
+      -3.25,
+      -1.72,
+      0.0,
+      5.35,
+      -1.22,
+      1.05
+     ],
+     [
+      -3.25,
+      -0.6,
+      0.0,
+      5.35,
+      -0.18,
+      0.95
+     ],
+     [
+      -2.91,
+      -2.3,
+      0.0,
+      -2.59,
+      -1.98,
+      0.76
+     ],
+     [
+      -2.06,
+      -2.3,
+      0.0,
+      -1.74,
+      -1.98,
+      0.76
+     ],
+     [
+      -1.21,
+      -2.3,
+      0.0,
+      -0.89,
+      -1.98,
+      0.76
+     ],
+     [
+      -0.36,
+      -2.3,
+      0.0,
+      -0.04,
+      -1.98,
+      0.76
+     ],
+     [
+      0.49,
+      -2.3,
+      0.0,
+      0.81,
+      -1.98,
+      0.76
+     ],
+     [
+      1.34,
+      -2.3,
+      0.0,
+      1.66,
+      -1.98,
+      0.76
+     ],
+     [
+      -5.15,
+      -4.55,
+      0.0,
+      -4.55,
+      -3.95,
+      0.74
+     ],
+     [
+      -5.05,
+      -3.83,
+      0.0,
+      -4.65,
+      -3.43,
+      0.46
+     ],
+     [
+      -5.05,
+      -5.07,
+      0.0,
+      -4.65,
+      -4.67,
+      0.46
+     ],
+     [
+      -3.25,
+      -4.55,
+      0.0,
+      -2.65,
+      -3.95,
+      0.74
+     ],
+     [
+      -3.15,
+      -3.83,
+      0.0,
+      -2.75,
+      -3.43,
+      0.46
+     ],
+     [
+      -3.15,
+      -5.07,
+      0.0,
+      -2.75,
+      -4.67,
+      0.46
+     ],
+     [
+      2.65,
+      -4.55,
+      0.0,
+      3.25,
+      -3.95,
+      0.74
+     ],
+     [
+      2.75,
+      -3.83,
+      0.0,
+      3.15,
+      -3.43,
+      0.46
+     ],
+     [
+      2.75,
+      -5.07,
+      0.0,
+      3.15,
+      -4.67,
+      0.46
+     ],
+     [
+      4.55,
+      -4.55,
+      0.0,
+      5.15,
+      -3.95,
+      0.74
+     ],
+     [
+      4.65,
+      -3.83,
+      0.0,
+      5.05,
+      -3.43,
+      0.46
+     ],
+     [
+      4.65,
+      -5.07,
+      0.0,
+      5.05,
+      -4.67,
+      0.46
+     ],
+     [
+      -5.1,
+      -6.85,
+      0.0,
+      -4.5,
+      -6.25,
+      0.74
+     ],
+     [
+      -5.0,
+      -6.13,
+      0.0,
+      -4.6,
+      -5.73,
+      0.46
+     ],
+     [
+      -5.0,
+      -7.37,
+      0.0,
+      -4.6,
+      -6.97,
+      0.46
+     ],
+     [
+      -3.3,
+      -6.85,
+      0.0,
+      -2.7,
+      -6.25,
+      0.74
+     ],
+     [
+      -3.2,
+      -6.13,
+      0.0,
+      -2.8,
+      -5.73,
+      0.46
+     ],
+     [
+      -3.2,
+      -7.37,
+      0.0,
+      -2.8,
+      -6.97,
+      0.46
+     ],
+     [
+      -1.9,
+      -6.85,
+      0.0,
+      -1.3,
+      -6.25,
+      0.74
+     ],
+     [
+      -1.8,
+      -6.13,
+      0.0,
+      -1.4,
+      -5.73,
+      0.46
+     ],
+     [
+      -1.8,
+      -7.37,
+      0.0,
+      -1.4,
+      -6.97,
+      0.46
+     ],
+     [
+      2.7,
+      -6.85,
+      0.0,
+      3.3,
+      -6.25,
+      0.74
+     ],
+     [
+      2.8,
+      -6.13,
+      0.0,
+      3.2,
+      -5.73,
+      0.46
+     ],
+     [
+      2.8,
+      -7.37,
+      0.0,
+      3.2,
+      -6.97,
+      0.46
+     ],
+     [
+      4.5,
+      -6.85,
+      0.0,
+      5.1,
+      -6.25,
+      0.74
+     ],
+     [
+      4.6,
+      -6.13,
+      0.0,
+      5.0,
+      -5.73,
+      0.46
+     ],
+     [
+      4.6,
+      -7.37,
+      0.0,
+      5.0,
+      -6.97,
+      0.46
+     ],
+     [
+      -5.8,
+      -8.0,
+      0.0,
+      -5.2,
+      -7.4,
+      0.55
+     ],
+     [
+      5.2,
+      -8.0,
+      0.0,
+      5.8,
+      -7.4,
+      0.55
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.9,
+      5.85,
+      0.0,
+      4.03
+     ],
+     [
+      -5.8,
+      -5.45,
+      4.0,
+      5.8,
+      -5.35,
+      5.05
+     ],
+     [
+      -5.85,
+      -5.4,
+      4.0,
+      -5.75,
+      -0.06,
+      5.05
+     ],
+     [
+      5.75,
+      -5.4,
+      4.0,
+      5.85,
+      -0.06,
+      5.05
+     ],
+     [
+      -5.8,
+      -0.11,
+      4.0,
+      -1.2,
+      -0.01,
+      5.05
+     ],
+     [
+      1.2,
+      -0.11,
+      4.0,
+      5.8,
+      -0.01,
+      5.05
+     ],
+     [
+      -1.2,
+      0.0,
+      2.0,
+      1.2,
+      0.3,
+      3.857
+     ],
+     [
+      -1.2,
+      0.3,
+      2.0,
+      1.2,
+      0.6,
+      3.684
+     ],
+     [
+      -1.2,
+      0.6,
+      2.0,
+      1.2,
+      0.9,
+      3.511
+     ],
+     [
+      -1.2,
+      0.9,
+      2.0,
+      1.2,
+      1.2,
+      3.338
+     ],
+     [
+      -1.2,
+      1.2,
+      2.0,
+      1.2,
+      1.5,
+      3.165
+     ],
+     [
+      -1.2,
+      1.5,
+      2.0,
+      1.2,
+      1.8,
+      2.992
+     ],
+     [
+      -1.2,
+      1.8,
+      2.0,
+      1.2,
+      2.1,
+      2.819
+     ],
+     [
+      -1.2,
+      2.1,
+      2.0,
+      1.2,
+      2.4,
+      2.646
+     ],
+     [
+      -1.2,
+      2.4,
+      2.0,
+      1.2,
+      2.7,
+      2.473
+     ],
+     [
+      -1.4,
+      0.0,
+      2.0,
+      -1.2,
+      2.7,
+      4.5
+     ],
+     [
+      1.2,
+      0.0,
+      2.0,
+      1.4,
+      2.7,
+      4.5
+     ],
+     [
+      -4.5,
+      -3.5,
+      4.0,
+      -3.9,
+      -2.9,
+      4.74
+     ],
+     [
+      -3.962,
+      -2.962,
+      4.0,
+      -3.562,
+      -2.562,
+      4.46
+     ],
+     [
+      -4.838,
+      -2.962,
+      4.0,
+      -4.438,
+      -2.562,
+      4.46
+     ],
+     [
+      -4.838,
+      -3.838,
+      4.0,
+      -4.438,
+      -3.438,
+      4.46
+     ],
+     [
+      -3.962,
+      -3.838,
+      4.0,
+      -3.562,
+      -3.438,
+      4.46
+     ],
+     [
+      -0.3,
+      -3.5,
+      4.0,
+      0.3,
+      -2.9,
+      4.74
+     ],
+     [
+      0.238,
+      -2.962,
+      4.0,
+      0.638,
+      -2.562,
+      4.46
+     ],
+     [
+      -0.638,
+      -2.962,
+      4.0,
+      -0.238,
+      -2.562,
+      4.46
+     ],
+     [
+      -0.638,
+      -3.838,
+      4.0,
+      -0.238,
+      -3.438,
+      4.46
+     ],
+     [
+      0.238,
+      -3.838,
+      4.0,
+      0.638,
+      -3.438,
+      4.46
+     ],
+     [
+      3.9,
+      -3.5,
+      4.0,
+      4.5,
+      -2.9,
+      4.74
+     ],
+     [
+      4.438,
+      -2.962,
+      4.0,
+      4.838,
+      -2.562,
+      4.46
+     ],
+     [
+      3.562,
+      -2.962,
+      4.0,
+      3.962,
+      -2.562,
+      4.46
+     ],
+     [
+      3.562,
+      -3.838,
+      4.0,
+      3.962,
+      -3.438,
+      4.46
+     ],
+     [
+      4.438,
+      -3.838,
+      4.0,
+      4.838,
+      -3.438,
+      4.46
+     ],
+     [
+      -2.4,
+      -4.85,
+      4.0,
+      -1.8,
+      -4.25,
+      4.74
+     ],
+     [
+      -1.68,
+      -4.75,
+      4.0,
+      -1.28,
+      -4.35,
+      4.46
+     ],
+     [
+      -2.92,
+      -4.75,
+      4.0,
+      -2.52,
+      -4.35,
+      4.46
+     ],
+     [
+      1.8,
+      -4.85,
+      4.0,
+      2.4,
+      -4.25,
+      4.74
+     ],
+     [
+      2.52,
+      -4.75,
+      4.0,
+      2.92,
+      -4.35,
+      4.46
+     ],
+     [
+      1.28,
+      -4.75,
+      4.0,
+      1.68,
+      -4.35,
+      4.46
+     ],
+     [
+      -5.6,
+      -0.9,
+      4.0,
+      -5.0,
+      -0.3,
+      4.55
+     ],
+     [
+      5.0,
+      -0.9,
+      4.0,
+      5.6,
+      -0.3,
+      4.55
+     ]
+    ],
+    "shade": [
+     [
+      -5.85,
+      -7.2,
+      5.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 13.8,
+    "power": 0.55,
+    "seats": [
+     [
+      -2.75,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.9,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.05,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -0.2,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      0.65,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      1.5,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -4.85,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      -4.85,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      -2.95,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      -2.95,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      2.95,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      2.95,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      4.85,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      4.85,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      -4.8,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -4.8,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -3.0,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -3.0,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.6,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -1.6,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      3.0,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      3.0,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      4.8,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      4.8,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -3.762,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      -4.638,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      -4.638,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      -3.762,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      0.438,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      -0.438,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      -0.438,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      0.438,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      4.638,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      3.762,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      3.762,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      4.638,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      -1.48,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      -2.72,
+      -4.55,
+      4.46,
+      360.0
+     ],
+     [
+      2.72,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      1.48,
+      -4.55,
+      4.46,
+      360.0
+     ]
+    ]
+   },
+   {
+    "name": "quay_brasserie",
+    "collision": [
+     [
+      -5.85,
+      -5.5,
+      -0.25,
+      -5.57,
+      0.0,
+      3.95
+     ],
+     [
+      5.57,
+      -5.5,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -0.18,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.45,
+      5.85,
+      0.0,
+      4.0
+     ],
+     [
+      -2.12,
+      -5.5,
+      -0.2,
+      -1.78,
+      -5.2,
+      3.45
+     ],
+     [
+      1.78,
+      -5.5,
+      -0.2,
+      2.12,
+      -5.2,
+      3.45
+     ],
+     [
+      -5.68,
+      -5.5,
+      0.0,
+      -2.12,
+      -5.3,
+      2.85
+     ],
+     [
+      2.12,
+      -5.5,
+      0.0,
+      5.68,
+      -5.3,
+      2.85
+     ],
+     [
+      -3.25,
+      -1.72,
+      0.0,
+      5.35,
+      -1.22,
+      1.05
+     ],
+     [
+      -3.25,
+      -0.6,
+      0.0,
+      5.35,
+      -0.18,
+      0.95
+     ],
+     [
+      -2.91,
+      -2.3,
+      0.0,
+      -2.59,
+      -1.98,
+      0.76
+     ],
+     [
+      -2.06,
+      -2.3,
+      0.0,
+      -1.74,
+      -1.98,
+      0.76
+     ],
+     [
+      -1.21,
+      -2.3,
+      0.0,
+      -0.89,
+      -1.98,
+      0.76
+     ],
+     [
+      -0.36,
+      -2.3,
+      0.0,
+      -0.04,
+      -1.98,
+      0.76
+     ],
+     [
+      0.49,
+      -2.3,
+      0.0,
+      0.81,
+      -1.98,
+      0.76
+     ],
+     [
+      1.34,
+      -2.3,
+      0.0,
+      1.66,
+      -1.98,
+      0.76
+     ],
+     [
+      -5.15,
+      -4.55,
+      0.0,
+      -4.55,
+      -3.95,
+      0.74
+     ],
+     [
+      -5.05,
+      -3.83,
+      0.0,
+      -4.65,
+      -3.43,
+      0.46
+     ],
+     [
+      -5.05,
+      -5.07,
+      0.0,
+      -4.65,
+      -4.67,
+      0.46
+     ],
+     [
+      -3.25,
+      -4.55,
+      0.0,
+      -2.65,
+      -3.95,
+      0.74
+     ],
+     [
+      -3.15,
+      -3.83,
+      0.0,
+      -2.75,
+      -3.43,
+      0.46
+     ],
+     [
+      -3.15,
+      -5.07,
+      0.0,
+      -2.75,
+      -4.67,
+      0.46
+     ],
+     [
+      2.65,
+      -4.55,
+      0.0,
+      3.25,
+      -3.95,
+      0.74
+     ],
+     [
+      2.75,
+      -3.83,
+      0.0,
+      3.15,
+      -3.43,
+      0.46
+     ],
+     [
+      2.75,
+      -5.07,
+      0.0,
+      3.15,
+      -4.67,
+      0.46
+     ],
+     [
+      4.55,
+      -4.55,
+      0.0,
+      5.15,
+      -3.95,
+      0.74
+     ],
+     [
+      4.65,
+      -3.83,
+      0.0,
+      5.05,
+      -3.43,
+      0.46
+     ],
+     [
+      4.65,
+      -5.07,
+      0.0,
+      5.05,
+      -4.67,
+      0.46
+     ],
+     [
+      -5.1,
+      -6.85,
+      0.0,
+      -4.5,
+      -6.25,
+      0.74
+     ],
+     [
+      -5.0,
+      -6.13,
+      0.0,
+      -4.6,
+      -5.73,
+      0.46
+     ],
+     [
+      -5.0,
+      -7.37,
+      0.0,
+      -4.6,
+      -6.97,
+      0.46
+     ],
+     [
+      -3.3,
+      -6.85,
+      0.0,
+      -2.7,
+      -6.25,
+      0.74
+     ],
+     [
+      -3.2,
+      -6.13,
+      0.0,
+      -2.8,
+      -5.73,
+      0.46
+     ],
+     [
+      -3.2,
+      -7.37,
+      0.0,
+      -2.8,
+      -6.97,
+      0.46
+     ],
+     [
+      -1.9,
+      -6.85,
+      0.0,
+      -1.3,
+      -6.25,
+      0.74
+     ],
+     [
+      -1.8,
+      -6.13,
+      0.0,
+      -1.4,
+      -5.73,
+      0.46
+     ],
+     [
+      -1.8,
+      -7.37,
+      0.0,
+      -1.4,
+      -6.97,
+      0.46
+     ],
+     [
+      2.7,
+      -6.85,
+      0.0,
+      3.3,
+      -6.25,
+      0.74
+     ],
+     [
+      2.8,
+      -6.13,
+      0.0,
+      3.2,
+      -5.73,
+      0.46
+     ],
+     [
+      2.8,
+      -7.37,
+      0.0,
+      3.2,
+      -6.97,
+      0.46
+     ],
+     [
+      4.5,
+      -6.85,
+      0.0,
+      5.1,
+      -6.25,
+      0.74
+     ],
+     [
+      4.6,
+      -6.13,
+      0.0,
+      5.0,
+      -5.73,
+      0.46
+     ],
+     [
+      4.6,
+      -7.37,
+      0.0,
+      5.0,
+      -6.97,
+      0.46
+     ],
+     [
+      -5.8,
+      -8.0,
+      0.0,
+      -5.2,
+      -7.4,
+      0.55
+     ],
+     [
+      5.2,
+      -8.0,
+      0.0,
+      5.8,
+      -7.4,
+      0.55
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.9,
+      5.85,
+      0.0,
+      4.03
+     ],
+     [
+      -5.8,
+      -5.45,
+      4.0,
+      5.8,
+      -5.35,
+      5.05
+     ],
+     [
+      -5.85,
+      -5.4,
+      4.0,
+      -5.75,
+      -0.06,
+      5.05
+     ],
+     [
+      5.75,
+      -5.4,
+      4.0,
+      5.85,
+      -0.06,
+      5.05
+     ],
+     [
+      -5.8,
+      -0.11,
+      4.0,
+      -1.2,
+      -0.01,
+      5.05
+     ],
+     [
+      1.2,
+      -0.11,
+      4.0,
+      5.8,
+      -0.01,
+      5.05
+     ],
+     [
+      -1.2,
+      0.0,
+      2.0,
+      1.2,
+      0.3,
+      3.857
+     ],
+     [
+      -1.2,
+      0.3,
+      2.0,
+      1.2,
+      0.6,
+      3.684
+     ],
+     [
+      -1.2,
+      0.6,
+      2.0,
+      1.2,
+      0.9,
+      3.511
+     ],
+     [
+      -1.2,
+      0.9,
+      2.0,
+      1.2,
+      1.2,
+      3.338
+     ],
+     [
+      -1.2,
+      1.2,
+      2.0,
+      1.2,
+      1.5,
+      3.165
+     ],
+     [
+      -1.2,
+      1.5,
+      2.0,
+      1.2,
+      1.8,
+      2.992
+     ],
+     [
+      -1.2,
+      1.8,
+      2.0,
+      1.2,
+      2.1,
+      2.819
+     ],
+     [
+      -1.2,
+      2.1,
+      2.0,
+      1.2,
+      2.4,
+      2.646
+     ],
+     [
+      -1.2,
+      2.4,
+      2.0,
+      1.2,
+      2.7,
+      2.473
+     ],
+     [
+      -1.4,
+      0.0,
+      2.0,
+      -1.2,
+      2.7,
+      4.5
+     ],
+     [
+      1.2,
+      0.0,
+      2.0,
+      1.4,
+      2.7,
+      4.5
+     ],
+     [
+      -4.5,
+      -3.5,
+      4.0,
+      -3.9,
+      -2.9,
+      4.74
+     ],
+     [
+      -3.962,
+      -2.962,
+      4.0,
+      -3.562,
+      -2.562,
+      4.46
+     ],
+     [
+      -4.838,
+      -2.962,
+      4.0,
+      -4.438,
+      -2.562,
+      4.46
+     ],
+     [
+      -4.838,
+      -3.838,
+      4.0,
+      -4.438,
+      -3.438,
+      4.46
+     ],
+     [
+      -3.962,
+      -3.838,
+      4.0,
+      -3.562,
+      -3.438,
+      4.46
+     ],
+     [
+      -0.3,
+      -3.5,
+      4.0,
+      0.3,
+      -2.9,
+      4.74
+     ],
+     [
+      0.238,
+      -2.962,
+      4.0,
+      0.638,
+      -2.562,
+      4.46
+     ],
+     [
+      -0.638,
+      -2.962,
+      4.0,
+      -0.238,
+      -2.562,
+      4.46
+     ],
+     [
+      -0.638,
+      -3.838,
+      4.0,
+      -0.238,
+      -3.438,
+      4.46
+     ],
+     [
+      0.238,
+      -3.838,
+      4.0,
+      0.638,
+      -3.438,
+      4.46
+     ],
+     [
+      3.9,
+      -3.5,
+      4.0,
+      4.5,
+      -2.9,
+      4.74
+     ],
+     [
+      4.438,
+      -2.962,
+      4.0,
+      4.838,
+      -2.562,
+      4.46
+     ],
+     [
+      3.562,
+      -2.962,
+      4.0,
+      3.962,
+      -2.562,
+      4.46
+     ],
+     [
+      3.562,
+      -3.838,
+      4.0,
+      3.962,
+      -3.438,
+      4.46
+     ],
+     [
+      4.438,
+      -3.838,
+      4.0,
+      4.838,
+      -3.438,
+      4.46
+     ],
+     [
+      -2.4,
+      -4.85,
+      4.0,
+      -1.8,
+      -4.25,
+      4.74
+     ],
+     [
+      -1.68,
+      -4.75,
+      4.0,
+      -1.28,
+      -4.35,
+      4.46
+     ],
+     [
+      -2.92,
+      -4.75,
+      4.0,
+      -2.52,
+      -4.35,
+      4.46
+     ],
+     [
+      1.8,
+      -4.85,
+      4.0,
+      2.4,
+      -4.25,
+      4.74
+     ],
+     [
+      2.52,
+      -4.75,
+      4.0,
+      2.92,
+      -4.35,
+      4.46
+     ],
+     [
+      1.28,
+      -4.75,
+      4.0,
+      1.68,
+      -4.35,
+      4.46
+     ],
+     [
+      -5.6,
+      -0.9,
+      4.0,
+      -5.0,
+      -0.3,
+      4.55
+     ],
+     [
+      5.0,
+      -0.9,
+      4.0,
+      5.6,
+      -0.3,
+      4.55
+     ]
+    ],
+    "shade": [
+     [
+      -5.85,
+      -7.2,
+      5.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 13.8,
+    "power": 0.55,
+    "seats": [
+     [
+      -2.75,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.9,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.05,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -0.2,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      0.65,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      1.5,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -4.85,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      -4.85,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      -2.95,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      -2.95,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      2.95,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      2.95,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      4.85,
+      -3.63,
+      0.46,
+      270.0
+     ],
+     [
+      4.85,
+      -4.87,
+      0.46,
+      450.0
+     ],
+     [
+      -4.8,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -4.8,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -3.0,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -3.0,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.6,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -1.6,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      3.0,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      3.0,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      4.8,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      4.8,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -3.762,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      -4.638,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      -4.638,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      -3.762,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      0.438,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      -0.438,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      -0.438,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      0.438,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      4.638,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      3.762,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      3.762,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      4.638,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      -1.48,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      -2.72,
+      -4.55,
+      4.46,
+      360.0
+     ],
+     [
+      2.72,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      1.48,
+      -4.55,
+      4.46,
+      360.0
+     ]
+    ]
+   },
+   {
+    "name": "quay_cafe",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -2.45,
+      -1.72,
+      0.0,
+      3.35,
+      -1.22,
+      1.05
+     ],
+     [
+      -2.45,
+      -0.6,
+      0.0,
+      3.35,
+      -0.18,
+      0.95
+     ],
+     [
+      -2.11,
+      -2.3,
+      0.0,
+      -1.79,
+      -1.98,
+      0.76
+     ],
+     [
+      -1.26,
+      -2.3,
+      0.0,
+      -0.94,
+      -1.98,
+      0.76
+     ],
+     [
+      -0.41,
+      -2.3,
+      0.0,
+      -0.09,
+      -1.98,
+      0.76
+     ],
+     [
+      0.44,
+      -2.3,
+      0.0,
+      0.76,
+      -1.98,
+      0.76
+     ],
+     [
+      -2.225,
+      -4.55,
+      0.0,
+      -1.625,
+      -3.95,
+      0.74
+     ],
+     [
+      -1.505,
+      -4.45,
+      0.0,
+      -1.105,
+      -4.05,
+      0.46
+     ],
+     [
+      -2.745,
+      -4.45,
+      0.0,
+      -2.345,
+      -4.05,
+      0.46
+     ],
+     [
+      -3.125,
+      -6.85,
+      0.0,
+      -2.525,
+      -6.25,
+      0.74
+     ],
+     [
+      -3.025,
+      -6.13,
+      0.0,
+      -2.625,
+      -5.73,
+      0.46
+     ],
+     [
+      -3.025,
+      -7.37,
+      0.0,
+      -2.625,
+      -6.97,
+      0.46
+     ],
+     [
+      -1.325,
+      -6.85,
+      0.0,
+      -0.725,
+      -6.25,
+      0.74
+     ],
+     [
+      -1.225,
+      -6.13,
+      0.0,
+      -0.825,
+      -5.73,
+      0.46
+     ],
+     [
+      -1.225,
+      -7.37,
+      0.0,
+      -0.825,
+      -6.97,
+      0.46
+     ],
+     [
+      3.175,
+      -6.85,
+      0.0,
+      3.775,
+      -6.25,
+      0.74
+     ],
+     [
+      3.275,
+      -6.13,
+      0.0,
+      3.675,
+      -5.73,
+      0.46
+     ],
+     [
+      3.275,
+      -7.37,
+      0.0,
+      3.675,
+      -6.97,
+      0.46
+     ],
+     [
+      -3.8,
+      -8.0,
+      0.0,
+      -3.2,
+      -7.4,
+      0.55
+     ],
+     [
+      3.2,
+      -8.0,
+      0.0,
+      3.8,
+      -7.4,
+      0.55
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.9,
+      3.85,
+      0.0,
+      4.03
+     ],
+     [
+      -3.8,
+      -5.45,
+      4.0,
+      3.8,
+      -5.35,
+      5.05
+     ],
+     [
+      -3.85,
+      -5.4,
+      4.0,
+      -3.75,
+      -0.06,
+      5.05
+     ],
+     [
+      3.75,
+      -5.4,
+      4.0,
+      3.85,
+      -0.06,
+      5.05
+     ],
+     [
+      -3.8,
+      -0.11,
+      4.0,
+      -3.35,
+      -0.01,
+      5.05
+     ],
+     [
+      -0.95,
+      -0.11,
+      4.0,
+      3.8,
+      -0.01,
+      5.05
+     ],
+     [
+      -3.35,
+      0.0,
+      2.0,
+      -0.95,
+      0.3,
+      3.857
+     ],
+     [
+      -3.35,
+      0.3,
+      2.0,
+      -0.95,
+      0.6,
+      3.684
+     ],
+     [
+      -3.35,
+      0.6,
+      2.0,
+      -0.95,
+      0.9,
+      3.511
+     ],
+     [
+      -3.35,
+      0.9,
+      2.0,
+      -0.95,
+      1.2,
+      3.338
+     ],
+     [
+      -3.35,
+      1.2,
+      2.0,
+      -0.95,
+      1.5,
+      3.165
+     ],
+     [
+      -3.35,
+      1.5,
+      2.0,
+      -0.95,
+      1.8,
+      2.992
+     ],
+     [
+      -3.35,
+      1.8,
+      2.0,
+      -0.95,
+      2.1,
+      2.819
+     ],
+     [
+      -3.35,
+      2.1,
+      2.0,
+      -0.95,
+      2.4,
+      2.646
+     ],
+     [
+      -3.35,
+      2.4,
+      2.0,
+      -0.95,
+      2.7,
+      2.473
+     ],
+     [
+      -3.55,
+      0.0,
+      2.0,
+      -3.35,
+      2.7,
+      4.5
+     ],
+     [
+      -0.95,
+      0.0,
+      2.0,
+      -0.75,
+      2.7,
+      4.5
+     ],
+     [
+      -2.3,
+      -3.9,
+      4.0,
+      -1.7,
+      -3.3,
+      4.74
+     ],
+     [
+      -1.762,
+      -3.362,
+      4.0,
+      -1.362,
+      -2.962,
+      4.46
+     ],
+     [
+      -2.638,
+      -3.362,
+      4.0,
+      -2.238,
+      -2.962,
+      4.46
+     ],
+     [
+      -2.638,
+      -4.238,
+      4.0,
+      -2.238,
+      -3.838,
+      4.46
+     ],
+     [
+      -1.762,
+      -4.238,
+      4.0,
+      -1.362,
+      -3.838,
+      4.46
+     ],
+     [
+      1.7,
+      -3.5,
+      4.0,
+      2.3,
+      -2.9,
+      4.74
+     ],
+     [
+      2.238,
+      -2.962,
+      4.0,
+      2.638,
+      -2.562,
+      4.46
+     ],
+     [
+      1.362,
+      -2.962,
+      4.0,
+      1.762,
+      -2.562,
+      4.46
+     ],
+     [
+      1.362,
+      -3.838,
+      4.0,
+      1.762,
+      -3.438,
+      4.46
+     ],
+     [
+      2.238,
+      -3.838,
+      4.0,
+      2.638,
+      -3.438,
+      4.46
+     ],
+     [
+      -0.3,
+      -4.85,
+      4.0,
+      0.3,
+      -4.25,
+      4.74
+     ],
+     [
+      0.42,
+      -4.75,
+      4.0,
+      0.82,
+      -4.35,
+      4.46
+     ],
+     [
+      -0.82,
+      -4.75,
+      4.0,
+      -0.42,
+      -4.35,
+      4.46
+     ],
+     [
+      -3.6,
+      -0.9,
+      4.0,
+      -3.0,
+      -0.3,
+      4.55
+     ],
+     [
+      3.0,
+      -0.9,
+      4.0,
+      3.6,
+      -0.3,
+      4.55
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55,
+    "seats": [
+     [
+      -1.95,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.1,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -0.25,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      0.6,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.305,
+      -4.25,
+      0.46,
+      180.0
+     ],
+     [
+      -2.545,
+      -4.25,
+      0.46,
+      360.0
+     ],
+     [
+      -2.825,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -2.825,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.025,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -1.025,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      3.475,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      3.475,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.562,
+      -3.162,
+      4.46,
+      225.0
+     ],
+     [
+      -2.438,
+      -3.162,
+      4.46,
+      315.0
+     ],
+     [
+      -2.438,
+      -4.038,
+      4.46,
+      405.0
+     ],
+     [
+      -1.562,
+      -4.038,
+      4.46,
+      495.0
+     ],
+     [
+      2.438,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      1.562,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      1.562,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      2.438,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      0.62,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      -0.62,
+      -4.55,
+      4.46,
+      360.0
+     ]
+    ]
+   },
+   {
+    "name": "quay_gelato",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -2.45,
+      -1.72,
+      0.0,
+      3.35,
+      -1.22,
+      1.05
+     ],
+     [
+      -2.45,
+      -0.6,
+      0.0,
+      3.35,
+      -0.18,
+      0.95
+     ],
+     [
+      -2.11,
+      -2.3,
+      0.0,
+      -1.79,
+      -1.98,
+      0.76
+     ],
+     [
+      -1.26,
+      -2.3,
+      0.0,
+      -0.94,
+      -1.98,
+      0.76
+     ],
+     [
+      -0.41,
+      -2.3,
+      0.0,
+      -0.09,
+      -1.98,
+      0.76
+     ],
+     [
+      0.44,
+      -2.3,
+      0.0,
+      0.76,
+      -1.98,
+      0.76
+     ],
+     [
+      -2.225,
+      -4.55,
+      0.0,
+      -1.625,
+      -3.95,
+      0.74
+     ],
+     [
+      -1.505,
+      -4.45,
+      0.0,
+      -1.105,
+      -4.05,
+      0.46
+     ],
+     [
+      -2.745,
+      -4.45,
+      0.0,
+      -2.345,
+      -4.05,
+      0.46
+     ],
+     [
+      -3.125,
+      -6.85,
+      0.0,
+      -2.525,
+      -6.25,
+      0.74
+     ],
+     [
+      -3.025,
+      -6.13,
+      0.0,
+      -2.625,
+      -5.73,
+      0.46
+     ],
+     [
+      -3.025,
+      -7.37,
+      0.0,
+      -2.625,
+      -6.97,
+      0.46
+     ],
+     [
+      -1.325,
+      -6.85,
+      0.0,
+      -0.725,
+      -6.25,
+      0.74
+     ],
+     [
+      -1.225,
+      -6.13,
+      0.0,
+      -0.825,
+      -5.73,
+      0.46
+     ],
+     [
+      -1.225,
+      -7.37,
+      0.0,
+      -0.825,
+      -6.97,
+      0.46
+     ],
+     [
+      3.175,
+      -6.85,
+      0.0,
+      3.775,
+      -6.25,
+      0.74
+     ],
+     [
+      3.275,
+      -6.13,
+      0.0,
+      3.675,
+      -5.73,
+      0.46
+     ],
+     [
+      3.275,
+      -7.37,
+      0.0,
+      3.675,
+      -6.97,
+      0.46
+     ],
+     [
+      -3.8,
+      -8.0,
+      0.0,
+      -3.2,
+      -7.4,
+      0.55
+     ],
+     [
+      3.2,
+      -8.0,
+      0.0,
+      3.8,
+      -7.4,
+      0.55
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.9,
+      3.85,
+      0.0,
+      4.03
+     ],
+     [
+      -3.8,
+      -5.45,
+      4.0,
+      3.8,
+      -5.35,
+      5.05
+     ],
+     [
+      -3.85,
+      -5.4,
+      4.0,
+      -3.75,
+      -0.06,
+      5.05
+     ],
+     [
+      3.75,
+      -5.4,
+      4.0,
+      3.85,
+      -0.06,
+      5.05
+     ],
+     [
+      -3.8,
+      -0.11,
+      4.0,
+      -3.35,
+      -0.01,
+      5.05
+     ],
+     [
+      -0.95,
+      -0.11,
+      4.0,
+      3.8,
+      -0.01,
+      5.05
+     ],
+     [
+      -3.35,
+      0.0,
+      2.0,
+      -0.95,
+      0.3,
+      3.857
+     ],
+     [
+      -3.35,
+      0.3,
+      2.0,
+      -0.95,
+      0.6,
+      3.684
+     ],
+     [
+      -3.35,
+      0.6,
+      2.0,
+      -0.95,
+      0.9,
+      3.511
+     ],
+     [
+      -3.35,
+      0.9,
+      2.0,
+      -0.95,
+      1.2,
+      3.338
+     ],
+     [
+      -3.35,
+      1.2,
+      2.0,
+      -0.95,
+      1.5,
+      3.165
+     ],
+     [
+      -3.35,
+      1.5,
+      2.0,
+      -0.95,
+      1.8,
+      2.992
+     ],
+     [
+      -3.35,
+      1.8,
+      2.0,
+      -0.95,
+      2.1,
+      2.819
+     ],
+     [
+      -3.35,
+      2.1,
+      2.0,
+      -0.95,
+      2.4,
+      2.646
+     ],
+     [
+      -3.35,
+      2.4,
+      2.0,
+      -0.95,
+      2.7,
+      2.473
+     ],
+     [
+      -3.55,
+      0.0,
+      2.0,
+      -3.35,
+      2.7,
+      4.5
+     ],
+     [
+      -0.95,
+      0.0,
+      2.0,
+      -0.75,
+      2.7,
+      4.5
+     ],
+     [
+      -2.3,
+      -3.9,
+      4.0,
+      -1.7,
+      -3.3,
+      4.74
+     ],
+     [
+      -1.762,
+      -3.362,
+      4.0,
+      -1.362,
+      -2.962,
+      4.46
+     ],
+     [
+      -2.638,
+      -3.362,
+      4.0,
+      -2.238,
+      -2.962,
+      4.46
+     ],
+     [
+      -2.638,
+      -4.238,
+      4.0,
+      -2.238,
+      -3.838,
+      4.46
+     ],
+     [
+      -1.762,
+      -4.238,
+      4.0,
+      -1.362,
+      -3.838,
+      4.46
+     ],
+     [
+      1.7,
+      -3.5,
+      4.0,
+      2.3,
+      -2.9,
+      4.74
+     ],
+     [
+      2.238,
+      -2.962,
+      4.0,
+      2.638,
+      -2.562,
+      4.46
+     ],
+     [
+      1.362,
+      -2.962,
+      4.0,
+      1.762,
+      -2.562,
+      4.46
+     ],
+     [
+      1.362,
+      -3.838,
+      4.0,
+      1.762,
+      -3.438,
+      4.46
+     ],
+     [
+      2.238,
+      -3.838,
+      4.0,
+      2.638,
+      -3.438,
+      4.46
+     ],
+     [
+      -0.3,
+      -4.85,
+      4.0,
+      0.3,
+      -4.25,
+      4.74
+     ],
+     [
+      0.42,
+      -4.75,
+      4.0,
+      0.82,
+      -4.35,
+      4.46
+     ],
+     [
+      -0.82,
+      -4.75,
+      4.0,
+      -0.42,
+      -4.35,
+      4.46
+     ],
+     [
+      -3.6,
+      -0.9,
+      4.0,
+      -3.0,
+      -0.3,
+      4.55
+     ],
+     [
+      3.0,
+      -0.9,
+      4.0,
+      3.6,
+      -0.3,
+      4.55
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55,
+    "seats": [
+     [
+      -1.95,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.1,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -0.25,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      0.6,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.305,
+      -4.25,
+      0.46,
+      180.0
+     ],
+     [
+      -2.545,
+      -4.25,
+      0.46,
+      360.0
+     ],
+     [
+      -2.825,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -2.825,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.025,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -1.025,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      3.475,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      3.475,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.562,
+      -3.162,
+      4.46,
+      225.0
+     ],
+     [
+      -2.438,
+      -3.162,
+      4.46,
+      315.0
+     ],
+     [
+      -2.438,
+      -4.038,
+      4.46,
+      405.0
+     ],
+     [
+      -1.562,
+      -4.038,
+      4.46,
+      495.0
+     ],
+     [
+      2.438,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      1.562,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      1.562,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      2.438,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      0.62,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      -0.62,
+      -4.55,
+      4.46,
+      360.0
+     ]
+    ]
+   },
+   {
+    "name": "quay_wine_bar",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -2.45,
+      -1.72,
+      0.0,
+      3.35,
+      -1.22,
+      1.05
+     ],
+     [
+      -2.45,
+      -0.6,
+      0.0,
+      3.35,
+      -0.18,
+      0.95
+     ],
+     [
+      -2.11,
+      -2.3,
+      0.0,
+      -1.79,
+      -1.98,
+      0.76
+     ],
+     [
+      -1.26,
+      -2.3,
+      0.0,
+      -0.94,
+      -1.98,
+      0.76
+     ],
+     [
+      -0.41,
+      -2.3,
+      0.0,
+      -0.09,
+      -1.98,
+      0.76
+     ],
+     [
+      0.44,
+      -2.3,
+      0.0,
+      0.76,
+      -1.98,
+      0.76
+     ],
+     [
+      -2.225,
+      -4.55,
+      0.0,
+      -1.625,
+      -3.95,
+      0.74
+     ],
+     [
+      -1.505,
+      -4.45,
+      0.0,
+      -1.105,
+      -4.05,
+      0.46
+     ],
+     [
+      -2.745,
+      -4.45,
+      0.0,
+      -2.345,
+      -4.05,
+      0.46
+     ],
+     [
+      -3.125,
+      -6.85,
+      0.0,
+      -2.525,
+      -6.25,
+      0.74
+     ],
+     [
+      -3.025,
+      -6.13,
+      0.0,
+      -2.625,
+      -5.73,
+      0.46
+     ],
+     [
+      -3.025,
+      -7.37,
+      0.0,
+      -2.625,
+      -6.97,
+      0.46
+     ],
+     [
+      -1.325,
+      -6.85,
+      0.0,
+      -0.725,
+      -6.25,
+      0.74
+     ],
+     [
+      -1.225,
+      -6.13,
+      0.0,
+      -0.825,
+      -5.73,
+      0.46
+     ],
+     [
+      -1.225,
+      -7.37,
+      0.0,
+      -0.825,
+      -6.97,
+      0.46
+     ],
+     [
+      3.175,
+      -6.85,
+      0.0,
+      3.775,
+      -6.25,
+      0.74
+     ],
+     [
+      3.275,
+      -6.13,
+      0.0,
+      3.675,
+      -5.73,
+      0.46
+     ],
+     [
+      3.275,
+      -7.37,
+      0.0,
+      3.675,
+      -6.97,
+      0.46
+     ],
+     [
+      -3.8,
+      -8.0,
+      0.0,
+      -3.2,
+      -7.4,
+      0.55
+     ],
+     [
+      3.2,
+      -8.0,
+      0.0,
+      3.8,
+      -7.4,
+      0.55
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.9,
+      3.85,
+      0.0,
+      4.03
+     ],
+     [
+      -3.8,
+      -5.45,
+      4.0,
+      3.8,
+      -5.35,
+      5.05
+     ],
+     [
+      -3.85,
+      -5.4,
+      4.0,
+      -3.75,
+      -0.06,
+      5.05
+     ],
+     [
+      3.75,
+      -5.4,
+      4.0,
+      3.85,
+      -0.06,
+      5.05
+     ],
+     [
+      -3.8,
+      -0.11,
+      4.0,
+      -3.35,
+      -0.01,
+      5.05
+     ],
+     [
+      -0.95,
+      -0.11,
+      4.0,
+      3.8,
+      -0.01,
+      5.05
+     ],
+     [
+      -3.35,
+      0.0,
+      2.0,
+      -0.95,
+      0.3,
+      3.857
+     ],
+     [
+      -3.35,
+      0.3,
+      2.0,
+      -0.95,
+      0.6,
+      3.684
+     ],
+     [
+      -3.35,
+      0.6,
+      2.0,
+      -0.95,
+      0.9,
+      3.511
+     ],
+     [
+      -3.35,
+      0.9,
+      2.0,
+      -0.95,
+      1.2,
+      3.338
+     ],
+     [
+      -3.35,
+      1.2,
+      2.0,
+      -0.95,
+      1.5,
+      3.165
+     ],
+     [
+      -3.35,
+      1.5,
+      2.0,
+      -0.95,
+      1.8,
+      2.992
+     ],
+     [
+      -3.35,
+      1.8,
+      2.0,
+      -0.95,
+      2.1,
+      2.819
+     ],
+     [
+      -3.35,
+      2.1,
+      2.0,
+      -0.95,
+      2.4,
+      2.646
+     ],
+     [
+      -3.35,
+      2.4,
+      2.0,
+      -0.95,
+      2.7,
+      2.473
+     ],
+     [
+      -3.55,
+      0.0,
+      2.0,
+      -3.35,
+      2.7,
+      4.5
+     ],
+     [
+      -0.95,
+      0.0,
+      2.0,
+      -0.75,
+      2.7,
+      4.5
+     ],
+     [
+      -2.3,
+      -3.9,
+      4.0,
+      -1.7,
+      -3.3,
+      4.74
+     ],
+     [
+      -1.762,
+      -3.362,
+      4.0,
+      -1.362,
+      -2.962,
+      4.46
+     ],
+     [
+      -2.638,
+      -3.362,
+      4.0,
+      -2.238,
+      -2.962,
+      4.46
+     ],
+     [
+      -2.638,
+      -4.238,
+      4.0,
+      -2.238,
+      -3.838,
+      4.46
+     ],
+     [
+      -1.762,
+      -4.238,
+      4.0,
+      -1.362,
+      -3.838,
+      4.46
+     ],
+     [
+      1.7,
+      -3.5,
+      4.0,
+      2.3,
+      -2.9,
+      4.74
+     ],
+     [
+      2.238,
+      -2.962,
+      4.0,
+      2.638,
+      -2.562,
+      4.46
+     ],
+     [
+      1.362,
+      -2.962,
+      4.0,
+      1.762,
+      -2.562,
+      4.46
+     ],
+     [
+      1.362,
+      -3.838,
+      4.0,
+      1.762,
+      -3.438,
+      4.46
+     ],
+     [
+      2.238,
+      -3.838,
+      4.0,
+      2.638,
+      -3.438,
+      4.46
+     ],
+     [
+      -0.3,
+      -4.85,
+      4.0,
+      0.3,
+      -4.25,
+      4.74
+     ],
+     [
+      0.42,
+      -4.75,
+      4.0,
+      0.82,
+      -4.35,
+      4.46
+     ],
+     [
+      -0.82,
+      -4.75,
+      4.0,
+      -0.42,
+      -4.35,
+      4.46
+     ],
+     [
+      -3.6,
+      -0.9,
+      4.0,
+      -3.0,
+      -0.3,
+      4.55
+     ],
+     [
+      3.0,
+      -0.9,
+      4.0,
+      3.6,
+      -0.3,
+      4.55
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55,
+    "seats": [
+     [
+      -1.95,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.1,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -0.25,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      0.6,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.305,
+      -4.25,
+      0.46,
+      180.0
+     ],
+     [
+      -2.545,
+      -4.25,
+      0.46,
+      360.0
+     ],
+     [
+      -2.825,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -2.825,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.025,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -1.025,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      3.475,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      3.475,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.562,
+      -3.162,
+      4.46,
+      225.0
+     ],
+     [
+      -2.438,
+      -3.162,
+      4.46,
+      315.0
+     ],
+     [
+      -2.438,
+      -4.038,
+      4.46,
+      405.0
+     ],
+     [
+      -1.562,
+      -4.038,
+      4.46,
+      495.0
+     ],
+     [
+      2.438,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      1.562,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      1.562,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      2.438,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      0.62,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      -0.62,
+      -4.55,
+      4.46,
+      360.0
+     ]
+    ]
+   },
+   {
+    "name": "quay_tea_house",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -2.45,
+      -1.72,
+      0.0,
+      3.35,
+      -1.22,
+      1.05
+     ],
+     [
+      -2.45,
+      -0.6,
+      0.0,
+      3.35,
+      -0.18,
+      0.95
+     ],
+     [
+      -2.11,
+      -2.3,
+      0.0,
+      -1.79,
+      -1.98,
+      0.76
+     ],
+     [
+      -1.26,
+      -2.3,
+      0.0,
+      -0.94,
+      -1.98,
+      0.76
+     ],
+     [
+      -0.41,
+      -2.3,
+      0.0,
+      -0.09,
+      -1.98,
+      0.76
+     ],
+     [
+      0.44,
+      -2.3,
+      0.0,
+      0.76,
+      -1.98,
+      0.76
+     ],
+     [
+      -2.225,
+      -4.55,
+      0.0,
+      -1.625,
+      -3.95,
+      0.74
+     ],
+     [
+      -1.505,
+      -4.45,
+      0.0,
+      -1.105,
+      -4.05,
+      0.46
+     ],
+     [
+      -2.745,
+      -4.45,
+      0.0,
+      -2.345,
+      -4.05,
+      0.46
+     ],
+     [
+      -3.125,
+      -6.85,
+      0.0,
+      -2.525,
+      -6.25,
+      0.74
+     ],
+     [
+      -3.025,
+      -6.13,
+      0.0,
+      -2.625,
+      -5.73,
+      0.46
+     ],
+     [
+      -3.025,
+      -7.37,
+      0.0,
+      -2.625,
+      -6.97,
+      0.46
+     ],
+     [
+      -1.325,
+      -6.85,
+      0.0,
+      -0.725,
+      -6.25,
+      0.74
+     ],
+     [
+      -1.225,
+      -6.13,
+      0.0,
+      -0.825,
+      -5.73,
+      0.46
+     ],
+     [
+      -1.225,
+      -7.37,
+      0.0,
+      -0.825,
+      -6.97,
+      0.46
+     ],
+     [
+      3.175,
+      -6.85,
+      0.0,
+      3.775,
+      -6.25,
+      0.74
+     ],
+     [
+      3.275,
+      -6.13,
+      0.0,
+      3.675,
+      -5.73,
+      0.46
+     ],
+     [
+      3.275,
+      -7.37,
+      0.0,
+      3.675,
+      -6.97,
+      0.46
+     ],
+     [
+      -3.8,
+      -8.0,
+      0.0,
+      -3.2,
+      -7.4,
+      0.55
+     ],
+     [
+      3.2,
+      -8.0,
+      0.0,
+      3.8,
+      -7.4,
+      0.55
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.9,
+      3.85,
+      0.0,
+      4.03
+     ],
+     [
+      -3.8,
+      -5.45,
+      4.0,
+      3.8,
+      -5.35,
+      5.05
+     ],
+     [
+      -3.85,
+      -5.4,
+      4.0,
+      -3.75,
+      -0.06,
+      5.05
+     ],
+     [
+      3.75,
+      -5.4,
+      4.0,
+      3.85,
+      -0.06,
+      5.05
+     ],
+     [
+      -3.8,
+      -0.11,
+      4.0,
+      -3.35,
+      -0.01,
+      5.05
+     ],
+     [
+      -0.95,
+      -0.11,
+      4.0,
+      3.8,
+      -0.01,
+      5.05
+     ],
+     [
+      -3.35,
+      0.0,
+      2.0,
+      -0.95,
+      0.3,
+      3.857
+     ],
+     [
+      -3.35,
+      0.3,
+      2.0,
+      -0.95,
+      0.6,
+      3.684
+     ],
+     [
+      -3.35,
+      0.6,
+      2.0,
+      -0.95,
+      0.9,
+      3.511
+     ],
+     [
+      -3.35,
+      0.9,
+      2.0,
+      -0.95,
+      1.2,
+      3.338
+     ],
+     [
+      -3.35,
+      1.2,
+      2.0,
+      -0.95,
+      1.5,
+      3.165
+     ],
+     [
+      -3.35,
+      1.5,
+      2.0,
+      -0.95,
+      1.8,
+      2.992
+     ],
+     [
+      -3.35,
+      1.8,
+      2.0,
+      -0.95,
+      2.1,
+      2.819
+     ],
+     [
+      -3.35,
+      2.1,
+      2.0,
+      -0.95,
+      2.4,
+      2.646
+     ],
+     [
+      -3.35,
+      2.4,
+      2.0,
+      -0.95,
+      2.7,
+      2.473
+     ],
+     [
+      -3.55,
+      0.0,
+      2.0,
+      -3.35,
+      2.7,
+      4.5
+     ],
+     [
+      -0.95,
+      0.0,
+      2.0,
+      -0.75,
+      2.7,
+      4.5
+     ],
+     [
+      -2.3,
+      -3.9,
+      4.0,
+      -1.7,
+      -3.3,
+      4.74
+     ],
+     [
+      -1.762,
+      -3.362,
+      4.0,
+      -1.362,
+      -2.962,
+      4.46
+     ],
+     [
+      -2.638,
+      -3.362,
+      4.0,
+      -2.238,
+      -2.962,
+      4.46
+     ],
+     [
+      -2.638,
+      -4.238,
+      4.0,
+      -2.238,
+      -3.838,
+      4.46
+     ],
+     [
+      -1.762,
+      -4.238,
+      4.0,
+      -1.362,
+      -3.838,
+      4.46
+     ],
+     [
+      1.7,
+      -3.5,
+      4.0,
+      2.3,
+      -2.9,
+      4.74
+     ],
+     [
+      2.238,
+      -2.962,
+      4.0,
+      2.638,
+      -2.562,
+      4.46
+     ],
+     [
+      1.362,
+      -2.962,
+      4.0,
+      1.762,
+      -2.562,
+      4.46
+     ],
+     [
+      1.362,
+      -3.838,
+      4.0,
+      1.762,
+      -3.438,
+      4.46
+     ],
+     [
+      2.238,
+      -3.838,
+      4.0,
+      2.638,
+      -3.438,
+      4.46
+     ],
+     [
+      -0.3,
+      -4.85,
+      4.0,
+      0.3,
+      -4.25,
+      4.74
+     ],
+     [
+      0.42,
+      -4.75,
+      4.0,
+      0.82,
+      -4.35,
+      4.46
+     ],
+     [
+      -0.82,
+      -4.75,
+      4.0,
+      -0.42,
+      -4.35,
+      4.46
+     ],
+     [
+      -3.6,
+      -0.9,
+      4.0,
+      -3.0,
+      -0.3,
+      4.55
+     ],
+     [
+      3.0,
+      -0.9,
+      4.0,
+      3.6,
+      -0.3,
+      4.55
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55,
+    "seats": [
+     [
+      -1.95,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.1,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -0.25,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      0.6,
+      -2.14,
+      0.76,
+      90.0
+     ],
+     [
+      -1.305,
+      -4.25,
+      0.46,
+      180.0
+     ],
+     [
+      -2.545,
+      -4.25,
+      0.46,
+      360.0
+     ],
+     [
+      -2.825,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -2.825,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.025,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      -1.025,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      3.475,
+      -5.93,
+      0.46,
+      270.0
+     ],
+     [
+      3.475,
+      -7.17,
+      0.46,
+      450.0
+     ],
+     [
+      -1.562,
+      -3.162,
+      4.46,
+      225.0
+     ],
+     [
+      -2.438,
+      -3.162,
+      4.46,
+      315.0
+     ],
+     [
+      -2.438,
+      -4.038,
+      4.46,
+      405.0
+     ],
+     [
+      -1.562,
+      -4.038,
+      4.46,
+      495.0
+     ],
+     [
+      2.438,
+      -2.762,
+      4.46,
+      225.0
+     ],
+     [
+      1.562,
+      -2.762,
+      4.46,
+      315.0
+     ],
+     [
+      1.562,
+      -3.638,
+      4.46,
+      405.0
+     ],
+     [
+      2.438,
+      -3.638,
+      4.46,
+      495.0
+     ],
+     [
+      0.62,
+      -4.55,
+      4.46,
+      180.0
+     ],
+     [
+      -0.62,
+      -4.55,
+      4.46,
+      360.0
+     ]
+    ]
+   },
+   {
+    "name": "quay_books",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -0.9,
+      -1.9,
+      0.0,
+      0.9,
+      -1.35,
+      1.0
+     ],
+     [
+      -3.55,
+      -4.8,
+      0.0,
+      -3.1,
+      -0.3,
+      2.2
+     ],
+     [
+      3.1,
+      -4.8,
+      0.0,
+      3.55,
+      -0.3,
+      2.2
+     ],
+     [
+      -2.825,
+      -4.7,
+      0.0,
+      -1.025,
+      -3.8,
+      0.8
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      3.85,
+      -5.28,
+      4.42
+     ],
+     [
+      -3.85,
+      -0.22,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      -3.63,
+      0.0,
+      4.42
+     ],
+     [
+      3.63,
+      -5.5,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.65,
+      -5.3,
+      3.95,
+      3.65,
+      -0.2,
+      4.22
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55
+   },
+   {
+    "name": "quay_flowers",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -0.9,
+      -1.9,
+      0.0,
+      0.9,
+      -1.35,
+      1.0
+     ],
+     [
+      -3.55,
+      -4.8,
+      0.0,
+      -3.1,
+      -0.3,
+      2.2
+     ],
+     [
+      3.1,
+      -4.8,
+      0.0,
+      3.55,
+      -0.3,
+      2.2
+     ],
+     [
+      -2.825,
+      -4.7,
+      0.0,
+      -1.025,
+      -3.8,
+      0.8
+     ],
+     [
+      -3.575,
+      -6.2,
+      0.0,
+      -0.275,
+      -5.7,
+      0.5
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      3.85,
+      -5.28,
+      4.42
+     ],
+     [
+      -3.85,
+      -0.22,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      -3.63,
+      0.0,
+      4.42
+     ],
+     [
+      3.63,
+      -5.5,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.65,
+      -5.3,
+      3.95,
+      3.65,
+      -0.2,
+      4.22
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55
+   },
+   {
+    "name": "quay_records",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -0.9,
+      -1.9,
+      0.0,
+      0.9,
+      -1.35,
+      1.0
+     ],
+     [
+      -3.55,
+      -4.8,
+      0.0,
+      -3.1,
+      -0.3,
+      2.2
+     ],
+     [
+      3.1,
+      -4.8,
+      0.0,
+      3.55,
+      -0.3,
+      2.2
+     ],
+     [
+      -2.825,
+      -4.7,
+      0.0,
+      -1.025,
+      -3.8,
+      0.8
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      3.85,
+      -5.28,
+      4.42
+     ],
+     [
+      -3.85,
+      -0.22,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      -3.63,
+      0.0,
+      4.42
+     ],
+     [
+      3.63,
+      -5.5,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.65,
+      -5.3,
+      3.95,
+      3.65,
+      -0.2,
+      4.22
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55
+   },
+   {
+    "name": "quay_gallery",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -0.9,
+      -1.9,
+      0.0,
+      0.9,
+      -1.35,
+      1.0
+     ],
+     [
+      -3.55,
+      -4.8,
+      0.0,
+      -3.1,
+      -0.3,
+      2.2
+     ],
+     [
+      3.1,
+      -4.8,
+      0.0,
+      3.55,
+      -0.3,
+      2.2
+     ],
+     [
+      -2.825,
+      -4.7,
+      0.0,
+      -1.025,
+      -3.8,
+      0.8
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      3.85,
+      -5.28,
+      4.42
+     ],
+     [
+      -3.85,
+      -0.22,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      -3.63,
+      0.0,
+      4.42
+     ],
+     [
+      3.63,
+      -5.5,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.65,
+      -5.3,
+      3.95,
+      3.65,
+      -0.2,
+      4.22
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55
+   },
+   {
+    "name": "quay_prints",
+    "collision": [
+     [
+      -3.85,
+      -5.5,
+      -0.25,
+      -3.57,
+      0.0,
+      3.95
+     ],
+     [
+      3.57,
+      -5.5,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -0.18,
+      -0.25,
+      3.85,
+      0.0,
+      3.95
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.45,
+      3.85,
+      0.0,
+      4.0
+     ],
+     [
+      -0.17,
+      -5.5,
+      -0.2,
+      0.17,
+      -5.2,
+      3.45
+     ],
+     [
+      -3.68,
+      -5.5,
+      0.0,
+      -0.17,
+      -5.3,
+      2.85
+     ],
+     [
+      -0.9,
+      -1.9,
+      0.0,
+      0.9,
+      -1.35,
+      1.0
+     ],
+     [
+      -3.55,
+      -4.8,
+      0.0,
+      -3.1,
+      -0.3,
+      2.2
+     ],
+     [
+      3.1,
+      -4.8,
+      0.0,
+      3.55,
+      -0.3,
+      2.2
+     ],
+     [
+      -2.825,
+      -4.7,
+      0.0,
+      -1.025,
+      -3.8,
+      0.8
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      3.85,
+      -5.28,
+      4.42
+     ],
+     [
+      -3.85,
+      -0.22,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.85,
+      -5.5,
+      3.95,
+      -3.63,
+      0.0,
+      4.42
+     ],
+     [
+      3.63,
+      -5.5,
+      3.95,
+      3.85,
+      0.0,
+      4.42
+     ],
+     [
+      -3.65,
+      -5.3,
+      3.95,
+      3.65,
+      -0.2,
+      4.22
+     ]
+    ],
+    "shade": [
+     [
+      -3.85,
+      -7.2,
+      3.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 12.2,
+    "power": 0.55
+   },
+   {
+    "name": "quay_kayaks",
+    "collision": [
+     [
+      -5.85,
+      -5.5,
+      -0.25,
+      -5.57,
+      0.0,
+      3.95
+     ],
+     [
+      5.57,
+      -5.5,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -0.18,
+      -0.25,
+      5.85,
+      0.0,
+      3.95
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.45,
+      5.85,
+      0.0,
+      4.0
+     ],
+     [
+      -2.12,
+      -5.5,
+      -0.2,
+      -1.78,
+      -5.2,
+      3.45
+     ],
+     [
+      1.78,
+      -5.5,
+      -0.2,
+      2.12,
+      -5.2,
+      3.45
+     ],
+     [
+      -5.45,
+      -1.3,
+      0.0,
+      5.45,
+      -0.3,
+      2.6
+     ],
+     [
+      4.25,
+      -3.2,
+      0.0,
+      5.45,
+      -2.5,
+      1.0
+     ],
+     [
+      -4.55,
+      -6.9,
+      0.0,
+      -0.95,
+      -6.3,
+      0.8
+     ],
+     [
+      0.3,
+      -6.9,
+      0.0,
+      3.9,
+      -6.3,
+      0.8
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.95,
+      5.85,
+      -5.28,
+      4.42
+     ],
+     [
+      -5.85,
+      -0.22,
+      3.95,
+      5.85,
+      0.0,
+      4.42
+     ],
+     [
+      -5.85,
+      -5.5,
+      3.95,
+      -5.63,
+      0.0,
+      4.42
+     ],
+     [
+      5.63,
+      -5.5,
+      3.95,
+      5.85,
+      0.0,
+      4.42
+     ],
+     [
+      -5.65,
+      -5.3,
+      3.95,
+      5.65,
+      -0.2,
+      4.22
+     ]
+    ],
+    "shade": [
+     [
+      -5.85,
+      -7.2,
+      5.85,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 13.8,
+    "power": 0.55
+   },
+   {
+    "name": "stair",
+    "collision": [
+     [
+      -1.75,
+      -0.325,
+      -0.3,
+      1.75,
+      0.0,
+      2.123
+     ],
+     [
+      -1.75,
+      -0.65,
+      -0.3,
+      1.75,
+      -0.325,
+      1.946
+     ],
+     [
+      -1.75,
+      -0.975,
+      -0.3,
+      1.75,
+      -0.65,
+      1.769
+     ],
+     [
+      -1.75,
+      -1.3,
+      -0.3,
+      1.75,
+      -0.975,
+      1.592
+     ],
+     [
+      -1.75,
+      -1.625,
+      -0.3,
+      1.75,
+      -1.3,
+      1.415
+     ],
+     [
+      -1.75,
+      -1.95,
+      -0.3,
+      1.75,
+      -1.625,
+      1.238
+     ],
+     [
+      -1.75,
+      -2.275,
+      -0.3,
+      1.75,
+      -1.95,
+      1.062
+     ],
+     [
+      -1.75,
+      -2.6,
+      -0.3,
+      1.75,
+      -2.275,
+      0.885
+     ],
+     [
+      -1.75,
+      -2.925,
+      -0.3,
+      1.75,
+      -2.6,
+      0.708
+     ],
+     [
+      -1.75,
+      -3.25,
+      -0.3,
+      1.75,
+      -2.925,
+      0.531
+     ],
+     [
+      -1.75,
+      -3.575,
+      -0.3,
+      1.75,
+      -3.25,
+      0.354
+     ],
+     [
+      -1.75,
+      -3.9,
+      -0.3,
+      1.75,
+      -3.575,
+      0.177
+     ],
+     [
+      -1.97,
+      -0.975,
+      -0.3,
+      -1.75,
+      -0.0,
+      3.15
+     ],
+     [
+      -1.97,
+      -1.95,
+      -0.3,
+      -1.75,
+      -0.975,
+      2.55
+     ],
+     [
+      -1.97,
+      -2.925,
+      -0.3,
+      -1.75,
+      -1.95,
+      1.95
+     ],
+     [
+      -1.97,
+      -3.9,
+      -0.3,
+      -1.75,
+      -2.925,
+      1.35
+     ],
+     [
+      -2.03,
+      -4.3,
+      -0.2,
+      -1.69,
+      -3.9,
+      1.05
+     ],
+     [
+      1.75,
+      -0.975,
+      -0.3,
+      1.97,
+      -0.0,
+      3.15
+     ],
+     [
+      1.75,
+      -1.95,
+      -0.3,
+      1.97,
+      -0.975,
+      2.55
+     ],
+     [
+      1.75,
+      -2.925,
+      -0.3,
+      1.97,
+      -1.95,
+      1.95
+     ],
+     [
+      1.75,
+      -3.9,
+      -0.3,
+      1.97,
+      -2.925,
+      1.35
+     ],
+     [
+      1.69,
+      -4.3,
+      -0.2,
+      2.03,
+      -3.9,
+      1.05
+     ]
+    ]
+   },
+   {
+    "name": "amphi",
+    "collision": [
+     [
+      -5.9,
+      -0.95,
+      -0.3,
+      3.9,
+      -0.0,
+      1.84
+     ],
+     [
+      -5.9,
+      -1.9,
+      -0.3,
+      3.9,
+      -0.95,
+      1.38
+     ],
+     [
+      -5.9,
+      -2.85,
+      -0.3,
+      3.9,
+      -1.9,
+      0.92
+     ],
+     [
+      -5.9,
+      -3.8,
+      -0.3,
+      3.9,
+      -2.85,
+      0.46
+     ],
+     [
+      4.1,
+      -0.325,
+      -0.3,
+      5.7,
+      0.0,
+      2.123
+     ],
+     [
+      4.1,
+      -0.65,
+      -0.3,
+      5.7,
+      -0.325,
+      1.946
+     ],
+     [
+      4.1,
+      -0.975,
+      -0.3,
+      5.7,
+      -0.65,
+      1.769
+     ],
+     [
+      4.1,
+      -1.3,
+      -0.3,
+      5.7,
+      -0.975,
+      1.592
+     ],
+     [
+      4.1,
+      -1.625,
+      -0.3,
+      5.7,
+      -1.3,
+      1.415
+     ],
+     [
+      4.1,
+      -1.95,
+      -0.3,
+      5.7,
+      -1.625,
+      1.238
+     ],
+     [
+      4.1,
+      -2.275,
+      -0.3,
+      5.7,
+      -1.95,
+      1.062
+     ],
+     [
+      4.1,
+      -2.6,
+      -0.3,
+      5.7,
+      -2.275,
+      0.885
+     ],
+     [
+      4.1,
+      -2.925,
+      -0.3,
+      5.7,
+      -2.6,
+      0.708
+     ],
+     [
+      4.1,
+      -3.25,
+      -0.3,
+      5.7,
+      -2.925,
+      0.531
+     ],
+     [
+      4.1,
+      -3.575,
+      -0.3,
+      5.7,
+      -3.25,
+      0.354
+     ],
+     [
+      4.1,
+      -3.9,
+      -0.3,
+      5.7,
+      -3.575,
+      0.177
+     ],
+     [
+      3.88,
+      -3.8,
+      -0.3,
+      4.12,
+      0.0,
+      0.6
+     ],
+     [
+      5.68,
+      -3.8,
+      -0.3,
+      5.92,
+      0.0,
+      0.6
+     ]
+    ],
+    "seats": [
+     [
+      -5.2,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      -4.15,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      -3.1,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      -2.05,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      -1.0,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      0.05,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      1.1,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      2.15,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      3.2,
+      -0.66,
+      1.87,
+      -90.0
+     ],
+     [
+      -5.2,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      -4.15,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      -3.1,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      -2.05,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      -1.0,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      0.05,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      1.1,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      2.15,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      3.2,
+      -1.61,
+      1.41,
+      -90.0
+     ],
+     [
+      -5.2,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      -4.15,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      -3.1,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      -2.05,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      -1.0,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      0.05,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      1.1,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      2.15,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      3.2,
+      -2.56,
+      0.95,
+      -90.0
+     ],
+     [
+      -5.2,
+      -3.51,
+      0.49,
+      -90.0
+     ],
+     [
+      -4.15,
+      -3.51,
+      0.49,
+      -90.0
+     ],
+     [
+      -3.1,
+      -3.51,
+      0.49,
+      -90.0
+     ],
+     [
+      -2.05,
+      -3.51,
+      0.49,
+      -90.0
+     ],
+     [
+      -1.0,
+      -3.51,
+      0.49,
+      -90.0
+     ],
+     [
+      0.05,
+      -3.51,
+      0.49,
+      -90.0
+     ],
+     [
+      1.1,
+      -3.51,
+      0.49,
+      -90.0
+     ],
+     [
+      2.15,
+      -3.51,
+      0.49,
+      -90.0
+     ],
+     [
+      3.2,
+      -3.51,
+      0.49,
+      -90.0
+     ]
+    ]
+   },
+   {
+    "name": "garden",
+    "collision": [
+     [
+      -3.85,
+      -1.5,
+      -0.2,
+      3.85,
+      -0.02,
+      0.55
+     ],
+     [
+      -3.45,
+      -2.02,
+      0.0,
+      3.45,
+      -1.5,
+      0.45
+     ]
+    ],
+    "seats": [
+     [
+      -2.7,
+      -1.76,
+      0.45,
+      -90.0
+     ],
+     [
+      -1.9,
+      -1.76,
+      0.45,
+      -90.0
+     ],
+     [
+      1.9,
+      -1.76,
+      0.45,
+      -90.0
+     ],
+     [
+      2.7,
+      -1.76,
+      0.45,
+      -90.0
+     ]
+    ]
+   },
+   {
+    "name": "harbour",
+    "collision": [
+     [
+      -5.7,
+      -5.5,
+      -0.2,
+      5.7,
+      0.0,
+      4.0
+     ],
+     [
+      -5.6,
+      -5.5,
+      4.0,
+      5.6,
+      -5.4,
+      5.05
+     ],
+     [
+      -1.6,
+      -4.35,
+      4.0,
+      1.6,
+      -1.15,
+      11.4
+     ]
+    ],
+    "shade": [
+     [
+      -5.7,
+      -5.5,
+      5.7,
+      0.0,
+      4.0,
+      4.0
+     ]
+    ],
+    "glow": [
+     0.0,
+     -7.1,
+     1.0
+    ],
+    "reach": 13.0,
+    "power": 0.5
+   },
+   {
+    "name": "quay_bench",
+    "collision": [
+     [
+      -0.95,
+      -0.25,
+      0.0,
+      0.95,
+      0.25,
+      0.45
+     ]
+    ],
+    "seats": [
+     [
+      -0.45,
+      0.0,
+      0.45,
+      -90.0
+     ],
+     [
+      0.45,
+      0.0,
+      0.45,
+      -90.0
+     ]
+    ]
+   },
+   {
+    "name": "planter",
+    "collision": [
+     [
+      -0.75,
+      -0.75,
+      0.0,
+      0.75,
+      0.75,
+      0.62
+     ]
+    ]
+   },
+   {
+    "name": "lifebuoy",
+    "collision": [
+     [
+      -0.08,
+      -0.08,
+      0.0,
+      0.08,
+      0.08,
+      1.5
+     ]
+    ]
+   },
+   {
+    "name": "rail",
+    "collision": [
+     [
+      -2.0,
+      -0.05,
+      0.0,
+      2.0,
+      0.05,
+      1.05
+     ]
+    ]
+   },
+   {
+    "name": "landing",
+    "collision": [
+     [
+      -7.0,
+      -4.0,
+      -0.32,
+      7.0,
+      -0.05,
+      -0.2
+     ],
+     [
+      -7.22,
+      -3.77,
+      -4.0,
+      -6.88,
+      -3.43,
+      1.4
+     ],
+     [
+      6.88,
+      -3.77,
+      -4.0,
+      7.22,
+      -3.43,
+      1.4
+     ],
+     [
+      -3.15,
+      -3.05,
+      -0.2,
+      -3.05,
+      -2.95,
+      2.5
+     ],
+     [
+      -3.15,
+      -1.25,
+      -0.2,
+      -3.05,
+      -1.15,
+      2.5
+     ],
+     [
+      3.05,
+      -3.05,
+      -0.2,
+      3.15,
+      -2.95,
+      2.5
+     ],
+     [
+      3.05,
+      -1.25,
+      -0.2,
+      3.15,
+      -1.15,
+      2.5
+     ],
+     [
+      -2.4,
+      -1.5,
+      -0.2,
+      2.4,
+      -1.1,
+      0.25
+     ]
+    ],
+    "shade": [
+     [
+      -3.4,
+      -3.3,
+      3.4,
+      -0.9,
+      2.6,
+      2.6
+     ]
+    ],
+    "glow": [
+     0.0,
+     -2.0,
+     1.4
+    ],
+    "reach": 8.0,
+    "power": 0.5,
+    "seats": [
+     [
+      -1.8,
+      -1.3,
+      0.25,
+      -90.0
+     ],
+     [
+      -0.6,
+      -1.3,
+      0.25,
+      -90.0
+     ],
+     [
+      0.6,
+      -1.3,
+      0.25,
+      -90.0
+     ],
+     [
+      1.8,
+      -1.3,
+      0.25,
+      -90.0
+     ]
+    ]
+   }
+  ]
+ },
+ "marina": {
+  "file": "marina.bin",
+  "modules": 11185,
+  "width": 0.0,
+  "types": [
+   {
+    "name": "dock",
+    "collision": [
+     [
+      0.0,
+      -1.2,
+      -1.5,
+      6.0,
+      1.2,
+      0.5
+     ]
+    ]
+   },
+   {
+    "name": "finger",
+    "collision": [
+     [
+      0.0,
+      -0.45,
+      -1.5,
+      8.0,
+      0.45,
+      0.5
+     ]
+    ]
+   },
+   {
+    "name": "pile",
+    "collision": [
+     [
+      -0.17,
+      -0.17,
+      -5.0,
+      0.17,
+      0.17,
+      2.0
+     ]
+    ]
+   },
+   {
+    "name": "head",
+    "collision": [
+     [
+      0.0,
+      -1.6,
+      -1.5,
+      6.0,
+      1.6,
+      0.5
+     ]
+    ]
+   },
+   {
+    "name": "cruiser",
+    "collision": [
+     [
+      -5.2,
+      -1.7,
+      -0.5,
+      2.912,
+      1.7,
+      0.8
+     ],
+     [
+      2.912,
+      -0.85,
+      -0.5,
+      4.576,
+      0.85,
+      1.3
+     ],
+     [
+      -2.3,
+      -1.224,
+      0.8,
+      1.3,
+      1.224,
+      2.45
+     ]
+    ]
+   },
+   {
+    "name": "yacht",
+    "collision": [
+     [
+      -5.0,
+      -1.6,
+      -0.5,
+      2.8,
+      1.6,
+      0.8
+     ],
+     [
+      2.8,
+      -0.8,
+      -0.5,
+      4.4,
+      0.8,
+      1.15
+     ],
+     [
+      -1.9,
+      -0.95,
+      0.8,
+      2.6,
+      0.95,
+      1.6
+     ],
+     [
+      0.72,
+      -0.08,
+      1.4,
+      0.88,
+      0.08,
+      13.2
+     ]
+    ]
+   },
+   {
+    "name": "runabout",
+    "collision": [
+     [
+      -3.3,
+      -1.1,
+      -0.3,
+      1.98,
+      1.1,
+      0.72
+     ]
+    ],
+    "seats": [
+     [
+      -0.55,
+      -0.4,
+      0.88,
+      0.0
+     ],
+     [
+      -0.55,
+      0.4,
+      0.88,
+      0.0
+     ],
+     [
+      -1.6,
+      -0.4,
+      0.88,
+      0.0
+     ],
+     [
+      -1.6,
+      0.4,
+      0.88,
+      0.0
+     ]
+    ]
+   },
+   {
+    "name": "launch",
+    "collision": [
+     [
+      -4.2,
+      -1.25,
+      -0.4,
+      3.528,
+      1.25,
+      0.42
+     ],
+     [
+      -2.8,
+      -1.0,
+      0.42,
+      1.9,
+      -0.55,
+      0.95
+     ],
+     [
+      -2.8,
+      0.55,
+      0.42,
+      1.9,
+      1.0,
+      0.95
+     ]
+    ],
+    "seats": [
+     [
+      -2.3,
+      -0.76,
+      0.95,
+      90.0
+     ],
+     [
+      -1.4,
+      -0.76,
+      0.95,
+      90.0
+     ],
+     [
+      -0.5,
+      -0.76,
+      0.95,
+      90.0
+     ],
+     [
+      0.4,
+      -0.76,
+      0.95,
+      90.0
+     ],
+     [
+      1.3,
+      -0.76,
+      0.95,
+      90.0
+     ],
+     [
+      -2.3,
+      0.76,
+      0.95,
+      -90.0
+     ],
+     [
+      -1.4,
+      0.76,
+      0.95,
+      -90.0
+     ],
+     [
+      -0.5,
+      0.76,
+      0.95,
+      -90.0
+     ],
+     [
+      0.4,
+      0.76,
+      0.95,
+      -90.0
+     ],
+     [
+      1.3,
+      0.76,
+      0.95,
+      -90.0
+     ]
+    ]
+   },
+   {
+    "name": "rowboat",
+    "collision": [
+     [
+      -2.0,
+      -0.7,
+      -0.2,
+      1.6,
+      0.7,
+      0.42
+     ]
+    ]
+   },
+   {
+    "name": "taxi",
+    "collision": [
+     [
+      -6.8,
+      -1.9,
+      -0.5,
+      4.896,
+      1.9,
+      0.84
+     ],
+     [
+      -4.2,
+      -1.6,
+      0.8,
+      3.6,
+      1.6,
+      2.95
+     ]
+    ]
+   },
+   {
+    "name": "houseboat",
+    "collision": [
+     [
+      -7.5,
+      -2.1,
+      -0.5,
+      6.0,
+      2.1,
+      0.82
+     ],
+     [
+      -5.2,
+      -1.65,
+      0.8,
+      3.6,
+      1.65,
+      3.0
+     ],
+     [
+      4.4,
+      -0.3,
+      0.93,
+      5.0,
+      0.3,
+      1.67
+     ],
+     [
+      4.5,
+      0.42,
+      0.93,
+      4.9,
+      0.82,
+      1.39
+     ],
+     [
+      4.5,
+      -0.82,
+      0.93,
+      4.9,
+      -0.42,
+      1.39
+     ]
+    ],
+    "seats": [
+     [
+      4.7,
+      0.62,
+      1.39,
+      270.0
+     ],
+     [
+      4.7,
+      -0.62,
+      1.39,
+      450.0
+     ]
+    ]
+   }
+  ],
+  "places": [
+   {
+    "at": [
+     8338.1,
+     6244.6
+    ],
+    "strip": "Xanadu",
+    "length": 420
+   },
+   {
+    "at": [
+     8352.7,
+     13289.3
+    ],
+    "strip": "Xanadu",
+    "length": 420
+   },
+   {
+    "at": [
+     5770.6,
+     24054.3
+    ],
+    "strip": "Xanadu",
+    "length": 380
+   },
+   {
+    "at": [
+     8350.9,
+     25083.3
+    ],
+    "strip": "Xanadu",
+    "length": 420
+   },
+   {
+    "at": [
+     14188.8,
+     7654.4
+    ],
+    "strip": "Shakari",
+    "length": 420
+   },
+   {
+    "at": [
+     14248.2,
+     14291.2
+    ],
+    "strip": "Shakari",
+    "length": 320
+   },
+   {
+    "at": [
+     14215.7,
+     19265.0
+    ],
+    "strip": "Shakari",
+    "length": 420
+   },
+   {
+    "at": [
+     14250.1,
+     26166.3
+    ],
+    "strip": "Shakari",
+    "length": 420
+   },
+   {
+    "at": [
+     16629.6,
+     26172.0
+    ],
+    "strip": "Shakari",
+    "length": 260
+   },
+   {
+    "at": [
+     25046.1,
+     11446.1
+    ],
+    "strip": "Trantor",
+    "length": 420
+   },
+   {
+    "at": [
+     22344.3,
+     16599.8
+    ],
+    "strip": "Trantor",
+    "length": 340
+   },
+   {
+    "at": [
+     24981.1,
+     16022.4
+    ],
+    "strip": "Trantor",
+    "length": 260
+   },
+   {
+    "at": [
+     68.6,
+     23147.5
+    ],
+    "strip": "Trantor",
+    "length": 420
+   }
+  ]
+ },
+ "boats": {
+  "file": "boats.bin",
+  "lanes": 31,
+  "boats": 965,
+  "speed": 4.2,
+  "types": [
+   {
+    "name": "taxi",
+    "crew": [
+     [
+      2.65,
+      0.0,
+      0.88,
+      0.0,
+      0,
+      1.0
+     ],
+     [
+      -5.2,
+      -0.9,
+      0.88,
+      200.0,
+      0,
+      0.6
+     ],
+     [
+      -5.9,
+      0.7,
+      0.88,
+      160.0,
+      0,
+      0.5
+     ],
+     [
+      -3.55,
+      -0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      -3.55,
+      0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      -2.6,
+      -0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      -2.6,
+      0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      -1.65,
+      -0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      -1.65,
+      0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      -0.7,
+      -0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      -0.7,
+      0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      0.25,
+      -0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      0.25,
+      0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      1.2,
+      -0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ],
+     [
+      1.2,
+      0.94,
+      1.33,
+      0.0,
+      1,
+      0.65
+     ]
+    ],
+    "lights": [
+     3.2,
+     1.75,
+     2.6,
+     3.2
+    ],
+    "lit": true
+   },
+   {
+    "name": "launch",
+    "crew": [
+     [
+      1.7,
+      0.0,
+      0.71,
+      0.0,
+      0,
+      1.0
+     ],
+     [
+      -2.3,
+      -0.76,
+      0.95,
+      90.0,
+      1,
+      0.7
+     ],
+     [
+      -2.3,
+      0.76,
+      0.95,
+      -90.0,
+      1,
+      0.7
+     ],
+     [
+      -1.4,
+      -0.76,
+      0.95,
+      90.0,
+      1,
+      0.7
+     ],
+     [
+      -1.4,
+      0.76,
+      0.95,
+      -90.0,
+      1,
+      0.7
+     ],
+     [
+      -0.5,
+      -0.76,
+      0.95,
+      90.0,
+      1,
+      0.7
+     ],
+     [
+      -0.5,
+      0.76,
+      0.95,
+      -90.0,
+      1,
+      0.7
+     ],
+     [
+      0.4,
+      -0.76,
+      0.95,
+      90.0,
+      1,
+      0.7
+     ],
+     [
+      0.4,
+      0.76,
+      0.95,
+      -90.0,
+      1,
+      0.7
+     ]
+    ],
+    "lights": [
+     2.95,
+     1.2,
+     2.4,
+     1.9
+    ],
+    "lit": true
+   },
+   {
+    "name": "runabout",
+    "crew": [
+     [
+      -0.55,
+      0.4,
+      0.88,
+      0.0,
+      1,
+      1.0
+     ],
+     [
+      -0.55,
+      -0.4,
+      0.88,
+      0.0,
+      1,
+      0.7
+     ],
+     [
+      -1.6,
+      0.4,
+      0.88,
+      0.0,
+      1,
+      0.4
+     ],
+     [
+      -1.6,
+      -0.4,
+      0.88,
+      0.0,
+      1,
+      0.4
+     ]
+    ],
+    "lights": [
+     1.55,
+     0.8,
+     0.95,
+     0.4
+    ],
+    "lit": false
+   },
+   {
+    "name": "cruiser",
+    "crew": [
+     [
+      -0.35,
+      0.35,
+      2.6,
+      0.0,
+      0,
+      1.0
+     ],
+     [
+      -1.25,
+      -0.4,
+      2.95,
+      0.0,
+      1,
+      0.5
+     ],
+     [
+      -4.6,
+      0.5,
+      1.45,
+      0.0,
+      1,
+      0.6
+     ],
+     [
+      -3.2,
+      -0.8,
+      1.06,
+      60.0,
+      0,
+      0.4
+     ]
+    ],
+    "lights": [
+     4.05,
+     1.2,
+     2.2,
+     0.4
+    ],
+    "lit": false
+   }
+  ]
+ }
 }

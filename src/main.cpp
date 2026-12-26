@@ -51,6 +51,7 @@
 #include "render/crt_text.h"
 #include "render/sign_renderer.h"
 #include "render/light_modes.h"
+#include "render/boat_lights.h"
 #include "render/craft_lights.h"
 #include "render/monument_lights.h"
 #include "render/lamp_lights.h"
@@ -115,6 +116,7 @@ static render::BridgeRenderer g_props;     // the parks' benches
 static render::BridgeRenderer g_shops, g_eateries, g_lobbies;   // the skyscrapers' ground floors
 static render::BridgeRenderer g_fronts;                         // and the old city's
 static render::BridgeRenderer g_cathedrals;
+static render::BridgeRenderer g_riverwalk, g_marina;
 static render::BridgeRenderer g_diners;    // the corner diners: rooms, fronts and terraces
 static render::BridgeRenderer g_street_signs;  // the posts and blades on the streets' corners
 static render::BridgeRenderer g_lamps;     // the street and park lamps' posts
@@ -168,6 +170,7 @@ static render::PipeRenderer     g_pipes;     // the cooling's pipes on the strut
 static game::CraftSystem       g_craft;     // the passenger craft from the north hub; its clock is g_trains'.
 static render::HeadLights      g_head_lights;     // the moving cars' beams on the road
 static std::vector<render::HeadBeam> g_beams;     // this frame's
+static render::BoatLights      g_boat_lights;
 static render::CraftLights     g_craft_lights;    // their navigation lights, beacons and strobes
 static render::CraftRenderer   g_craft_models;
 static bool                    g_noclip = false;     // F toggles free-fly
@@ -485,6 +488,50 @@ static void move_rides()
     }
 }
 
+// The boats under way are more of the marina's models, moved with the clock: each one's index among its type's.
+static std::vector<size_t> g_boat_modules;
+static double              g_boat_chunk[2] = {502, 500};
+
+static void find_boats(const world::Manifest& m)
+{
+    g_boat_modules.clear();
+    g_boat_chunk[0] = m.chunk_x, g_boat_chunk[1] = m.chunk_y;
+    if (!g_marina.ready() || !g_boat_lights.create(m.radius)) return;
+    for (uint32_t k = 0; k < g_life.boat_count(); ++k)
+        g_boat_modules.push_back(g_marina.add(static_cast<size_t>(g_life.boat_types()[g_life.boat(k, 0).type].module), {0, 0, 0, 0, 0, 0, 1, 0}));
+}
+
+static void move_boats()
+{
+    constexpr double k_turn = 2.0 * std::numbers::pi, k_reach = 1800.0;
+    g_water.trails.clear();
+    for (uint32_t k = 0; k < g_boat_modules.size(); ++k) {
+        const game::MovingBoat b    = g_life.boat(k, g_trains.clock);
+        const game::BoatType&  type = g_life.boat_types()[b.type];
+        world::BridgeInstance& in   = g_marina.instances(static_cast<size_t>(type.module))[g_boat_modules[k]];
+        in.col = static_cast<float>(std::floor(b.x / g_boat_chunk[0]));
+        in.row = static_cast<float>(std::floor(b.y / g_boat_chunk[1]));
+        in.x   = static_cast<float>(b.x - (in.col + 0.5) * g_boat_chunk[0]);
+        in.y   = static_cast<float>(b.y - (in.row + 0.5) * g_boat_chunk[1]);
+        in.z   = static_cast<float>(b.alt);
+        // Its heading from map x, as the modules have it, with whole turns for its colour (docs/WORLD_PIPELINE.md).
+        double rot = 0.5 * std::numbers::pi - b.yaw;
+        rot -= k_turn * std::floor((rot + 0.3) / k_turn);
+        in.rot   = static_cast<float>(rot + k_turn * (b.seed % world::k_accents));
+        in.slope = std::tan(b.pitch);
+        const double dx = world::wrap_dx(b.x - g_cam.x), dy = b.y - g_cam.y, dz = b.alt - g_cam.alt;
+        if (dx * dx + dy * dy + dz * dz > k_reach * k_reach) continue;
+        render::WaterRenderer::Trail t;
+        t.beam = type.width;
+        for (int q = 0; q < render::WaterRenderer::Trail::k_points; ++q) {
+            double p[2];
+            g_life.boat_was(k, g_trains.clock, q * render::WaterRenderer::Trail::k_step - 0.42 * type.length, p);
+            t.x[q] = p[0], t.y[q] = p[1];
+        }
+        g_water.trails.push_back(t);
+    }
+}
+
 // The skyscrapers keep the light off their ground floors, which are rooms one looks and walks into: a cover to
 // each tower, a little inside its walls so that none of its shade falls on the pavement.
 static void shade_ground_floors(const world::WorldData& w)
@@ -586,7 +633,8 @@ static bool load_scene()
     g_ground_seats.clear();
     for (const auto& [block, modules] : {std::pair{&m.props, &world->props}, std::pair{&m.diners, &world->diners},
                                          std::pair{&m.eateries, &world->eateries}, std::pair{&m.lobbies, &world->lobbies},
-                                         std::pair{&m.fronts, &world->fronts}, std::pair{&m.cathedrals, &world->cathedrals}})
+                                         std::pair{&m.fronts, &world->fronts}, std::pair{&m.cathedrals, &world->cathedrals},
+                                         std::pair{&m.riverwalk, &world->riverwalk}, std::pair{&m.marina, &world->marina}})
         if (*block) g_ground_seats.add(m, **block, *modules);
     load_modules(m.props, world->props, "props", g_props, 0.0f);
     g_props.far = 600.0f;   // a bench is under two pixels beyond
@@ -595,9 +643,9 @@ static bool load_scene()
         printf("lamps: %u lights\n", g_lamp_lights.count());
     }
     load_modules(m.lamps, world->lamps, "lamps", g_lamps, 0.0f);
-    // What falls out of the diners', restaurants' and lobbies' windows on the pavement at night.
+    // What falls out of the diners', restaurants' and lobbies' windows and the riverwalks' pavilions on the pavement at night.
     for (const auto& [block, modules] : {std::pair{&m.diners, &world->diners}, std::pair{&m.eateries, &world->eateries},
-                                         std::pair{&m.lobbies, &world->lobbies}}) {
+                                         std::pair{&m.lobbies, &world->lobbies}, std::pair{&m.riverwalk, &world->riverwalk}}) {
         if (!*block) continue;
         const auto spill = render::LampLights::pools_of(m, **block, *modules);
         g_trees.lamps.insert(g_trees.lamps.end(), spill.begin(), spill.end());
@@ -621,7 +669,12 @@ static bool load_scene()
     load_modules(m.landmarks, world->landmarks, "landmarks", g_landmarks, 0.0f);
     load_modules(m.features, world->features, "features", g_features, 0.0f);
     load_modules(m.cathedrals, world->cathedrals, "cathedrals", g_cathedrals, 0.0f);
+    load_modules(m.riverwalk, world->riverwalk, "riverwalk", g_riverwalk, 0.0f);
+    g_riverwalk.far = 4000.0f;  // a pavilion there is a few pixels, its lit windows among them
+    load_modules(m.marina, world->marina, "marina", g_marina, 0.0f);
+    g_marina.far = 4000.0f;
     g_map_view.places.clear();
+    for (const world::Manifest::Marina& at : m.marinas) g_map_view.places.push_back({"MARINA", at.x, at.y});
     for (const auto& type : world->cathedrals)
         for (const world::BridgeInstance& b : type)     // its front is the middle of the west end: 40 m on is over the nave
             g_map_view.places.push_back({"CATHEDRAL", (b.col + 0.5) * m.chunk_x + b.x - 40.0 * std::sin(b.rot), (b.row + 0.5) * m.chunk_y + b.y + 40.0 * std::cos(b.rot)});
@@ -688,6 +741,7 @@ static bool load_scene()
 
     // Street life: decoration, but the cars collide.
     g_life.load(g_world_dir, m);
+    find_boats(m);
     if (auto figures = world::load_figure_models(g_assets_dir + "/models/figures")) {
         g_figure_models = std::move(*figures);
         const auto size_of = [](const world::FigureModel& f) {
@@ -875,6 +929,29 @@ static void gather_figures(const float view_proj[16])
             f.flap  = w.phase;
             f.scale = 0.93f + 0.12f * static_cast<float>((w.seed * 37u) & 255u) / 255.0f;
             g_figure_list.push_back(f);
+        }
+        static std::vector<game::MovingBoat> boats;
+        boats.clear();
+        g_life.boats_near(g_cam.x, g_cam.y, std::min(reach, 300.0), t, boats);
+        for (const game::MovingBoat& b : boats) {
+            if (!seen(b.x, b.y, b.alt + 1.5, 9.0f)) continue;
+            const game::BoatType& type = g_life.boat_types()[b.type];
+            const double fx = std::sin(b.yaw), fy = std::cos(b.yaw);
+            for (size_t q = 0; q < type.crew.size(); ++q) {
+                const game::BoatType::Crew& c = type.crew[q];
+                const uint8_t seed = rider_seed(0x20000000u + b.id, static_cast<uint32_t>(q));
+                if (rider_seed(0x21000000u + b.id, static_cast<uint32_t>(q)) >= 256.0f * c.share) continue;
+                render::FigureInstance f;
+                f.kind = c.sits ? world::Figure::Sit : world::Figure::Stand;
+                f.seed = seed;
+                f.x    = world::wrap_x(b.x + fx * c.x - fy * c.y);
+                f.y    = b.y + fy * c.x + fx * c.y;
+                f.alt  = b.alt + c.z + std::tan(b.pitch) * c.x;
+                f.face(b.yaw - c.turn / 57.29578f);
+                f.indoors = type.lit && g_world.light.lamps > 0.3f;
+                if (!c.sits) f.scale = 0.92f + 0.08f * static_cast<float>(seed) / 255.0f;
+                g_figure_list.push_back(f);
+            }
         }
         g_life.pigeons_near(g_cam.x, g_cam.y, 500.0, t, birds);
         for (const game::Pigeon& b : birds) {
@@ -1276,6 +1353,17 @@ static void update_water(double dt)
         if (wet > 0) stir(2 + static_cast<uint32_t>(o.color), x, y, wet, 1.8f, 0.42f, 0.62f, v);
         w = {x, y, wet};
     }
+    // The boats going by, each three bodies in line.
+    static std::vector<game::MovingBoat> boats;
+    boats.clear();
+    if (g_cam.alt < 60) g_life.boats_near(g_cam.x, g_cam.y, 45.0, g_trains.clock, boats);
+    for (const game::MovingBoat& b : boats) {
+        const game::BoatType& type = g_life.boat_types()[b.type];
+        const double f[2] = {std::sin(b.yaw), std::cos(b.yaw)};
+        for (int k = -1; k <= 1; ++k)
+            g_water.wake.body(3000000u + 3 * b.id + static_cast<uint32_t>(k + 1), b.x + f[0] * 0.27 * k * type.length, b.y + f[1] * 0.27 * k * type.length,
+                              (k > 0 ? 0.32f : 0.42f) * type.width, k > 0 ? 0.16f : 0.22f);
+    }
     static std::vector<game::ThrownView> views;
     game::thrown_views(g_registry, g_cylinder_radius, views);
     for (const game::ThrownView& v : views) {
@@ -1556,6 +1644,7 @@ static void render_scene()
     g_world.update_plate(k_view_plate);
     float view_proj[16];
     bx::mtxMul(view_proj, view, proj);
+    move_boats();
     g_water.begin(g_world, g_cam, view_proj);
     if (under <= 0 && g_water.begin_mirror(k_view_mirror, g_world, view, proj, static_cast<uint16_t>(g_width),
                                            static_cast<uint16_t>(g_height), reversed_z)) {
@@ -1563,7 +1652,8 @@ static void render_scene()
         g_world.submit_mirror(k_view_mirror, g_cam, view_proj, reversed_z, m.level, m.reach);
         const render::Mirrored trees{m.level, 0.5f * m.reach};     // a wood farther off is a dark line in the water
         g_trees.submit(k_view_mirror, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow, &trees);
-        for (render::BridgeRenderer* r : {&g_bridges, &g_maglev, &g_stations, &g_landmarks, &g_features, &g_cathedrals})
+        for (render::BridgeRenderer* r : {&g_bridges, &g_maglev, &g_stations, &g_landmarks, &g_features, &g_cathedrals,
+                                          &g_riverwalk, &g_marina})
             r->submit(k_view_mirror, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                       g_world.tree_shadow, g_world.walls(), &m);
     }
@@ -1578,7 +1668,7 @@ static void render_scene()
     move_table_decks();
     move_rides();
     for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners,
-                                      &g_shops, &g_eateries, &g_lobbies, &g_fronts, &g_cathedrals, &g_street_signs})
+                                      &g_shops, &g_eateries, &g_lobbies, &g_fronts, &g_cathedrals, &g_street_signs, &g_riverwalk, &g_marina})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow, g_world.walls());
     g_spans.lap(core::Spans::Modules);
@@ -1620,6 +1710,7 @@ static void render_scene()
                       g_world.tree_shadow);
     g_beacons.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
     g_craft_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_craft);
+    g_boat_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_life, g_trains.clock);
     g_lamp_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
     g_spans.lap(core::Spans::Lights);
     g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
@@ -2021,6 +2112,8 @@ static void free_scene()
     g_eateries.destroy();
     g_fronts.destroy();
     g_cathedrals.destroy();
+    g_riverwalk.destroy();
+    g_marina.destroy();
     g_lobbies.destroy();
     g_lamps.destroy();
     g_street_signs.destroy();
@@ -2036,6 +2129,7 @@ static void free_scene()
     g_hub_walk = {};
     g_craft_models.destroy();
     g_craft_lights.destroy();
+    g_boat_lights.destroy();
     g_head_lights.destroy();
     g_craft = {};
     g_tablet.destroy();

@@ -635,6 +635,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         if (pax.train >= 0 || hub.hub >= 0 || aboard.craft >= 0) suit.on = false;
         body.suit = {suit.on, suit.heading, suit.stick, suit.bank, suit.alpha, suit.canopy};
         body.wet  = swim.wet;
+        body.haul = swim.haul;
 
         const physics::CapsuleShape shape{capsule.radius, capsule.height};
         moving.clear();
@@ -747,6 +748,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         const bool open_air = pax.train < 0 && hub.hub < 0 && aboard.craft < 0;
         swim.wet    = open_air ? body.wet : 0.0f;
         swim.on     = open_air && body.swimming;
+        swim.haul   = open_air ? body.haul : physics::Haul{};
         swim.splash = std::max(swim.splash, body.splash);
         suit = {body.suit.on && pax.train < 0 && hub.hub < 0 && aboard.craft < 0, body.suit.heading,
                 body.suit.stick, body.suit.bank, body.suit.alpha, body.suit.canopy};

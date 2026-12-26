@@ -202,6 +202,9 @@ std::optional<Manifest> load_manifest(const std::string& path)
     };
     m.ground_rgb = palette_rgb("0");
     m.road_rgb   = palette_rgb("2");
+    const json::Value& marinas = (*doc)["marina"]["places"];
+    for (size_t k = 0; k < marinas.size(); ++k)
+        m.marinas.push_back({marinas[k]["at"][0].as_double(), marinas[k]["at"][1].as_double()});
     const json::Value& bank = (*doc)["materials"]["10"];   // MAT_BANK
     for (size_t k = 0; k < 3 && bank.size() == 3; ++k)
         m.bank_rgb[k] = static_cast<float>(bank[k].as_double());
@@ -266,6 +269,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
         || !parse_modules((*doc)["lobbies"], "lobbies", m.lobbies)
         || !parse_modules((*doc)["fronts"], "fronts", m.fronts)
         || !parse_modules((*doc)["cathedrals"], "cathedrals", m.cathedrals)
+        || !parse_modules((*doc)["riverwalk"], "riverwalk", m.riverwalk)
+        || !parse_modules((*doc)["marina"], "marina", m.marina)
         || !parse_modules((*doc)["landmarks"], "landmarks", m.landmarks)
         || !parse_modules((*doc)["features"], "features", m.features)
         || !parse_modules((*doc)["lamps"], "lamps", m.lamps)

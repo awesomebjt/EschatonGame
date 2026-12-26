@@ -223,6 +223,72 @@
      ]
     }
    ]
+  },
+  {
+   "index": 3,
+   "name": "dock_lamp",
+   "lods": [
+    {
+     "glb": "03_dock_lamp/lod0.glb",
+     "triangles": 176,
+     "vertices": 288,
+     "min": [
+      -0.13,
+      -0.13,
+      0.0
+     ],
+     "max": [
+      0.13,
+      0.13,
+      1.05
+     ]
+    },
+    {
+     "glb": "03_dock_lamp/lod1.glb",
+     "triangles": 80,
+     "vertices": 144,
+     "min": [
+      -0.13,
+      -0.113,
+      0.0
+     ],
+     "max": [
+      0.13,
+      0.113,
+      1.05
+     ]
+    },
+    {
+     "glb": "03_dock_lamp/lod2.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.07,
+      -0.07,
+      0.0
+     ],
+     "max": [
+      0.07,
+      0.07,
+      0.98
+     ]
+    },
+    {
+     "glb": "03_dock_lamp/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.07,
+      -0.07,
+      0.0
+     ],
+     "max": [
+      0.07,
+      0.07,
+      0.98
+     ]
+    }
+   ]
   }
  ]
 }

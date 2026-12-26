@@ -34,6 +34,13 @@ def of(name):
     import forma_cathedrals
     if name in forma_cathedrals.NAMES:
         return forma_cathedrals.plan(name).pews
+    import riverwalk_shapes
+    if name in riverwalk_shapes.RIVERWALK:
+        import forma_riverwalk
+        return forma_riverwalk.piece(name).seats
+    if name in riverwalk_shapes.MARINA:
+        import forma_marina
+        return forma_marina.piece(name).seats
     return front_shapes.seats(name)
 
 
@@ -42,7 +49,7 @@ def apply(world):
     with open(path) as fh:
         manifest = json.load(fh)
     n = 0
-    for block in ("props", "diners", "eateries", "lobbies", "fronts", "cathedrals"):
+    for block in ("props", "diners", "eateries", "lobbies", "fronts", "cathedrals", "riverwalk", "marina"):
         for t in manifest.get(block, {}).get("types", []):
             t.pop("seats", None)
             if s := of(t["name"]):

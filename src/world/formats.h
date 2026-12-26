@@ -497,6 +497,9 @@ struct Manifest
     // k_accents - 1 whole turns too large, which is its colour.
     std::optional<BridgeManifest> shops, eateries, lobbies, fronts;     // fronts: the old city's ground floors
     std::optional<BridgeManifest> cathedrals;
+    std::optional<BridgeManifest> riverwalk, marina;    // what stands on the walks by the river; docks and boats
+    struct Marina { double x = 0, y = 0; };
+    std::vector<Marina>           marinas;              // the middles of theirs, on the river
     std::optional<BridgeManifest> landmarks;     // the roundabouts' statues and domed halls; likewise
     // Where those are: a stretch of a strip each, "park", "stadium", "fair" or "zoo".
     struct Site

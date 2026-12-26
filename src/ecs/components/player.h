@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "physics/character.h"
+
 namespace ecs {
 
 struct PlayerTag {};
@@ -91,6 +93,7 @@ struct Injury
 struct Swimming
 {
     float wet    = 0;                 // m of water over the feet; 0: none
+    physics::Haul haul;               // pulling oneself out over an edge
     bool  on     = false;             // out of their depth: swimming, not wading
     float splash = 0;                 // m/s at which they went in at the surface in the last update; 0: they didn't
     float breath = 1;                 // of a full one; at 0, under water, health goes instead

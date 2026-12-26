@@ -78,6 +78,7 @@ struct SwimParams
     float sprint  = 3.2f;
     float grip    = 2.4f;     // 1/s, toward the wished velocity
     float drag    = 0.45f;    // 1/m, of a body falling in at speed: a dive from a bridge stops 3 m down
+    float haul    = 1.1f;     // m over the water of the highest edge one can pull oneself out on: a quay, a dock, a boat
     float slap    = 0.4f;     // the share of the speed one goes in at that is felt as a blow
 };
 
@@ -97,6 +98,14 @@ struct CharacterParams
     SwimParams swim;
 };
 
+// Pulling oneself out of the water over an edge: up along it to `top`, then in over it.
+struct Haul
+{
+    float  left = 0;          // s until it is given up; 0: not at it
+    double top  = 0;          // the edge's altitude
+    float  dx = 0, dy = 0;    // the way in
+};
+
 // Kinematic character state in map space. Position is the bottom of the capsule;
 // velocity is in local metres per second along (spinward, axial, up).
 struct CharacterBody
@@ -114,6 +123,7 @@ struct CharacterBody
     float  wet      = 0;
     bool   swimming = false;
     float  splash   = 0;
+    Haul   haul;
 };
 
 struct MoveIntent

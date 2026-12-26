@@ -208,6 +208,9 @@ def apply(world, jobs=None, report=False):
          + [("park_lamp", 0, x, y, z, h, 1.0, 0.0) for x, y, z, h in park]
     stations = station_lamps(world, manifest)
     rows += stations
+    import riverwalk
+    river = [(name, 0, x, y, z, h, 1.0, 0.0) for name, x, y, z, h in riverwalk.left(world, "lamps")]
+    rows += river
     write_lamps(world, rows)
     import export_chunks as ec
     types = ec.module_types(ls.LAMPS, ls.collision())
@@ -215,12 +218,12 @@ def apply(world, jobs=None, report=False):
         light = ls.LIGHT[t["name"]]
         t["glow"] = [round(c, 3) for c in light["glow"]]
         t["reach"], t["power"] = light["reach"], light["power"]
-    manifest["lamps"] = dict(file="lamps.bin", modules=len(rows), width=0.0, street=len(street), park=len(park), stations=len(stations),
+    manifest["lamps"] = dict(file="lamps.bin", modules=len(rows), width=0.0, street=len(street), park=len(park), stations=len(stations), river=len(river),
                              types=types)
     with open(mpath + ".tmp", "w") as fh:
         json.dump(manifest, fh, indent=1)
     os.replace(mpath + ".tmp", mpath)
-    print(f"lamps: {len(street)} along the kerbs, {len(park)} in the parks, {len(stations)} at the stations, {time.time() - t0:.0f} s")
+    print(f"lamps: {len(street)} along the kerbs, {len(park)} in the parks, {len(stations)} at the stations, {len(river)} by the river, {time.time() - t0:.0f} s")
     return manifest["lamps"]
 
 

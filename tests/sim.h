@@ -85,6 +85,9 @@ struct Sim
     }
 };
 
+// river_check.cpp: the riverwalks and marinas.
+void check_river(const world::Manifest& m, const physics::CollisionWorld& cw, const world::WorldData& w, const game::StreetLife& life);
+
 // maglev_check.cpp: the trains, their timetable and the stations.
 void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, game::TrainSystem& ts);
 

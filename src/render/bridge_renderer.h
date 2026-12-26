@@ -56,6 +56,15 @@ public:
         return m_types[type].instances;
     }
 
+    // One more of a type, which is to be moved (a boat under way): its index among instances(type).
+    size_t add(size_t type, const world::BridgeInstance& b)
+    {
+        std::vector<world::BridgeInstance>& list = instances(type);
+        list.push_back(b);
+        m_types[type].lod.push_back(world::k_bridge_lods - 1);
+        return list.size() - 1;
+    }
+
     // Makes a type turn about its own x axis, at height `z` over its origin, by each instance's `slope` in
     // radians (which then shears nothing): a Ferris wheel, whose angle main.cpp sets every frame. Its
     // bounding sphere grows to hold every angle.

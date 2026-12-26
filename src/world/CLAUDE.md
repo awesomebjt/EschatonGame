@@ -29,7 +29,7 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   (roads are holes cut 12 cm into the ground, so their areas are general polygons), so
   those faces arrive already inside one strip; curbs and bridge decks are still cut here.
 - **Surface tags** (`tag_surfaces`): the exported vertex alpha (255; 254 on hill grass, 253 on
-  the river's banks, 252 on earth footpaths and 251 on paved ones, from `tools/paths.py`) is
+  the river's banks, 252 on earth footpaths and 251 on paved ones, from `tools/paths.py`, 250 on the lakes' beaches, 247 to 249 on the riverwalks' walls, walks and lids) is
   replaced at load by a `TerrainSurface`: grass where the colour is the palette's park or the
   alpha 254, water where it is the palette's water, bank where the alpha is 253, dirt at 252,
   paved at 251, road where it is the palette's road, and where it is the palette's ground slabs

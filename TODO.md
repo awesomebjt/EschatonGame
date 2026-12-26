@@ -173,10 +173,12 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
 
 ### World and physics
 
-- [ ] **Water** (`docs/decisions/0042-water.md`): nobody but the player goes in (no boats, no swimmers, no ducks), trains, cars and
+- [ ] **Water** (`docs/decisions/0042-water.md`): nobody but the player goes in (no swimmers, no ducks), trains, cars and
   craft don't meet it, and wakes stop 25 m from the camera. Its surface is flat for the physics and the drawing: waves are only shaded.
   In the reflections of the banks there are no people, cars or signs. The current doesn't bend round a pier. Seen from the air, the bed
   goes at 430 m.
+- [ ] **Riverwalks and marinas** (`docs/decisions/0043-riverwalks-and-marinas.md`): moored boats don't rock, the water taxis can't be
+  ridden and stop nowhere, no sails are set, the harbour offices are shut, and the terraces' strings of lamps throw no light.
 - [ ] Which name the old city's ways have is only known to `tools/street_names.py`, not written out (the tablet's map goes by the signs).
   1,096 corners of the old city have no sign, for want of pavement or of room by a lamp.
 - [ ] Nothing in the streets points to the stations, the trains and craft have no displays inside, and nothing is

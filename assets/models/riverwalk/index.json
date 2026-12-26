@@ -1,0 +1,1681 @@
+{
+ "version": 1,
+ "generator": "tools/forma_riverwalk.py",
+ "note": "Modelled in Forma. Placement is world/riverwalk.bin (riverwalk.py); modules are matched by name.",
+ "axes": "glTF Y-up; module-local (x, y, z up) = (x, -z, y) of glTF; origin and axes: tools/riverwalk_shapes.py",
+ "color": [
+  0.86,
+  0.8,
+  0.68
+ ],
+ "iron": [
+  0.12,
+  0.13,
+  0.14
+ ],
+ "palette": [
+  [
+   0.6,
+   0.1,
+   0.08,
+   0.05
+  ],
+  [
+   0.6,
+   0.1,
+   0.08,
+   0.05
+  ],
+  [
+   0.07,
+   0.08,
+   0.09,
+   0.5
+  ],
+  [
+   0.92,
+   0.91,
+   0.87,
+   0.5
+  ],
+  [
+   0.7,
+   0.73,
+   0.76,
+   0.5
+  ],
+  [
+   0.9,
+   0.82,
+   0.66,
+   0.5
+  ],
+  [
+   0.46,
+   0.28,
+   0.15,
+   0.5
+  ],
+  [
+   1.0,
+   0.84,
+   0.58,
+   1.25
+  ],
+  [
+   1.0,
+   0.93,
+   0.8,
+   1.4
+  ],
+  [
+   0.9,
+   0.87,
+   0.78,
+   0.0
+  ],
+  [
+   0.5,
+   0.37,
+   0.24,
+   0.0
+  ],
+  [
+   0.62,
+   0.64,
+   0.66,
+   0.0
+  ],
+  [
+   0.16,
+   0.34,
+   0.12,
+   0.0
+  ],
+  [
+   0.8,
+   0.32,
+   0.14,
+   0.5
+  ],
+  [
+   0.16,
+   0.42,
+   0.46,
+   0.5
+  ],
+  [
+   0.84,
+   0.62,
+   0.38,
+   0.85
+  ]
+ ],
+ "accents": [
+  [
+   0.5,
+   0.07,
+   0.06
+  ],
+  [
+   0.06,
+   0.16,
+   0.34
+  ],
+  [
+   0.05,
+   0.27,
+   0.18
+  ],
+  [
+   0.7,
+   0.42,
+   0.07
+  ],
+  [
+   0.1,
+   0.36,
+   0.4
+  ],
+  [
+   0.38,
+   0.09,
+   0.26
+  ],
+  [
+   0.72,
+   0.26,
+   0.08
+  ],
+  [
+   0.12,
+   0.13,
+   0.15
+  ]
+ ],
+ "lod_bands": [
+  30.0,
+  90.0,
+  280.0
+ ],
+ "modules": [
+  {
+   "index": 0,
+   "name": "quay_grill",
+   "lods": [
+    {
+     "glb": "00_quay_grill/lod0.glb",
+     "triangles": 18048,
+     "vertices": 32037,
+     "min": [
+      -5.97,
+      -8.052,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "00_quay_grill/lod1.glb",
+     "triangles": 6532,
+     "vertices": 12273,
+     "min": [
+      -5.97,
+      -8.033,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "00_quay_grill/lod2.glb",
+     "triangles": 2844,
+     "vertices": 5138,
+     "min": [
+      -5.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.57
+     ]
+    },
+    {
+     "glb": "00_quay_grill/lod3.glb",
+     "triangles": 568,
+     "vertices": 1048,
+     "min": [
+      -5.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "name": "quay_oysters",
+   "lods": [
+    {
+     "glb": "01_quay_oysters/lod0.glb",
+     "triangles": 18204,
+     "vertices": 32311,
+     "min": [
+      -5.97,
+      -8.052,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "01_quay_oysters/lod1.glb",
+     "triangles": 6688,
+     "vertices": 12547,
+     "min": [
+      -5.97,
+      -8.033,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "01_quay_oysters/lod2.glb",
+     "triangles": 3000,
+     "vertices": 5412,
+     "min": [
+      -5.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.57
+     ]
+    },
+    {
+     "glb": "01_quay_oysters/lod3.glb",
+     "triangles": 568,
+     "vertices": 1048,
+     "min": [
+      -5.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "name": "quay_trattoria",
+   "lods": [
+    {
+     "glb": "02_quay_trattoria/lod0.glb",
+     "triangles": 18216,
+     "vertices": 32343,
+     "min": [
+      -5.97,
+      -8.052,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "02_quay_trattoria/lod1.glb",
+     "triangles": 6700,
+     "vertices": 12579,
+     "min": [
+      -5.97,
+      -8.033,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "02_quay_trattoria/lod2.glb",
+     "triangles": 3012,
+     "vertices": 5444,
+     "min": [
+      -5.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.57
+     ]
+    },
+    {
+     "glb": "02_quay_trattoria/lod3.glb",
+     "triangles": 568,
+     "vertices": 1048,
+     "min": [
+      -5.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "name": "quay_brasserie",
+   "lods": [
+    {
+     "glb": "03_quay_brasserie/lod0.glb",
+     "triangles": 18336,
+     "vertices": 32559,
+     "min": [
+      -5.97,
+      -8.052,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "03_quay_brasserie/lod1.glb",
+     "triangles": 6820,
+     "vertices": 12795,
+     "min": [
+      -5.97,
+      -8.033,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "03_quay_brasserie/lod2.glb",
+     "triangles": 3132,
+     "vertices": 5660,
+     "min": [
+      -5.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.57
+     ]
+    },
+    {
+     "glb": "03_quay_brasserie/lod3.glb",
+     "triangles": 568,
+     "vertices": 1048,
+     "min": [
+      -5.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      2.75,
+      6.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "name": "quay_cafe",
+   "lods": [
+    {
+     "glb": "04_quay_cafe/lod0.glb",
+     "triangles": 11252,
+     "vertices": 19868,
+     "min": [
+      -3.97,
+      -8.047,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "04_quay_cafe/lod1.glb",
+     "triangles": 4388,
+     "vertices": 8072,
+     "min": [
+      -3.97,
+      -8.028,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "04_quay_cafe/lod2.glb",
+     "triangles": 2040,
+     "vertices": 3641,
+     "min": [
+      -3.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.57
+     ]
+    },
+    {
+     "glb": "04_quay_cafe/lod3.glb",
+     "triangles": 448,
+     "vertices": 816,
+     "min": [
+      -3.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "name": "quay_gelato",
+   "lods": [
+    {
+     "glb": "05_quay_gelato/lod0.glb",
+     "triangles": 11336,
+     "vertices": 20006,
+     "min": [
+      -3.97,
+      -8.047,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "05_quay_gelato/lod1.glb",
+     "triangles": 4472,
+     "vertices": 8210,
+     "min": [
+      -3.97,
+      -8.028,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "05_quay_gelato/lod2.glb",
+     "triangles": 2124,
+     "vertices": 3779,
+     "min": [
+      -3.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.57
+     ]
+    },
+    {
+     "glb": "05_quay_gelato/lod3.glb",
+     "triangles": 448,
+     "vertices": 816,
+     "min": [
+      -3.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "name": "quay_wine_bar",
+   "lods": [
+    {
+     "glb": "06_quay_wine_bar/lod0.glb",
+     "triangles": 11408,
+     "vertices": 20150,
+     "min": [
+      -3.97,
+      -8.047,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "06_quay_wine_bar/lod1.glb",
+     "triangles": 4544,
+     "vertices": 8354,
+     "min": [
+      -3.97,
+      -8.028,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "06_quay_wine_bar/lod2.glb",
+     "triangles": 2196,
+     "vertices": 3923,
+     "min": [
+      -3.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.57
+     ]
+    },
+    {
+     "glb": "06_quay_wine_bar/lod3.glb",
+     "triangles": 448,
+     "vertices": 816,
+     "min": [
+      -3.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "name": "quay_tea_house",
+   "lods": [
+    {
+     "glb": "07_quay_tea_house/lod0.glb",
+     "triangles": 11432,
+     "vertices": 20186,
+     "min": [
+      -3.97,
+      -8.047,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "07_quay_tea_house/lod1.glb",
+     "triangles": 4568,
+     "vertices": 8390,
+     "min": [
+      -3.97,
+      -8.028,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.75
+     ]
+    },
+    {
+     "glb": "07_quay_tea_house/lod2.glb",
+     "triangles": 2220,
+     "vertices": 3959,
+     "min": [
+      -3.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.57
+     ]
+    },
+    {
+     "glb": "07_quay_tea_house/lod3.glb",
+     "triangles": 448,
+     "vertices": 816,
+     "min": [
+      -3.97,
+      -8.007,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      2.75,
+      6.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "name": "quay_books",
+   "lods": [
+    {
+     "glb": "08_quay_books/lod0.glb",
+     "triangles": 7076,
+     "vertices": 13366,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "08_quay_books/lod1.glb",
+     "triangles": 2780,
+     "vertices": 5122,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "08_quay_books/lod2.glb",
+     "triangles": 1384,
+     "vertices": 2532,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "08_quay_books/lod3.glb",
+     "triangles": 384,
+     "vertices": 643,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "name": "quay_flowers",
+   "lods": [
+    {
+     "glb": "09_quay_flowers/lod0.glb",
+     "triangles": 9488,
+     "vertices": 17587,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "09_quay_flowers/lod1.glb",
+     "triangles": 3476,
+     "vertices": 6378,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "09_quay_flowers/lod2.glb",
+     "triangles": 1548,
+     "vertices": 2792,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "09_quay_flowers/lod3.glb",
+     "triangles": 384,
+     "vertices": 643,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "name": "quay_records",
+   "lods": [
+    {
+     "glb": "10_quay_records/lod0.glb",
+     "triangles": 7292,
+     "vertices": 13776,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "10_quay_records/lod1.glb",
+     "triangles": 2972,
+     "vertices": 5458,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "10_quay_records/lod2.glb",
+     "triangles": 1576,
+     "vertices": 2856,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "10_quay_records/lod3.glb",
+     "triangles": 384,
+     "vertices": 643,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    }
+   ]
+  },
+  {
+   "index": 11,
+   "name": "quay_gallery",
+   "lods": [
+    {
+     "glb": "11_quay_gallery/lod0.glb",
+     "triangles": 7304,
+     "vertices": 13824,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "11_quay_gallery/lod1.glb",
+     "triangles": 2912,
+     "vertices": 5360,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "11_quay_gallery/lod2.glb",
+     "triangles": 1516,
+     "vertices": 2742,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "11_quay_gallery/lod3.glb",
+     "triangles": 384,
+     "vertices": 643,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    }
+   ]
+  },
+  {
+   "index": 12,
+   "name": "quay_prints",
+   "lods": [
+    {
+     "glb": "12_quay_prints/lod0.glb",
+     "triangles": 7220,
+     "vertices": 13684,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "12_quay_prints/lod1.glb",
+     "triangles": 2852,
+     "vertices": 5318,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "12_quay_prints/lod2.glb",
+     "triangles": 1456,
+     "vertices": 2684,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "12_quay_prints/lod3.glb",
+     "triangles": 384,
+     "vertices": 643,
+     "min": [
+      -3.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      3.97,
+      0.0,
+      4.95
+     ]
+    }
+   ]
+  },
+  {
+   "index": 13,
+   "name": "quay_kayaks",
+   "lods": [
+    {
+     "glb": "13_quay_kayaks/lod0.glb",
+     "triangles": 6220,
+     "vertices": 11858,
+     "min": [
+      -5.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "13_quay_kayaks/lod1.glb",
+     "triangles": 2220,
+     "vertices": 4070,
+     "min": [
+      -5.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "13_quay_kayaks/lod2.glb",
+     "triangles": 1204,
+     "vertices": 2208,
+     "min": [
+      -5.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      0.0,
+      4.95
+     ]
+    },
+    {
+     "glb": "13_quay_kayaks/lod3.glb",
+     "triangles": 516,
+     "vertices": 896,
+     "min": [
+      -5.97,
+      -7.13,
+      -0.25
+     ],
+     "max": [
+      5.97,
+      0.0,
+      4.95
+     ]
+    }
+   ]
+  },
+  {
+   "index": 14,
+   "name": "stair",
+   "lods": [
+    {
+     "glb": "14_stair/lod0.glb",
+     "triangles": 440,
+     "vertices": 816,
+     "min": [
+      -2.174,
+      -4.359,
+      -0.3
+     ],
+     "max": [
+      2.116,
+      0.12,
+      3.15
+     ]
+    },
+    {
+     "glb": "14_stair/lod1.glb",
+     "triangles": 296,
+     "vertices": 576,
+     "min": [
+      -2.171,
+      -4.363,
+      -0.3
+     ],
+     "max": [
+      2.046,
+      0.12,
+      3.15
+     ]
+    },
+    {
+     "glb": "14_stair/lod2.glb",
+     "triangles": 100,
+     "vertices": 188,
+     "min": [
+      -2.091,
+      -4.371,
+      -0.3
+     ],
+     "max": [
+      2.145,
+      0.12,
+      3.15
+     ]
+    },
+    {
+     "glb": "14_stair/lod3.glb",
+     "triangles": 68,
+     "vertices": 128,
+     "min": [
+      -2.03,
+      -4.3,
+      -0.3
+     ],
+     "max": [
+      2.03,
+      0.12,
+      3.15
+     ]
+    }
+   ]
+  },
+  {
+   "index": 15,
+   "name": "amphi",
+   "lods": [
+    {
+     "glb": "15_amphi/lod0.glb",
+     "triangles": 936,
+     "vertices": 1623,
+     "min": [
+      -5.9,
+      -3.91,
+      -0.3
+     ],
+     "max": [
+      5.92,
+      0.01,
+      2.47
+     ]
+    },
+    {
+     "glb": "15_amphi/lod1.glb",
+     "triangles": 648,
+     "vertices": 1143,
+     "min": [
+      -5.9,
+      -3.91,
+      -0.3
+     ],
+     "max": [
+      5.92,
+      0.01,
+      2.47
+     ]
+    },
+    {
+     "glb": "15_amphi/lod2.glb",
+     "triangles": 244,
+     "vertices": 415,
+     "min": [
+      -5.9,
+      -3.9,
+      -0.3
+     ],
+     "max": [
+      5.92,
+      0.0,
+      2.47
+     ]
+    },
+    {
+     "glb": "15_amphi/lod3.glb",
+     "triangles": 180,
+     "vertices": 295,
+     "min": [
+      -5.9,
+      -3.9,
+      -0.3
+     ],
+     "max": [
+      5.92,
+      0.0,
+      2.123
+     ]
+    }
+   ]
+  },
+  {
+   "index": 16,
+   "name": "garden",
+   "lods": [
+    {
+     "glb": "16_garden/lod0.glb",
+     "triangles": 1836,
+     "vertices": 3288,
+     "min": [
+      -3.85,
+      -2.02,
+      -0.2
+     ],
+     "max": [
+      3.85,
+      -0.02,
+      2.15
+     ]
+    },
+    {
+     "glb": "16_garden/lod1.glb",
+     "triangles": 744,
+     "vertices": 1410,
+     "min": [
+      -3.85,
+      -2.02,
+      -0.2
+     ],
+     "max": [
+      3.85,
+      -0.02,
+      2.15
+     ]
+    },
+    {
+     "glb": "16_garden/lod2.glb",
+     "triangles": 216,
+     "vertices": 396,
+     "min": [
+      -3.85,
+      -2.02,
+      -0.2
+     ],
+     "max": [
+      3.85,
+      -0.02,
+      1.7
+     ]
+    },
+    {
+     "glb": "16_garden/lod3.glb",
+     "triangles": 120,
+     "vertices": 210,
+     "min": [
+      -3.85,
+      -2.02,
+      -0.2
+     ],
+     "max": [
+      3.85,
+      -0.02,
+      1.7
+     ]
+    }
+   ]
+  },
+  {
+   "index": 17,
+   "name": "harbour",
+   "lods": [
+    {
+     "glb": "17_harbour/lod0.glb",
+     "triangles": 1388,
+     "vertices": 2534,
+     "min": [
+      -5.82,
+      -5.65,
+      -0.25
+     ],
+     "max": [
+      6.15,
+      0.0,
+      12.5
+     ]
+    },
+    {
+     "glb": "17_harbour/lod1.glb",
+     "triangles": 1172,
+     "vertices": 2126,
+     "min": [
+      -5.82,
+      -5.65,
+      -0.25
+     ],
+     "max": [
+      6.15,
+      0.0,
+      12.5
+     ]
+    },
+    {
+     "glb": "17_harbour/lod2.glb",
+     "triangles": 856,
+     "vertices": 1538,
+     "min": [
+      -5.82,
+      -5.65,
+      -0.25
+     ],
+     "max": [
+      6.15,
+      0.0,
+      12.5
+     ]
+    },
+    {
+     "glb": "17_harbour/lod3.glb",
+     "triangles": 400,
+     "vertices": 702,
+     "min": [
+      -5.82,
+      -5.65,
+      -0.25
+     ],
+     "max": [
+      6.15,
+      0.0,
+      12.5
+     ]
+    }
+   ]
+  },
+  {
+   "index": 18,
+   "name": "quay_bench",
+   "lods": [
+    {
+     "glb": "18_quay_bench/lod0.glb",
+     "triangles": 84,
+     "vertices": 168,
+     "min": [
+      -0.95,
+      -0.25,
+      -0.05
+     ],
+     "max": [
+      0.95,
+      0.238,
+      0.45
+     ]
+    },
+    {
+     "glb": "18_quay_bench/lod1.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -0.95,
+      -0.25,
+      -0.05
+     ],
+     "max": [
+      0.95,
+      0.25,
+      0.45
+     ]
+    },
+    {
+     "glb": "18_quay_bench/lod2.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -0.95,
+      -0.25,
+      -0.05
+     ],
+     "max": [
+      0.95,
+      0.25,
+      0.45
+     ]
+    },
+    {
+     "glb": "18_quay_bench/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -0.95,
+      -0.25,
+      -0.05
+     ],
+     "max": [
+      0.95,
+      0.25,
+      0.45
+     ]
+    }
+   ]
+  },
+  {
+   "index": 19,
+   "name": "planter",
+   "lods": [
+    {
+     "glb": "19_planter/lod0.glb",
+     "triangles": 208,
+     "vertices": 354,
+     "min": [
+      -0.86,
+      -0.86,
+      -0.05
+     ],
+     "max": [
+      0.86,
+      0.86,
+      2.0
+     ]
+    },
+    {
+     "glb": "19_planter/lod1.glb",
+     "triangles": 104,
+     "vertices": 186,
+     "min": [
+      -0.86,
+      -0.86,
+      -0.05
+     ],
+     "max": [
+      0.86,
+      0.86,
+      2.0
+     ]
+    },
+    {
+     "glb": "19_planter/lod2.glb",
+     "triangles": 36,
+     "vertices": 66,
+     "min": [
+      -0.78,
+      -0.677,
+      -0.05
+     ],
+     "max": [
+      0.78,
+      0.677,
+      2.0
+     ]
+    },
+    {
+     "glb": "19_planter/lod3.glb",
+     "triangles": 28,
+     "vertices": 54,
+     "min": [
+      -0.78,
+      -0.78,
+      -0.05
+     ],
+     "max": [
+      0.78,
+      0.78,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 20,
+   "name": "lifebuoy",
+   "lods": [
+    {
+     "glb": "20_lifebuoy/lod0.glb",
+     "triangles": 1036,
+     "vertices": 2072,
+     "min": [
+      -0.33,
+      -0.16,
+      -0.05
+     ],
+     "max": [
+      0.33,
+      0.04,
+      1.55
+     ]
+    },
+    {
+     "glb": "20_lifebuoy/lod1.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.3,
+      -0.12,
+      -0.05
+     ],
+     "max": [
+      0.3,
+      0.04,
+      1.55
+     ]
+    },
+    {
+     "glb": "20_lifebuoy/lod2.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.3,
+      -0.12,
+      -0.05
+     ],
+     "max": [
+      0.3,
+      0.04,
+      1.55
+     ]
+    },
+    {
+     "glb": "20_lifebuoy/lod3.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -0.3,
+      -0.12,
+      -0.05
+     ],
+     "max": [
+      0.3,
+      0.04,
+      1.55
+     ]
+    }
+   ]
+  },
+  {
+   "index": 21,
+   "name": "rail",
+   "lods": [
+    {
+     "glb": "21_rail/lod0.glb",
+     "triangles": 180,
+     "vertices": 320,
+     "min": [
+      -2.13,
+      -0.13,
+      -0.05
+     ],
+     "max": [
+      2.03,
+      0.13,
+      1.12
+     ]
+    },
+    {
+     "glb": "21_rail/lod1.glb",
+     "triangles": 108,
+     "vertices": 200,
+     "min": [
+      -2.13,
+      -0.13,
+      -0.05
+     ],
+     "max": [
+      2.03,
+      0.13,
+      1.12
+     ]
+    },
+    {
+     "glb": "21_rail/lod2.glb",
+     "triangles": 108,
+     "vertices": 200,
+     "min": [
+      -2.13,
+      -0.13,
+      -0.05
+     ],
+     "max": [
+      2.03,
+      0.13,
+      1.12
+     ]
+    },
+    {
+     "glb": "21_rail/lod3.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -2.0,
+      -0.025,
+      0.9
+     ],
+     "max": [
+      2.0,
+      0.025,
+      1.02
+     ]
+    }
+   ]
+  },
+  {
+   "index": 22,
+   "name": "landing",
+   "lods": [
+    {
+     "glb": "22_landing/lod0.glb",
+     "triangles": 968,
+     "vertices": 1712,
+     "min": [
+      -7.22,
+      -4.0,
+      -7.5
+     ],
+     "max": [
+      7.22,
+      -0.05,
+      3.28
+     ]
+    },
+    {
+     "glb": "22_landing/lod1.glb",
+     "triangles": 968,
+     "vertices": 1712,
+     "min": [
+      -7.22,
+      -4.0,
+      -7.5
+     ],
+     "max": [
+      7.22,
+      -0.05,
+      3.28
+     ]
+    },
+    {
+     "glb": "22_landing/lod2.glb",
+     "triangles": 944,
+     "vertices": 1676,
+     "min": [
+      -7.188,
+      -4.0,
+      -7.5
+     ],
+     "max": [
+      7.22,
+      -0.05,
+      3.28
+     ]
+    },
+    {
+     "glb": "22_landing/lod3.glb",
+     "triangles": 260,
+     "vertices": 444,
+     "min": [
+      -7.188,
+      -4.0,
+      -7.5
+     ],
+     "max": [
+      7.22,
+      -0.05,
+      3.1
+     ]
+    }
+   ]
+  }
+ ]
+}

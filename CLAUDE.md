@@ -71,6 +71,7 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 - **Corner diners** — 1,594 buildings of the old city have a diner in the ground floor at a major junction, with a room to walk into and tables outside (see "Corner Diners")
 - **Shops, restaurants and lobbies** — every ground floor of every skyscraper: 233k shopfronts to look into, 5.6k restaurants and 25k lobbies with lifts to walk into (see "Skyscraper Ground Floors")
 - **Shops, offices and lobbies of the old city** — 979k units along every street front, the flats' halls and offices' receptions open to walk into (see "Old City Ground Floors")
+- **Riverwalks and marinas** — where the river crosses the strips, a walk at the water with restaurants and shops along both banks (69 km), and 13 marinas beside the strips (see "Riverwalks and Marinas")
 - **Cathedrals** — 128 neo-Gothic ones of six designs, 1.9–2.5 km apart in the old city and the strips, open to walk into, each in a close of trees and benches (see "Cathedrals")
 - **The Heat Works** — at the south apex, no way out: the cooling's exchangers in an open frame, with a glass gallery and garden that craft bring visitors to (see "Heat Works")
 - **Hub** — at the north cap's apex, round a 10 m hatch on the axis, a cylinder 100 m across and 180 m long: a weightless docking bay, a steel wall, and the Control Can, a furnished drum spinning for 0.5 g where the player starts, with a hangar at its end, turning in the open, for passenger craft, three or more taking turns in each of its six bays, that drop out of it through trap doors, fly down to pads at the three north end stations, or from one bay the length of the cylinder to the Heat Works' gallery, and come back in along the axis, on a timetable (see "Hubs" and "Passenger Craft")
@@ -186,6 +187,7 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Diners** — the room's walls and ceiling, the counter, booths, stools and tables, and the terrace's, as boxes from the manifest's `diners` block; the doors stand open
 - **Skyscrapers' ground floors** — a tower's shell collides only at its corners and above 7.2 m; its shopfronts are solid, its restaurants, lobbies and office halls open rooms with their furniture, from the manifest's `shops`, `eateries` and `lobbies` blocks
 - **Cathedrals and the old city's ground floors** — module sets likewise (the manifest's `cathedrals` and `fronts`): walls, piers, pews and altars; shops and offices shut, halls and receptions open
+- **Riverwalks and marinas** — walls, stairs, pavilions one can enter with terraces on their roofs, docks and boats, from the manifest's `riverwalk` and `marina` blocks; the walk itself is terrain. A swimmer pulls themself out over any edge up to 1.1 m over the water (`physics::Haul`)
 - **Statues, domed halls and the strips' features** — boxes and triangles from the manifest's `landmarks` and `features` blocks, module sets like the benches: a statue's pedestal and figure, a hall's drum and dome; the stadium's facade, the fair's halls, booths and ride bases, the zoo's railings, houses and animals. The turning parts of rides don't collide
 - **Factories** — walls, machines and roofs; the halls are open at the doors that are
 - **Trains** — not in the static world: `game::TrainSystem` supplies the boxes of those near the player; the player is simulated in the frame of one they are aboard (see "Trains and Stations")
@@ -194,7 +196,7 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Beside the axis** — within 180 m of it, in the open, one floats in the hub's Cartesian frame: a ball about the eyes that turns any way, the legs taking up landings (`physics::step_float`; `docs/decisions/0033-weightless.md`). Thrown things there use the same solids
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
-The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); `eschaton --bench` flies a fixed route and says what its frames cost, by part. For `physics_check`, name a part (`world`, `trains`, `hubs`, `float`, `craft`, `signs`, `suit`, `water`, `life`, `audio`, `thrown`, `catch`) after the world directory (`physics_check world trains`) to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
+The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); `eschaton --bench` flies a fixed route and says what its frames cost, by part. For `physics_check`, name a part (`world`, `trains`, `hubs`, `float`, `craft`, `signs`, `suit`, `water`, `river`, `life`, `audio`, `thrown`, `catch`) after the world directory (`physics_check world trains`) to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
 
 ---
 
@@ -485,6 +487,10 @@ Each kind of way has a word of its own. In the strips the lengthwise ones are **
 
 `tools/cathedrals.py` (after `resolve_overlaps.py`, before `diners.py`; ~1.5 min) finds a block for one every ~2.2 km, clears the buildings there (kept in `cathedrals.json`, put back on a rerun) and writes `cathedrals.bin` and the manifest's `cathedrals`; `--closes` works out only the trees and benches round them, which `place_trees.py` and `paths.py` then put with theirs. `tools/forma_cathedrals.py` has the six designs, and their collision, pews, people and shade from the same code. Rationale: `docs/decisions/0040-cathedrals.md`.
 
+### Riverwalks and Marinas
+
+`tools/riverwalk.py` (after the paths, before the lamps; ~30 s) lays a walk along both banks of the river through each strip, 0.7 m over the water and 12 m wide, built out over it from a wall at the foot of the bank: stairs at the bridges, restaurants (terraces on their roofs, 1.7 m over the street) and shops beside them, seating steps, planting, ramps and landing stages between. Beside the strips, where the river is broad enough, are marinas: docks, boats, a harbour office. It writes the ground into the chunks, `riverwalk.bin`, `marina.bin`, and `riverwalk.json` for the lamps, trees and people after it. Models: `tools/forma_riverwalk.py`, `forma_marina.py`; every dimension: `riverwalk_shapes.py`. The river itself is unchanged. `tools/boats.py` (after it; ~70 s) then puts 965 boats under way on 31 closed lanes through the crossings and marinas (`boats.bin`, the manifest's `boats`), clear of piers, docks and one another, each a pure function of the clock like the traffic (`game::StreetLife`), with a crew, a wash (`WaterRenderer::trails`) and lights at night (`render::BoatLights`). Rationale: `docs/decisions/0043-riverwalks-and-marinas.md`.
+
 ### Street Life
 
 `tools/street_life.py` (after the export, the paths and the stations; ~2 min) places the people, cars and pigeons, in `world/people.bin`, `world/traffic.bin` and the manifest's `people`, `traffic` and `pigeons` blocks; `tools/figures.py` models them. On the default seed:
@@ -624,6 +630,14 @@ python3 forma_shops.py && python3 forma_eateries.py && python3 forma_lobbies.py
 python3 cathedrals.py --world ../world --jobs 7
 python3 forma_cathedrals.py
 
+# the riverwalks and marinas alone on an existing export (~30 s; rerun street_lamps, place_trees, street_life and module_seats after), and their
+# models (needs the `forma` CLI; seconds)
+python3 riverwalk.py --world ../world --report
+python3 forma_riverwalk.py && python3 forma_marina.py
+
+# the boats under way alone (~70 s; writes boats.bin and the manifest's boats block)
+python3 boats.py --world ../world
+
 # the old city's ground floors alone on an existing export (~46 s; rerun street_life.py after), and their models (likewise)
 python3 fronts.py --world ../world --jobs 7
 python3 forma_fronts.py
@@ -697,7 +711,7 @@ Run from `tools/`. Every tool that works on a world takes `--cylinder NAME`, and
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `world/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `street_signs.bin` (the signs on the streets' corners), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `fronts.bin` (the old city's), `cathedrals.bin`, `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin`, `traffic.bin` and `walks.bin` (street life); `markings.bin` (road markings and manhole covers); `water.bin` (the bed under the water, and its current); `pipes.bin` (the cooling's pipes at the hubs); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `world/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `street_signs.bin` (the signs on the streets' corners), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `fronts.bin` (the old city's), `cathedrals.bin`, `riverwalk.bin` and `marina.bin` (the walks by the river, docks and boats), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin`, `traffic.bin` and `walks.bin` (street life); `boats.bin` (the boats under way); `markings.bin` (road markings and manhole covers); `water.bin` (the bed under the water, and its current); `pipes.bin` (the cooling's pipes at the hubs); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -875,6 +889,7 @@ eschaton/
 │   ├── craft_check.cpp          # the passenger craft, their flights and riders
 │   ├── signs_check.cpp          # what the boards say, against what the trains and craft do
 │   ├── water_check.cpp          # wading, swimming, diving, floating and skipping
+│   ├── river_check.cpp          # the riverwalks and marinas, and climbing out of the water
 │   ├── suit_check.cpp           # the wingsuit's flight, and how hard a fall hurts
 │   ├── thrown_check.cpp         # thrown and floating things: flight, bounces, trains, the drum
 │   ├── catch_check.cpp          # catching, and two games playing catch over a real server (~1 min)
@@ -977,6 +992,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **How the tablet's map is baked**: `docs/decisions/0014-tablet-minimap.md`
 - **What the tablet's map shows, and how**: `docs/decisions/0038-tablet-map.md`
 - **The old city's shops, offices and lobbies**: `docs/decisions/0039-old-city-ground-floors.md`
+- **The walks by the river, the marinas, and climbing out of the water**: `docs/decisions/0043-riverwalks-and-marinas.md`
 - **The six cathedrals, and how they are placed**: `docs/decisions/0040-cathedrals.md`
 - **The cylinders' settings, the one pipeline, and the lakes**: `docs/decisions/0041-many-cylinders.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius

@@ -91,6 +91,17 @@ int main(int argc, char** argv)
         }
     }
 
+    // -- The riverwalks and marinas (river_check.cpp) ----------------------------------------
+    if (part.empty() || part == "river") {
+        game::StreetLife life;
+        life.load(world_dir, m);
+        check_river(m, cw, *w, life);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
     // -- Thrown and floating things (thrown_check.cpp) ------------------------------------
     if (part.empty() || part == "thrown") {
         check_thrown(m, cw);

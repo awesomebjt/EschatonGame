@@ -14,9 +14,10 @@ is round, its heading only varies it.
     park_lamp     a slimmer column 3.8 m tall with a four-sided lantern on top: the parks' paved paths, and the
                   concourses of the stations at the strips' ends
     station_lamp  a long glass trough under a roof of the stations' platforms; its z = 0 is the roof's underside
+    dock_lamp     a bollard 1 m tall with a lit head, along the marinas' docks (riverwalk.py)
 """
 
-LAMPS = ["street_lamp", "park_lamp", "station_lamp"]
+LAMPS = ["street_lamp", "park_lamp", "station_lamp", "dock_lamp"]
 
 STREET_H = 7.5              # the arm's top
 STREET_ARM = 1.6            # how far it reaches over the road
@@ -35,6 +36,7 @@ LIGHT = {
     "street_lamp": dict(glow=(0.0, -STREET_ARM, STREET_HEAD_Z), reach=16.0, power=1.0),
     "park_lamp": dict(glow=(0.0, 0.0, PARK_HEAD_Z), reach=10.0, power=0.8),
     "station_lamp": dict(glow=(0.0, 0.0, -0.12), reach=11.0, power=0.8),
+    "dock_lamp": dict(glow=(0.0, 0.0, 0.92), reach=6.0, power=0.5),
 }
 
 
@@ -47,4 +49,4 @@ def collision():
     return {"street_lamp": [(-b, -b, 0.0, b, b, h), (-r, -r, h, r, r, STREET_H - 0.5)],
             "park_lamp": [(-pb, -pb, 0.0, pb, pb, 0.6), (-PARK_POST_R[0], -PARK_POST_R[0], 0.6,
                                                          PARK_POST_R[0], PARK_POST_R[0], PARK_H - 0.6)],
-            "station_lamp": []}
+            "station_lamp": [], "dock_lamp": [(-0.09, -0.09, 0.0, 0.09, 0.09, 1.05)]}

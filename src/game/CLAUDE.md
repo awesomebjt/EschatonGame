@@ -99,7 +99,8 @@ AI architecture, dialogue tree format, save-game format once chosen.
   time (cars, walkers and pigeons are pure functions of it; a walker's stride, 1.39 m, is
   as far as `vs_figure`'s legs swing, so change both or feet slide), and `gather`/`meet` the cars' and standing people's collision for
   `update_player`: boxes solid to the ground, and a moving car throwing the player aside. Car sizes
-  come from the figures' `index.json` (`set_sizes`). `tests/life_check.cpp` (`physics_check world
+  come from the figures' `index.json` (`set_sizes`). The boats under way (`boats.bin`,
+  `boats_near`, `boat`) are lanes too, read by the same `read_lanes`. `tests/life_check.cpp` (`physics_check world
   life`) checks they stand where they should and the collision.
 - **Spawn**: in the north hub's reception (`HubSystem::spawn`, from `interior.json`), facing a
   doorway to the gates. Without `interior.json`, or with `--pos`, `find_spawn` rings outward from
@@ -121,6 +122,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
 - **In the water**: `ecs::Swimming` (how wet, swimming, breath), `PlayerInput::rise` (Space and C or Down), `PlayerView::splash` the speed they went in at,
   for the one update. Others in a session lie along the way they swim, worked out from the water where they are (`update_net`), not sent.
   `physics_check world water`.
+- **Out of the water** (`physics::Haul`, kept in `ecs::Swimming`): swimming at an edge up to 1.1 m over the water pulls one up on to it, whatever it is. `physics_check world river`.
 - **Health** (`injury.h`, `ecs::Injury`): what hurts, what it costs, and the blackout; `docs/decisions/0020-wingsuit-and-injury.md`.
 - **Seats on the ground** (`ground_seats.*`, `game::GroundSeats`): benches, diners, restaurants, lobbies, halls, clearings' logs and the cathedrals' pews, from the
   manifest's `seats` (`tools/module_seats.py`); one with somebody in it (`street_life`) isn't offered.

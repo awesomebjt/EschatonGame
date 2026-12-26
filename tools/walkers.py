@@ -34,6 +34,7 @@ BACK, KEEP = 2.05, 0.30     # m behind the kerb, on a pavement 3 m wide; those g
 STEP = 2.0                  # m between the places tried
 LEAST = 30.0                # m: a shorter piece of pavement isn't worth walking up and down
 PITCH = 42.0                # m of pavement a person walking
+RIVER_PITCH = 13.0          # ... and of a riverwalk
 MOST = 3000.0               # m: a longer outline is cut into pieces (the wrap, the culling)
 
 
@@ -136,11 +137,11 @@ def tables(world, manifest):
     return out
 
 
-def there_and_back(P):
+def there_and_back(P, keep=KEEP):
     """A closed way out along P on its right side and back on the other."""
     d = np.gradient(P, axis=0)
     d /= np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)[:, None]
-    right = np.stack([d[:, 1], -d[:, 0]], 1) * KEEP
+    right = np.stack([d[:, 1], -d[:, 0]], 1) * keep
     return np.vstack([P + right, (P - right)[::-1]])
 
 
@@ -222,11 +223,24 @@ def run(world, jobs):
         people.append(int(L / (2 * PITCH) + rng.random()))
     keep = [k for k in range(len(ways)) if people[k] and len(ways[k]) >= 3]
     ways, people = [ways[k] for k in keep], [people[k] for k in keep]
+    # The riverwalks', last, so that those before keep their numbers, which say who walks how.
+    import riverwalk
+    heights = [0.0] * len(ways)
+    for line in riverwalk.left(world, "ways"):
+        Q = np.array(line)
+        for s in range(0, len(Q), int(MOST / 2 / STEP)):
+            q = Q[s:s + int(MOST / 2 / STEP)]
+            if len(q) >= LEAST / STEP:
+                w = tidy(there_and_back(q, 2.2 * KEEP))
+                ways.append(w)
+                heights.append(riverwalk.rs.WALK_Z)
+                people.append(max(1, int(len(q) * STEP / RIVER_PITCH + rng.random())))
     first = np.concatenate([[0], np.cumsum([len(w) for w in ways])])
     with open(os.path.join(world, "walks.bin.tmp"), "wb") as f:
-        f.write(b"WALK" + struct.pack("<3I", 1, len(ways), int(first[-1])))
+        f.write(b"WALK" + struct.pack("<3I", 2, len(ways), int(first[-1])))
         f.write(np.stack([first[:-1], [len(w) for w in ways], people], 1).astype("<u4").tobytes())
         f.write(np.vstack(ways).astype("<f4").tobytes())
+        f.write(np.array(heights, "<f4").tobytes())
     os.replace(os.path.join(world, "walks.bin.tmp"), os.path.join(world, "walks.bin"))
     km = sum(float(np.hypot(*(np.roll(w, -1, 0) - w).T).sum()) for w in ways) / 1000
     manifest["walks"] = dict(file="walks.bin", ways=len(ways), people=sum(people), km=round(km, 1))

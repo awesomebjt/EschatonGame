@@ -405,6 +405,35 @@ def ground_people(world, manifest, rows, rng):
     return [r for k, r in enumerate(rows) if k not in gone], out
 
 
+def river_people(world, manifest, rng):
+    """Who is on the riverwalks: at the restaurants' tables, inside and on the roofs, behind the counters, on the seating
+    steps and benches, and standing at the edge looking at the water."""
+    import forma_riverwalk
+    import ground_floors as gf
+    import ground_shapes as gs
+    import riverwalk
+    import riverwalk_shapes as rs
+    W, out = manifest["map"]["width"], []
+    share = {**{k: 0.45 for k in rs.EATERIES}, "amphi": 0.35, "quay_bench": 0.18, "garden": 0.18, "landing": 0.4}
+    for name, x, y, z, rot in gf.find(world, manifest, "riverwalk"):
+        piece = forma_riverwalk.piece(name) if name in share or name in rs.PAVILIONS else None
+        if piece is None:
+            continue
+
+        def add(kind, px, py, pz, h):
+            p = gs.turn((px, py), math.degrees(rot), (x, y))
+            inside = name in rs.PAVILIONS and py > -rs.PAVILION_D and pz < 3.0
+            out.append((kind | (INDOORS if inside else 0), p[0] % W, p[1], z + pz, math.radians(90.0 - h) - rot, int(rng.integers(256))))
+        for (px, py, pz, h), u in zip(piece.seats, rng.random(len(piece.seats))):
+            if u < share.get(name, 0.0):
+                add(SIT, px, py, pz, h)
+        for px, py, h, seat in piece.people:
+            add(STAND if seat is None else SIT, px, py, seat or 0.02, h + (rng.uniform(-20.0, 20.0) if seat is None else 0.0))
+    for x, y, z, yaw in riverwalk.left(world, "stand"):
+        out.append((STAND, x % W, y, z, yaw, int(rng.integers(256))))
+    return out
+
+
 def off_crossings(world, manifest, rows):
     """`rows` without the cars parked on a crossing (road_markings.py) or so close that they reach over it."""
     import road_markings
@@ -940,6 +969,7 @@ def run(world, jobs, report=False, seed=None):
     rows += guests
     rows = off_crossings(world, manifest, rows)
     rows += feature_people(world, manifest, np.random.default_rng([seed, SEED_SALT, 0xFEA]))
+    rows += river_people(world, manifest, np.random.default_rng([seed, SEED_SALT, 0x81F]))
     rows = off_signs(world, manifest, rows)
     rows = off_lamps(world, manifest, rows)
     counts = write_people(world, manifest, rows)

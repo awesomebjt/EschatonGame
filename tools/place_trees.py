@@ -578,9 +578,10 @@ def place(world, report=False, seed=None):
     dist = edge_distance(joined)
     keepout = KeepOut.load(os.path.join(world, "paths.npz"), manifest)
     plantings = plant(joined, island, forest_mask, dist, manifest, seed, keepout, c["groves"])
-    # And those of the cathedrals' closes, which stand in the paving.
+    # And those of the cathedrals' closes and over the riverwalks, which stand in the paving.
     import cathedrals
-    closes = cathedrals.left(world, "trees")
+    import riverwalk
+    closes = cathedrals.left(world, "trees") + riverwalk.left(world, "trees")
     if closes:
         index = {s.name: k for k, s in enumerate(SPECIES)}
         plantings.append(dict(setting="closes", area=0.0, x=np.array([t[0] for t in closes]), y=np.array([t[1] for t in closes]),

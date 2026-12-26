@@ -90,6 +90,67 @@ void car_box(double dx, double dy, double dz, float yaw, const CarSize& s, std::
 
 } // namespace
 
+bool StreetLife::read_lanes(const std::string& path, std::vector<std::pair<uint32_t, Car>>& list)
+{
+    // "TRAF", version 1, lanes, cars; each lane's points; the cars.
+    const std::vector<uint8_t> b = read_file(path);
+    if (b.size() < 16 || std::memcmp(b.data(), "TRAF", 4) != 0 || get<uint32_t>(b, 4) != 1) return false;
+    const size_t   lanes0 = m_lanes.size(), points0 = m_points.size(), along0 = m_along.size();
+    const uint32_t lanes = get<uint32_t>(b, 8), cars = get<uint32_t>(b, 12);
+    size_t at = 16;
+    bool   ok = true;
+    for (uint32_t k = 0; k < lanes && ok; ++k) {
+        if (at + 8 > b.size()) { ok = false; break; }
+        Lane l;
+        l.points = get<uint32_t>(b, at);
+        l.speed  = get<float>(b, at + 4);
+        at += 8;
+        if (l.points < 2 || at + size_t(l.points) * 12 > b.size()) { ok = false; break; }
+        l.first = static_cast<uint32_t>(m_along.size());
+        l.x0 = l.y0 = 1e30f;
+        l.x1 = l.y1 = -1e30f;
+        double s = 0;
+        for (uint32_t p = 0; p < l.points; ++p, at += 12) {
+            const float x = get<float>(b, at), y = get<float>(b, at + 4), z = get<float>(b, at + 8);
+            if (p > 0) {
+                const float* q = &m_points[m_points.size() - 3];
+                s += std::hypot(x - q[0], y - q[1]);
+            }
+            m_points.insert(m_points.end(), {x, y, z});
+            m_along.push_back(s);
+            l.x0 = std::min(l.x0, x);
+            l.x1 = std::max(l.x1, x);
+            l.y0 = std::min(l.y0, y);
+            l.y1 = std::max(l.y1, y);
+        }
+        const float* a = &m_points[size_t(l.first) * 3];
+        const float* z = &m_points[m_points.size() - 3];
+        l.length = s + std::hypot(a[0] - z[0], a[1] - z[1]);     // closed: back to the first
+        m_lanes.push_back(l);
+    }
+    for (uint32_t k = 0; k < cars && ok; ++k, at += 12) {
+        if (at + 12 > b.size()) { ok = false; break; }
+        const size_t lane = lanes0 + get<uint32_t>(b, at);
+        if (lane >= m_lanes.size()) { ok = false; break; }
+        Car          car{get<float>(b, at + 4), b[at + 8], b[at + 9]};
+        const double length = m_lanes[lane].length;     // onto the lane, so that cars_near can look them up by it
+        car.s0 = static_cast<float>(car.s0 - length * std::floor(car.s0 / length));
+        list.push_back({static_cast<uint32_t>(lane), car});
+    }
+    if (!ok) {
+        std::fprintf(stderr, "street life: %s is short or damaged; nothing moves on its lanes\n", path.c_str());
+        m_lanes.resize(lanes0);
+        m_points.resize(points0);
+        m_along.resize(along0);
+        list.clear();
+        return false;
+    }
+    std::stable_sort(list.begin(), list.end(), [](const auto& p, const auto& q) {
+        return p.first != q.first ? p.first < q.first : p.second.s0 < q.second.s0;
+    });
+    return true;
+}
+
 void StreetLife::load(const std::string& world_dir, const world::Manifest& m)
 {
     m_cols = m.columns;
@@ -136,76 +197,55 @@ void StreetLife::load(const std::string& world_dir, const world::Manifest& m)
         }
     }
 
-    // traffic.bin: "TRAF", version 1, lanes, cars; each lane's points; the cars.
-    b = read_file(world_dir + "/traffic.bin");
-    if (b.size() >= 16 && std::memcmp(b.data(), "TRAF", 4) == 0 && get<uint32_t>(b, 4) == 1) {
-        const uint32_t lanes = get<uint32_t>(b, 8), cars = get<uint32_t>(b, 12);
-        size_t at = 16;
-        bool   ok = true;
-        for (uint32_t k = 0; k < lanes && ok; ++k) {
-            if (at + 8 > b.size()) { ok = false; break; }
-            Lane l;
-            l.points = get<uint32_t>(b, at);
-            l.speed  = get<float>(b, at + 4);
-            at += 8;
-            if (l.points < 2 || at + size_t(l.points) * 12 > b.size()) { ok = false; break; }
-            l.first = static_cast<uint32_t>(m_along.size());
-            l.x0 = l.y0 = 1e30f;
-            l.x1 = l.y1 = -1e30f;
-            double s = 0;
-            for (uint32_t p = 0; p < l.points; ++p, at += 12) {
-                const float x = get<float>(b, at), y = get<float>(b, at + 4), z = get<float>(b, at + 8);
-                if (p > 0) {
-                    const float* q = &m_points[m_points.size() - 3];
-                    s += std::hypot(x - q[0], y - q[1]);
-                }
-                m_points.insert(m_points.end(), {x, y, z});
-                m_along.push_back(s);
-                l.x0 = std::min(l.x0, x);
-                l.x1 = std::max(l.x1, x);
-                l.y0 = std::min(l.y0, y);
-                l.y1 = std::max(l.y1, y);
-            }
-            const float* a = &m_points[size_t(l.first) * 3];
-            const float* z = &m_points[m_points.size() - 3];
-            l.length = s + std::hypot(a[0] - z[0], a[1] - z[1]);     // closed: back to the first
-            m_lanes.push_back(l);
+    std::vector<std::pair<uint32_t, Car>> list;
+    if (read_lanes(world_dir + "/traffic.bin", list)) {
+        for (const auto& [lane, car] : list) {
+            Lane& l = m_lanes[lane];
+            if (l.cars == 0) l.car_first = static_cast<uint32_t>(m_cars.size());
+            ++l.cars;
+            m_cars.push_back(car);
         }
-        std::vector<std::pair<uint32_t, Car>> list;
-        for (uint32_t k = 0; k < cars && ok; ++k, at += 12) {
-            if (at + 12 > b.size()) { ok = false; break; }
-            const uint32_t lane = get<uint32_t>(b, at);
-            if (lane >= m_lanes.size()) { ok = false; break; }
-            list.push_back({lane, Car{get<float>(b, at + 4), b[at + 8], b[at + 9]}});
-        }
-        if (!ok) {
-            std::fprintf(stderr, "street life: traffic.bin is short or damaged; no moving cars\n");
-            m_lanes.clear();
-            m_points.clear();
-            m_along.clear();
-        } else {
-            for (auto& [lane, car] : list) {        // onto the lane, so that cars_near can look them up by it
-                const double length = m_lanes[lane].length;
-                car.s0 = static_cast<float>(car.s0 - length * std::floor(car.s0 / length));
-            }
-            std::stable_sort(list.begin(), list.end(), [](const auto& p, const auto& q) {
-                return p.first != q.first ? p.first < q.first : p.second.s0 < q.second.s0;
-            });
-            for (const auto& [lane, car] : list) {
-                Lane& l = m_lanes[lane];
-                if (l.cars == 0) l.car_first = static_cast<uint32_t>(m_cars.size());
-                ++l.cars;
-                m_cars.push_back(car);
-            }
-            index_lanes();
-        }
+        m_car_lanes = m_lanes.size();
+        index_lanes();
     }
-    // walks.bin: "WALK", version 1, ways, points; each way's first point, how many and its people; the points.
+
+    // The boats, whose shapes are the marina's models.
+    if (doc && m.marina) {
+        const json::Value& types = (*doc)["boats"]["types"];
+        for (size_t k = 0; k < types.size(); ++k) {
+            BoatType b;
+            b.name = types[k]["name"].as_string();
+            for (size_t q = 0; q < m.marina->types.size(); ++q) {
+                if (m.marina->types[q].name != b.name || m.marina->types[q].boxes.empty()) continue;
+                b.module = static_cast<int>(q);
+                b.boxes  = m.marina->types[q].boxes;
+                b.length = 2.0f * -b.boxes[0][0];       // its hull is the first, from the stern
+                b.width  = b.boxes[0][4] - b.boxes[0][1];
+                b.deck   = b.boxes[0][5];
+            }
+            for (size_t q = 0; q < 4; ++q) b.lights[q] = static_cast<float>(types[k]["lights"][q].as_double());
+            b.lit = types[k]["lit"].as_bool();
+            const json::Value& crew = types[k]["crew"];
+            for (size_t q = 0; q < crew.size(); ++q) {
+                const auto n = [&](size_t i) { return static_cast<float>(crew[q][i].as_double()); };
+                b.crew.push_back({n(0), n(1), n(2), n(3), n(4) != 0, n(5)});
+            }
+            m_boat_types.push_back(std::move(b));
+        }
+        list.clear();
+        if (!m_boat_types.empty() && read_lanes(world_dir + "/boats.bin", list))
+            for (const auto& q : list)
+                if (q.second.kind < m_boat_types.size() && m_boat_types[q.second.kind].module >= 0) m_boats.push_back(q);
+    }
+
+    // walks.bin: "WALK", version, ways, points; each way's first point, how many and its people; the points; from version 2
+    // each way's height.
     b = read_file(world_dir + "/walks.bin");
-    if (b.size() >= 16 && std::memcmp(b.data(), "WALK", 4) == 0 && get<uint32_t>(b, 4) == 1) {
+    if (b.size() >= 16 && std::memcmp(b.data(), "WALK", 4) == 0 && (get<uint32_t>(b, 4) == 1 || get<uint32_t>(b, 4) == 2)) {
         const uint32_t ways = get<uint32_t>(b, 8), points = get<uint32_t>(b, 12);
         const size_t   base = 16 + size_t(ways) * 12;
-        bool ok = b.size() == base + size_t(points) * 8;
+        const size_t   high = get<uint32_t>(b, 4) == 2 ? base + size_t(points) * 8 : 0;
+        bool ok = b.size() == base + size_t(points) * 8 + (high ? size_t(ways) * 4 : 0);
         std::vector<std::pair<uint32_t, uint32_t>> in;      // (chunk, way)
         for (uint32_t k = 0; k < ways && ok; ++k) {
             Walk w;
@@ -213,6 +253,7 @@ void StreetLife::load(const std::string& world_dir, const world::Manifest& m)
             w.points = get<uint32_t>(b, 20 + size_t(k) * 12);
             w.people = get<uint32_t>(b, 24 + size_t(k) * 12);
             if (w.points < 3 || size_t(w.first) + w.points > points || w.first != m_walk_points.size()) { ok = false; break; }
+            if (high) w.z = get<float>(b, high + size_t(k) * 4);
             w.x0 = w.y0 = 1e30f;
             w.x1 = w.y1 = -1e30f;
             float s = 0;
@@ -250,8 +291,8 @@ void StreetLife::load(const std::string& world_dir, const world::Manifest& m)
         }
     }
     if (!empty())
-        std::printf("street life: %zu people and parked cars, %zu walking, %zu moving cars on %zu lanes, %zu flocks of pigeons\n",
-                    m_count, m_walkers, m_cars.size(), m_lanes.size(), m_flocks.size());
+        std::printf("street life: %zu people and parked cars, %zu walking, %zu moving cars on %zu lanes, %zu boats, %zu flocks of pigeons\n",
+                    m_count, m_walkers, m_cars.size(), m_car_lanes, m_boats.size(), m_flocks.size());
 }
 
 size_t StreetLife::pigeon_count() const
@@ -325,7 +366,7 @@ void StreetLife::index_lanes()
 {
     constexpr double k_stretch = 120.0;
     std::vector<std::pair<uint32_t, Stretch>> in;       // (chunk, stretch)
-    for (size_t k = 0; k < m_lanes.size(); ++k) {
+    for (size_t k = 0; k < m_car_lanes; ++k) {
         const Lane&   l   = m_lanes[k];
         const double* a   = m_along.data() + l.first;
         const float*  pts = m_points.data() + size_t(l.first) * 3;
@@ -429,6 +470,59 @@ void StreetLife::cars_near(double x, double y, double reach, double t, std::vect
         }
 }
 
+// -- Boats ---------------------------------------------------------------------------------
+
+MovingBoat StreetLife::boat(uint32_t id, double t) const
+{
+    const auto& [lane, c] = m_boats[id];
+    const Lane&  l = m_lanes[lane];
+    // Longer than a car, it comes round over its length.
+    const double s = c.s0 + std::fmod(t * l.speed, l.length), h = 0.35 * m_boat_types[c.kind].length;
+    double p[3], a[3], b[3];
+    on_lane(l, s, p);
+    on_lane(l, s + h, a);
+    on_lane(l, s - h, b);
+    MovingBoat out;
+    out.x     = world::wrap_x(p[0]);
+    out.y     = p[1];
+    out.yaw   = static_cast<float>(std::atan2(world::wrap_dx(a[0] - b[0]), a[1] - b[1]));
+    out.speed = l.speed;
+    out.type  = c.kind;
+    out.seed  = c.seed;
+    out.id    = id;
+    // Bow up a little with the way on, and riding what ripples there are.
+    const double u = k_two_pi * hash01(id, 31);
+    out.alt   = p[2] + 0.02 * std::sin(1.7 * t + u) + 0.012 * std::sin(2.9 * t + 2.0 * u);
+    out.pitch = static_cast<float>(0.022 + 0.006 * std::sin(1.3 * t + 3.0 * u));
+    return out;
+}
+
+void StreetLife::boat_was(uint32_t id, double t, double back, double p[2]) const
+{
+    const auto& [lane, c] = m_boats[id];
+    const Lane& l = m_lanes[lane];
+    double q[3];
+    on_lane(l, c.s0 + std::fmod(t * l.speed, l.length) - back, q);
+    p[0] = world::wrap_x(q[0]), p[1] = q[1];
+}
+
+void StreetLife::boats_near(double x, double y, double reach, double t, std::vector<MovingBoat>& out) const
+{
+    // By lane: a few hundred boats on a few dozen.
+    for (uint32_t k = 0; k < m_boats.size();) {
+        const uint32_t lane = m_boats[k].first;
+        const Lane&    l    = m_lanes[lane];
+        const bool     off  = y < l.y0 - reach || y > l.y1 + reach
+                              || std::fabs(world::wrap_dx(x - 0.5 * (l.x0 + l.x1))) > 0.5 * (l.x1 - l.x0) + reach;
+        for (; k < m_boats.size() && m_boats[k].first == lane; ++k) {
+            if (off) continue;
+            const MovingBoat b  = boat(k, t);
+            const double     dx = world::wrap_dx(b.x - x), dy = b.y - y;
+            if (dx * dx + dy * dy <= reach * reach) out.push_back(b);
+        }
+    }
+}
+
 // -- Walking -------------------------------------------------------------------------------
 
 void StreetLife::walkers_near(double x, double y, double reach, double t, std::vector<Walker>& out) const
@@ -484,6 +578,7 @@ void StreetLife::walkers_near(double x, double y, double reach, double t, std::v
             const double dx = world::wrap_dx(one.x - x), dy = one.y - y;
             if (dx * dx + dy * dy > r2) continue;
             one.x     = world::wrap_x(one.x);
+            one.alt   = w.z;
             one.yaw   = static_cast<float>(std::atan2(a[0] - c[0], a[1] - c[1]));
             one.phase = static_cast<float>(std::fmod(gone, k_stride) / k_stride * k_two_pi);
             one.seed  = static_cast<uint8_t>(h >> 24);
@@ -519,6 +614,22 @@ void StreetLife::gather(double x, double y, double alt, float reach, double t, s
         if (ranges)
             ranges->push_back({static_cast<uint32_t>(out.size()), {c.speed * std::sin(c.yaw), c.speed * std::cos(c.yaw), 0}});
     }
+    static thread_local std::vector<MovingBoat> boats;
+    boats.clear();
+    if (!m_boats.empty() && alt < 12.0) boats_near(x, y, reach + 8.0, t, boats);
+    for (const MovingBoat& b : boats) {
+        const double f[2] = {std::sin(b.yaw), std::cos(b.yaw)};
+        if (ranges) ranges->push_back({static_cast<uint32_t>(out.size()), {0, 0, 0}});
+        for (const auto& q : m_boat_types[b.type].boxes) {
+            const double dz = b.alt + q[2] - alt;
+            if (dz > reach || dz + q[5] - q[2] < -reach) continue;
+            const double u = 0.5 * (q[0] + q[3]), v = 0.5 * (q[1] + q[4]);     // its middle, ahead and to the left
+            car_box(world::wrap_dx(b.x - x) + f[0] * u - f[1] * v, b.y - y + f[1] * u + f[0] * v, dz, b.yaw,
+                    {q[3] - q[0], q[4] - q[1], q[5] - q[2]}, out);
+        }
+        if (ranges)
+            ranges->push_back({static_cast<uint32_t>(out.size()), {b.speed * std::sin(b.yaw), b.speed * std::cos(b.yaw), 0}});
+    }
 }
 
 float StreetLife::meet(double t, physics::CharacterBody& body, float radius) const
@@ -549,6 +660,25 @@ float StreetLife::meet(double t, physics::CharacterBody& body, float radius) con
         // Its front takes them at its whole speed (what the bonnet gives, off that); its side only brushes past.
         const bool front = along > 0.5 * s.length - 0.6;
         hit = std::max(hit, c.speed * (front ? 0.85f : 0.3f));
+    }
+    // A boat shoulders whoever is in the water, or standing in its way, aside.
+    static thread_local std::vector<MovingBoat> boats;
+    boats.clear();
+    if (!m_boats.empty() && body.alt < 2.0) boats_near(body.x, body.y, 9.0, t, boats);
+    for (const MovingBoat& b : boats) {
+        const BoatType& s = m_boat_types[b.type];
+        const double f[2] = {std::sin(b.yaw), std::cos(b.yaw)}, r[2] = {f[1], -f[0]};
+        const double dx = world::wrap_dx(body.x - b.x), dy = body.y - b.y, dz = body.alt - b.alt;
+        const double along = dx * f[0] + dy * f[1], side = dx * r[0] + dy * r[1];
+        // Its beam, narrowing to the stem.
+        const double half = 0.5 * s.width * std::clamp((0.5 * s.length - along) / (0.3 * s.length), 0.15, 1.0);
+        if (std::fabs(along) > 0.5 * s.length + radius || std::fabs(side) > half + radius || dz > s.deck - 0.15 || dz < -2.2) continue;
+        const double out_side = side < 0 ? -1.0 : 1.0, w = out_side * (half + radius + 0.03);
+        body.x = world::wrap_x(b.x + f[0] * along + r[0] * w);
+        body.y = b.y + f[1] * along + r[1] * w;
+        body.v[0] = static_cast<float>(f[0] * 0.4 * b.speed + r[0] * 1.6 * out_side);
+        body.v[1] = static_cast<float>(f[1] * 0.4 * b.speed + r[1] * 1.6 * out_side);
+        hit = std::max(hit, b.speed * (along > 0.3 * s.length ? 0.85f : 0.2f));
     }
     return hit;
 }

@@ -328,6 +328,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_tint.sc
                 ${SHADER_SRC_DIR}/vs_water.sc
                 ${SHADER_SRC_DIR}/vs_spray.sc
+                ${SHADER_SRC_DIR}/vs_boat_wake.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -367,6 +368,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_water.sc
                 ${SHADER_SRC_DIR}/fs_bed.sc
                 ${SHADER_SRC_DIR}/fs_spray.sc
+                ${SHADER_SRC_DIR}/fs_boat_wake.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -434,6 +436,7 @@ add_executable(eschaton
     src/render/map_tiles.cpp
     src/render/monument_lights.cpp
     src/render/point_lights.cpp
+    src/render/boat_lights.cpp
     src/render/craft_lights.cpp
     src/render/lamp_lights.cpp
     src/render/head_lights.cpp
@@ -525,6 +528,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/suit_check.cpp
     tests/thrown_check.cpp
     tests/water_check.cpp
+    tests/river_check.cpp
     tests/catch_check.cpp
     tests/audio_check.cpp
     src/audio/mixer.cpp

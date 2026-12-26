@@ -135,6 +135,18 @@ class Lamps(fbr.Module):
             for k, x in enumerate((-1.13, -0.37, 0.37, 1.13)):
                 self.solid(f"rib{k}", box(x - 0.02, x + 0.02, -0.12, 0.12, -0.18, 0.0), mat="iron")
 
+    def dock_lamp(self):
+        lod = self.lod
+        if lod >= 2:
+            self.solid("post", box(-0.07, 0.07, -0.07, 0.07, 0.0, 0.82), mat="iron")
+            self.solid("glass", box(-0.07, 0.07, -0.07, 0.07, 0.82, 0.98), mat="p0")
+            return
+        n = 12 if lod == 0 else 6
+        self.solid("foot", frustum(0.13, 0.12, 0.0, 0.05, segs=n), mat="iron")
+        self.solid("post", frustum(0.075, 0.07, 0.05, 0.84, segs=n), mat="iron")
+        self.solid("glass", frustum(0.065, 0.065, 0.84, 0.98, segs=n), mat="p0")
+        self.solid("cap", frustum(0.10, 0.04, 0.98, 1.05, segs=n), mat="iron")
+
 
 if __name__ == "__main__":
     fbr.run(ls.LAMPS, "lamps", Lamps, {},

@@ -240,10 +240,13 @@ private:
         double                  centre_x = 0, centre_y = 0;
         bgfx::VertexBufferHandle vb = BGFX_INVALID_HANDLE;
         bgfx::IndexBufferHandle  ib = BGFX_INVALID_HANDLE;
-        // A chunk's indices, its water's last: `dry` of them come before. `chunk`: row * columns + col, -1 beyond the ends.
+        // A chunk's indices: all of them `dry`, or, in the runs after those, its water's, and none. `chunk`: row * columns + col,
+        // -1 beyond the ends.
         struct Run { uint32_t first, count, dry; int32_t chunk; CylSphere bounds; };
         std::vector<Run>         runs;
     };
+    void add_water(const world::TerrainGroup& g, const std::vector<uint32_t>& wet, std::vector<world::Vertex>& vertices,
+                   std::vector<uint32_t>& indices, Group& out) const;
     struct Mesh
     {
         bgfx::VertexBufferHandle vb = BGFX_INVALID_HANDLE;
