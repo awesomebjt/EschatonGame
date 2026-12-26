@@ -18,14 +18,16 @@ struct LightParams;
 // main.cpp fills it each frame. Places are in map metres; text is UTF-8.
 struct TabletMap
 {
-    double x = 0, y = 0;            // the middle of the view: the player, unless `whole`
+    double x = 0, y = 0;            // the middle of the view: the player, unless `whole` or they look about
+    double me_x = 0, me_y = 0;      // the player
+    bool   about = false;           // the view is moved off them: cross-hairs in its middle
     float  heading = 0;             // the way they look, clockwise from north (+y)
     float  turn    = 0;             // the way that is up on the screen, likewise
     bool   ahead   = false;         // that is the player's own: they stand lower on it, to see more of what is ahead
     float  across  = 800;           // metres, over the screen's width
     bool   whole   = false;         // the whole habitat, once round, for where a place on the floor means nothing
     std::string title, corner;      // along the top, left and right
-    std::string to;                 // along the bottom: the nearest stop, and how far
+    std::string to;                 // along the bottom: the marked place or the nearest stop, and how far
     double to_x = 0, to_y = 0;      // where that is, for its arrow; with `to`
 
     struct Name                     // on a plate, as a street sign's blade

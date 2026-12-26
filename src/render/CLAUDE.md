@@ -318,6 +318,8 @@ lifetime/threading rules.
     `accents` in its `index.json` (the shops) has p0 and p1 replaced per instance by `u_accents[turns]`, the whole turns in its
     heading (`u_spin.z` says it is such a set). `main.cpp`'s `shade_ground_floors` covers each tower's
     floor in the trees' shade window.
+  - `g_fronts` (the old city's, `docs/decisions/0039-old-city-ground-floors.md`) is the same again, with `street_front` for the far. `g_cathedrals`
+    (`docs/decisions/0040-cathedrals.md`) has no `far`: 1.3–3.9k triangles each at LOD3, 128 of them.
   - With `far`, a frame visits only the chunks within it and in view (`m_near`); without that test, ~10,000 units
     were looked at a frame, 0.4 ms.
   - **Rides.** A feature type with a `spin` turns. `main.cpp` (`find_rides`, `move_rides`) keeps each

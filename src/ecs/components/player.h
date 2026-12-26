@@ -61,6 +61,9 @@ struct Seated
     int   seat = -1;                  // none
     float eye  = 0;
     bool  held = false;               // put there for a flight, and kept there until it ends
+    // On a seat that stands still (game::GroundSeats): where they stood before, for getting up.
+    bool   ground = false;
+    double back[3] = {0, 0, 0};       // map x, y, alt
 };
 
 // The wingsuit (physics::Suit, docs/decisions/0020-wingsuit-and-injury.md): on only in the air, folded away
@@ -69,16 +72,19 @@ struct Wingsuit
 {
     bool  on      = false;
     float heading = 0, stick = 0, bank = 0, alpha = 0;
+    float canopy  = 0;      // the parachute: 0 packed, 1 open (a jump in the air opens it)
 };
 
-// The last time the player hit something hard enough to hurt (game/injury.h). There is no health yet: this
-// is the event, for the screen's red pulse and the sound. `count` goes up with each one.
+// The last time the player hit something hard enough to hurt (game/injury.h), for the screen's red pulse and the
+// sound; `count` goes up with each one. And how they are.
 struct Injury
 {
     int      level = 0;               // game::Hurt
     float    speed = 0;               // m/s lost in the collision
     uint32_t count = 0;
     double   since = 1e9;             // seconds since it
+    float    health = 100;            // of 100; at 0 they are out cold
+    double   down   = -1;             // seconds they have been; < 0: on their feet
 };
 
 } // namespace ecs

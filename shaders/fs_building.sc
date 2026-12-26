@@ -328,6 +328,31 @@ vec3 tower_strip(vec3 wall, vec2 uv, vec3 dir, float light, float flank_light, f
     return mix(mix(between, wall * flank_light, flank), wall * light, pier);
 }
 
+// The old city's street fronts far off, where the modules that fill them (tools/front_shapes.py) are no longer drawn: shops
+// and offices as lit panes between painted pilasters under a signboard, and now and then a stone front with one
+// window. uv.x runs from the middle of a pier, a bay (u_facade.x) to a front. `wall` is the wall's own colour.
+#define FRONT_UV 5000.0
+vec3 street_front(vec3 wall, vec2 uv, float seed, out vec3 emit)
+{
+    float bay = u_facade.x;
+    vec2  w   = max(1.4 * fwidth(uv), vec2(0.002, 0.002));
+    float coarse = smoothstep(0.2, 0.9, w.x / bay);
+    float one  = floor(uv.x / bay);
+    float h1   = mix(hash12(vec2(one, seed * 83.0)), 0.5, coarse);
+    float h2   = mix(hash12(vec2(one, seed * 47.0 + 9.0)), 0.5, coarse);
+    float home = mix(step(0.66, hash12(vec2(one, seed * 29.0 + 3.0))), 0.34, coarse);
+    float top  = 100.0;     // a period that never comes round
+    vec3  paint = mix(vec3(0.42, 0.10, 0.08), vec3(0.07, 0.18, 0.24), h1) * (0.6 + 0.8 * h2);
+    float open_ = stripes(uv.x, bay, 0.4, bay - 0.4, w.x) * stripes(uv.y, top, 0.0, 4.05, w.y);
+    float pane  = stripes(uv.x, bay, 0.5, bay - 0.5, w.x) * stripes(uv.y, top, 0.8, 3.22, w.y);
+    vec3  lit   = vec3(0.90, 0.80, 0.62) * (0.7 + 0.4 * h2);
+    vec3  shop  = mix(paint, lit, pane);
+    float hole  = stripes(uv.x, bay, 0.5 * bay - 0.8, 0.5 * bay + 0.8, w.x) * stripes(uv.y, top, 0.95, 3.15, w.y);
+    vec3  flat_ = mix(vec3(1.06, 1.02, 0.92), lit * 0.8, hole);
+    emit = vec3(0.95, 0.78, 0.55) * open_ * mix(pane, hole * 0.6, home);
+    return mix(wall, mix(shop, flat_, home), open_);
+}
+
 void main()
 {
     vec3  n    = normalize(v_normal);
@@ -335,6 +360,9 @@ void main()
     vec3  t    = normalize(v_tangent.xyz);
     float mat  = v_tangent.w;   // world::BuildingMaterial, or for walls minus their finish
     vec2  uv   = v_texcoord0;
+    bool  front = uv.x > 0.5 * FRONT_UV;
+    if (front)
+        uv.x -= FRONT_UV;
     float mode = u_material.y;
     vec3  view = normalize(v_relPos);   // camera to fragment
 
@@ -409,7 +437,9 @@ void main()
         bool wall = abs(dot(n, up)) < 0.5;
         if (wall && u_material.w < 0.5)
             col *= splash(uv, aa);
-        if (mode > 0.5 && wall) {
+        if (front) {
+            col = street_front(col, uv, v_color0.a, emit);
+        } else if (mode > 0.5 && wall) {
             float hole = window_mask(uv, aa);
             if (mode < 1.5) {
                 // Parallax: a fragment inside an opening sees glass if its ray is

@@ -761,6 +761,72 @@
      ]
     }
    ]
+  },
+  {
+   "index": 11,
+   "name": "steps",
+   "lods": [
+    {
+     "glb": "11_steps/lod0.glb",
+     "triangles": 96,
+     "vertices": 158,
+     "min": [
+      -3.4,
+      -1.8,
+      -0.17
+     ],
+     "max": [
+      3.4,
+      0.8,
+      1.78
+     ]
+    },
+    {
+     "glb": "11_steps/lod1.glb",
+     "triangles": 96,
+     "vertices": 158,
+     "min": [
+      -3.4,
+      -1.8,
+      -0.17
+     ],
+     "max": [
+      3.4,
+      0.8,
+      1.78
+     ]
+    },
+    {
+     "glb": "11_steps/lod2.glb",
+     "triangles": 48,
+     "vertices": 78,
+     "min": [
+      -3.0,
+      -1.7,
+      -0.17
+     ],
+     "max": [
+      3.0,
+      0.8,
+      1.51
+     ]
+    },
+    {
+     "glb": "11_steps/lod3.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -3.0,
+      -1.36,
+      -0.12
+     ],
+     "max": [
+      3.0,
+      0.8,
+      1.05
+     ]
+    }
+   ]
   }
  ]
 }

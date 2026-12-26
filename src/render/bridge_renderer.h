@@ -23,9 +23,8 @@ struct BridgeStats
 
 // The bridges' stonework: parapets, arches, pillars, pylons (their roadways are terrain); and, in
 // others of these, the maglev lines' guideway and pillars, and their stations. Every module is an instance with
-// its own LOD, like the buildings near the camera; there are only ~25,000 in all on the whole
-// cylinder, so all of them are culled and sorted into (type, LOD) buckets each frame, with no
-// far path.
+// its own LOD, like the buildings near the camera. They are kept by chunk: a frame passes over the chunks
+// out of view, and culls and sorts the modules of the others into (type, LOD) buckets.
 class BridgeRenderer
 {
 public:
@@ -51,7 +50,9 @@ public:
     std::vector<world::BridgeInstance>& instances(size_t type)
     {
         static std::vector<world::BridgeInstance> none;
-        return type < m_types.size() ? m_types[type].instances : none;
+        if (type >= m_types.size()) return none;
+        m_types[type].moves = true;
+        return m_types[type].instances;
     }
 
     // Makes a type turn about its own x axis, at height `z` over its origin, by each instance's `slope` in
@@ -78,12 +79,14 @@ private:
         float                                  mid = 0, radius = 0;   // bounding sphere over the origin
         float                                  spin_z = -1;   // >= 0: turned about its x axis at this height
         std::array<std::vector<world::BridgeInstance>, world::k_bridge_lods> bucket;   // per frame
-        // With `far`: the instances' indices by chunk, chunk (col, row - m_row0) from first[col * m_rows + row]
+        bool moves = false;      // given out to be moved: no chunk holds them, so all are visited
+        // The instances' indices by chunk, chunk (col, row - m_row0) from first[col * m_rows + row]
         // to the next, so a frame visits only the chunks within reach (387,000 lamps).
         std::vector<uint32_t> first, order;
     };
     void index_chunks();
     int m_row0 = 0, m_rows = 0;
+    std::vector<float>  m_cell;   // per chunk, how far from its middle, at the ground, anything of its modules is; 0: empty
     std::vector<size_t> m_near;   // per frame: the chunks visited, as first[] numbers them
 
     std::vector<Type>                           m_types;

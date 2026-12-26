@@ -96,6 +96,13 @@ bool parse_modules(const json::Value& block, const char* what, std::optional<Bri
             const auto at = [&](size_t c) { return static_cast<float>(q[c].as_double()); };
             t.screens.push_back({at(0), at(1), at(2), at(3), at(4), at(5)});
         }
+        const json::Value& seats = types[k]["seats"];
+        for (size_t n = 0; n < seats.size(); ++n) {
+            if (seats[n].size() != 4) return false;
+            std::array<float, 4> q{};
+            for (size_t c = 0; c < 4; ++c) q[c] = static_cast<float>(seats[n][c].as_double());
+            t.seats.push_back(q);
+        }
         const json::Value& spin = types[k]["spin"];
         if (spin.is_object()) {
             t.spin   = static_cast<float>(spin["rate"].as_double());
@@ -256,6 +263,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
         || !parse_modules((*doc)["shops"], "shops", m.shops)
         || !parse_modules((*doc)["eateries"], "eateries", m.eateries)
         || !parse_modules((*doc)["lobbies"], "lobbies", m.lobbies)
+        || !parse_modules((*doc)["fronts"], "fronts", m.fronts)
+        || !parse_modules((*doc)["cathedrals"], "cathedrals", m.cathedrals)
         || !parse_modules((*doc)["landmarks"], "landmarks", m.landmarks)
         || !parse_modules((*doc)["features"], "features", m.features)
         || !parse_modules((*doc)["lamps"], "lamps", m.lamps)

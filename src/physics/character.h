@@ -41,6 +41,20 @@ struct SuitParams
     float level      = 0.4f;      // s, the time constant back to level on release
 };
 
+// The parachute that ends a flight: the same model with a big, slow wing. The suit's numbers go over to these as it opens.
+struct Canopy
+{
+    static constexpr float k_open = 2.2f;     // s to open: the slider holds it back, or it would pull at 15 g
+    static constexpr SuitParams params()
+    {
+        SuitParams p;
+        p.area = 13.0f, p.cd0 = 0.15f, p.induced = 0.28f, p.slope = 2.6f;     // glides 2.4 at 10 m/s, sinking 4
+        p.stall = 0.55f, p.trim = 0.24f, p.dive = 0.13f, p.pull = 0.46f, p.deep = 0.7f;
+        p.bank_max = 0.5f, p.bank_rate = 0.8f;
+        return p;
+    }
+};
+
 struct Suit
 {
     bool  on      = false;
@@ -49,6 +63,7 @@ struct Suit
     float stick   = 0;     // −1 (dive) … 1 (pulled fully back); 0 is trim
     float bank    = 0;     // radians, + right
     float alpha   = 0;     // the angle of attack of the last step
+    float canopy  = 0;     // the parachute: 0 packed, 1 open; a jump in the air opens it
 };
 
 struct CharacterParams

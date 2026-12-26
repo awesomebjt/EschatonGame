@@ -109,6 +109,18 @@ POSES = {
 
 
 class Landmarks(fbr.Module):
+    def steps(self):
+        w, back = ls.STEPS_W / 2, ls.STEPS_IN
+        if self.lod == 3:
+            self.solid("flight", box(-w, w, ls.steps()[1][0], back, ls.STEPS_Z[0], ls.STEPS_Z[1] * 0.7), mat="trim")
+            return
+        for k, (y, z) in enumerate(ls.steps()[::1 if self.lod < 2 else 2] + ([] if self.lod < 2 else ls.steps()[-1:])):
+            self.solid(f"step{k}", box(-w, w, y, back, ls.STEPS_Z[0] - 0.05, z), mat="trim")
+        if self.lod < 2:                    # a low wall at either side
+            for s in (-1, 1):
+                x0, x1 = sorted((s * w, s * (w + 0.4)))
+                self.solid("cheek_l" if s < 0 else "cheek_r", box(x0, x1, ls.steps()[0][0] - 0.1, back, ls.STEPS_Z[0] - 0.05, ls.STEPS_Z[1] + 0.28), mat="trim")
+
     def __getattr__(self, name):
         # Every statue module is built by one method from its name: "<who>_<size>".
         who, _, size = name.rpartition("_")

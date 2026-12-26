@@ -278,6 +278,7 @@ struct BridgeType
     std::array<float, 3> glow{};
     float reach = 0, power = 0;
     std::vector<Screen> screens;        // what the game writes on it
+    std::vector<std::array<float, 4>> seats;    // where one can sit: (x, y, the cushion's z, degrees one faces from +x)
 };
 
 struct BridgeManifest
@@ -491,7 +492,8 @@ struct Manifest
     std::optional<BridgeManifest> diners;        // the corner diners (tools/diners.py); likewise
     // The skyscrapers' ground floors (tools/ground_floors.py); likewise. A shop's heading is up to
     // k_accents - 1 whole turns too large, which is its colour.
-    std::optional<BridgeManifest> shops, eateries, lobbies;
+    std::optional<BridgeManifest> shops, eateries, lobbies, fronts;     // fronts: the old city's ground floors
+    std::optional<BridgeManifest> cathedrals;
     std::optional<BridgeManifest> landmarks;     // the roundabouts' statues and domed halls; likewise
     // Where those are: a stretch of a strip each, "park", "stadium", "fair" or "zoo".
     struct Site

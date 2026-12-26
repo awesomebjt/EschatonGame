@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -62,6 +63,7 @@ private:
     world::CloudParams  m_params;
     world::CloudField   m_field;
     std::vector<Sorted> m_sorted;
+    std::vector<std::array<double, 2>> m_at;     // each cloud from the camera, this frame
     uint32_t            m_drawn = 0;
 
     bgfx::ProgramHandle      m_prog   = BGFX_INVALID_HANDLE;

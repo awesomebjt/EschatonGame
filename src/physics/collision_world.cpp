@@ -88,12 +88,19 @@ bool CollisionWorld::build(const world::WorldData& w)
                                          std::pair{&m.landmarks, &w.landmarks}, std::pair{&m.features, &w.features},
                                          std::pair{&m.lamps, &w.lamps}, std::pair{&m.diners, &w.diners},
                                          std::pair{&m.shops, &w.shops}, std::pair{&m.eateries, &w.eateries},
-                                         std::pair{&m.lobbies, &w.lobbies}, std::pair{&m.street_signs, &w.street_signs}}) {
+                                         std::pair{&m.lobbies, &w.lobbies}, std::pair{&m.fronts, &w.fronts},
+                                         std::pair{&m.cathedrals, &w.cathedrals}, std::pair{&m.street_signs, &w.street_signs}}) {
         if (!*block) continue;
         const size_t first = m_proto.size();
         for (const world::BridgeType& t : (*block)->types) {
             std::vector<float> tris, boxes;
             std::array<float, 4> extent = k_no_extent;
+            if (t.name == "table_deck") {      // it moves: TrainSystem::gather_tables
+                m_proto.emplace_back();
+                m_proto_box.emplace_back();
+                proto_extent.push_back(extent);
+                continue;
+            }
             for (const std::array<float, 6>& b : t.boxes) {
                 // Two triangles a side, counter-clockwise from outside; corner k takes the
                 // high x, y, z where its bits 0, 1, 2 are set.

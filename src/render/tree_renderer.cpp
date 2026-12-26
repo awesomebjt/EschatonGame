@@ -151,10 +151,8 @@ bool TreeRenderer::create(const world::Manifest& m, world::TreeSet trees, const 
     // The far map waits for the lamps (main.cpp loads them after the trees): update_shadow builds it.
     m_binding               = {};
     m_binding.near_extent   = k_window_extent;
-    // The camera strays up to k_window_move from the window's centre before it is
-    // redrawn, so the window reaches at least half its side less that.
-    m_binding.fade_end      = 0.5f * k_window_extent - k_window_move - 8.0f;
-    m_binding.fade_start    = m_binding.fade_end - 160.0f;
+    m_binding.fade_end      = k_fade_end;
+    m_binding.fade_start    = k_fade_start;
     m_binding.altitude_unit = k_altitude_unit;
     m_binding.strength      = shadow_strength;
     return true;
@@ -273,7 +271,16 @@ void TreeRenderer::draw_lamps(bgfx::ViewId view)
         .end();
     std::vector<PoolVertex> v;
     const double half = 0.5 * k_window_extent;
-    for (const LampPool& l : lamps) {
+    // By y, so that a window looks at a sixteenth of the 386,000.
+    if (m_lamps_sorted != lamps.size()) {
+        std::sort(lamps.begin(), lamps.end(), [](const LampPool& a, const LampPool& b) { return a.y < b.y; });
+        m_lamps_sorted = lamps.size();
+    }
+    constexpr double k_reach = 64.0;    // no lamp's light falls wider
+    const auto first = std::lower_bound(lamps.begin(), lamps.end(), m_pending_y - half - k_reach,
+                                        [](const LampPool& l, double y) { return l.y < y; });
+    for (auto it = first; it != lamps.end() && it->y < m_pending_y + half + k_reach; ++it) {
+        const LampPool& l = *it;
         const double dx = world::wrap_dx(l.x - m_pending_x), dy = l.y - m_pending_y;
         if (std::fabs(dx) > half + l.reach || std::fabs(dy) > half + l.reach) continue;
         const float x = static_cast<float>(dx), y = static_cast<float>(dy), r = l.reach;
@@ -406,9 +413,16 @@ void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
         m_swap_next   = false;
     }
     const double cx = world::wrap_x(cam_in.x);
+    const double moved = std::hypot(world::wrap_dx(cx - m_binding.near_x), cam_in.y - m_binding.near_y);
+    // Only as far as the window reaches from here, should the camera have outrun it.
+    const float reach_left = static_cast<float>(0.5 * k_window_extent - moved) - 8.0f;
+    m_binding.fade_end   = reach_left > 100.0f ? std::min(reach_left, k_fade_end) : 0.0f;
+    m_binding.fade_start = k_fade_start * m_binding.fade_end / k_fade_end;
     if (!m_pending) {
-        const double moved = std::hypot(world::wrap_dx(cx - m_binding.near_x), cam_in.y - m_binding.near_y);
         if (m_have_window && moved < k_window_move) return;
+        // High over the floor the far map is as fine as the eye, and near the axis a step (or a drum's turn)
+        // sweeps the camera over kilometres of floor.
+        if (m_have_window && cam_in.alt > k_window_ceiling) return;
 
         // Gather every tree whose crown reaches into the window around the camera
         // (snapped, so the texel grid holds still from one window to the next).
@@ -435,6 +449,7 @@ void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
         }
         m_pending     = true;
         m_first_slice = true;
+        if (m_have_window) return;      // the drawing starts with the next frame
     }
 
     // Draw the next slice into the back window.
@@ -507,7 +522,7 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
         for (Bucket& b : per) b.clear();
 
     const float band2[3]   = {m_bands[0] * m_bands[0], m_bands[1] * m_bands[1], m_bands[2] * m_bands[2]};
-    const float near_reach = m_bands[2] + 30.0f;
+    const float near_reach = m_bands[2] / 0.875f + 5.0f;
     for (const Chunk& c : m_chunks) {
         const double dx = world::wrap_dx(c.cx - cam.x), dy = c.cy - cam.y;
         float centre[3];
@@ -526,7 +541,11 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
                     float p[3];
                     cyl_position(m_radius, cam.alt, dx + t.x, dy + t.y, t.z + sp.mid * t.scale, p);
                     if (!sphere_visible(planes, p, sp.radius * t.scale)) continue;
-                    const float d2  = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+                    // Each at a distance of its own, up to an eighth nearer or farther, or a whole ring of them would
+                    // change at once as one walks.
+                    const uint32_t h   = k * 0x9E3779B1u;
+                    const float    own = 0.875f + 0.25f * static_cast<float>(h >> 16) / 65535.0f;
+                    const float    d2  = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) * own * own;
                     const int   lod = d2 < band2[0] ? 0 : d2 < band2[1] ? 1 : d2 < band2[2] ? 2 : 3;
                     m_bucket[s][static_cast<size_t>(lod)].push_back(t);
                 }

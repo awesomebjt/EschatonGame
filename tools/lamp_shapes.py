@@ -11,10 +11,12 @@ is round, its heading only varies it.
 
     street_lamp   a tapering iron column 7.5 m tall on a fluted base, a swan-neck arm 1.6 m out over the
                   road and a lantern hanging from it: the old city's and the strips' streets
-    park_lamp     a slimmer column 3.8 m tall with a four-sided lantern on top: the parks' paved paths
+    park_lamp     a slimmer column 3.8 m tall with a four-sided lantern on top: the parks' paved paths, and the
+                  concourses of the stations at the strips' ends
+    station_lamp  a long glass trough under a roof of the stations' platforms; its z = 0 is the roof's underside
 """
 
-LAMPS = ["street_lamp", "park_lamp"]
+LAMPS = ["street_lamp", "park_lamp", "station_lamp"]
 
 STREET_H = 7.5              # the arm's top
 STREET_ARM = 1.6            # how far it reaches over the road
@@ -32,6 +34,7 @@ PARK_POST_R = (0.09, 0.06)
 LIGHT = {
     "street_lamp": dict(glow=(0.0, -STREET_ARM, STREET_HEAD_Z), reach=16.0, power=1.0),
     "park_lamp": dict(glow=(0.0, 0.0, PARK_HEAD_Z), reach=10.0, power=0.8),
+    "station_lamp": dict(glow=(0.0, 0.0, -0.12), reach=11.0, power=0.8),
 }
 
 
@@ -43,4 +46,5 @@ def collision():
     pb = 0.16
     return {"street_lamp": [(-b, -b, 0.0, b, b, h), (-r, -r, h, r, r, STREET_H - 0.5)],
             "park_lamp": [(-pb, -pb, 0.0, pb, pb, 0.6), (-PARK_POST_R[0], -PARK_POST_R[0], 0.6,
-                                                         PARK_POST_R[0], PARK_POST_R[0], PARK_H - 0.6)]}
+                                                         PARK_POST_R[0], PARK_POST_R[0], PARK_H - 0.6)],
+            "station_lamp": []}

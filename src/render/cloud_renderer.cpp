@@ -66,6 +66,7 @@ void CloudRenderer::destroy()
 void CloudRenderer::set_params(const world::CloudParams& params)
 {
     m_params = params;
+    m_sorted.clear();
     m_field  = world::generate_clouds(params, m_map_w, m_map_h, m_radius);
 
     const int sh = static_cast<int>(std::lround(k_shadow_w * m_map_h / m_map_w));
@@ -95,33 +96,47 @@ void CloudRenderer::submit(bgfx::ViewId view, const CameraPos& cam, bool reverse
     // cyl_position. The haze no longer hides anything, and the whole field is ~5k
     // puffs, so there is no distance cull.
     const double R = m_radius;
-    m_sorted.clear();
-    for (uint32_t ci = 0; ci < m_field.clouds.size(); ++ci) {
+    m_at.resize(m_field.clouds.size());
+    for (size_t ci = 0; ci < m_field.clouds.size(); ++ci) {
         const world::Cloud& c = m_field.clouds[ci];
-        const double cdx = world::wrap_dx(c.x + m_offset_x - cam.x);
         // The field repeats along the axis (so the wind can carry it), but the habitat
         // doesn't: each cloud is drawn once, at its position within [0, map_h), and
         // never over the mountains beyond the ends, where it would sit inside the range.
         double cy = std::fmod(c.y + m_offset_y, m_map_h);
         if (cy < 0.0) cy += m_map_h;
-        const double cdy = cy - cam.y;
-
-        for (uint32_t k = 0; k < c.puff_count; ++k) {
-            const uint32_t   pi  = c.first_puff + k;
-            const world::Puff& p = m_field.puffs[pi];
-            const double alt = c.base + p.z;
-            const double dx  = cdx + p.x * world::cloud_x_scale(R, alt);
-            const double dy  = cdy + p.y;
-            const double th  = dx / R, r = R - alt, s = std::sin(0.5 * th);
-            const double rx  = r * std::sin(th);
-            const double ry  = alt - cam.alt + 2.0 * r * s * s;
-            const double d   = std::sqrt(rx * rx + ry * ry + dy * dy);
-            m_sorted.push_back({static_cast<float>(d), ci, pi,
-                                {static_cast<float>(dx), static_cast<float>(dy), static_cast<float>(alt)}});
-        }
+        m_at[ci] = {world::wrap_dx(c.x + m_offset_x - cam.x), cy - cam.y};
+    }
+    // The puffs stay in the last frame's order, which is nearly this one's.
+    if (m_sorted.size() != m_field.puffs.size()) {
+        m_sorted.clear();
+        for (uint32_t ci = 0; ci < m_field.clouds.size(); ++ci)
+            for (uint32_t k = 0; k < m_field.clouds[ci].puff_count; ++k)
+                m_sorted.push_back({0, ci, m_field.clouds[ci].first_puff + k, {}});
     }
     if (m_sorted.empty()) return;
-    std::sort(m_sorted.begin(), m_sorted.end(), [](const Sorted& a, const Sorted& b) { return a.dist > b.dist; });
+    for (Sorted& q : m_sorted) {
+        const world::Puff& p = m_field.puffs[q.puff];
+        const double alt = m_field.clouds[q.cloud].base + p.z;
+        const double dx  = m_at[q.cloud][0] + p.x * world::cloud_x_scale(R, alt);
+        const double dy  = m_at[q.cloud][1] + p.y;
+        const double th  = dx / R, r = R - alt, s = std::sin(0.5 * th);
+        const double rx  = r * std::sin(th);
+        const double ry  = alt - cam.alt + 2.0 * r * s * s;
+        q.dist   = static_cast<float>(std::sqrt(rx * rx + ry * ry + dy * dy));
+        q.pos[0] = static_cast<float>(dx);
+        q.pos[1] = static_cast<float>(dy);
+        q.pos[2] = static_cast<float>(alt);
+    }
+    // Each into its place among those before it: a few steps from one frame to the next. After a jump, from scratch.
+    size_t steps = 0;
+    for (size_t k = 1; k < m_sorted.size() && steps < 8 * m_sorted.size(); ++k) {
+        const Sorted q = m_sorted[k];
+        size_t       at = k;
+        for (; at > 0 && m_sorted[at - 1].dist < q.dist; --at, ++steps) m_sorted[at] = m_sorted[at - 1];
+        m_sorted[at] = q;
+    }
+    if (steps >= 8 * m_sorted.size())
+        std::sort(m_sorted.begin(), m_sorted.end(), [](const Sorted& a, const Sorted& b) { return a.dist > b.dist; });
 
     const uint32_t n = bgfx::getAvailInstanceDataBuffer(static_cast<uint32_t>(m_sorted.size()), sizeof(PuffInstance));
     if (n == 0) return;

@@ -7,8 +7,8 @@
 namespace game {
 
 // How badly a collision hurts, by the speed it takes away (physics::CharacterBody::impact): the change of
-// velocity across it, so a landing's fall speed, or the part of a speed straight into a wall. There is no
-// health system yet; for now a hurt is an event, which the screen and the ears show
+// velocity across it, so a landing's fall speed, or the part of a speed straight into a wall. It
+// costs health, which rest brings back; with none left they are out cold, and come to in the hub
 // (docs/decisions/0020-wingsuit-and-injury.md).
 //
 // The thresholds are a fall's on Earth, where the injury literature measures them:
@@ -29,6 +29,13 @@ inline Hurt hurt_of(float impact)
     return static_cast<Hurt>(level);
 }
 
+// What each takes of a health of 100, and how it comes back: after so long without a hurt, so much a second.
+inline constexpr float  k_hurt_cost[5] = {0.0f, 8.0f, 30.0f, 60.0f, 100.0f};
+inline constexpr double k_heal_after   = 8.0;
+inline constexpr float  k_heal_rate    = 1.5f;
+// Out cold for so long before they come to; the picture is black for the last of it.
+inline constexpr double k_down_time    = 5.0;
+
 inline const char* hurt_name(Hurt h)
 {
     static const char* names[] = {"none", "minor", "medium", "serious", "fatal"};
@@ -38,7 +45,7 @@ inline const char* hurt_name(Hurt h)
 // How strongly the screen pulses red t seconds after a hurt (the alpha at its edges): a quick rise and a
 // fall, longer and stronger the worse it is; a second throb for a serious hurt, a third for a fatal one,
 // after which a red veil lingers for several seconds.
-inline float hurt_pulse(Hurt h, double t)
+inline float hurt_pulse(Hurt h, double t, float speed)
 {
     static const float peak[5] = {0.0f, 0.22f, 0.38f, 0.55f, 0.8f};
     static const float fall[5] = {1.0f, 0.25f, 0.45f, 0.8f, 1.6f};
@@ -48,7 +55,10 @@ inline float hurt_pulse(Hurt h, double t)
     double a = beat(t);
     if (h >= Hurt::serious) a += 0.6 * beat(t - 0.7);
     if (h == Hurt::fatal) a = std::max(a + 0.5 * beat(t - 1.4), 0.55 * std::exp(-t / 5.0));
-    return peak[k] * static_cast<float>(std::min(a, 1.0));
+    // Graded within the level too, by where in it the speed lies.
+    const float lo = k_hurt_speed[k - 1], hi = k < 4 ? k_hurt_speed[k] : 40.0f;
+    const float in = std::clamp((speed - lo) / (hi - lo), 0.0f, 1.0f);
+    return peak[k] * (0.85f + 0.35f * in) * static_cast<float>(std::min(a, 1.0));
 }
 
 } // namespace game

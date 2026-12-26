@@ -388,6 +388,8 @@ add_executable(eschaton
     src/audio/mixer.cpp
     src/audio/soundscape.cpp
     src/core/film.cpp
+    src/core/settings.cpp
+    src/input/input.cpp
     src/core/json.cpp
     src/debug/bindings.cpp
     src/debug/console.cpp
@@ -395,6 +397,7 @@ add_executable(eschaton
     src/game/hubs.cpp
     src/game/player.cpp
     src/game/seats.cpp
+    src/game/ground_seats.cpp
     src/game/street_life.cpp
     src/game/thrown.cpp
     src/game/thrown_link.cpp
@@ -516,6 +519,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/hubs.cpp
     src/game/player.cpp
     src/game/seats.cpp
+    src/game/ground_seats.cpp
     src/game/street_life.cpp
     src/game/thrown.cpp
     src/game/thrown_link.cpp

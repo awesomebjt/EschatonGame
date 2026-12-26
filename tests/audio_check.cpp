@@ -287,6 +287,28 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
         }
     }
 
+    // -- Thrown things: what they hit, and a catch -------------------------------------------------------------
+    {
+        Run run;
+        if (run.open(m)) {
+            audio::Scene s;
+            s.cam_x = 0.5 * m.map_w, s.cam_y = 0.5 * m.map_h, s.cam_alt = 1.7;
+            for (double t = 0; t < 0.5; t += 1.0 / 30) run.step(s, 1.0 / 30);
+            const size_t before = run.samples;
+            const double sum_before = run.sum2;
+            for (int k = 0; k < 6; ++k) {
+                run.sound.knock(k, 8.0f, k == 5, s.cam_x + 2, s.cam_y, 0.2, 10.0 + k);
+                for (double t = 0; t < 0.5; t += 1.0 / 30) run.step(s, 1.0 / 30);
+            }
+            const double rms = std::sqrt((run.sum2 - sum_before) / std::max<size_t>(1, run.samples - before));
+            const int heard = static_cast<int>(run.count(audio::Cue::Knock, -2, true));
+            std::snprintf(buf, sizeof buf, "%d heard of 6, rms %.4f", heard, rms);
+            check(heard == 6 && !run.nan, "thrown things are heard to land and be caught", buf);
+        } else {
+            check(false, "thrown things are heard to land and be caught", "no mixer");
+        }
+    }
+
     // -- A craft's day, heard from the terminal -------------------------------------------------------
     const std::string dir = std::string(ASSETS_DIR) + "/models/";
     if (m.hubs && m.hubs->flights) {

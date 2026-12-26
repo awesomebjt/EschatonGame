@@ -78,6 +78,13 @@ only a worse one counts, so a single collision that takes several steps to stop 
 **The air is heard.** `body/glide_wind_loop.ogg` rises from 8 m/s of airspeed to full at 45 m/s, and pitches
 up with speed. It is louder in the suit.
 
+## Added on 2026-12-26
+
+- **Health.** A hurt takes some (`game/injury.h`), and it comes back with time. Under 25 one can't sprint. At none one blacks out and wakes in the north hub with 60. A car's hit counts as
+  85% of its speed from the front and 30% along its side, a train's 100% and 20%.
+- **A parachute.** Space in the suit opens it (`physics::Canopy`), over 2.2 s and at 3.8 g: 8.5 m/s forward, 3.4 down, steered with A and D. It lands unhurt; others in a session see it.
+- **Wind aloft** (`world::Air::wind`): 5 m/s spinward from 1 km up, as the clouds go, none under 150 m or near the axis. It moves the suit, a fall and thrown things.
+
 ## Why
 
 - **The angle of attack, not the body's pitch.** A real flyer flies by feel for the flow, not by an
@@ -99,5 +106,3 @@ up with speed. It is louder in the suit.
   are the habitat's most distinctive physics.
 - **Steering by yaw.** Wingsuits don't turn by yawing; a turn from the banked lift costs height, which is the
   trade the side conversation's design asked for.
-- **Damage from moving objects** (a car or train that throws the player). Not included: those collisions go
-  through `StreetLife::meet` and the trains' throw, outside the step. Left for the health system (TODO.md).

@@ -126,6 +126,15 @@ class Lamps(fbr.Module):
             return
         self._lantern("lantern", 0.0, 0.0, hz - 0.3, hz + 0.18, 0.34, hang=False)
 
+    def station_lamp(self):
+        lod = self.lod
+        self.solid("glass", box(-1.1, 1.1, -0.09, 0.09, -0.16, -0.06), mat="p0")
+        if lod < 3:
+            self.solid("tray", box(-1.15, 1.15, -0.14, 0.14, -0.08, 0.06), mat="iron")
+        if lod == 0:
+            for k, x in enumerate((-1.13, -0.37, 0.37, 1.13)):
+                self.solid(f"rib{k}", box(x - 0.02, x + 0.02, -0.12, 0.12, -0.18, 0.0), mat="iron")
+
 
 if __name__ == "__main__":
     fbr.run(ls.LAMPS, "lamps", Lamps, {},

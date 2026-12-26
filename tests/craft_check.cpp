@@ -739,7 +739,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
                       craft.pose(c0, clock).door, craft.bay(c0, clock).gate);
         check(!off && pen < 0.02 && ph == game::CraftPhase::Bay && loose == 0 && held > 100 && still && freed,
               "riding a craft back to its bay, seated", buf);
-        game::stand(sim.reg, sim.player, nullptr, &craft);
+        game::stand(sim.reg, sim.player, nullptr, &craft, sim.frame.radius);
         run(8.0, 1.0f, 0.0f);
         const game::DrumPlace d = sim.in_hub();
         std::snprintf(buf, sizeof buf, "in hub %d at %.2f round, %.2f in (the gate at %.2f)", d.hub, d.x, in * d.y,
@@ -840,7 +840,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
                       held, held + loose, freed ? "free to get up" : "not freed");
         check(!off && loose == 0 && held > 700 && freed, "riding a shuttle up to the gallery", buf);
 
-        game::stand(sim.reg, sim.player, nullptr, &craft);
+        game::stand(sim.reg, sim.player, nullptr, &craft, sim.frame.radius);
         run(1.0, 0, 0);
         const bool afloat = game::player_floating(sim.reg, sim.player) && game::floating_in(sim.reg, sim.player, hubs, craft).has_value();
         // Along the aisle to the doorway and through it.
@@ -864,7 +864,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
             game::sit_in_berth(sim.reg, sim.player, craft, *here, k);
             run(0.5, 0, 0);
             sat = game::player_seat(sim.reg, sim.player) == k && !game::player_held(sim.reg, sim.player);
-            game::stand(sim.reg, sim.player, nullptr, &craft);
+            game::stand(sim.reg, sim.player, nullptr, &craft, sim.frame.radius);
             run(0.5, 0, 0);
         }
         const bool up = game::player_floating(sim.reg, sim.player);

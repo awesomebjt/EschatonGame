@@ -173,14 +173,16 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
 
     // The air's drag, ½ρ·CdA/m·|u|u against the velocity u through it, with CdA/m taken from the speed
     // it holds a fall to. Solved for the end of the step, so however fast a body is it only slows.
-    // The air stands still in this frame: seen from outside it goes round spinward with the
+    // The air stands still in this frame, or nearly (the wind aloft): seen from outside it goes round spinward with the
     // habitat, and it is this drag that takes a falling body along. Without it, one who drops from
     // beside the axis keeps that place's few m/s, and the habitat turns under them for ten minutes.
     const double thick = 9.81 / (double{params.fall_speed} * params.fall_speed)
                        * world::Air::density(body.alt, frame.radius) / world::Air::k_atmosphere;
-    const auto drag = [&] {
+    const float wind = bounds.habitat && !ride.inside ? static_cast<float>(world::Air::wind(body.alt)) : 0.0f;
+    const auto  drag = [&] {
         float u[3];
         for (int k = 0; k < 3; ++k) u[k] = body.v[k] + (ride.inside ? 0.0f : ride.v[k]);
+        u[0] -= wind;
         const double per_s = thick * std::hypot(double{u[0]}, double{u[1]}, double{u[2]});
         const float  lost  = static_cast<float>(per_s * dt / (1.0 + per_s * dt));
         for (int k = 0; k < 3; ++k) body.v[k] -= u[k] * lost;
@@ -189,7 +191,23 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     // The suit flies only off the ground; on it, it is folded away.
     if (body.grounded) body.suit.on = false;
     const bool gliding = body.suit.on;
-    if (gliding) steer_suit(body.suit, params.suit, intent.pitch, intent.bank, fdt);
+    SuitParams wing = params.suit;
+    if (gliding) {
+        float& open = body.suit.canopy;
+        if (intent.jump && open <= 0) open = 1e-3f;
+        if (open > 0) {
+            open = std::min(1.0f, open + fdt / Canopy::k_open);
+            static constexpr SuitParams k_canopy = Canopy::params();
+            const auto to = [&](float SuitParams::*m, float k) { wing.*m += (k_canopy.*m - wing.*m) * k; };
+            to(&SuitParams::area, open * open * open);
+            for (const auto m : {&SuitParams::cd0, &SuitParams::induced, &SuitParams::slope, &SuitParams::stall, &SuitParams::trim,
+                                 &SuitParams::dive, &SuitParams::pull, &SuitParams::deep, &SuitParams::bank_max, &SuitParams::bank_rate})
+                to(m, open);
+        }
+        steer_suit(body.suit, wing, intent.pitch, intent.bank, fdt);
+    } else {
+        body.suit.canopy = 0;
+    }
 
     // -- Velocity: input, jump, pseudoforces, drag --------------------------------
     // Feet hold against a vehicle speeding up or braking:
@@ -244,8 +262,9 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         // The suit's lift and drag take the place of a falling body's drag.
         float u[3];
         for (int k = 0; k < 3; ++k) u[k] = body.v[k] + (ride.inside ? 0.0f : ride.v[k]);
+        u[0] -= wind;
         double aero[3];
-        suit_acceleration(body.suit, params.suit, u, world::Air::density(body.alt, frame.radius), aero);
+        suit_acceleration(body.suit, wing, u, world::Air::density(body.alt, frame.radius), aero);
         for (int k = 0; k < 3; ++k) a[k] += aero[k];
     }
     for (int k = 0; k < 3; ++k) body.v[k] += static_cast<float>(a[k] * dt);
@@ -366,13 +385,15 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         if (out > 0) {
             body.v[1] -= static_cast<float>(out * push.n_y);
             body.v[2] -= static_cast<float>(out * push.n_alt);
+            body.impact = std::max(body.impact, static_cast<float>(out));
         }
     }
     // Never past the light column, which stops short of the hubs.
     const double ceiling = world::flight_ceiling(body.y, R, bounds.map_h, bounds.column_gap);
     if (body.alt > ceiling) {
-        body.alt  = ceiling;
-        body.v[2] = std::min(body.v[2], 0.0f);
+        body.alt    = ceiling;
+        body.impact = std::max(body.impact, body.v[2]);
+        body.v[2]   = std::min(body.v[2], 0.0f);
     }
 }
 

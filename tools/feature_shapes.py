@@ -236,6 +236,101 @@ def stadium_outline(n=8):
     return pts
 
 
+# The bowl of the stadium: ROWS steps to sit on, from the field's edge up to the back of the stands, and a tunnel
+# through it from the street to the field in the middle of either long side.
+ROWS = 48
+STAND = (1.2, 26.6)                     # the slope under them, at the front and the back
+STAND_BACK = 4.0                        # m from the facade's face to the last row
+TUNNEL = (2.0, 3.0)                     # half its width, and its height
+
+
+def rrect(hx, hy, r, n=6):
+    """A rounded rectangle, counter-clockwise from (hx, hy - r)."""
+    pts = []
+    for cx, cy, a0 in ((hx - r, hy - r, 0.0), (-hx + r, hy - r, 90.0), (-hx + r, -hy + r, 180.0), (hx - r, -hy + r, 270.0)):
+        for k in range(n + 1):
+            a = math.radians(a0 + 90.0 * k / n)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def stand_ring(t, n=6):
+    """The stands' outline a share t of the way from the field to the back."""
+    a = rrect(FIELD[1] / 2, FIELD[0] / 2, FIELD_CORNER, n)
+    b = rrect(STADIUM_W / 2 - STAND_BACK, STADIUM_L / 2 - STAND_BACK, STADIUM_CORNER - STAND_BACK, n)
+    return [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for p, q in zip(a, b)]
+
+
+def stand_z(t):
+    return STAND[0] + (STAND[1] - STAND[0]) * t
+
+
+def stadium_seats(pitch=0.62):
+    """Every place on the stands, module-local: (x, y, z of the step one sits on, the way one faces in degrees from x)."""
+    out = []
+    rise = (STAND[1] - STAND[0]) / ROWS
+    for k in range(1, ROWS):
+        ring = stand_ring((k + 0.3) / ROWS)
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            face = math.degrees(math.atan2(b[0] - a[0], -(b[1] - a[1])))       # in, to the left of the way round
+            for q in range(int(L / pitch)):
+                u = (q + 0.5) * pitch / L
+                x, y = a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u
+                z = stand_z(k / ROWS) + rise
+                if not (abs(y) < TUNNEL[0] + 0.4 and z < TUNNEL[1] + 1.0):
+                    out.append((x, y, z, face))
+    return out
+
+
+def _stadium_collision():
+    """The facade with a doorway in the middle of either long side, the tunnels in from them, and the stands: a slope
+    a little under the steps' edges, which one can walk up."""
+    hx, (tw, th), H = STADIUM_W / 2, TUNNEL, STADIUM_H
+    boxes = []
+    pts = stadium_outline(4)
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        x0, x1, y0, y1 = min(a[0], b[0]) - 0.6, max(a[0], b[0]) + 0.6, min(a[1], b[1]) - 0.6, max(a[1], b[1]) + 0.6
+        if x1 - x0 < 1.5 and y0 < 0 < y1:
+            boxes += [_box(x0, y0, 0.0, x1, -tw, H), _box(x0, tw, 0.0, x1, y1, H), _box(x0, -tw, th, x1, tw, H)]
+        else:
+            boxes.append(_box(x0, y0, 0.0, x1, y1, H))
+    tris = []
+
+    def quad(a, b, c, d):
+        tris.extend([(a, b, c), (a, c, d)])
+
+    def split(ring):                    # the long sides, cut at the tunnel's edges
+        out = []
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            out.append(a)
+            if abs(a[0] - b[0]) < 0.01 and a[1] * b[1] < 0:
+                s = 1.0 if b[1] > a[1] else -1.0
+                out += [(a[0], -s * tw), (a[0], s * tw)]
+        return out
+    low = 0.12
+    t_over = (th + 0.35 - STAND[0]) / (STAND[1] - STAND[0])
+    r0, r1, rm = (split(stand_ring(t, 5)) for t in (0.0, 1.0, t_over))
+    back = split(rrect(hx - 0.6, STADIUM_L / 2 - 0.6, STADIUM_CORNER - 0.6, 5))
+    z0, z1, zm = stand_z(0.0) - low, stand_z(1.0) - low, stand_z(t_over) - low
+    n = len(r0)
+    for k in range(n):
+        q = (k + 1) % n
+        mid = abs(r0[k][1]) < tw + 0.01 and abs(r0[q][1]) < tw + 0.01
+        a, za = (rm, zm) if mid else (r0, z0)
+        quad((*a[k], za), (*r1[k], z1), (*r1[q], z1), (*a[q], za))
+        quad((*r1[k], z1), (*back[k], z1), (*back[q], z1), (*r1[q], z1))
+        if not mid:                     # the wall round the field
+            quad((*r0[k], 0.0), (*r0[k], z0), (*r0[q], z0), (*r0[q], 0.0))
+    xf, xm = FIELD[1] / 2, abs(rm[[abs(p[1]) < tw + 0.01 for p in rm].index(True)][0])
+    for s in (-1, 1):
+        boxes.append(_box(*sorted((s * xm, s * hx))[:1], -tw, th, sorted((s * xm, s * hx))[1], tw, th + 0.2))
+        for w in (-tw, tw):
+            p = [(s * xf, w, 0.0), (s * hx, w, 0.0), (s * hx, w, th + 0.2), (s * xm, w, th + 0.2), (s * xf, w, z0)]
+            tris += [(p[0], p[1], p[2]), (p[0], p[2], p[3]), (p[0], p[3], p[4])]
+    return boxes, tris
+
+
 def _box(x0, y0, z0, x1, y1, z1):
     return (x0, y0, z0, x1, y1, z1)
 
@@ -244,11 +339,7 @@ def collision():
     """Name -> boxes (x0, y0, z0, x1, y1, z1), module-local. Turning rides collide only where they don't
     turn (a carousel's floor is round enough), and the wheel's cars and the coaster's track not at all."""
     out = {n: [] for n in FEATURES}
-    # The stadium: its facade as a box a side of each straight and of each corner's facets.
-    pts = stadium_outline(4)
-    for a, b in zip(pts, pts[1:] + pts[:1]):
-        out["stadium"].append(_box(min(a[0], b[0]) - 0.6, min(a[1], b[1]) - 0.6, 0.0,
-                                   max(a[0], b[0]) + 0.6, max(a[1], b[1]) + 0.6, STADIUM_H))
+    out["stadium"] = _stadium_collision()
     out["wheel_frame"] = [_box(-4.0, -1.0, 0.0, 4.0, 1.0, 1.0)]
     out["carousel"] = [_box(-CAROUSEL_R * 0.7, -CAROUSEL_R * 0.7, 0.0, CAROUSEL_R * 0.7, CAROUSEL_R * 0.7, 0.4)]
     out["swing_ride"] = [_box(-1.6, -1.6, 0.0, 1.6, 1.6, 20.0)]

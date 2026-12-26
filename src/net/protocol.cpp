@@ -118,7 +118,7 @@ bool parse_port(const char* text, uint16_t& port)
 
 bool state_plausible(const PlayerState& s)
 {
-    const double d[] = {s.x, s.y, s.alt, s.yaw, s.pitch, s.vel[0], s.vel[1], s.vel[2]};
+    const double d[] = {s.x, s.y, s.alt, s.yaw, s.pitch, s.roll, s.vel[0], s.vel[1], s.vel[2]};
     for (double v : d)
         if (!std::isfinite(v)) return false;
     // Bounds well outside any real map, only to keep garbage out of the ledger.
@@ -183,6 +183,7 @@ void Writer::state(const PlayerState& s)
     f64(s.alt);
     f32(s.yaw);
     f32(s.pitch);
+    f32(s.roll);
     for (float v : s.vel) f32(v);
     u8(s.flags);
     u8(static_cast<uint8_t>(s.action));
@@ -265,6 +266,7 @@ PlayerState Reader::state()
     s.alt   = f64();
     s.yaw   = f32();
     s.pitch = f32();
+    s.roll       = f32();
     for (float& v : s.vel) v = f32();
     s.flags      = u8();
     s.action     = static_cast<Action>(u8());

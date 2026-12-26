@@ -15,7 +15,7 @@ namespace net {
 
 inline constexpr uint16_t k_default_port     = 47210;
 inline constexpr uint32_t k_magic            = 0x48435345;   // "ESCH" as little-endian bytes
-inline constexpr uint16_t k_protocol_version = 8;
+inline constexpr uint16_t k_protocol_version = 9;
 inline constexpr int      k_max_players      = 4;
 inline constexpr size_t   k_max_thrown       = 128;          // things in the world at once
 inline constexpr size_t   k_invite_bytes     = 16;           // 128 bits: not guessable
@@ -57,6 +57,10 @@ enum StateFlags : uint8_t
 {
     k_flag_grounded = 1 << 0,
     k_flag_noclip   = 1 << 1,
+    k_flag_floating = 1 << 2,    // beside the axis, turned any way: yaw, pitch and roll are the whole body's
+    k_flag_suit     = 1 << 3,    // in the wingsuit: lying along their velocity, banked by roll
+    k_flag_seated   = 1 << 4,
+    k_flag_canopy   = 1 << 5,    // under the suit's parachute: upright, hanging from it
 };
 
 // One player's state as clients report it and the server relays it. Map space:
@@ -78,6 +82,7 @@ struct PlayerState
 {
     double  x = 0, y = 0, alt = 0;
     float   yaw = 0, pitch = 0;        // radians; yaw 0 looks along +y
+    float   roll = 0;                  // to the right, about the look
     float   vel[3] = {0, 0, 0};        // m/s along (spinward, axial, up)
     uint8_t flags = 0;                 // StateFlags
     Action  action = Action::None;

@@ -40,10 +40,10 @@ void main()
     } else if (surface == 2.0) {
         // The far shade map's uv is the map's own: (x / width, y / length).
         col = water(v_color0.rgb, rel, dx, dy, v_relPos, up, v_shadowUv.xy + u_treeShadowFar.xy, light,
-                    (1.0 - shadow) * (1.0 - trees));
+                    (1.0 - shadow) * (1.0 - trees), v_shadowUv);
     } else if (surface == 3.0) {
         col = bank(v_color0.rgb, rel, dx, dy, alt, dot(n, up)) * lit;
-    } else if (surface >= 6.0) {
+    } else if (surface >= 4.0) {
         col = paving(surface, v_color0.rgb, rel, dx, dy) * lit;
     } else {
         col = v_color0.rgb * lit;

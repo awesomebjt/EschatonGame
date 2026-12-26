@@ -60,12 +60,14 @@ Y0, D, CEIL = gs.FRONT, gs.SHOP_DEPTH, gs.SHOP_CEILING
 
 
 class Shop(kit.Kit):
+    bay, open, kinds = gs.BAY, gs.OPEN, gs.SHOP_BAYS         # forma_fronts.py's are the old city's
+
     def __init__(self, name, lod):
         super().__init__(lod)
         self.rng = random.Random(name)          # the same shelves at every LOD
-        self.name, self.n = name, gs.SHOP_BAYS[name]
-        self.hw = gs.BAY * self.n / 2.0
-        self.bays = [-self.hw + gs.BAY * (k + 0.5) for k in range(self.n)]
+        self.name, self.n = name, self.kinds[name]
+        self.hw = self.bay * self.n / 2.0
+        self.bays = [-self.hw + self.bay * (k + 0.5) for k in range(self.n)]
         getattr(self, name)()
 
     # -- the front -------------------------------------------------------------------------------------
@@ -143,8 +145,9 @@ class Shop(kit.Kit):
         for sx in (-1, 1):
             self.bx(wall, min(sx * hw, sx * (hw - 0.06)), max(sx * hw, sx * (hw - 0.06)), 0.34, depth, 0.0, ceil)
         # Behind the piers.
-        for x in [-hw + 0.15, hw - 0.15] + [-hw + gs.BAY * k for k in range(1, self.n)]:
-            q = 0.15 if abs(x) > hw - 0.2 else 0.30
+        p = self.bay / 2 - self.open
+        for x in [-hw + p / 2, hw - p / 2] + [-hw + self.bay * k for k in range(1, self.n)]:
+            q = p / 2 if abs(x) > hw - p else p
             self.bx(wall, x - q, x + q, 0.26, Y0, 0.0, ceil)
         if tiles and lod == 0:
             t = (x1 - x0) / round((x1 - x0) / 0.8)

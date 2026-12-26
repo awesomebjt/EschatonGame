@@ -2,16 +2,16 @@
 # Configure and build Eschaton.
 #
 # Usage: ./build.sh [debug|release] [--clean] [--run]
-#   debug    (default) builds into build/
-#   release  builds into build-release/
+#   release  (default) builds into build-release/
+#   debug    builds into build/: bgfx's checks, and frames up to three times as long
 #   --clean  delete the build directory first (dependencies are re-fetched, which takes minutes)
 #   --run    launch the game after a successful build
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
-build_type=Debug
-build_dir=build
+build_type=Release
+build_dir=build-release
 clean=0
 run=0
 

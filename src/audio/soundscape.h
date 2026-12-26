@@ -50,7 +50,7 @@ struct Settings
 
 // A sound the soundscape set off, for the checks: which kind, of which train, craft or bay, at what clock,
 // and whether it was near enough to play.
-enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt };
+enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt, Knock };
 struct CueEvent
 {
     Cue    cue;
@@ -78,6 +78,8 @@ public:
     void update(const Scene& s, double dt);
     // The player has been hurt (game::Hurt, 1 minor … 4 fatal): an impact and a voice, unplaced.
     void hurt(int level, double clock);
+    // Something thrown (game::ThrownKind) has hit something at so many m/s, or been caught, at a map point.
+    void knock(int kind, float speed, bool caught, double x, double y, double alt, double clock);
 
     Settings               settings;
     std::vector<CueEvent>* log = nullptr;   // when set, every cue is appended to it
@@ -132,6 +134,8 @@ private:
 
     Mixer* m_mixer = nullptr;
     double m_radius = 0;
+    double m_eye[3] = {0, 0, 0};       // the camera, as update last had it
+    double m_knock_at = -1;            // the clock at the last knock
     std::vector<std::array<double, 4>> m_strips;
 
     std::vector<int> m_steps[k_surfaces];

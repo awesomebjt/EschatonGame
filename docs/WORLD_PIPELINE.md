@@ -20,10 +20,13 @@ assets/world/
 ├── bridges.bin              every stone module of every bridge (tools/export_chunks.py)
 ├── maglev.bin               every module of the maglev lines, in the same format
 ├── stations.bin             ... of their stations
-├── props.bin                every park bench (tools/paths.py), in bridges.bin's format
+├── props.bin                benches, and the clearings' logs, stones and flowers (tools/paths.py), in bridges.bin's format
 ├── diners.bin               the corner diners' rooms, fronts and terraces (tools/diners.py), likewise
 ├── shops.bin, eateries.bin, lobbies.bin   the skyscrapers' ground floors (tools/ground_floors.py), likewise
-├── landmarks.bin            the roundabouts' statues and domed halls, in the same format
+├── fronts.bin               the old city's ground floors (tools/fronts.py), likewise
+├── cathedrals.bin           the cathedrals (tools/cathedrals.py), likewise
+├── cathedrals.json          the buildings that stood there, and their closes' trees and benches; only the tools read it
+├── landmarks.bin            the roundabouts' statues, domed halls and steps, in the same format
 ├── features.bin             the strips' stadium, fairs and zoo, in the same format
 ├── street_signs.bin         the signs on the streets' corners (tools/street_signs.py), in the same format
 ├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
@@ -44,6 +47,9 @@ assets/models/stations/      the stations' (tools/forma_stations.py)
 assets/models/props/         the benches' (tools/forma_props.py)
 assets/models/diner/         the corner diners' (tools/forma_diner.py)
 assets/models/shops/, eateries/, lobbies/   the skyscrapers' ground floors' (tools/forma_shops.py and so on)
+
+assets/models/fronts/        the old city's (tools/forma_fronts.py)
+assets/models/cathedrals/    the six cathedrals (tools/forma_cathedrals.py)
 
 assets/models/hub/
 ├── index.json               part → glb per LOD, LOD bands, materials (colours) in order, props
@@ -586,6 +592,16 @@ middle of the tower's floor.
 A module in `shops.bin` has 0 to 7 whole turns added to its heading, which runs from -0.3: turns = floor((heading +
 0.3) / 2π) is its colour, one of the 8 `accents` in `assets/models/shops/index.json`, which replaces the
 palette's `p0` and `p1` (their own light stays). Anything that only takes the heading's sine and cosine can ignore it.
+
+## Old City Ground Floors and Cathedrals
+
+**`fronts.bin`** (`tools/fronts.py`) is laid out as `shops.bin` is, whole turns for a colour included; a unit's origin is the middle of its bay in the street front, y into the
+building. **`cathedrals.bin`** (`tools/cathedrals.py`) has one module a cathedral, its origin the middle of the west front, y along the nave. The manifest's blocks `fronts` and
+`cathedrals` are as the others'. In the buildings' LOD2 and LOD3 the street front's ground floor is a strip of its own whose u has 5,000 added (`prototypes.FAR_UV`), which
+`fs_building` reads as the fronts to draw there.
+
+**Seats.** Any module type may have `seats` (`tools/module_seats.py`): `[x, y, z of the cushion, the way one faces in degrees from x]`, module-local. They are what
+`game::GroundSeats` offers to E.
 
 ## Street Life
 

@@ -90,7 +90,7 @@ Soundimage music in the game, the credit is:
 
 If other artists' music is added, each Soundimage track must be credited by title instead, e.g.
 "Mystical Ocean Puzzle Game" by Eric Matyas, www.soundimage.org. The credit can be waived only by buying a
-non-attribution licence from him. The game has no credits screen yet (`TODO.md`).
+non-attribution licence from him. It is on the menu's CREDITS (`k_credits` in `src/main.cpp`).
 
 It replaced fvi's "BeatOne" (CC0, from the Free SFX Library's Warfork pack), which `tools/sounds.py` used to
 build here; the script no longer touches `music/`.

@@ -179,6 +179,9 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
     const double  inertia = shape.mass + 0.5 * mf;     // a sphere drags half of that along as it speeds up
     const D3      w0   = load(body.spin);
 
+    // The wind aloft: drag and lift are against the velocity through it.
+    const D3 blow{carrier || !bounds.habitat ? 0.0 : world::Air::wind(body.alt), 0.0, 0.0};
+
     // What a body moving at v has done to it by the frame alone, `o` metres from where the step begins, where the
     // outward pull has turned a little too. Without a carrier the turning of the local axes round the cylinder isn't in it: the move below does that exactly,
     // at the axis too, where v²/r would blow up.
@@ -207,17 +210,17 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
         return side * (0.5 * rho * section(shape) * cl * speed * speed / across);
     };
     const auto accel = [&](D3 v, D3 o) -> D3 {
-        return (frame_pull(v, o) * shape.mass + buoyancy + lift(v)) * (1.0 / inertia);
+        return (frame_pull(v, o) * shape.mass + buoyancy + lift(v - blow)) * (1.0 / inertia);
     };
     // Drag alone has an exact answer, dv/dt = −k|v|v, whatever the step; half of it before the rest and half after.
     const double k = 0.5 * rho * shape.drag * section(shape) / inertia;
     const auto drag = [&](D3 v) -> D3 { return v * (1.0 / (1.0 + k * length(v) * 0.5 * dt)); };
 
     const D3 v0 = load(body.v);
-    const D3 v1 = drag(v0);
+    const D3 v1 = drag(v0 - blow) + blow;
     const D3 vm = v1 + accel(v1, {0, 0, 0}) * (0.5 * dt);
     D3       v  = v0;                                                        // as the step goes on
-    D3       dv = drag(v1 + accel(vm, v1 * (0.5 * dt)) * dt) - v0;           // what the whole of it adds
+    D3       dv = drag(v1 + accel(vm, v1 * (0.5 * dt)) * dt - blow) + blow - v0;           // what the whole of it adds
     D3       w  = w0 * std::exp(-shape.spin_loss * dt);
     const D3 d  = (v0 + dv * 0.5) * dt;
 

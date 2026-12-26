@@ -90,6 +90,8 @@ const Rgb k_outside = lin(0.10f, 0.11f, 0.13f);    // past the poles
 const Rgb k_stone   = lin(0.88f, 0.83f, 0.72f);    // the bridges
 const Rgb k_guide   = lin(0.86f, 0.86f, 0.84f);    // the maglev's guideway
 const Rgb k_station = lin(0.70f, 0.71f, 0.74f);
+const Rgb k_church  = lin(0.93f, 0.90f, 0.82f);    // a cathedral's walls,
+const Rgb k_leads   = lin(0.42f, 0.47f, 0.56f);    // and its roofs
 constexpr float k_shadow = 0.70f;                  // light left in a building's shadow
 // Crowns flat in their species' colour: shaded, the forests' speckle cost a fifth more bytes.
 constexpr float k_crown_relief = 0.0f;
@@ -369,6 +371,7 @@ struct Scene
         add_set(m.bridges, w.bridges, k_stone);
         add_set(m.maglev, w.maglev, k_guide);
         add_set(m.platforms, w.platforms, k_station);
+        add_set(m.cathedrals, w.cathedrals, k_church);
     }
 
     void draw(Band& band) const
@@ -417,6 +420,14 @@ struct Scene
                 band.tri(q0, q1, q2);
                 band.tri(q0, q2, q3);
             }
+            // A cathedral's boxes are what one walks into, so its roof is where it keeps the light off.
+            if (m.cathedrals && s.manifest == &*m.cathedrals)
+                for (const auto& r : t.shade) {
+                    P q[4] = {at(r[0], r[1], r[5]), at(r[2], r[1], r[5]), at(r[2], r[3], r[5]), at(r[0], r[3], r[5])};
+                    for (P& p : q) p.c = k_leads;
+                    band.tri(q[0], q[1], q[2]);
+                    band.tri(q[0], q[2], q[3]);
+                }
             for (const auto& tr : t.tris) band.tri(at(tr[0], tr[1], tr[2]), at(tr[3], tr[4], tr[5]), at(tr[6], tr[7], tr[8]));
         }
 

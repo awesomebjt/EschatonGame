@@ -145,6 +145,7 @@ void Soundscape::update(const Scene& s, double dt)
     const bool   flowing = m_have_clock && s.active && dc >= 0 && dc < 0.5;
     m_clock      = s.clock;
     m_have_clock = true;
+    m_eye[0] = s.cam_x, m_eye[1] = s.cam_y, m_eye[2] = s.cam_alt;
 
     if (m_radius > 0) {
         footsteps(s, dt);
@@ -172,6 +173,28 @@ void Soundscape::hurt(int level, double clock)
     if (!m_mixer || level < 1 || level > 4) return;
     m_mixer->start(m_hurt[level - 1], Bus::World, false, 1.0f, uniform(0.97f, 1.03f), std::nullopt);
     cue(Cue::Hurt, level, clock, m_hurt[level - 1] >= 0);
+}
+
+void Soundscape::knock(int kind, float speed, bool caught, double x, double y, double alt, double clock)
+{
+    if (!m_mixer || m_radius <= 0 || !m_world_on) return;
+    // A stone clicks, the balls thud, higher for the small and hard, and paper and what is full of air only pat.
+    struct Voicing { int surface; float pitch, loud; };
+    static constexpr Voicing k_voicing[] = {{k_concrete, 1.7f, 1.0f}, {k_concrete, 0.9f, 0.8f}, {k_concrete, 1.35f, 0.8f},
+                                            {k_grass, 0.75f, 0.7f},   {k_grass, 1.5f, 0.25f},   {k_grass, 1.1f, 0.2f}};
+    if (kind < 0 || kind >= static_cast<int>(std::size(k_voicing))) return;
+    const Voicing& v = k_voicing[kind];
+    const auto& clips = m_steps[caught ? k_grass : v.surface];
+    const float loud  = v.loud * step01(0.0f, 9.0f, speed) * (caught ? 1.6f : 1.0f);
+    // A hundred bouncing at once are not a hundred voices.
+    if (clips.empty() || loud < 0.03f || (clock >= m_knock_at && clock - m_knock_at < 0.02)) return;
+    m_knock_at = clock;
+    Scene at;
+    at.cam_x = m_eye[0], at.cam_y = m_eye[1], at.cam_alt = m_eye[2];
+    const Vec3 p = at_map(at, x, y, alt);
+    if (std::hypot(p.x, p.y, p.z) > 120.0f) return;
+    m_mixer->start(clips[m_rng() % clips.size()], Bus::World, false, loud, v.pitch * uniform(0.94f, 1.06f), Falloff{3.0f, 120.0f}, p);
+    cue(Cue::Knock, kind, clock, true);
 }
 
 void Soundscape::footsteps(const Scene& s, double dt)

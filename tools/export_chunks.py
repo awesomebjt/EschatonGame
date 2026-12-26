@@ -107,8 +107,10 @@ import grid_city
 import maglev_shapes
 import hills
 import paths
+import cathedrals
 import diner_shapes
 import diners
+import fronts
 import ground_floors
 import road_markings
 import street_lamps
@@ -269,7 +271,9 @@ def module_types(names, boxes, shade=None, screens=None):
     """The manifest's list of modules, with their collision: boxes [x0, y0, z0, x1, y1, z1] in
     module-local metres, and `triangles`, nine numbers each, for what isn't square. `shade`: what
     of each keeps the light off the ground, [x0, y0, x1, y1, underside at x0, at x1]. `screens`:
-    the boards on it that the game writes on, [x, y, z, width, height, degrees it faces from +x]."""
+    the boards on it that the game writes on, [x, y, z, width, height, degrees it faces from +x].
+    Where one can sit on it comes from module_seats.py."""
+    import module_seats
     out = []
     for k in names:
         b, tris = boxes[k] if isinstance(boxes[k], tuple) else (boxes[k], [])
@@ -280,6 +284,8 @@ def module_types(names, boxes, shade=None, screens=None):
             t["shade"] = [[round(v, 3) for v in q] for q in shade[k]]
         if screens and k in screens:
             t["screens"] = [[round(v, 3) for v in q] for q in screens[k]]
+        if seats := module_seats.of(k):
+            t["seats"] = [[round(v, 3) for v in q] for q in seats]
         out.append(t)
     return out
 
@@ -552,8 +558,10 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
         prototypes.build_all(out_dir)
     write_manifest(out_dir, chunk_list, network)
     resolve_overlaps.resolve(out_dir)    # buildings two tiles both placed at their seam
+    cathedrals.apply(out_dir, jobs=jobs)     # clears the blocks it takes, so before all that fills buildings
     diners.apply(out_dir, jobs=jobs)     # the Court65s on major corners get theirs
     ground_floors.apply(out_dir)         # and the skyscrapers their shops, restaurants and lobbies
+    fronts.apply(out_dir, jobs=jobs)     # and the old city its own
     # The hills read the whole map's green (an expanse's size decides its relief) and
     # the trees stand on them, so this goes after the overlaps and before the planting.
     hills.apply(out_dir, jobs=jobs)

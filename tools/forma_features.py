@@ -152,10 +152,24 @@ class Features(fbr.Module):
                       f"({f(26.6)}, {plist(rrect(hx - 4.0, hy - 4.0, fs.STADIUM_CORNER - 4.0, n))})])")
             # Inside the facade's wall, so the two never share a face.
             within = rrect(hx - 1.1, hy - 1.1, fs.STADIUM_CORNER - 1.1, n)
-            self.put("bowl", slab(within, 0.0, 26.0) + f" | cut({cutter})", mat="p3")
+            tw, th = fs.TUNNEL
+            tunnel = bar(-hx - 1.0, hx + 1.0, -tw, tw, -0.2, th) if lod < 2 else ""
+            through = f" | cut({tunnel})" if tunnel else ""
+            self.put("bowl", slab(within, 0.0, 26.0) + f" | cut({cutter})" + through, mat="p3")
+            # The rows one sits on, two to a ring farther off.
+            if lod < 2:
+                rows, per = fs.ROWS, 1 if lod == 0 else 3
+                rise = (fs.STAND[1] - fs.STAND[0]) / rows
+                for k in range(0, rows, per):
+                    front, rear = fs.stand_ring(k / rows, n), fs.stand_ring(min((k + per) / rows + 0.002, 1.0), n)
+                    z = fs.stand_z(k / rows)
+                    self.put(f"row{k}", slab(rear, z - 0.25, z + rise * per, holes=front[::-1]) + (through if z - 0.25 < th else ""),
+                             mat="p3" if k // per % 2 else "trim")
+        else:
+            through = ""
         # The facade: a ring of wall, white fins standing out of it at LOD0 and 1.
         inner = [(x * (1 - 1.2 / hx), y * (1 - 1.2 / hy)) for x, y in outer]
-        self.put("facade", slab(outer, 0.0, fs.STADIUM_H, holes=inner[::-1]), mat="trim")
+        self.put("facade", slab(outer, 0.0, fs.STADIUM_H, holes=inner[::-1]) + through, mat="trim")
         if lod < 2:
             fins = rrect(hx + 0.6, hy + 0.6, fs.STADIUM_CORNER + 0.6, 10)
             for k, (x, y) in enumerate(fins[::2]):

@@ -275,7 +275,13 @@ class BuildingPlan:
         self.doors = self._doors()
         # Wide square-headed openings in place of ground-floor windows, if there is a shop behind
         # them; what fills them is the shop's own model (diner_shapes.py).
-        self.shopfronts = diner_shapes.SHOPFRONTS if btype in pc.DINER_TYPES else []
+        self.shopfronts = list(diner_shapes.SHOPFRONTS) if btype in pc.DINER_TYPES else []
+        # And the street wall's own row of them, which fronts.py fills. The doors are among those units.
+        import front_shapes         # which builds on towers.py, and that on this module
+        self.fronts = front_shapes.openings(btype, self.footprint)
+        self.shopfronts += self.fronts
+        if self.fronts:
+            self.doors = [d for d in self.doors if d["kind"] == "carriage"]
         self.pillars = self._pillars()
 
     # -- geometry of the shell ------------------------------------------------
@@ -558,7 +564,7 @@ def emit_exterior(plan, band):
             if prev < L - 1e-4:
                 frame.quad(shell, prev, v0, L, v1)
         if not band["openings"]:
-            _flat_wall(shell, frame, L, plan.height, plan.bays[wi])
+            _flat_wall(shell, frame, L, plan.height, plan.bays[wi], plan.fronts if wi == 0 else [])
         if band["cornice"]:
             frame.quad(shell, 0.0, plan.height - CORNICE, L, plan.height, w=CORNICE * 0.5)
 
@@ -576,24 +582,40 @@ def emit_exterior(plan, band):
     return shell, glass, door_glass
 
 
-def _flat_wall(shell, frame, L, height, bays):
+def _flat_wall(shell, frame, L, height, bays, fronts=()):
     """A wall without openings for the facade material to fill in. Only the run of bays
     gets real UVs; the corner piers get a constant (0, 0), which is masonry in the tile, so
-    the material can't put a window where the geometry has a pier."""
+    the material can't put a window where the geometry has a pier. A street wall's ground storey is a strip of
+    its own over the `fronts`, whose u runs from a pier's middle and has FAR_UV added: the material draws them there."""
+    z = 0.0
+    if fronts:
+        import front_shapes
+        z, u = STORY, 0.0
+        for s in fronts:
+            a, b = s["u"] - BAY / 2.0, s["u"] + BAY / 2.0
+            if a > u + 1e-4:
+                _blank_quad(shell, frame, u, a, z)
+            if a > u + 1e-4 or u == 0.0:
+                start = a
+            uv = front_shapes.FAR_UV - start
+            shell.poly([frame.xyz(a, 0.0), frame.xyz(b, 0.0), frame.xyz(b, z), frame.xyz(a, z)], frame.n, frame.d,
+                       [(uv + a, 0.0), (uv + b, 0.0), (uv + b, z), (uv + a, z)])
+            u = b
+        _blank_quad(shell, frame, u, L, z)
     if not bays:
-        _blank_quad(shell, frame, 0.0, L, height)
+        _blank_quad(shell, frame, 0.0, L, height, z)
         return
     u0 = max(0.0, bays[0] - BAY / 2.0)
     u1 = min(L, bays[-1] + BAY / 2.0)
     if u0 > 1e-4:
-        _blank_quad(shell, frame, 0.0, u0, height)
-    frame.quad(shell, u0, 0.0, u1, height)
+        _blank_quad(shell, frame, 0.0, u0, height, z)
+    frame.quad(shell, u0, z, u1, height)
     if u1 < L - 1e-4:
-        _blank_quad(shell, frame, u1, L, height)
+        _blank_quad(shell, frame, u1, L, height, z)
 
 
-def _blank_quad(shell, frame, u0, u1, height):
-    pts = [frame.xyz(u0, 0.0), frame.xyz(u1, 0.0), frame.xyz(u1, height), frame.xyz(u0, height)]
+def _blank_quad(shell, frame, u0, u1, height, z=0.0):
+    pts = [frame.xyz(u0, z), frame.xyz(u1, z), frame.xyz(u1, height), frame.xyz(u0, height)]
     shell.poly(pts, frame.n, frame.d, [(0.0, 0.0)] * 4)
 
 

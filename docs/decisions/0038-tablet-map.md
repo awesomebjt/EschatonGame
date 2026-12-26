@@ -19,6 +19,10 @@ Status: a first pass; see Next
 - **Held nearer than before**, 29 cm from the eye: at 720 lines the smallest names can be read. While it is up, what E would do is written over its top
   edge instead of on it.
 
+- **One can look about it** (2026-12-26): the arrows move it, half its width a second, with cross-hairs in the middle and that place's address along the top; lowering
+  the tablet takes it back. **M** marks the place in the middle: a red dot, and the way to it along the bottom in place of the nearest station's. M there again takes it away.
+- **What moves is on it**: every train (round the cylinder green, locals blue, expresses gold) and craft (red), where it is now; and the cathedrals' names.
+
 ## How
 
 - `render::MapTiles` keeps up to 200 tiles as textures (50 MB); a thread of its own reads the PNGs. The queue is what the latest frame wants, so
@@ -37,5 +41,5 @@ None that can be measured: with the tablet up a frame takes 10.7 ms of GPU at an
 
 ## Next
 
-Looking about the map without going there, a place marked to walk to, and directions; the time and the next train; a map of the inside of a hub.
+Directions along the streets; the time and the next train; a map of the inside of a hub.
 Craft and trains on it as they move. The hand is still boxes.

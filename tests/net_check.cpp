@@ -106,6 +106,8 @@ void check_codec()
 
     net::PlayerState s = bot_state(2, 0.3);
     s.pitch      = -0.4f;
+    s.roll       = 1.1f;
+    s.flags      = net::k_flag_floating;
     s.action     = net::Action::Interact;
     s.action_seq = 7;
     const std::vector<uint8_t> bytes = net::encode_state(42, s);
@@ -113,7 +115,7 @@ void check_codec()
     const bool type_ok = r.u8() == static_cast<uint8_t>(net::MsgType::State);
     const uint32_t         seq = r.u32();
     const net::PlayerState d   = r.state();
-    check(type_ok && seq == 42 && r.done() && d.x == s.x && d.y == s.y && d.yaw == s.yaw && d.pitch == s.pitch
+    check(type_ok && seq == 42 && r.done() && d.x == s.x && d.y == s.y && d.yaw == s.yaw && d.pitch == s.pitch && d.roll == s.roll
               && d.vel[1] == s.vel[1] && d.flags == s.flags && d.action == s.action && d.action_seq == 7,
           "state message round-trips (with an action)");
     net::Reader short_r(bytes.data(), bytes.size() - 1);
@@ -400,6 +402,8 @@ int main(int argc, char** argv)
         constexpr double k_wrap = 2.0 * 3.14159265358979 * 48.0;
         const double from = now();
         bool through = false, before = false, after = false;
+        double jump = 0, last = -1;
+        others[0].client->drum_wrap = k_wrap;
         while (now() < from + 1.5) {
             const double t = now();
             net::PlayerState s;
@@ -414,10 +418,12 @@ int main(int argc, char** argv)
                 through = through || (st->x > 6.0 && st->x < 295.0);
                 before  = before || st->x > 295.0;
                 after   = after || st->x < 6.0;
+                if (last >= 0 && now() > from + 0.4) jump = std::max(jump, std::fabs(std::remainder(st->x - last, k_wrap)));
+                last = st->x;
             }
         }
         for (size_t k = 1; k < bots.size(); ++k) bots[k] = std::move(others[k - 1]);
-        check(before && after && !through, "a walker crossing a drum's seam is never drawn across the drum");
+        check(before && after && !through && jump < 0.1, "a walker crossing a drum's seam goes smoothly over it");
         pump(server, bots, 0.3, t0);
     }
 

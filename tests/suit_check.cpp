@@ -144,6 +144,42 @@ void check_suit(const world::Manifest& m, const physics::CollisionWorld& cw)
               "landing in the suit takes it off", buf);
     }
 
+    // -- The parachute: a jump in the suit opens it, without tearing anyone's arms off, and one lands unhurt -------
+    {
+        launch(sim, x, y, ground + 500, 0.0f);
+        sim.run(5.0);
+        const uint32_t before = injury(sim).count;
+        float hardest = 0, last[3];
+        std::copy(sim.view().v, sim.view().v + 3, last);
+        sim.run(1.0 / 60.0, 0, 0, 0, true);
+        for (int k = 0; k < 240; ++k) {
+            auto v = sim.view();
+            std::copy(v.v, v.v + 3, last);
+            sim.run(1.0 / 60.0);
+            v = sim.view();
+            hardest = std::max(hardest, std::hypot(v.v[0] - last[0], v.v[1] - last[1], v.v[2] - last[2]) * 60.0f / 9.81f);
+        }
+        // It swings before it settles into its glide.
+        float slow = 1e9f, fast = 0;
+        for (int k = 0; k < 300; ++k) {
+            sim.run(0.1);
+            if (k < 200) continue;
+            const auto w = sim.view();
+            slow = std::min(slow, -w.v[2]), fast = std::max(fast, -w.v[2]);
+        }
+        const auto  v = sim.view();
+        const float fwd = std::hypot(v.v[0], v.v[1]), sink = -v.v[2];
+        // The last of it over the street, before it meets a wall.
+        game::launch_suit(sim.reg, sim.player, sim.frame.radius, x, y, ground + 8, 0.0f, 9.0f);
+        sim.reg.get<ecs::Wingsuit>(sim.player).canopy = 1.0f;
+        double t = 0;
+        while (!sim.view().grounded && t < 200) sim.run(1.0 / 60.0), t += 1.0 / 60.0;
+        std::snprintf(buf, sizeof buf, "opens at %.1f g to %.1f m/s forward, %.1f down (%.1f to %.1f over ten seconds); on the ground %.0f s later, %u hurts", hardest, fwd,
+                      sink, slow, fast, t, injury(sim).count - before);
+        check(v.canopy >= 1.0f && hardest < 6.0f && fwd > 6.0f && fwd < 14.0f && sink > 2.0f && sink < 6.0f && fast - slow < 1.0f && sim.view().grounded
+                  && injury(sim).count == before, "a parachute lands one unhurt", buf);
+    }
+
     // -- How hard a fall hurts ----------------------------------------------------------------------------
     // Dropped from rest onto the street: 2 m (6 m/s), 4 m (9), 9 m (13), 20 m (20), 45 m (28 in the air).
     {

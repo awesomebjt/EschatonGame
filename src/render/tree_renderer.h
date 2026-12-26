@@ -86,7 +86,7 @@ public:
     float    thin_distance   = 900.0f;   // beyond, distant chunks draw a share of their trees
     float    max_spread      = 2.5f;     // crowns spread at most this much to cover
     float    shadow_strength = 1.0f;     // 0 turns the shade off
-    uint32_t shadow_slice    = 60000;    // trees drawn into the shade window per frame
+    uint32_t shadow_slice    = 25000;    // trees drawn into the shade window per frame
 
 private:
     struct Mesh
@@ -130,9 +130,15 @@ private:
     static constexpr float k_window_extent = 2048.0f;   // metres a side: 1 m a texel
     static constexpr float k_window_move   = 256.0f;    // recentre after the camera moves this far
     static constexpr float k_window_detail = 400.0f;    // LOD2 crowns within this of the centre, LOD3 beyond
+    static constexpr float k_window_ceiling = 1000.0f;  // the camera this high over the floor, it isn't redrawn
+    // The camera strays up to k_window_move from the window's centre before it is redrawn, so the window
+    // reaches at least half its side less that.
+    static constexpr float k_fade_end      = 0.5f * k_window_extent - k_window_move - 8.0f;
+    static constexpr float k_fade_start    = k_fade_end - 160.0f;
     static constexpr float k_altitude_unit = 64.0f;     // metres per unit of the window's alpha
     std::array<bgfx::FrameBufferHandle, 2> m_window_fb{{BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE}};
     int    m_front       = 0;
+    size_t m_lamps_sorted = 0;     // how many of `lamps` are in order, by y
     bool   m_have_window = false;
     bool   m_pending     = false;   // the back window is being drawn
     bool   m_swap_next   = false;   // drawn; swap at the next update (its last slice renders after view 0)

@@ -14,7 +14,7 @@ void main()
 
     vec3  lp    = v_tangent.xyz;
     float front = lp.y / max(length(lp.xy), 1e-4);
-    if (lp.z > 1.48 && lp.z < 1.70 && front > 0.35)
+    if (v_color0.a > 0.5 && lp.z > 1.48 && lp.z < 1.70 && front > 0.35)
         col = vec3(0.05, 0.06, 0.08) + 0.25 * max(dot(n, up), 0.0);
 
     gl_FragColor = vec4(haze(col, v_relPos), 1.0);

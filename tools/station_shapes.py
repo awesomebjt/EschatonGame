@@ -239,13 +239,17 @@ def collision():
         tri["hall_stair"] += prism_xz([(-0.3, SLAB), (HS_L, SLAB), (HS_L, top + RAIL[2]), (-0.3, TOP + RAIL[2])], a, b)
     box["hall_stair"] = []
 
-    # The table's frame: cross girders on posts. Its deck moves, so it has no collision here.
+    # The table's frame: cross girders on posts. Its deck moves, so the static world leaves its boxes out.
     box["table_frame"] = []
     for x in TABLE_GIRDERS:
         box["table_frame"].append((x - 0.7, -TABLE_HALF, TABLE_RAIL - 1.6, x + 0.7, TABLE_HALF, TABLE_RAIL))
         box["table_frame"] += [(x - 0.45, sg * TABLE_POST - 0.45, -gc.AXIS_Z - ms.FOOT, x + 0.45, sg * TABLE_POST + 0.45,
                                 TABLE_RAIL - 1.6) for sg in (-1, 1)]
-    box["table_deck"] = []
+    # The deck, about its own track: where it is comes from the engine (TrainSystem::gather_tables), not the static world.
+    half = TABLE_L / 2.0
+    box["table_deck"] = [(-half, -ms.SLIM, TABLE_RAIL + 0.45, half, ms.SLIM, ms.DECK_TOP),
+                         (-half, -ms.TRACK, ms.DECK_TOP, half, ms.TRACK, 0.0),
+                         (half - 0.45, -0.9, 0.0, half - 0.05, 0.9, 1.2)]
     for name, (sy0, sy1, z0, z1) in (("sign_hang", SIGN_HANG), ("sign_isle", SIGN_ISLE)):
         box[name] = [(-SIGN_T, sy0, z0, SIGN_T, sy1, z1)]
     w, sy0, sy1, z0, z1 = SIGN_WALL

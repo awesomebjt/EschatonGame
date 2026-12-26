@@ -8,9 +8,13 @@
 #include <sstream>
 
 #include "core/json.h"
+#include "ecs/components/player.h"
+#include "game/ground_seats.h"
+#include "game/injury.h"
 #include "game/street_life.h"
 #include "game/trains.h"
 #include "sim.h"
+#include "world/world_loader.h"
 #include "world/train_shape.h"
 #include "world/wrap.h"
 
@@ -53,9 +57,10 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
     // seat, the road.
     {
         std::vector<game::StillFigure> still;
-        // A barber's customer: his chair (Shop.barber in tools/forma_shops.py) has no collision, being behind a
-        // shut shopfront, so what is under him is the floor, that far down.
-        constexpr double k_barber_seat = 0.62;
+        // A barber's customer, and those at an office's desks: their chairs (Shop.barber in tools/forma_shops.py,
+        // Front.desks in forma_fronts.py) have no collision, being behind a shut front, so what is under them is
+        // the floor, that far down.
+        constexpr double k_shut_in[] = {0.62, 0.46};
         int barbers = 0;
         int n = 0, off = 0, kinds[6] = {}, offk[6] = {};
         double worst = 0, wx = 0, wy = 0;
@@ -69,17 +74,18 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
                 ++kinds[f.kind];
                 const auto g = cw.raycast_down(f.x, f.y, f.alt + 0.6);
                 double gap = g ? std::fabs(f.alt - g->alt) : 99.0;   // a bench's seat collides, so is the hit
-                if (f.kind == 1 && f.indoors && std::fabs(f.alt - k_barber_seat) < 0.006 && gap > 0.15) {
-                    ++barbers;
-                    gap = std::fabs(gap - k_barber_seat);
-                }
+                for (const double seat : k_shut_in)
+                    if (f.kind == 1 && f.indoors && std::fabs(f.alt - seat) < 0.006 && std::fabs(gap - seat) < 0.15) {
+                        ++barbers;
+                        gap = std::fabs(gap - seat);
+                    }
                 ++n;
                 if (gap > 0.15) { ++off; ++offk[f.kind]; }
                 if (gap > worst) { worst = gap; wx = f.x; wy = f.y; }
             }
         }
         std::snprintf(buf, sizeof buf, "%d sampled (%d standing, %d on benches, %d cars, %d vans), %d off the ground "
-                      "by over 15 cm (%d, %d, %d, %d; worst %.2f m at %.0f, %.0f); %d in barbers' chairs", n, kinds[0], kinds[1], kinds[4], kinds[5], off,
+                      "by over 15 cm (%d, %d, %d, %d; worst %.2f m at %.0f, %.0f); %d in barbers' and office chairs", n, kinds[0], kinds[1], kinds[4], kinds[5], off,
                       offk[0], offk[1], offk[4], offk[5], worst, wx, wy, barbers);
         check(n > 1000 && off <= n / 200, "people and parked cars stand on something", buf);
     }
@@ -133,6 +139,27 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
         }
         std::snprintf(buf, sizeof buf, "%d sampled, %d off the road by over 20 cm (worst %.2f m)", n, off, worst);
         check(n > 500 && off <= n / 200, "moving cars keep to the roads", buf);
+
+        // Those near a place, against every car there is.
+        std::vector<game::MovingCar> all, near;
+        int wrong = 0, found = 0;
+        for (const double t : {0.0, 777.0, 5001.5}) {
+            all.clear();
+            life.cars_near(0, 0.5 * m.map_h, m.map_w + m.map_h, t, all);
+            if (all.size() != life.car_count()) ++wrong;
+            for (int k = 0; k < 60; ++k) {
+                const double x = std::fmod(k * 7013.7, m.map_w), y = 1000.0 + std::fmod(k * 4711.3, m.map_h - 2000.0);
+                const double reach = k % 2 ? 1100.0 : 12.0;
+                near.clear();
+                life.cars_near(x, y, reach, t, near);
+                size_t n_all = 0;
+                for (const game::MovingCar& c : all) n_all += std::hypot(world::wrap_dx(c.x - x), c.y - y) <= reach;
+                if (n_all != near.size()) ++wrong;
+                found += static_cast<int>(near.size());
+            }
+        }
+        std::snprintf(buf, sizeof buf, "%d found round 180 places, %d places wrong", found, wrong);
+        check(found > 5000 && wrong == 0, "every car near a place is found", buf);
     }
 
     // The player walks into a parked car and stops at its side; a moving car throws them aside. Both need
@@ -169,6 +196,33 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
         }
     }
     {
+        // Likewise at someone standing in the open, from in front of them.
+        std::vector<game::StillFigure> still;
+        life.still_near(1721.0, 19058.0, 300.0, still);
+        int tried = 0, stopped = 0;
+        for (const auto& p : still) {
+            if (p.kind != 0 || p.indoors || tried >= 12) continue;
+            // Nobody else, nor a car, within the way to them.
+            bool clear = true;
+            for (const auto& o : still)
+                if (&o != &p && std::hypot(world::wrap_dx(o.x - p.x), o.y - p.y) < 4.5) clear = false;
+            if (!clear) continue;
+            Sim sim(cw, m);
+            sim.trains = &ts;
+            sim.life   = &life;
+            ts.clock   = 50.0;
+            const double f[2] = {std::sin(p.yaw), std::cos(p.yaw)};
+            sim.place(p.x + f[0] * 1.5, p.y + f[1] * 1.5, p.alt);
+            sim.run(1.5, 1.0f, 0.0f, static_cast<float>(std::atan2(-f[0], -f[1])));
+            const auto   v     = sim.view();
+            const double ahead = world::wrap_dx(v.x - p.x) * f[0] + (v.y - p.y) * f[1];
+            ++tried;
+            if (ahead > 0.3 && ahead < 1.0) ++stopped;
+        }
+        std::snprintf(buf, sizeof buf, "walked at %d of them, stopped by %d", tried, stopped);
+        check(tried > 2 && stopped == tried, "someone standing is solid", buf);
+    }
+    {
         // A car ahead on its lane, the player standing in its way.
         std::vector<game::MovingCar> cars;
         const double t = 80.0;
@@ -195,7 +249,68 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
                           std::isfinite(v.x) ? "on their feet again" : "lost");
             check(std::isfinite(v.x) && aside > 0.5 * life.size(car->kind).width && along < 20.0,
                   "a car throws the player aside", buf);
+
+            // It hurts, by its speed; and rest heals.
+            const auto& hurt = sim.reg.get<ecs::Injury>(sim.player);
+            const float after = hurt.health;
+            const int   level = hurt.level;
+            sim.life = nullptr;     // off the road, as far as they are concerned
+            sim.run(20.0);
+            std::snprintf(buf, sizeof buf, "hit at %.1f m/s, %s, health %.0f; %.0f after 20 s of rest", hurt.speed,
+                          game::hurt_name(game::Hurt(level)), after, hurt.health);
+            check(level >= 1 && after < 100.0f && hurt.health > after, "a car's hit hurts, and rest heals", buf);
         }
+    }
+
+    // The seats that stand still: as many as there are guests and more, each guest on one, and sitting and standing up.
+    {
+        const auto w = world::load_world(WORLD_DIR);
+        game::GroundSeats seats;
+        if (w) {
+            const world::Manifest& wm = w->manifest;
+            for (const auto& [block, modules] : {std::pair{&wm.props, &w->props}, std::pair{&wm.diners, &w->diners},
+                                                 std::pair{&wm.eateries, &w->eateries}, std::pair{&wm.lobbies, &w->lobbies},
+                                                 std::pair{&wm.fronts, &w->fronts}, std::pair{&wm.cathedrals, &w->cathedrals}})
+                if (*block) seats.add(wm, **block, *modules);
+        }
+        // From in front of each seated guest, looking at them: taken. And a little to either side there are free ones.
+        std::vector<game::StillFigure> still;
+        int guests = 0, sat_on = 0, freed = 0, stood = 0, tried = 0;
+        double eye_off = 0;
+        Sim sim(cw, m);
+        for (int k = 0; k < 200; ++k) {
+            still.clear();
+            life.still_near(std::fmod(k * 7919.3, m.map_w), 1500.0 + std::fmod(k * 3571.7, m.map_h - 3000.0), 200.0, still);
+            for (size_t i = 0; i < still.size(); i += 5) {
+                const game::StillFigure& f = still[i];
+                if (f.kind != 1) continue;
+                const double sy = std::sin(f.yaw), cy = std::cos(f.yaw);
+                ++guests;
+                for (const double side : {0.0, -0.9, 0.9}) {
+                    const double tx = f.x + cy * side, ty = f.y - sy * side, ex = tx + sy, ey = ty + cy, ez = f.alt + 1.2;
+                    const double n = std::sqrt(1.0 + 0.9 * 0.9), d[3] = {-sy / n, -cy / n, -0.9 / n};
+                    const auto s = seats.in_view(ex, ey, ez, d, &life);
+                    if (!s) continue;
+                    if (std::hypot(world::wrap_dx(s->x - f.x), s->y - f.y) < 0.3) ++sat_on;
+                    ++freed;
+                    if (++tried > 40) continue;
+                    sim.place(ex, ey, s->floor + 0.02);
+                    const auto before = sim.view();
+                    game::sit_on_ground(sim.reg, sim.player, sim.frame.radius, *s);
+                    sim.run(0.5);
+                    auto eye = sim.view();
+                    eye.alt += sim.reg.get<ecs::Seated>(sim.player).eye;
+                    eye_off = std::max(eye_off, std::fabs(eye.alt - s->z - 1.0) + std::hypot(world::wrap_dx(eye.x - s->x), eye.y - s->y) - 0.3);
+                    game::stand(sim.reg, sim.player, nullptr, nullptr, sim.frame.radius);
+                    const auto now = sim.view();
+                    stood += game::player_seat(sim.reg, sim.player) < 0 && std::hypot(now.x - before.x, now.y - before.y) < 0.01;
+                }
+            }
+        }
+        std::snprintf(buf, sizeof buf, "%zu seats; beside %d guests %d free, %d of them under someone; the eyes within %.3f m, "
+                      "up again where they stood %d of %d", seats.count(), guests, freed, sat_on, eye_off, stood, std::min(tried, 40));
+        check(seats.count() > life.still_count() / 100 && guests > 100 && freed > 50 && sat_on == 0 && eye_off < 0.01
+                  && stood == std::min(tried, 40), "one can sit on the free seats of benches, diners and halls", buf);
     }
 
     // The pigeons: over the roofs (and the trees, the ground) and under 200 m, for an hour.

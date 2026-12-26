@@ -56,3 +56,4 @@ and train door cue over a craft's day and a train's stop, and the glide's wind a
 - **Footsteps** take their surface from the collision world: a hub, craft or train is metal; otherwise
   `raycast_down` gives the terrain's `TerrainSurface` (grass is grass; plain, water and bank are concrete;
   buildings are concrete). Stride grows with speed: about 2.2 steps a second walking, 3 sprinting.
+- **What is thrown is heard** where it lands or is caught (`Soundscape::knock`): the footsteps' clips for now, by what it is made of, louder the harder it hits.

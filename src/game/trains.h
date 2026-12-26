@@ -132,6 +132,9 @@ public:
     size_t tables() const { return m_tables.size(); }
     const world::TransferTable& table(int k) const { return m_tables[static_cast<size_t>(k)].geo; }
     double table_x(int k, double time) const;
+    // What the tables' decks have within `reach` of a body with its feet at (x, y, alt), relative to it. Returns how far
+    // the deck it stands on slides under it in `dt`, m along +x; 0 if it stands on none.
+    double gather_tables(double x, double y, double alt, double time, double dt, float reach, std::vector<physics::Tri>& out) const;
 
     static Local to_local(const TrainState& s, double x, double y, double alt);
     static void  to_map(const TrainState& s, const Local& p, double& x, double& y, double& alt);
@@ -264,6 +267,7 @@ private:
         size_t leg = 0;
     };
     std::vector<Turn>  m_turns;
+    std::vector<std::array<float, 6>> m_deck;    // a table's deck, about its track (the stations' `table_deck`)
     std::vector<Table> m_tables;
     std::vector<Halt>  m_halts;
     void               list_halts();

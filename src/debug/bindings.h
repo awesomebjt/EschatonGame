@@ -5,7 +5,7 @@
 #include <entt/entity/fwd.hpp>
 
 namespace audio { class Mixer; class Soundscape; }
-namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; }
+namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; struct MapView; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
 namespace world { struct HubManifest; }
@@ -54,6 +54,7 @@ struct DebugHost
     bool*                           tablet    = nullptr;   // held up (TAB)
     double*                         map_across = nullptr;  // metres of floor over its screen
     bool*                           map_north = nullptr;   // north up on it, not the way one looks
+    game::MapView*                  map_view  = nullptr;   // where on it one looks about, and the place marked
     float*                          fov       = nullptr;   // degrees, top to bottom
 
     // Set once the world loads, like radius.

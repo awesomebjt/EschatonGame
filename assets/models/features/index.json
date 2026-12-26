@@ -112,8 +112,8 @@
    "lods": [
     {
      "glb": "00_stadium/lod0.glb",
-     "triangles": 3840,
-     "vertices": 5976,
+     "triangles": 14768,
+     "vertices": 22404,
      "min": [
       -92.0,
       -117.0,
@@ -127,8 +127,8 @@
     },
     {
      "glb": "00_stadium/lod1.glb",
-     "triangles": 1480,
-     "vertices": 2364,
+     "triangles": 4680,
+     "vertices": 7176,
      "min": [
       -92.0,
       -117.0,

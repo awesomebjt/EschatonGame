@@ -97,7 +97,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
 - **Street life** (`street_life.*`, `game::StreetLife`): loads `people.bin`, `traffic.bin`,
   `walks.bin` and the manifest's `pigeons`; `still_near`, `cars_near`, `walkers_near` and `pigeons_near` give what is near a point at a
   time (cars, walkers and pigeons are pure functions of it; a walker's stride, 1.39 m, is
-  as far as `vs_figure`'s legs swing, so change both or feet slide), and `gather`/`meet` the cars' collision for
+  as far as `vs_figure`'s legs swing, so change both or feet slide), and `gather`/`meet` the cars' and standing people's collision for
   `update_player`: boxes solid to the ground, and a moving car throwing the player aside. Car sizes
   come from the figures' `index.json` (`set_sizes`). `tests/life_check.cpp` (`physics_check world
   life`) checks they stand where they should and the collision.
@@ -118,3 +118,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
   `update_thrown`, has to tell the session; whatever changes one at a stroke calls `moves_at_a_stroke` first, so it
   is seen to ease over. Only an event may create a thing here: a late correction of one just deleted would bring it
   back. `physics_check world catch` plays it out between two games and a server, on a slow link too.
+- **Health** (`injury.h`, `ecs::Injury`): what hurts, what it costs, and the blackout; `docs/decisions/0020-wingsuit-and-injury.md`.
+- **Seats on the ground** (`ground_seats.*`, `game::GroundSeats`): benches, diners, restaurants, lobbies, halls, clearings' logs and the cathedrals' pews, from the
+  manifest's `seats` (`tools/module_seats.py`); one with somebody in it (`street_life`) isn't offered.
+- **The map** (`map_view.h`): where on it one looks, the place marked and the landmarks named; `main.cpp` fills the tablet's `TabletMap` from it.

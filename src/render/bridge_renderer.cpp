@@ -129,7 +129,9 @@ void BridgeRenderer::index_chunks()
     m_row0 = lo;
     m_rows = hi - lo + 1;
     const size_t cells = static_cast<size_t>(m_columns) * m_rows;
+    m_cell.assign(cells, 0.0f);
     for (Type& t : m_types) {
+        if (t.moves) continue;
         t.first.assign(cells + 1, 0);
         t.order.resize(t.instances.size());
         const auto cell = [&](const world::BridgeInstance& b) {
@@ -140,6 +142,10 @@ void BridgeRenderer::index_chunks()
         for (size_t c = 0; c < cells; ++c) t.first[c + 1] += t.first[c];
         std::vector<uint32_t> fill(t.first.begin(), t.first.end() - 1);
         for (size_t k = 0; k < t.instances.size(); ++k) t.order[fill[cell(t.instances[k])]++] = static_cast<uint32_t>(k);
+        for (const world::BridgeInstance& b : t.instances) {
+            float& reach = m_cell[cell(b)];
+            reach = std::max(reach, std::hypot(b.x, b.y, b.z + t.mid) + t.radius * std::max(1.0f, b.stretch));
+        }
     }
 }
 
@@ -222,8 +228,8 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
         coarser[e] *= coarser[e];
     }
 
-    if (far > 0 && m_rows == 0) index_chunks();
-    // With `far`, the chunks within reach of the camera: columns c0 .. c1 (wrapping), rows r0 .. r1.
+    if (m_rows == 0) index_chunks();
+    // With `far`, only the chunks within reach of the camera: columns c0 .. c1 (wrapping), rows r0 .. r1.
     int c0 = 0, c1 = m_columns - 1, r0 = 0, r1 = m_rows - 1;
     if (far > 0) {
         const double reach = far + 0.5 * std::max(m_chunk_x, m_chunk_y);
@@ -233,28 +239,21 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
         r0 = std::max(0, static_cast<int>(std::floor((cam.y - reach) / m_chunk_y)) - m_row0);
         r1 = std::min(m_rows - 1, static_cast<int>(std::floor((cam.y + reach) / m_chunk_y)) - m_row0);
     }
-    // Of those, the ones that reach into the circle and into view: a third of them or fewer, on a street.
+    // Of those, the ones that hold anything and reach into the circle and into view.
     m_near.clear();
-    if (far > 0) {
-        const double k_over = 60.0;   // no module's middle is higher over the floor
-        const double rise = std::max(0.0, cam.alt - k_over);
-        // An arc a long, seen from r off the axis, is sqrt(r / R) times the chord away besides the height; the
-        // chord of 3 km is 0.977 of it.
-        const double arc  = 0.97 * std::sqrt(std::clamp(1.0 - cam.alt / m_radius, 0.0, 1.0));
-        const float  size = static_cast<float>(0.5 * std::hypot(m_chunk_x, m_chunk_y) + k_over);
-        for (int c = c0; c <= c1; ++c)
-            for (int r = r0; r <= r1; ++r) {
-                const double dx = world::wrap_dx((c + 0.5) * m_chunk_x - cam.x);
-                const double dy = (r + m_row0 + 0.5) * m_chunk_y - cam.y;
-                const double gx = arc * std::max(0.0, std::fabs(dx) - 0.5 * m_chunk_x);
-                const double gy = std::max(0.0, std::fabs(dy) - 0.5 * m_chunk_y);
-                if (gx * gx + gy * gy + rise * rise > double{far} * far) continue;
-                float p[3];
-                cyl_position(m_radius, cam.alt, dx, dy, 0.0, p);
-                if (!sphere_visible(planes, p, size)) continue;
-                m_near.push_back(static_cast<size_t>(((c % m_columns) + m_columns) % m_columns) * m_rows + r);
-            }
-    }
+    for (int c = c0; c <= c1; ++c)
+        for (int r = r0; r <= r1; ++r) {
+            const size_t at   = static_cast<size_t>(((c % m_columns) + m_columns) % m_columns) * m_rows + r;
+            const float  size = m_cell[at];
+            if (size <= 0) continue;
+            const double dx = world::wrap_dx((c + 0.5) * m_chunk_x - cam.x);
+            const double dy = (r + m_row0 + 0.5) * m_chunk_y - cam.y;
+            float p[3];
+            cyl_position(m_radius, cam.alt, dx, dy, 0.0, p);
+            const float reach = far + size;
+            if (far > 0 && p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > reach * reach) continue;
+            if (sphere_visible(planes, p, size)) m_near.push_back(at);
+        }
     for (Type& t : m_types) {
         for (auto& b : t.bucket) b.clear();
         const auto visit = [&](size_t k) {
@@ -270,7 +269,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             while (lod < m_bands.size() && d2 > coarser[lod]) ++lod;
             if (sphere_visible(planes, p, t.radius)) t.bucket[lod].push_back(b);
         };
-        if (t.order.empty()) {
+        if (t.moves) {
             for (size_t k = 0; k < t.instances.size(); ++k) visit(k);
             continue;
         }

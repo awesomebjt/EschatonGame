@@ -78,17 +78,17 @@
      38.75
     ]
    ],
-   "triangles": 106462,
-   "vertices": 166793,
+   "triangles": 104356,
+   "vertices": 163800,
    "parts": {
-    "facade": 13862,
-    "trim": 45596,
+    "facade": 13728,
+    "trim": 44712,
     "roof": 12,
     "iron": 15440,
-    "frame": 31552
+    "frame": 30464
    },
-   "units": 41,
-   "placements": 2526
+   "units": 40,
+   "placements": 2509
   },
   {
    "type": 1,
@@ -115,17 +115,17 @@
      38.75
     ]
    ],
-   "triangles": 55348,
-   "vertices": 89409,
+   "triangles": 54098,
+   "vertices": 87622,
    "parts": {
-    "facade": 7128,
-    "trim": 22520,
+    "facade": 6938,
+    "trim": 22004,
     "roof": 12,
     "iron": 11408,
-    "frame": 14280
+    "frame": 13736
    },
-   "units": 41,
-   "placements": 1661
+   "units": 40,
+   "placements": 1652
   },
   {
    "type": 2,
@@ -152,17 +152,17 @@
      38.75
     ]
    ],
-   "triangles": 58114,
-   "vertices": 93136,
+   "triangles": 57430,
+   "vertices": 92154,
    "parts": {
-    "facade": 7474,
-    "trim": 24676,
+    "facade": 7382,
+    "trim": 24356,
     "roof": 12,
     "iron": 10448,
-    "frame": 15504
+    "frame": 15232
    },
-   "units": 41,
-   "placements": 1658
+   "units": 40,
+   "placements": 1653
   },
   {
    "type": 3,
@@ -189,17 +189,17 @@
      33.75
     ]
    ],
-   "triangles": 35064,
-   "vertices": 55422,
+   "triangles": 34236,
+   "vertices": 54220,
    "parts": {
-    "facade": 5088,
-    "trim": 16500,
+    "facade": 4864,
+    "trim": 16168,
     "roof": 12,
     "iron": 4216,
-    "frame": 9248
+    "frame": 8976
    },
-   "units": 39,
-   "placements": 857
+   "units": 38,
+   "placements": 852
   },
   {
    "type": 4,
@@ -226,17 +226,17 @@
      38.75
     ]
    ],
-   "triangles": 95588,
-   "vertices": 151682,
+   "triangles": 93060,
+   "vertices": 148085,
    "parts": {
-    "facade": 12452,
-    "trim": 38788,
+    "facade": 12352,
+    "trim": 37720,
     "roof": 12,
     "iron": 17408,
-    "frame": 26928
+    "frame": 25568
    },
-   "units": 41,
-   "placements": 2504
+   "units": 40,
+   "placements": 2483
   },
   {
    "type": 5,
@@ -263,17 +263,17 @@
      38.75
     ]
    ],
-   "triangles": 119798,
-   "vertices": 188235,
+   "triangles": 116844,
+   "vertices": 184032,
    "parts": {
-    "facade": 15650,
-    "trim": 49488,
+    "facade": 15580,
+    "trim": 48236,
     "roof": 12,
     "iron": 19424,
-    "frame": 35224
+    "frame": 33592
    },
-   "units": 41,
-   "placements": 2895
+   "units": 40,
+   "placements": 2870
   },
   {
    "type": 6,
@@ -300,17 +300,17 @@
      38.75
     ]
    ],
-   "triangles": 121298,
-   "vertices": 190607,
+   "triangles": 118636,
+   "vertices": 186787,
    "parts": {
-    "facade": 14642,
-    "trim": 54640,
+    "facade": 14532,
+    "trim": 53448,
     "roof": 32,
     "iron": 20432,
-    "frame": 31552
+    "frame": 30192
    },
-   "units": 49,
-   "placements": 2879
+   "units": 48,
+   "placements": 2857
   },
   {
    "type": 7,
@@ -337,17 +337,17 @@
      38.75
     ]
    ],
-   "triangles": 157868,
-   "vertices": 245397,
+   "triangles": 154362,
+   "vertices": 240383,
    "parts": {
-    "facade": 18960,
-    "trim": 72900,
+    "facade": 18918,
+    "trim": 71340,
     "roof": 32,
     "iron": 23408,
-    "frame": 42568
+    "frame": 40664
    },
-   "units": 49,
-   "placements": 3405
+   "units": 48,
+   "placements": 3375
   },
   {
    "type": 8,
@@ -374,17 +374,17 @@
      38.75
     ]
    ],
-   "triangles": 142620,
-   "vertices": 225689,
+   "triangles": 138278,
+   "vertices": 219482,
    "parts": {
-    "facade": 16992,
-    "trim": 62388,
+    "facade": 17026,
+    "trim": 60460,
     "roof": 32,
     "iron": 27440,
-    "frame": 35768
+    "frame": 33320
    },
-   "units": 49,
-   "placements": 3549
+   "units": 48,
+   "placements": 3511
   },
   {
    "type": 9,
@@ -411,17 +411,17 @@
      28.75
     ]
    ],
-   "triangles": 43060,
-   "vertices": 68077,
+   "triangles": 41382,
+   "vertices": 65690,
    "parts": {
-    "facade": 6116,
-    "trim": 19804,
+    "facade": 5954,
+    "trim": 19104,
     "roof": 12,
     "iron": 5704,
-    "frame": 11424
+    "frame": 10608
    },
-   "units": 39,
-   "placements": 1051
+   "units": 38,
+   "placements": 1038
   },
   {
    "type": 10,
@@ -448,17 +448,17 @@
      38.75
     ]
    ],
-   "triangles": 89138,
-   "vertices": 140567,
+   "triangles": 87034,
+   "vertices": 137594,
    "parts": {
-    "facade": 11602,
-    "trim": 37700,
+    "facade": 11470,
+    "trim": 36816,
     "roof": 12,
     "iron": 14120,
-    "frame": 25704
+    "frame": 24616
    },
-   "units": 41,
-   "placements": 2236
+   "units": 40,
+   "placements": 2219
   },
   {
    "type": 11,
@@ -485,17 +485,17 @@
      38.75
     ]
    ],
-   "triangles": 77320,
-   "vertices": 122339,
+   "triangles": 75216,
+   "vertices": 119363,
    "parts": {
-    "facade": 10280,
-    "trim": 32268,
+    "facade": 10148,
+    "trim": 31384,
     "roof": 12,
     "iron": 12728,
-    "frame": 22032
+    "frame": 20944
    },
-   "units": 41,
-   "placements": 1974
+   "units": 40,
+   "placements": 1957
   },
   {
    "type": 12,
@@ -522,17 +522,17 @@
      33.75
     ]
    ],
-   "triangles": 49816,
-   "vertices": 80321,
+   "triangles": 48700,
+   "vertices": 78748,
    "parts": {
-    "facade": 6544,
-    "trim": 20588,
+    "facade": 6476,
+    "trim": 20084,
     "roof": 12,
     "iron": 9752,
-    "frame": 12920
+    "frame": 12376
    },
-   "units": 41,
-   "placements": 1478
+   "units": 40,
+   "placements": 1469
   },
   {
    "type": 13,
@@ -596,17 +596,17 @@
      38.75
     ]
    ],
-   "triangles": 78834,
-   "vertices": 125209,
+   "triangles": 76728,
+   "vertices": 122232,
    "parts": {
-    "facade": 10318,
-    "trim": 32568,
+    "facade": 10184,
+    "trim": 31684,
     "roof": 12,
     "iron": 13904,
-    "frame": 22032
+    "frame": 20944
    },
-   "units": 41,
-   "placements": 2089
+   "units": 40,
+   "placements": 2072
   },
   {
    "type": 15,
@@ -633,17 +633,17 @@
      38.75
     ]
    ],
-   "triangles": 78830,
-   "vertices": 125249,
+   "triangles": 76718,
+   "vertices": 122262,
    "parts": {
-    "facade": 10314,
-    "trim": 32568,
+    "facade": 10174,
+    "trim": 31684,
     "roof": 12,
     "iron": 13904,
-    "frame": 22032
+    "frame": 20944
    },
-   "units": 41,
-   "placements": 2089
+   "units": 40,
+   "placements": 2072
   },
   {
    "type": 16,
@@ -670,17 +670,17 @@
      38.75
     ]
    ],
-   "triangles": 114962,
-   "vertices": 180735,
+   "triangles": 111904,
+   "vertices": 176340,
    "parts": {
-    "facade": 13890,
-    "trim": 51768,
+    "facade": 13840,
+    "trim": 50392,
     "roof": 32,
     "iron": 19352,
-    "frame": 29920
+    "frame": 28288
    },
-   "units": 49,
-   "placements": 2747
+   "units": 48,
+   "placements": 2721
   },
   {
    "type": 17,
@@ -707,17 +707,17 @@
      38.75
     ]
    ],
-   "triangles": 113480,
-   "vertices": 177757,
+   "triangles": 111062,
+   "vertices": 174366,
    "parts": {
-    "facade": 14756,
-    "trim": 48272,
+    "facade": 14754,
+    "trim": 47216,
     "roof": 12,
     "iron": 16712,
-    "frame": 33728
+    "frame": 32368
    },
-   "units": 41,
-   "placements": 2681
+   "units": 40,
+   "placements": 2660
   },
   {
    "type": 18,
@@ -744,17 +744,17 @@
      38.75
     ]
    ],
-   "triangles": 59372,
-   "vertices": 95503,
+   "triangles": 57694,
+   "vertices": 93126,
    "parts": {
-    "facade": 7756,
-    "trim": 24052,
+    "facade": 7594,
+    "trim": 23352,
     "roof": 12,
     "iron": 11912,
-    "frame": 15640
+    "frame": 14824
    },
-   "units": 41,
-   "placements": 1728
+   "units": 40,
+   "placements": 1715
   },
   {
    "type": 19,
@@ -781,17 +781,17 @@
      38.75
     ]
    ],
-   "triangles": 90260,
-   "vertices": 142804,
+   "triangles": 88576,
+   "vertices": 140421,
    "parts": {
-    "facade": 11616,
-    "trim": 37920,
+    "facade": 11448,
+    "trim": 37220,
     "roof": 12,
     "iron": 15008,
-    "frame": 25704
+    "frame": 24888
    },
-   "units": 41,
-   "placements": 2323
+   "units": 40,
+   "placements": 2310
   },
   {
    "type": 60,
@@ -818,17 +818,17 @@
      38.75
     ]
    ],
-   "triangles": 120168,
-   "vertices": 188995,
+   "triangles": 118358,
+   "vertices": 186361,
    "parts": {
-    "facade": 14636,
-    "trim": 54196,
+    "facade": 14466,
+    "trim": 53372,
     "roof": 32,
     "iron": 20432,
-    "frame": 30872
+    "frame": 30056
    },
-   "units": 49,
-   "placements": 2869
+   "units": 48,
+   "placements": 2855
   }
  ]
 }

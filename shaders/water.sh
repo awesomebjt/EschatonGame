@@ -29,7 +29,8 @@ vec3 ripple_layer(vec2 uv, vec2 dx, vec2 dy)
 // base: the water's own colour; rel: map metres from the camera (dx, dy: its screen
 // derivatives); p: render position; up: toward the axis; at: map uv (x / width,
 // y / length); light: the column's light on it; open: how much of the column it sees.
-vec3 water(vec3 base, vec2 rel, vec2 dx, vec2 dy, vec3 p, vec3 up, vec2 at, float light, float open)
+// shade_uv: the shade maps' (tree_shadow.sh), which carry the street lamps' light.
+vec3 water(vec3 base, vec2 rel, vec2 dx, vec2 dy, vec3 p, vec3 up, vec2 at, float light, float open, vec4 shade_uv)
 {
     vec3 amp0 = vec3(0.034, 0.034, 0.0012);     // slope, slope, slope²
     vec3 amp1 = vec3(0.032, 0.032, 0.0010);
@@ -92,6 +93,17 @@ vec3 water(vec3 base, vec2 rel, vec2 dx, vec2 dy, vec3 p, vec3 up, vec2 at, floa
     float lobe2  = width2 + 4.0 * rough2;
     float glint  = 73.0 * sqrt(width2 / lobe2) * exp(-0.5 * a * a / (k2 * lobe2));
 
-    vec3 body = base * light * u_lightColor.rgb;
+    vec3 body = base * (light * u_lightColor.rgb + lamp_light(shade_uv, -3.0));
+    // The quays' lamps: each hangs some 8 m over the water, so the mirrored ray meets it where it has risen that far. What
+    // lies there in the shade window is its pool on the ground, brighter the nearer under it; the ripples draw it out.
+    if (u_treeShadowMap.w > 0.0) {
+        vec2 go = vec2(a, c) / max(b, 0.06);
+        vec3 lamps = vec3(0.0, 0.0, 0.0);
+        for (int k = 0; k < 4; ++k) {
+            vec2 to = go * (5.0 + 2.2 * float(k));
+            lamps += lamp_light(vec4(shade_uv.xy, shade_uv.zw + to * u_treeShadow.z), 0.0);
+        }
+        far += lamps * 1.1;
+    }
     return mix(body, far, fresnel) + fresnel * glint * open * u_lightColor.rgb;
 }

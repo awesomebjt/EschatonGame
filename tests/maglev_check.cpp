@@ -185,6 +185,27 @@ void check_trains(const world::Manifest& m, const physics::CollisionWorld& cw, g
     check_timetable(m, ts, against, "round, anti-spinward");
     check_timetable(m, ts, locals[0], "local");
     check_timetable(m, ts, locals[1], "the other local");
+    // A transfer table's deck holds whoever stands on it, and carries them across.
+    if (ts.tables()) {
+        double when = -1;
+        for (double t = 0; t < 300 && when < 0; t += 0.5)       // as the deck sets off, no train on it when it goes back
+            if (ts.table_x(0, t) == ts.table(0).to_x && ts.table_x(0, t + 0.5) != ts.table(0).to_x) when = t;
+        Sim sim(cw, m);
+        sim.trains = &ts;
+        const double before = ts.clock;
+        ts.clock = when - 2.0;
+        const double z = ts.state(of(ts, Service::Local)[0], 0).alt;
+        sim.place(ts.table(0).to_x + 0.3, ts.table(0).y + 20.0, z + 0.05);
+        sim.run(20.0);
+        const auto v = sim.view();
+        std::snprintf(buf, sizeof buf, "after %.1f m across, %.2f m from its track's middle and %.2f m over it",
+                      std::fabs(world::wrap_dx(ts.table_x(0, ts.clock) - ts.table(0).to_x)),
+                      world::wrap_dx(v.x - ts.table_x(0, ts.clock)), v.alt - z);
+        check(when >= 0 && std::fabs(world::wrap_dx(v.x - ts.table_x(0, ts.clock)) - 0.3) < 0.1 && std::fabs(v.alt - z) < 0.05
+                  && std::fabs(world::wrap_dx(ts.table_x(0, ts.clock) - ts.table(0).to_x)) > 10.0,
+              "a transfer table carries whoever stands on it", buf);
+        ts.clock = before;
+    }
     check_timetable(m, ts, expresses[0], "express");
 
     // Round the cylinder: as many trains on a track as it has stops, evenly spaced, all in step.

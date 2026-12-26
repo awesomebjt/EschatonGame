@@ -142,6 +142,7 @@ def park_lamps(world, manifest):
     data = open(os.path.join(world, props["file"]), "rb").read()
     _, ver, n = struct.unpack_from("<4s2I", data, 0)
     cx, cy = manifest["map"]["chunk_x"], manifest["map"]["chunk_y"]
+    n = manifest["paths"].get("park_benches", n)        # the forests' are dark
     out = []
     for k in range(n):
         mod, num, i, j, x, y, z, heading, stretch, slope = struct.unpack_from("<2H2h6f", data, 12 + 32 * k)
@@ -151,6 +152,31 @@ def park_lamps(world, manifest):
         X = (i + 0.5) * cx + x + BENCH_SIDE * math.cos(heading)
         Y = (j + 0.5) * cy + y + BENCH_SIDE * math.sin(heading)
         out.append((X, Y, z, heading))
+    return out
+
+
+def station_lamps(world, manifest):
+    """Lamps under every bay of the stations' roofs, and on the end stations' concourses round their pads."""
+    import station_shapes as ss
+    st = manifest.get("stations")
+    if not st:
+        return []
+    names = [t["name"] for t in st["types"]]
+    data = open(os.path.join(world, st["file"]), "rb").read()
+    n = struct.unpack_from("<4s2I", data, 0)[2]
+    cx, cy = manifest["map"]["chunk_x"], manifest["map"]["chunk_y"]
+    out = []
+    for k in range(n):
+        mod, num, i, j, x, y, z, h, stretch, slope = struct.unpack_from("<2H2h6f", data, 12 + 32 * k)
+        X, Y, c, s = (i + 0.5) * cx + x, (j + 0.5) * cy + y, math.cos(h), math.sin(h)
+        if names[mod] in ("roof", "island_roof"):
+            v = sum(ss.ROOF_Y) / 2 - 0.6 if names[mod] == "roof" else 0.0      # off the row of posts
+            out.append(("station_lamp", 0, X - v * s, Y + v * c, z + ss.ROOF[0], h, 1.0, 0.0))
+        elif names[mod] == "hall_pad":
+            for a in (ss.TRACK_END + 1.2, ss.PAD_AT - ss.PAD_R - 0.5, ss.HALL - 0.9):       # local x is out from the crossing
+                for b in (-ss.HALL_W + 0.9, ss.HALL_W - 0.9):
+                    u = a - ss.HALL_X
+                    out.append(("park_lamp", 0, X + u * c - b * s, Y + u * s + b * c, z + ss.HALL_TOP, h, 1.0, 0.0))
     return out
 
 
@@ -165,7 +191,7 @@ def apply(world, jobs=None, report=False):
     manifest = json.load(open(mpath))
     m = manifest["map"]
     half = (m["chunk_x"] / 2.0, m["chunk_y"] / 2.0)
-    keep_out = [tuple(w["rect"]) for w in manifest.get("works", [])] + [tuple(r) for r in manifest.get("forests", [])]
+    keep_out = [tuple(r) for r in manifest.get("forests", [])]
     jobs = max(1, min(jobs or max(1, (os.cpu_count() or 4) // 4), max(1, (os.cpu_count() or 4) // 2)))
     tasks = [(os.path.join(world, c["file"]), manifest["materials"], half, keep_out, m["width"])
              for c in manifest["chunks"] if c["j"] >= 0]
@@ -177,6 +203,8 @@ def apply(world, jobs=None, report=False):
     park = park_lamps(world, manifest)
     rows = [("street_lamp", 0, x, y, z, h, 1.0, 0.0) for x, y, z, h in street] \
          + [("park_lamp", 0, x, y, z, h, 1.0, 0.0) for x, y, z, h in park]
+    stations = station_lamps(world, manifest)
+    rows += stations
     write_lamps(world, rows)
     import export_chunks as ec
     types = ec.module_types(ls.LAMPS, ls.collision())
@@ -184,12 +212,12 @@ def apply(world, jobs=None, report=False):
         light = ls.LIGHT[t["name"]]
         t["glow"] = [round(c, 3) for c in light["glow"]]
         t["reach"], t["power"] = light["reach"], light["power"]
-    manifest["lamps"] = dict(file="lamps.bin", modules=len(rows), width=0.0, street=len(street), park=len(park),
+    manifest["lamps"] = dict(file="lamps.bin", modules=len(rows), width=0.0, street=len(street), park=len(park), stations=len(stations),
                              types=types)
     with open(mpath + ".tmp", "w") as fh:
         json.dump(manifest, fh, indent=1)
     os.replace(mpath + ".tmp", mpath)
-    print(f"lamps: {len(street)} along the kerbs, {len(park)} in the parks, {time.time() - t0:.0f} s")
+    print(f"lamps: {len(street)} along the kerbs, {len(park)} in the parks, {len(stations)} at the stations, {time.time() - t0:.0f} s")
     return manifest["lamps"]
 
 

@@ -87,6 +87,10 @@ LANES = (2.25, 5.75)            # their two inner lanes' middles off the road's 
 SPEED = 12.0                    # m/s
 GAP = (35.0, 170.0)             # m between cars on a lane
 STEP = 3.0                      # m between a lane's points
+# The strips' features
+STADIUM_FANS = 0.09             # share of the stands' places taken
+FENCE_PITCH = 7.0               # m of the zoo's fences to a knot of people looking in
+FAIR_PITCH, ZOO_PITCH = 210.0, 700.0    # m² to a knot of people in the fair, and on the zoo's paths
 # Pigeons
 FLOCK_PITCH = 450.0             # m between candidate homes: one is nearly always in sight (450 m, FigureRenderer::far)
 FLOCK_ALT = (45.0, 190.0)       # within 200 m of the ground, over the trees on the hills, the maglev and stations
@@ -264,7 +268,7 @@ def bench_people(world, manifest, rng):
                                         ("z", "<f4"), ("h", "<f4"), ("s", "<f4"), ("sl", "<f4")]), n, 12)
     m = manifest["map"]
     out = []
-    for r in rec:
+    for r in rec[rec["t"] == 0]:
         if rng.random() >= BENCH_SITTERS:
             continue
         th = float(r["h"])
@@ -354,9 +358,12 @@ def ground_people(world, manifest, rows, rng):
             if k == 0 or u < HALL_VISITORS:
                 add(STAND, x, y, 0.02, h + rng.uniform(-25.0, 25.0), at)
     # The shops' and lobbies' own, where their models leave room for them.
+    import forma_cathedrals
+    import forma_fronts
     import forma_lobbies
     import forma_shops
-    for which, model in (("shops", forma_shops.Shop), ("lobbies", forma_lobbies.Lobby)):
+    for which, model in (("shops", forma_shops.Shop), ("lobbies", forma_lobbies.Lobby), ("fronts", forma_fronts.Front),
+                         ("cathedrals", forma_cathedrals.Cathedral)):
         stand = {}
         for name, *at in gf.find(world, manifest, which):
             if name not in stand:
@@ -384,6 +391,101 @@ def off_crossings(world, manifest, rows):
         gone.update(cars[k] for k in who[on])
     print(f"  {len(gone)} parked cars moved off the crossings")
     return [r for k, r in enumerate(rows) if k not in gone]
+
+
+def feature_people(world, manifest, rng):
+    """The strips' features' visitors: on the stadium's stands in knots, about the fair's midways in twos and threes, and
+    along the zoo's fences looking in."""
+    import feature_shapes as fs
+    block = manifest.get("features")
+    if not block:
+        return []
+    W, cx, cy = manifest["map"]["width"], manifest["map"]["chunk_x"], manifest["map"]["chunk_y"]
+    data = open(os.path.join(world, block["file"]), "rb").read()
+    n = struct.unpack_from("<4s2I", data, 0)[2]
+    types = block["types"]
+    by_site = {}
+    for k in range(n):
+        mod, num, i, j, x, y, z, h, stretch, _ = struct.unpack_from("<2H2h6f", data, 12 + 32 * k)
+        by_site.setdefault(num, []).append((types[mod]["name"], (i + 0.5) * cx + x, (j + 0.5) * cy + y, h, stretch))
+    # What one can't stand in: the modules' boxes, and the ground the turning rides sweep.
+    round_ = dict(carousel=fs.CAROUSEL_R + 0.8, swing_ride=fs.SWING_R + 3.0, teacups=fs.TEACUPS_R + 0.8, pond=fs.POND_R)
+    flat = dict(coaster=(fs.COASTER[0] / 2, fs.COASTER[1] / 2), wheel=(4.5, 15.0))
+    boxes = {t["name"]: t["collision"] for t in types}
+    out = []
+
+    def add(kind, x, y, z, yaw):
+        out.append((kind, x % W, y, z, yaw, int(rng.integers(256))))
+
+    for num, mods in by_site.items():
+        solid = []
+        for name, x, y, h, stretch in mods:
+            c, s = math.cos(h), math.sin(h)
+            if name in round_:
+                solid.append(shapely.Point(x, y).buffer(round_[name]))
+            for x0, y0, x1, y1 in ([(-flat[name][0], -flat[name][1], *flat[name])] if name in flat
+                                   else [(b[0], b[1], b[3], b[4]) for b in boxes[name]] if name != "stadium" else []):
+                solid.append(Polygon([(x + c * u - s * v, y + s * u + c * v) for u, v in
+                                      ((x0 * stretch, y0), (x1 * stretch, y0), (x1 * stretch, y1), (x0 * stretch, y1))]).buffer(0.45))
+        names = {m[0] for m in mods}
+        if "stadium" in names:
+            _, x, y, h, _ = next(m for m in mods if m[0] == "stadium")
+            assert abs(h) < 1e-6
+            seats = np.array(fs.stadium_seats())
+            # Fuller toward the halfway line, in knots of a few seats.
+            wave = np.sin(seats[:, 0] * 0.9 + seats[:, 1] * 0.7) * np.sin(seats[:, 1] * 0.31 - seats[:, 2])
+            share = STADIUM_FANS * (1.0 + 0.9 * wave) * (1.4 - np.abs(seats[:, 1]) / 100.0)
+            for (sx, sy, sz, face), u, r in zip(seats, rng.random(len(seats)), share):
+                if u < r:
+                    add(SIT, x + sx, y + sy, sz, math.radians(90.0 - face))
+            continue
+        fences = [m for m in mods if m[0] == "fence"]
+        for a in range(0, len(fences) - 3, 4):      # four round each enclosure (feature_shapes._zoo)
+            solid.append(shapely.box(*shapely.MultiPoint([(m[1], m[2]) for m in fences[a:a + 4]]).bounds))
+        solid = shapely.union_all(solid)
+        shapely.prepare(solid)
+
+        def free(x, y):
+            return not shapely.contains_xy(solid, x, y)
+        for _, x, y, h, stretch in fences:
+            half = fs.FENCE_RUN * stretch / 2 - 1.0
+            for _ in range(rng.poisson(2 * half / FENCE_PITCH)):
+                u = rng.uniform(-half, half)
+                for q in range(int(rng.integers(1, 4))):
+                    d = 0.75 + rng.uniform(0.0, 0.5)
+                    px, py = x + (u + 0.7 * q) * math.cos(h) + d * math.sin(h), y + (u + 0.7 * q) * math.sin(h) - d * math.cos(h)
+                    if free(px, py):
+                        add(STAND, px, py, 0.0, math.atan2(-math.sin(h), math.cos(h)) + rng.uniform(-0.4, 0.4))
+        x0, y0, x1, y1 = block["sites"][num]["rect"]
+        for _ in range(int((x1 - x0) * (y1 - y0) / (FAIR_PITCH if not fences else ZOO_PITCH))):
+            x, y, yaw = rng.uniform(x0 + 3, x1 - 3), rng.uniform(y0 + 3, y1 - 3), rng.uniform(0, 2 * math.pi)
+            for q in range(int(rng.integers(1, 4))):        # facing one another
+                a = yaw + 2.1 * q
+                px, py = x - 0.55 * math.sin(a), y - 0.55 * math.cos(a)
+                if free(px, py):
+                    add(STAND, px, py, 0.0, a)
+    return out
+
+
+def off_lamps(world, manifest, rows):
+    """`rows` without whoever would stand with a lamp's post through them (street_lamps.py)."""
+    block = manifest.get("lamps")
+    if not block:
+        return rows
+    data = open(os.path.join(world, block["file"]), "rb").read()
+    n = struct.unpack_from("<4s2I", data, 0)[2]
+    r = np.frombuffer(data, np.dtype([("t", "<u2"), ("num", "<u2"), ("i", "<i2"), ("j", "<i2"), ("x", "<f4"), ("y", "<f4"),
+                                      ("z", "<f4"), ("h", "<f4"), ("s", "<f4"), ("sl", "<f4")]), n, 12)
+    m = manifest["map"]
+    post = np.array([bool(t["collision"]) for t in block["types"]])[r["t"]]
+    at = np.stack([np.mod((r["i"] + 0.5) * m["chunk_x"] + r["x"], m["width"]), (r["j"] + 0.5) * m["chunk_y"] + r["y"]], 1)[post]
+    alt = r["z"][post]
+    who = [k for k, q in enumerate(rows) if q[0] == STAND]
+    tree = shapely.STRtree(shapely.points(at))
+    a, b = tree.query(shapely.points([(rows[k][1] % m["width"], rows[k][2]) for k in who]), "dwithin", POST_CLEAR + 0.1)
+    gone = {who[p] for p, q in zip(a, b) if abs(rows[who[p]][3] - alt[q]) < 2.0}
+    print(f"  {len(gone)} people fewer, for the lamps' posts")
+    return [q for k, q in enumerate(rows) if k not in gone]
 
 
 def off_signs(world, manifest, rows):
@@ -728,6 +830,13 @@ def flocks(world, manifest, rng):
                     if 0 <= jy < ny:
                         jx = (int(mx / cell) + ddx) % nx
                         top[jy, jx] = max(top[jy, jx], mh)
+    # And the cathedrals, spires and all, over the cells their naves cross.
+    import forma_cathedrals
+    import ground_floors
+    for name, x, y, _, rot in ground_floors.find(world, manifest, "cathedrals"):
+        for d in np.arange(0.0, forma_cathedrals.extent(name)[3], 40.0):
+            jx, jy = int(((x - math.sin(rot) * d) % W) / cell) % nx, int((y + math.cos(rot) * d) / cell)
+            top[jy, jx] = max(top[jy, jx], forma_cathedrals.HEIGHTS[name])
     reach = int(math.ceil((WANDER + LOOP[1] + 30.0) / cell))
     out = []
     for y in np.arange(1500.0, H - 1500.0, FLOCK_PITCH):
@@ -798,7 +907,9 @@ def run(world, jobs, report=False, seed=None):
     rows, guests = ground_people(world, manifest, rows, np.random.default_rng([seed, SEED_SALT, 0x10B]))
     rows += guests
     rows = off_crossings(world, manifest, rows)
+    rows += feature_people(world, manifest, np.random.default_rng([seed, SEED_SALT, 0xFEA]))
     rows = off_signs(world, manifest, rows)
+    rows = off_lamps(world, manifest, rows)
     counts = write_people(world, manifest, rows)
     lanes_n, cars_n, km = traffic(world, manifest, rng)
     t2 = time.time()

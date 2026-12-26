@@ -54,6 +54,7 @@ public:
     // between snapshots (extrapolated briefly from velocity if they run late).
     // Empty if that colour isn't playing, or is this client.
     std::optional<PlayerState> remote(PlayerColor c, double now) const;
+    double drum_wrap = 0;    // m round a drum's floor, which its x wraps at; 0: unknown
 
     // Says something about a thrown thing (ThrownState); dropped outside a session.
     void send_thrown(const ThrownState& t);

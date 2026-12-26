@@ -12,6 +12,7 @@
 #include "ecs/components/spatial.h"
 #include "game/craft.h"
 #include "game/hubs.h"
+#include "game/ground_seats.h"
 #include "game/injury.h"
 #include "game/seats.h"
 #include "game/street_life.h"
@@ -73,6 +74,7 @@ void place_player(entt::registry& reg, entt::entity e, double radius, double x, 
     reg.get<ecs::CharacterState>(e)      = {};
     reg.get<ecs::Wingsuit>(e)            = {};
     reg.get<ecs::Floating>(e)            = {};
+    if (auto& hurt = reg.get<ecs::Injury>(e); hurt.down >= 0) hurt.down = -1, hurt.health = 100;
     auto& pax = reg.get<ecs::Passenger>(e);
     pax       = {};
     reg.get<ecs::InHub>(e) = {};
@@ -193,10 +195,24 @@ float sit_in_berth(entt::registry& reg, entt::entity e, const CraftSystem& craft
     return sit(reg, e, nullptr, &craft, seat, held);
 }
 
-void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft)
+float sit_on_ground(entt::registry& reg, entt::entity e, double radius, const GroundSeat& q)
+{
+    constexpr double k_eye = 1.0, k_feet = 0.30;    // as sit()
+    ecs::Seated s{0, static_cast<float>(q.z + k_eye - q.floor)};
+    s.ground = true;
+    to_map(reg.get<ecs::CylindricalPosition>(e), radius, s.back[0], s.back[1], s.back[2]);
+    reg.get<ecs::Seated>(e)   = s;
+    reg.get<ecs::Velocity>(e) = {};
+    reg.get<ecs::CylindricalPosition>(e) = to_cylindrical(radius, q.x + k_feet * std::sin(q.yaw), q.y + k_feet * std::cos(q.yaw), q.floor);
+    return q.yaw;
+}
+
+void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft, double radius)
 {
     auto& seated = reg.get<ecs::Seated>(e);
     if (seated.seat < 0) return;
+    // Beside a table there may be no room to stand but where they came from.
+    if (seated.ground) reg.get<ecs::CylindricalPosition>(e) = to_cylindrical(radius, seated.back[0], seated.back[1], seated.back[2]);
     auto& pax    = reg.get<ecs::Passenger>(e);
     auto& aboard = reg.get<ecs::InCraft>(e);
     // The aisle runs along a train's middle and a craft's.
@@ -265,10 +281,11 @@ physics::Carrier carrier_of(const TrainState& s)
 
 // For a body that isn't aboard: gathers the trains it could touch, or finds that it is now
 // aboard one, or that one has run into it.
-void meet_trains(const TrainSystem& trains, double time, physics::CharacterBody& body, float radius, float reach,
+float meet_trains(const TrainSystem& trains, double time, physics::CharacterBody& body, float radius, float reach,
                  ecs::Passenger& pax, std::vector<physics::Tri>& out)
 {
     static std::vector<int> near;
+    float hit = 0;      // m/s
     trains.near(body.x, body.y, body.alt, time, reach, near);
     for (int k : near) {
         const world::TrainShape& shape = trains.shape(k);
@@ -281,10 +298,13 @@ void meet_trains(const TrainSystem& trains, double time, physics::CharacterBody&
             for (int i = 0; i < 3; ++i) body.v[i] -= c.v[i];
             pax = {k, p.s, p.t, p.z};
             out.clear();
-            return;
+            return hit;
         }
         if (moving && std::fabs(p.s) < 0.5 * shape.length && std::fabs(p.t) < shape.half_width + radius
             && p.z < shape.roof - 0.35 && p.z + 1.8 > shape.underside) {
+            // Its nose takes them at its whole speed; its side only brushes past.
+            const bool nose = 0.5 * shape.length - std::fabs(p.s) < 2.0 && p.s * s.v > 0;
+            hit = std::max(hit, static_cast<float>(std::fabs(s.v)) * (nose ? 1.0f : 0.2f));
             // Hit. Off to the side it is nearer, carried along a way: at these speeds the capsule
             // can't be left to find its own way out of the hull.
             const double       side = p.t < 0 ? -1.0 : 1.0;
@@ -300,6 +320,7 @@ void meet_trains(const TrainSystem& trains, double time, physics::CharacterBody&
         }
         trains.gather(k, s, body.x, body.y, body.alt, reach, out);
     }
+    return hit;
 }
 
 } // namespace
@@ -314,7 +335,7 @@ bool toggle_suit(entt::registry& reg, entt::entity e, float yaw)
     const bool free = reg.get<ecs::Passenger>(e).train < 0 && reg.get<ecs::InHub>(e).hub < 0
                    && reg.get<ecs::InCraft>(e).craft < 0 && reg.get<ecs::Seated>(e).seat < 0;
     if (!free || reg.get<ecs::CharacterState>(e).grounded || reg.get<ecs::Floating>(e).on) return false;
-    suit = {true, yaw, 0.0f, 0.0f, 0.0f};
+    suit = {true, yaw, 0.0f, 0.0f, 0.0f, 0.0f};
     return true;
 }
 
@@ -323,7 +344,7 @@ void launch_suit(entt::registry& reg, entt::entity e, double radius, double x, d
 {
     place_player(reg, e, radius, x, y, feet_alt);
     reg.get<ecs::Velocity>(e) = {speed * std::sin(yaw), speed * std::cos(yaw), 0.0f};
-    reg.get<ecs::Wingsuit>(e) = {true, yaw, 0.0f, 0.0f, 0.0f};
+    reg.get<ecs::Wingsuit>(e) = {true, yaw, 0.0f, 0.0f, 0.0f, 0.0f};
 }
 
 // -- Weightless ---------------------------------------------------------------------------------------------
@@ -464,7 +485,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     if (!hubs) hub = {};
     if (craft && (!craft->enabled() || !hubs)) craft = nullptr;
     if (!craft) aboard = {};
-    if (pax.train < 0 && aboard.craft < 0) seated = {};
+    if (pax.train < 0 && aboard.craft < 0 && !seated.ground) seated = {};
     // In a craft at the gallery they float, but in a seat; and when it shuts its door to leave it takes them along.
     if (craft && adrift.on) {
         if (const auto in = floating_in(reg, e, *hubs, *craft, true)) {
@@ -513,7 +534,8 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         intent.wish_x /= len;
         intent.wish_y /= len;
     }
-    intent.sprint = input.sprint;
+    if (injury.health <= 0) intent.wish_x = intent.wish_y = 0, control.jump_queued = false;
+    intent.sprint = input.sprint && injury.health > 25;     // too hurt to run
     intent.pitch  = input.pitch;
     intent.bank   = input.bank;
     float impact  = 0;      // the hardest hit of this frame's steps
@@ -593,13 +615,13 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         std::copy(std::begin(state.ground_normal), std::end(state.ground_normal), body.ground_normal);
         // The suit flies only in the habitat's open air.
         if (pax.train >= 0 || hub.hub >= 0 || aboard.craft >= 0) suit.on = false;
-        body.suit = {suit.on, suit.heading, suit.stick, suit.bank, suit.alpha};
+        body.suit = {suit.on, suit.heading, suit.stick, suit.bank, suit.alpha, suit.canopy};
 
         const physics::CapsuleShape shape{capsule.radius, capsule.height};
         moving.clear();
         const float reach0 = physics::step_reach(body, shape, k_params, k_step);
         if (trains && pax.train < 0 && hub.hub < 0 && aboard.craft < 0)
-            meet_trains(*trains, t0, body, capsule.radius, reach0, pax, moving);
+            impact = std::max(impact, meet_trains(*trains, t0, body, capsule.radius, reach0, pax, moving));
         if (aboard.craft >= 0) {
             // In the cabin, its floor's specific force their weight; out of its door into the drum or onto
             // the pad, whichever it stands in.
@@ -685,11 +707,13 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
             if (craft) craft->gather_map(body.x, body.y, body.alt, reach0, t0, moving);
             if (life) {
                 // A car that has run into them throws them aside; the cars near them are solid.
-                life->meet(t0, body, capsule.radius);
+                impact = std::max(impact, life->meet(t0, body, capsule.radius));
                 life->gather(body.x, body.y, body.alt, reach0, t0, moving);
             }
+            const double slid = trains ? trains->gather_tables(body.x, body.y, body.alt, t0, k_step, reach0, moving) : 0.0;
             physics::step_character(body, intent, shape, k_params, frame, world, map_h, k_step, scratch, &moving,
                                     nullptr, column_gap);
+            if (body.grounded) body.x += slid;      // along with a transfer table's deck under their feet
             if (const auto in = craft ? craft->board_map(body.x, body.y, body.alt, t1) : std::nullopt) {
                 const float k = static_cast<float>(craft->along_map(in->craft));
                 body.v[0] *= k;
@@ -702,7 +726,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         vel = {body.v[0], body.v[1], body.v[2]};
         impact = std::max(impact, body.impact);
         suit = {body.suit.on && pax.train < 0 && hub.hub < 0 && aboard.craft < 0, body.suit.heading,
-                body.suit.stick, body.suit.bank, body.suit.alpha};
+                body.suit.stick, body.suit.bank, body.suit.alpha, body.suit.canopy};
         state.grounded = body.grounded;
         std::copy(std::begin(body.ground_normal), std::end(body.ground_normal), state.ground_normal);
     }
@@ -714,7 +738,14 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         injury.speed = impact;
         injury.since = 0;
         ++injury.count;
+        injury.health = std::max(0.0f, injury.health - k_hurt_cost[injury.level]);
+        if (injury.health <= 0 && injury.down < 0) {
+            injury.down = 0;
+            suit = {};
+        }
     }
+    if (injury.down >= 0) injury.down += dt;
+    else if (injury.since > k_heal_after) injury.health = std::min(100.0f, injury.health + k_heal_rate * static_cast<float>(dt));
     // The steps end up to one short of now, and in that time a train goes half a metre: a
     // passenger is drawn where the train is now, or the car would shiver around them.
     if (trains && pax.train >= 0) {
@@ -752,6 +783,7 @@ PlayerView player_view(const entt::registry& reg, entt::entity e, double radius)
     v.bank    = suit.bank;
     v.alpha   = suit.alpha;
     v.stick   = suit.stick;
+    v.canopy  = suit.on ? suit.canopy : 0.0f;
     return v;
 }
 

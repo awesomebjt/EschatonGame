@@ -222,6 +222,10 @@ bool TrainSystem::create(const world::Manifest& m, world::TrainShape train, cons
     m_trains.clear();
     m_turns.clear();
     m_tables.clear();
+    m_deck.clear();
+    if (m.platforms)
+        for (const world::BridgeType& t : m.platforms->types)
+            if (t.name == "table_deck") m_deck = t.boxes;
     for (const world::TransferTable& g : m.tables) m_tables.push_back({g, -1, 0});
     add_body(std::move(train));
 
@@ -577,6 +581,28 @@ bool TrainSystem::circuit(int train) const
 {
     const Track& tk = m_tracks[static_cast<size_t>(m_trains[static_cast<size_t>(train)].track)];
     return std::any_of(tk.legs.begin(), tk.legs.end(), [](const Leg& l) { return l.turn >= 0; });
+}
+
+double TrainSystem::gather_tables(double x, double y, double alt, double time, double dt, float reach,
+                                  std::vector<physics::Tri>& out) const
+{
+    double carried = 0;
+    for (size_t k = 0; k < m_tables.size(); ++k) {
+        const Table& tb = m_tables[k];
+        if (tb.track < 0 || std::fabs(y - tb.geo.y) > 0.5 * tb.geo.length + reach) continue;
+        const double at = table_x(static_cast<int>(k), time);
+        const double dx = world::wrap_dx(x - at), dz = alt - m_tracks[static_cast<size_t>(tb.track)].z;
+        if (std::fabs(dx) > 3.0 + reach || dz > 3.0 + reach || dz < -4.0 - reach) continue;
+        // As a train standing on it, its nose outward.
+        TrainState s;
+        s.axial = true;
+        s.x = at, s.y = tb.geo.y, s.alt = m_tracks[static_cast<size_t>(tb.track)].z;
+        const Gather to(s, x, y, alt, reach, out);
+        for (const std::array<float, 6>& b : m_deck)
+            to.box(tb.geo.end > 0 ? b : std::array<float, 6>{-b[3], b[1], b[2], -b[0], b[4], b[5]});
+        if (std::fabs(dx) < 1.9 && dz > -1.0 && dz < 0.1) carried = world::wrap_dx(table_x(static_cast<int>(k), time + dt) - at);
+    }
+    return carried;
 }
 
 double TrainSystem::table_x(int k, double time) const

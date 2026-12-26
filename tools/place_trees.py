@@ -575,6 +575,14 @@ def place(world, report=False, seed=None):
     dist = edge_distance(joined)
     keepout = KeepOut.load(os.path.join(world, "paths.npz"), manifest)
     plantings = plant(joined, island, forest_mask, dist, manifest, seed, keepout, c["groves"])
+    # And those of the cathedrals' closes, which stand in the paving.
+    import cathedrals
+    closes = cathedrals.left(world, "trees")
+    if closes:
+        index = {s.name: k for k, s in enumerate(SPECIES)}
+        plantings.append(dict(setting="closes", area=0.0, x=np.array([t[0] for t in closes]), y=np.array([t[1] for t in closes]),
+                              species=np.array([index[t[2]] for t in closes]), scale=np.array([t[3] for t in closes]),
+                              island=np.zeros(len(closes), bool)))
     hills_path = os.path.join(world, "hills.npz")
     if os.path.exists(hills_path):
         import hills                     # here: hills.py imports this module

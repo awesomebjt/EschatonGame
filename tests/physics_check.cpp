@@ -203,40 +203,24 @@ int main(int argc, char** argv)
             return {0, nullptr};
         };
 
-        // Facing a solid building's front from 3 m out, walk into it for 3 s. Aim at
-        // the first window bay (2.5 m off centre): windows are glazed, so solid, while
-        // the centre of the street wall is the door.
+        // Facing a solid building's side from 3 m out, walk into it for 3 s, 20 m back from the street (its front is
+        // all doors and shop windows, below).
         if (auto [type, b] = pick_solid(); b) {
             Sim sim(cw, m);
             double x, y;
-            building_to_map(m, *b, 2.5, -3, x, y);
+            // From inside it, out toward +x: nothing else can stand there.
+            float side = 0;
+            for (const auto& p : w->prototypes[type].collision.vertices) side = std::max(side, p.pos[0]);
+            building_to_map(m, *b, side - 3, 20, x, y);
             sim.place(x, y, 0.1);
             sim.run(0.5);
-            sim.run(3.0, 1.0f, 0, -b->rot);
+            sim.run(3.0, 0, 1.0f, -b->rot);
             const auto v = sim.view();
             double lx, ly;
             map_to_building(m, *b, v.x, v.y, lx, ly);
-            std::snprintf(buf, sizeof buf, "%s: stopped at local y %.2f (wall at 0), penetration %.3f",
-                          m.building_types[type].name.c_str(), ly, sim.worst_penetration);
-            check(ly < -0.25 && ly > -0.5 && sim.worst_penetration < 0.03f, "wall stops the capsule", buf);
-        }
-
-        // The street door (1.6 m wide at x = 0): walk in and keep going for 3 s.
-        if (auto [type, b] = pick_solid(); b) {
-            Sim sim(cw, m);
-            double x, y;
-            building_to_map(m, *b, 0, -3, x, y);
-            sim.place(x, y, 0.1);
-            sim.run(0.5);
-            sim.run(3.0, 1.0f, 0, -b->rot);
-            const auto v = sim.view();
-            double lx, ly;
-            map_to_building(m, *b, v.x, v.y, lx, ly);
-            std::snprintf(buf, sizeof buf, "%s: reached local y %.1f (depth %.0f), penetration %.3f",
-                          m.building_types[type].name.c_str(), ly, depth[type],
-                          sim.worst_penetration);
-            check(ly > 2 && ly < depth[type] && sim.worst_penetration < 0.03f,
-                  "walks in through a door", buf);
+            std::snprintf(buf, sizeof buf, "%s: stopped %.2f short of the wall's outside, penetration %.3f",
+                          m.building_types[type].name.c_str(), side - lx, sim.worst_penetration);
+            check(side - lx > 0.35 && side - lx < 0.6 && sim.worst_penetration < 0.03f, "wall stops the capsule", buf);
         }
 
         // Same toward every courtyard type's passage (2 m wide at x = 0): the arcade behind
@@ -342,13 +326,13 @@ int main(int argc, char** argv)
 
     // -- Their ground floors' modules (tools/ground_shapes.py) -------------------------
     // Into the lobbies, halls and restaurants of every kind through their doors, and against every kind of
-    // shopfront, whose doors are shut.
-    if (m.shops && m.eateries && m.lobbies) {
+    // shopfront, whose doors are shut. The old city's (tools/front_shapes.py) likewise: its halls and receptions are open.
+    if (m.shops && m.eateries && m.lobbies && m.fronts) {
         struct Set { const world::BridgeManifest* block; const std::vector<std::vector<world::BridgeInstance>>* modules; int each; };
         int         tried = 0, kinds = 0, shut = 0, open_ = 0, through = 0;
         float       worst = 0;
         std::string bad;
-        for (const Set& set : {Set{&*m.lobbies, &w->lobbies, 3}, Set{&*m.eateries, &w->eateries, 12}, Set{&*m.shops, &w->shops, 6}}) {
+        for (const Set& set : {Set{&*m.lobbies, &w->lobbies, 3}, Set{&*m.eateries, &w->eateries, 12}, Set{&*m.shops, &w->shops, 6}, Set{&*m.fronts, &w->fronts, 6}}) {
             for (size_t t = 0; t < set.modules->size(); ++t) {
                 const auto& list = (*set.modules)[t];
                 const std::string& name = set.block->types[t].name;
@@ -356,7 +340,7 @@ int main(int argc, char** argv)
                 for (const auto& b : set.block->types[t].boxes) front = std::min(front, b[1]), back = std::max(back, b[4]);
                 // The tables outside stand before a restaurant's front, which is at 0.
                 if (set.block == &*m.eateries) front = 0;
-                const bool shop = set.block == &*m.shops;
+                const bool shop = set.block == &*m.shops || (set.block == &*m.fronts && name != "hall" && name != "reception");
                 ++kinds;
                 if (list.empty()) {
                     bad += " no " + name;
@@ -392,6 +376,64 @@ int main(int argc, char** argv)
         std::snprintf(buf, sizeof buf, "%d of %d kinds: %d shut, %d shops open, %d walked out of the back, penetration %.3f%s", tried,
                       kinds, shut, open_, through, worst, bad.substr(0, 60).c_str());
         check(shut + open_ + through == 0 && worst < 0.03f, "their lobbies and restaurants are open, their shops shut", buf);
+    }
+
+    // -- The steps up to the roundabouts' platforms --------------------------------------
+    if (m.landmarks) {
+        int   tried = 0, up = 0;
+        float worst = 0;
+        for (size_t t = 0; t < w->landmarks.size(); ++t) {
+            if (m.landmarks->types[t].name != "steps") continue;
+            const auto& list = w->landmarks[t];
+            for (size_t k = 0; k < list.size(); k += 23) {
+                const world::BridgeInstance&  b = list[k];
+                const world::BuildingInstance at{b.x, b.y, b.z, b.rot, b.col, b.row, 0, 0};
+                Sim    sim(cw, m);
+                double x, y;
+                building_to_map(m, at, 0.8, -3.5, x, y);
+                sim.place(x, y, 0.1);
+                sim.run(0.3);
+                sim.run(1.6, 1.0f, 0, -b.rot);
+                worst = std::max(worst, sim.worst_penetration);
+                ++tried;
+                if (sim.view().alt > 1.45 && sim.view().alt < 1.6) ++up;
+            }
+        }
+        std::snprintf(buf, sizeof buf, "%d of %d flights walked up, penetration %.3f", up, tried, worst);
+        check(tried > 0 && up == tried && worst < 0.03f, "one walks up onto the roundabouts' platforms", buf);
+    }
+
+    // -- The cathedrals (tools/forma_cathedrals.py) ------------------------------------
+    // In at every one's great door and up the middle, as far as its altar.
+    if (m.cathedrals) {
+        int         tried = 0, short_ = 0;
+        double      least = 1e9;
+        float       worst = 0;
+        std::string bad;
+        for (size_t t = 0; t < w->cathedrals.size(); ++t)
+            for (const world::BridgeInstance& b : w->cathedrals[t]) {
+                const world::BuildingInstance at{b.x, b.y, b.z, b.rot, b.col, b.row, 0, 0};
+                Sim    sim(cw, m);
+                double x, y, lx, ly;
+                building_to_map(m, at, 0.0, -7.0, x, y);
+                sim.place(x, y, b.z + 0.1);
+                sim.run(0.3);
+                sim.run(26.0, 1.0f, 0, -b.rot);
+                const auto v = sim.view();
+                map_to_building(m, at, v.x, v.y, lx, ly);
+                least = std::min(least, ly);
+                worst = std::max(worst, sim.worst_penetration);
+                ++tried;
+                // The octagon's altar is in its middle, 32 m in; the others' at the far end.
+                if (ly < (m.cathedrals->types[t].name == "crown" ? 28.0 : 50.0) || std::fabs(lx) > 2.0) {
+                    ++short_;
+                    char where[96];
+                    std::snprintf(where, sizeof where, " %s %.1f,%.1f", m.cathedrals->types[t].name.c_str(), lx, ly);
+                    if (bad.size() < 200) bad += where;
+                }
+            }
+        std::snprintf(buf, sizeof buf, "%d of them, at least %.0f m in, penetration %.3f; short: %d%s", tried, least, worst, short_, bad.c_str());
+        check(tried > 0 && short_ == 0 && worst < 0.03f, "one walks up every cathedral to its altar", buf);
     }
 
     // -- Jump and fall: height, and Coriolis drift --------------------------------
@@ -436,8 +478,8 @@ int main(int argc, char** argv)
     }
 
     // -- Falling through the air, from beside the light column down ------------------------
-    // The game's frame turns with the habitat, and has pseudoforces and still air. The same fall
-    // from outside has neither: no force but the drag of air that goes round at ω r. The two
+    // The game's frame turns with the habitat, and has pseudoforces and all but still air. The same fall
+    // from outside has neither: no force but the drag of air that goes round at ω r, and the wind. The two
     // must agree.
     {
         const double R = m.radius, omega = physics::RotatingFrame::for_radius(R).omega, y = 0.5 * m.map_h;
@@ -456,7 +498,8 @@ int main(int argc, char** argv)
                 sim.run(0.5);
                 for (int k = 0; k < 1200; ++k) {
                     const double r = std::hypot(p[0], p[1]);
-                    const double u[2] = {v[0] + omega * p[1], v[1] - omega * p[0]};
+                    const double air  = omega + world::Air::wind(R - r) / r;     // round at ω r, and the wind aloft
+                    const double u[2] = {v[0] + air * p[1], v[1] - air * p[0]};
                     const double c = 0.5 * world::Air::density(R - r, R) * std::hypot(u[0], u[1])
                                    * 2 * 9.81 / (params.fall_speed * params.fall_speed * world::Air::k_atmosphere);
                     for (int i = 0; i < 2; ++i) v[i] -= c * u[i] * dt;

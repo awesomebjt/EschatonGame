@@ -26,7 +26,13 @@ SIZES = {
     "s": dict(k=1.85, ped=2.0, half=1.05, plinth=1.45),
     "m": dict(k=3.6, ped=3.6, half=2.0, plinth=2.7),
 }
-LANDMARKS = [f"{s}_{z}" for z in ("s", "m") for s in STATUES] + ["dome_hall"]
+LANDMARKS = [f"{s}_{z}" for z in ("s", "m") for s in STATUES] + ["dome_hall", "steps"]
+
+# The steps up to a platform: a flight out over the roadway's edge, clear of the inmost lane. y = 0 is the platform's edge.
+STEPS_W, STEPS_N, STEPS_TREAD = 6.0, 6, 0.34
+STEPS_Z = (-0.12, 1.5)      # the road, and the platform (paris_city.PLATFORM_HEIGHT)
+STEPS_IN = 0.8              # how far the flight's back is let into the platform, whose edge is a polygon
+FLIGHTS = {0: 4, 1: 4, 2: 8}
 
 FIGURE_H = 1.80             # a life-size figure, crown of the head
 PLINTH = 0.35               # the plinth's height, as a fraction of the pedestal's
@@ -84,10 +90,16 @@ def dome_profile(n=8):
     return out
 
 
+def steps():
+    """(front edge, height) of each step, the lowest first; the last is level with the platform."""
+    rise = (STEPS_Z[1] - STEPS_Z[0]) / STEPS_N
+    return [(-STEPS_TREAD * (STEPS_N - 1 - k), STEPS_Z[0] + rise * (k + 1) + (0.01 if k == STEPS_N - 1 else 0.0)) for k in range(STEPS_N)]
+
+
 def collision():
     """Name -> boxes, or (boxes, triangles). A statue: its plinth, pedestal and the figure's bulk. The hall:
     its drum and dome as triangles, nobody being able to go in."""
-    out = {}
+    out = {"steps": [_box(-STEPS_W / 2, y, STEPS_Z[0] - 0.2, STEPS_W / 2, STEPS_IN, z) for y, z in steps()]}
     for size, z in SIZES.items():
         p, h, k = z["ped"], z["half"], z["k"]
         boxes = [_box(-z["plinth"], -z["plinth"], 0.0, z["plinth"], z["plinth"], p * PLINTH),
@@ -116,11 +128,14 @@ def collision():
     return out
 
 
-def plan(hubs, sizes, platform_height, seed):
+def plan(hubs, sizes, platform_height, seed, radii=(15.0, 40.0, 70.0)):
     """landmarks.bin's rows: (module, roundabout's number, x, y, z, heading, stretch, slope)."""
     rows = []
     for i, h in enumerate(hubs):
         size = sizes[i]
+        for k in range(FLIGHTS[size]):
+            a = 2.0 * math.pi * (k + 0.5) / FLIGHTS[size]
+            rows.append(("steps", i, h[0] + radii[size] * math.cos(a), h[1] + radii[size] * math.sin(a), 0.0, a + math.pi / 2, 1.0, 0.0))
         if size == 2:
             rows.append(("dome_hall", i, h[0], h[1], platform_height, 0.0, 1.0, 0.0))
             continue

@@ -323,7 +323,7 @@ void TabletRenderer::screen(bgfx::ViewId view, const float* model, float pixels,
 
     // -- The names, each where it would lie over no other ------------------------------------
     const uint32_t dark = rgba(0.03f, 0.04f, 0.05f), white = rgba(1, 1, 1);
-    const Point    me   = at(0, 0);
+    const Point    me   = map.whole ? at(0, 0) : at(world::wrap_dx(map.me_x - map.x), map.me_y - map.y);
     struct Plate { Point c; float dx, dy, hx, hy; };
     std::vector<Plate> plates;
     if (!map.whole) plates.push_back({me, 1, 0, 0.006f, 0.006f});
@@ -396,6 +396,15 @@ void TabletRenderer::screen(bgfx::ViewId view, const float* model, float pixels,
         disc(me, 0.0062f, rgba(1, 1, 1, 235));
         arrow(me, hx, hy, 0.0046f, rgba(0.08f, 0.40f, 0.95f));
     }
+    if (map.about) {
+        const Point c = at(0, 0);
+        for (const auto& [w, color] : {std::pair{0.0011f, rgba(0, 0, 0, 170)}, std::pair{0.0005f, white}}) {
+            rect(c.x - 0.0070f, c.y - w, c.x - 0.0020f, c.y + w, color);
+            rect(c.x + 0.0020f, c.y - w, c.x + 0.0070f, c.y + w, color);
+            rect(c.x - w, c.y - 0.0070f, c.x + w, c.y - 0.0020f, color);
+            rect(c.x - w, c.y + 0.0020f, c.x + w, c.y + 0.0070f, color);
+        }
+    }
     // North.
     disc(compass, 0.0078f, rgba(0.03f, 0.04f, 0.05f, 200));
     arrow({compass.x - sn * 0.0038f, compass.y + cs * 0.0038f}, -sn, cs, 0.0026f, rgba(0.95f, 0.25f, 0.20f));
@@ -428,7 +437,7 @@ void TabletRenderer::screen(bgfx::ViewId view, const float* model, float pixels,
     if (!map.to.empty()) {
         const float w = width(map.to, small);
         write(map.to, {glass[2] - edge - w, bottom}, 1, 0, small, white);
-        const double ex = world::wrap_dx(map.to_x - map.x), ey = map.to_y - map.y;
+        const double ex = world::wrap_dx(map.to_x - map.me_x), ey = map.to_y - map.me_y;
         const float  d  = static_cast<float>(std::hypot(ex, ey));
         if (d > 1.0f) {
             const float dx = static_cast<float>((ex * cs - ey * sn) / d), dy = static_cast<float>((ex * sn + ey * cs) / d);

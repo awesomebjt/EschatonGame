@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <fstream>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -21,13 +22,18 @@
 #include "audio/mixer.h"
 #include "audio/soundscape.h"
 #include "core/film.h"
+#include "core/settings.h"
+#include "core/spans.h"
+#include "input/input.h"
 #include "debug/bindings.h"
 #include "debug/console.h"
 #include "ecs/components/physics.h"
 #include "ecs/components/player.h"
 #include "game/craft.h"
 #include "game/player.h"
+#include "game/ground_seats.h"
 #include "game/hubs.h"
+#include "game/map_view.h"
 #include "game/injury.h"
 #include "game/seats.h"
 #include "game/signs.h"
@@ -89,7 +95,7 @@ static uint16_t g_rows =  720 / 16;  // 45
 // Return the column that left-aligns a string of `len` chars at the centre.
 static uint16_t cx(uint16_t len) { return (g_cols - len) / 2; }
 
-enum class Screen { Title, Menu, Game };
+enum class Screen { Title, Menu, Credits, Game };
 
 // Scene state — created once on first Game entry, destroyed on shutdown.
 static render::WorldRenderer g_world;
@@ -106,6 +112,8 @@ struct TableDeck { size_t type = 0, module = 0; int table = 0; float x = 0; };
 static std::vector<TableDeck> g_table_decks;
 static render::BridgeRenderer g_props;     // the parks' benches
 static render::BridgeRenderer g_shops, g_eateries, g_lobbies;   // the skyscrapers' ground floors
+static render::BridgeRenderer g_fronts;                         // and the old city's
+static render::BridgeRenderer g_cathedrals;
 static render::BridgeRenderer g_diners;    // the corner diners: rooms, fronts and terraces
 static render::BridgeRenderer g_street_signs;  // the posts and blades on the streets' corners
 static render::BridgeRenderer g_lamps;     // the street and park lamps' posts
@@ -167,6 +175,11 @@ static render::CameraPos       g_cam_written;        // camera as the player las
 static float g_cam_yaw              = 0.0f;
 static float g_cam_pitch            = 0.0f;
 static constexpr float k_mouse_sens = 0.002f;          // radians per pixel
+static constexpr float k_stick_turn = 3.2f;            // radians a second, with the right stick all the way over
+static input::Input    g_input;                         // keys, buttons and sticks as actions
+static game::GroundSeats g_ground_seats;     // the benches, and the chairs in diners, restaurants and halls
+static core::Settings  g_settings;                      // kept between runs (settings.json), but for scripted ones
+static std::string     g_settings_path;
 
 // The wingsuit's view (update_player): the heading it last turned with, how long the mouse has been still,
 // and the view's roll, which follows the bank.
@@ -196,6 +209,7 @@ static constexpr float  k_tablet_gaze  = 0.21f;        // radians the eyes drop 
 static double           g_map_across = 800.0, g_map_across_now = 800.0;
 static bool             g_map_north  = false;
 static constexpr double k_map_near = 250.0, k_map_far = 24000.0;
+static game::MapView    g_map_view;                    // looking about it (the arrows), and the place marked (M)
 static render::TabletMap g_tablet_map;
 
 // What E would act on: the thing the eyes are on within reach, and what pressing E would do. Nothing
@@ -234,6 +248,7 @@ static const char* g_shot_path = nullptr;
 
 // --film: a video, drawn at its own pace (core::Film). The console's Film.path says where the camera is.
 static core::Film  g_film;
+static bool        g_bench     = false;     // --bench
 static const char* g_film_path = nullptr;
 static int         g_film_fps = 60, g_film_blur = 4;
 static double      g_film_secs = 10;
@@ -252,6 +267,7 @@ static net::Client           g_net;
 static double                g_net_time = 0;     // seconds, the clock g_net runs on
 static render::AvatarRenderer g_avatars;
 static std::vector<render::Avatar> g_avatar_list;
+static void under_canopy(render::Avatar& a, float yaw, const float v[3], float bank, float open);
 
 // Thrown things (game/thrown.h): the kind in hand, and how long the button has been down.
 static render::BallRenderer g_balls;
@@ -282,12 +298,14 @@ static bool              g_mute_arg = false;
 struct BgfxCallback final : public bgfx::CallbackI
 {
     bool shot_done = false;
+    std::atomic<uint32_t> asserts{0};      // --bench fails on any
     std::atomic<uint32_t> film_pictures{0};
 
     void fatal(const char* file, uint16_t line, bgfx::Fatal::Enum code, const char* str) override
     {
         fprintf(stderr, "bgfx fatal %s:%u: %s\n", file, line, str);
         if (code != bgfx::Fatal::DebugCheck) abort();
+        ++asserts;
     }
     void traceVargs(const char* /*file*/, uint16_t /*line*/, const char* format, va_list args) override
     {
@@ -296,9 +314,54 @@ struct BgfxCallback final : public bgfx::CallbackI
     void profilerBegin(const char*, uint32_t, const char*, uint16_t) override {}
     void profilerBeginLiteral(const char*, uint32_t, const char*, uint16_t) override {}
     void profilerEnd() override {}
-    uint32_t cacheReadSize(uint64_t) override { return 0; }
-    bool cacheRead(uint64_t, void*, uint32_t) override { return false; }
-    void cacheWrite(uint64_t, const void*, uint32_t) override {}
+    // Compiled pipelines, kept between runs in the user's cache folder: a driver that keeps none itself
+    // takes half a second over the first frame. The driver checks that what it reads is its own.
+    static std::filesystem::path cache_file(uint64_t id)
+    {
+        static const std::filesystem::path dir = [] {
+            std::filesystem::path d;
+            if (const char* c = std::getenv("XDG_CACHE_HOME"); c && *c) d = c;
+            else if (const char* l = std::getenv("LOCALAPPDATA"); l && *l) d = l;
+            else if (const char* h = std::getenv("HOME"); h && *h) d = std::filesystem::path(h) / ".cache";
+            if (d.empty()) return d;
+            d /= "eschaton";
+            d /= "pipelines";
+            std::error_code e;
+            std::filesystem::create_directories(d, e);
+            return e ? std::filesystem::path() : d;
+        }();
+        if (dir.empty()) return {};
+        char name[24];
+        std::snprintf(name, sizeof name, "%016llx.bin", static_cast<unsigned long long>(id));
+        return dir / name;
+    }
+    uint32_t cacheReadSize(uint64_t id) override
+    {
+        std::error_code e;
+        const auto f = cache_file(id);
+        const auto n = f.empty() ? 0 : std::filesystem::file_size(f, e);
+        return e ? 0 : static_cast<uint32_t>(n);
+    }
+    bool cacheRead(uint64_t id, void* data, uint32_t size) override
+    {
+        std::ifstream in(cache_file(id), std::ios::binary);
+        return in && in.read(static_cast<char*>(data), size) && in.gcount() == static_cast<std::streamsize>(size);
+    }
+    void cacheWrite(uint64_t id, const void* data, uint32_t size) override
+    {
+        const auto f = cache_file(id);
+        if (f.empty()) return;
+        // Beside it, then in its place, so that a crash can't leave half a file; two games at once each write their own.
+        auto part = f;
+        part += "." + std::to_string(SDL_GetTicksNS()) + ".part";
+        std::error_code e;
+        {
+            std::ofstream out(part, std::ios::binary);
+            if (!out.write(static_cast<const char*>(data), size)) e = std::make_error_code(std::errc::io_error);
+        }
+        if (!e) std::filesystem::rename(part, f, e);
+        if (e) std::filesystem::remove(part, e);
+    }
     void screenShot(const char* path, uint32_t width, uint32_t height, uint32_t pitch,
                     bgfx::TextureFormat::Enum format, const void* data, uint32_t /*size*/,
                     bool yflip) override
@@ -512,6 +575,11 @@ static bool load_scene()
     load_modules(m.maglev, world->maglev, "maglev", g_maglev, 0.0f);
     const auto platforms = world->platforms;    // the boards among them, for the signs, once all they tell of is there
     load_modules(m.platforms, world->platforms, "stations", g_stations, 0.0f);
+    g_ground_seats.clear();
+    for (const auto& [block, modules] : {std::pair{&m.props, &world->props}, std::pair{&m.diners, &world->diners},
+                                         std::pair{&m.eateries, &world->eateries}, std::pair{&m.lobbies, &world->lobbies},
+                                         std::pair{&m.fronts, &world->fronts}, std::pair{&m.cathedrals, &world->cathedrals}})
+        if (*block) g_ground_seats.add(m, **block, *modules);
     load_modules(m.props, world->props, "props", g_props, 0.0f);
     g_props.far = 600.0f;   // a bench is under two pixels beyond
     if (m.lamps && g_lamp_lights.create(m, *m.lamps, world->lamps)) {
@@ -532,9 +600,10 @@ static bool load_scene()
     load_modules(m.shops, world->shops, "shops", g_shops, 0.0f);
     load_modules(m.eateries, world->eateries, "eateries", g_eateries, 0.0f);
     load_modules(m.lobbies, world->lobbies, "lobbies", g_lobbies, 0.0f);
+    load_modules(m.fronts, world->fronts, "fronts", g_fronts, 0.0f);
     // The towers' shells are open below only to their LOD1's end (400 m and the hysteresis); beyond, fs_building
     // draws the shopfronts.
-    for (render::BridgeRenderer* r : {&g_shops, &g_eateries, &g_lobbies}) r->far = 620.0f;
+    for (render::BridgeRenderer* r : {&g_shops, &g_eateries, &g_lobbies, &g_fronts}) r->far = 620.0f;
     const auto sign_names   = world->sign_names;
     const auto monuments    = world->landmarks;
     const auto street_signs = world->street_signs;      // for their names, as the platforms
@@ -543,6 +612,11 @@ static bool load_scene()
     g_lamps.far = 450.0f;   // a post is a pixel wide beyond; the glow goes on
     load_modules(m.landmarks, world->landmarks, "landmarks", g_landmarks, 0.0f);
     load_modules(m.features, world->features, "features", g_features, 0.0f);
+    load_modules(m.cathedrals, world->cathedrals, "cathedrals", g_cathedrals, 0.0f);
+    g_map_view.places.clear();
+    for (const auto& type : world->cathedrals)
+        for (const world::BridgeInstance& b : type)     // its front is the middle of the west end: 40 m on is over the nave
+            g_map_view.places.push_back({"CATHEDRAL", (b.col + 0.5) * m.chunk_x + b.x - 40.0 * std::sin(b.rot), (b.row + 0.5) * m.chunk_y + b.y + 40.0 * std::cos(b.rot)});
     if (const auto markings = world::load_markings(g_world_dir, m); markings && g_markings.create(m, *markings))
         printf("road markings: %u\n", g_markings.count());
     find_rides(m);
@@ -704,7 +778,8 @@ static void seat_in_car(const render::FigureInstance& car, const world::Seat& q,
     g_figure_list.push_back(f);
 }
 
-static void gather_figures()
+// `view_proj`: those out of view aren't gathered (their cars' beams are: they light what is in it).
+static void gather_figures(const float view_proj[16])
 {
     g_figure_list.clear();
     g_beams.clear();
@@ -723,6 +798,13 @@ static void gather_figures()
     // As far as a car can be seen (FigureRenderer::far): from a tower's roof or a craft coming in, the
     // streets below are full.
     constexpr double k_reach = 1100.0;
+    float planes[4][4];
+    render::frustum_planes(view_proj, planes);
+    const auto seen = [&](double x, double y, double alt, float r) {
+        float p[3];
+        render::cyl_position(g_cylinder_radius, g_cam.alt, world::wrap_dx(x - g_cam.x), y - g_cam.y, alt, p);
+        return render::sphere_visible(planes, p, r);
+    };
     if (g_cam.alt < k_reach) {
         static std::vector<game::StillFigure> still;
         static std::vector<game::MovingCar>   cars;
@@ -731,9 +813,13 @@ static void gather_figures()
         cars.clear();
         birds.clear();
         const double reach = std::sqrt(std::max(0.0, k_reach * k_reach - g_cam.alt * g_cam.alt));
-        g_life.still_near(g_cam.x, g_cam.y, reach, still);
+        const float chunk = g_life.chunk_radius();
+        g_life.still_near(g_cam.x, g_cam.y, reach, still, 260.0,
+                          [&](double x, double y) { return seen(x, y, 5.0, chunk); });
         g_life.cars_near(g_cam.x, g_cam.y, reach, t, cars);
         for (const game::StillFigure& s : still) {
+            const double far = g_figures.far[s.kind], dx = world::wrap_dx(s.x - g_cam.x), dy = s.y - g_cam.y;
+            if (dx * dx + dy * dy > far * far || !seen(s.x, s.y, s.alt + 0.8, 3.2f)) continue;
             render::FigureInstance f;
             f.kind = static_cast<world::Figure>(s.kind);
             f.seed = s.seed;
@@ -760,6 +846,7 @@ static void gather_figures()
             f.lights = 0.5f + 0.5f * g_world.light.lamps;    // running lights by day
             const double nose = 0.5 * g_life.size(c.kind).length + 0.1;
             g_beams.push_back({world::wrap_x(c.x + f.fwd[0] * nose), c.y + f.fwd[1] * nose, c.alt + f.fwd[2] * nose, c.yaw});
+            if (!seen(c.x, c.y, c.alt + 0.8, 3.2f)) continue;
             g_figure_list.push_back(f);
             const auto& seats = car_seats(c.kind);
             for (size_t q = 0; q < seats.size(); ++q)    // a driver, and now and then a passenger or more
@@ -769,6 +856,7 @@ static void gather_figures()
         walkers.clear();
         g_life.walkers_near(g_cam.x, g_cam.y, std::min<double>(reach, g_figures.far[static_cast<size_t>(world::Figure::Walk)]), t, walkers);
         for (const game::Walker& w : walkers) {
+            if (!seen(w.x, w.y, w.alt + 0.9, 1.2f)) continue;
             render::FigureInstance f;
             f.kind = world::Figure::Walk;
             f.seed = w.seed;
@@ -864,6 +952,29 @@ static void zoom_map(double steps)
     g_map_across = std::clamp(g_map_across * std::pow(1.25, -steps), k_map_near, k_map_far);
 }
 
+// The arrows move the tablet's map, up on the screen for Up, half its width a second; lowering it takes it back over the player.
+static void move_map(double dt)
+{
+    using input::Action;
+    game::MapView& v = g_map_view;
+    if (!g_tablet_up) v.dx = v.dy = 0;
+    const double right = g_input.held(Action::MapRight) - g_input.held(Action::MapLeft), up = g_input.held(Action::MapUp) - g_input.held(Action::MapDown);
+    if (!g_tablet_up || (right == 0 && up == 0)) return;
+    const double turn = g_tablet_map.turn, step = 0.5 * g_map_across_now * dt;
+    v.dx += step * (right * std::cos(turn) + up * std::sin(turn));
+    v.dy += step * (up * std::cos(turn) - right * std::sin(turn));
+    v.dy = std::clamp(g_cam.y + v.dy, 0.0, g_map_h) - g_cam.y;
+}
+
+// M: marks the place in the middle of the map, or takes away the mark if it is there.
+static void mark_map()
+{
+    game::MapView& v = g_map_view;
+    const double x = world::wrap_x(g_cam.x + v.dx), y = g_cam.y + v.dy;
+    v.marked = !(v.marked && std::hypot(world::wrap_dx(x - v.mark_x), y - v.mark_y) < 0.04 * g_map_across);
+    if (v.marked) v.mark_x = x, v.mark_y = y;
+}
+
 // Where the eyes look: the mouse's pitch, less a little while the tablet is up.
 static float view_pitch()
 {
@@ -880,26 +991,41 @@ static bx::Vec3 cam_forward()
     return {cp * bx::sin(g_cam_yaw), bx::sin(pitch), cp * bx::cos(g_cam_yaw)};
 }
 
+static void follow_float_look();
+
+// Turns the head by so many radians, right and up: what the mouse and the right stick do.
+static void turn_head(float right, float up)
+{
+    if (g_settings.invert) up = -up;
+    g_mouse_still = 0.0;
+    if (!g_noclip && g_player != entt::null && game::player_floating(g_registry, g_player)) {
+        // Next to weightless, the whole body turns, about its own axes; with the roll key held, over sideways.
+        const bool rolling = g_input.held(input::Action::Roll) > 0.5f;
+        game::float_turn(g_registry, g_player, rolling ? 0.0f : right, rolling ? 0.0f : up, rolling ? right : 0.0f);
+        follow_float_look();
+        return;
+    }
+    g_cam_yaw   = std::remainder(g_cam_yaw + right, bx::kPi2);   // keep in [-π, π]
+    g_cam_pitch = std::clamp(g_cam_pitch + up, -k_pitch_max, k_pitch_max);
+}
+
 // Free-fly movement. A render-space step converts back to map space at the
 // camera's own radius: circumferential metres there are R / (R − alt) map metres.
 static void update_camera(double dt)
 {
-    const bool* keys = SDL_GetKeyboardState(nullptr);
+    using input::Action;
     const bx::Vec3 f = cam_forward();
     const bx::Vec3 right{bx::cos(g_cam_yaw), 0.0f, -bx::sin(g_cam_yaw)};
 
     float mx = 0, my = 0, mz = 0;
     auto add = [&](const bx::Vec3& v, float s) { mx += v.x * s; my += v.y * s; mz += v.z * s; };
-    if (keys[SDL_SCANCODE_W]) add(f, 1.0f);
-    if (keys[SDL_SCANCODE_S]) add(f, -1.0f);
-    if (keys[SDL_SCANCODE_D]) add(right, 1.0f);
-    if (keys[SDL_SCANCODE_A]) add(right, -1.0f);
-    if (keys[SDL_SCANCODE_SPACE]) my += 1.0f;
-    if (keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_C]) my -= 1.0f;
+    add(f, g_input.held(Action::Forward) - g_input.held(Action::Back));
+    add(right, g_input.held(Action::Right) - g_input.held(Action::Left));
+    my += g_input.held(Action::Jump) - g_input.held(Action::Down);
 
     const double len = std::sqrt(double(mx) * mx + double(my) * my + double(mz) * mz);
     if (len < 1e-6) return;
-    const double speed = g_fly_speed * (keys[SDL_SCANCODE_LSHIFT] ? 10.0 : 1.0) * dt / len;
+    const double speed = g_fly_speed * (1.0 + 9.0 * g_input.held(Action::Sprint)) * dt * std::min(len, 1.0) / len;
 
     const double R = g_cylinder_radius;
     g_cam.x   = world::wrap_x(g_cam.x + mx * speed * R / (R - g_cam.alt));
@@ -964,10 +1090,10 @@ static void update_player(double dt, bool take_input)
             game::set_float_look(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch);
     }
     if (take_input) {
-        const bool* keys = SDL_GetKeyboardState(nullptr);
-        in.forward = float(keys[SDL_SCANCODE_W]) - float(keys[SDL_SCANCODE_S]);
-        in.right   = float(keys[SDL_SCANCODE_D]) - float(keys[SDL_SCANCODE_A]);
-        in.sprint  = keys[SDL_SCANCODE_LSHIFT];
+        using input::Action;
+        in.forward = g_input.held(Action::Forward) - g_input.held(Action::Back);
+        in.right   = g_input.held(Action::Right) - g_input.held(Action::Left);
+        in.sprint  = g_input.held(Action::Sprint) > 0.5f;
         // The wingsuit's: S pulls up, W dives; D banks right.
         in.pitch   = -in.forward;
         in.bank    = in.right;
@@ -995,7 +1121,8 @@ static void update_player(double dt, bool take_input)
             g_cam_yaw   += std::remainder(pv.heading - g_cam_yaw, bx::kPi2) * k;
             g_cam_pitch += (bx::clamp(0.8f * path, -1.0f, 0.4f) - g_cam_pitch) * k;
         }
-        g_view_roll += (pv.bank - g_view_roll) * roll_k;
+        // Looking to the side, the wings' tilt is a slope along the look, not a roll about it; behind, it is the other way.
+        g_view_roll += (pv.bank * std::cos(g_cam_yaw - pv.heading) - g_view_roll) * roll_k;
     } else if (pv.floating) {
         follow_float_look();
         s_righting = true;
@@ -1013,6 +1140,18 @@ static void update_player(double dt, bool take_input)
         g_hurt_level = injury.level;
         g_hurt_time  = 0.0;
         g_sound.hurt(injury.level, g_trains.clock);
+    }
+    // Out cold: they come to in the hub, patched up.
+    if (injury.down > game::k_down_time) {
+        if (const auto start = g_hub_walk.spawn()) {
+            game::place_in_hub(g_registry, g_player, g_cylinder_radius, g_hub_walk, start->at);
+            g_cam_yaw   = static_cast<float>(start->yaw);
+            g_cam_pitch = 0.0f;
+        }
+        auto& inj  = g_registry.get<ecs::Injury>(g_player);
+        inj.down   = -1;
+        inj.health = 60;
+        inj.since  = 1e9;
     }
     g_cam = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
 }
@@ -1059,6 +1198,13 @@ static void update_thrown(double dt)
     // In free flight the player's body is wherever it was left: nothing to throw round.
     game::update_thrown(g_registry, g_noclip ? entt::entity{entt::null} : g_player, w, dt);
     g_thrown_link.sync(g_registry, g_net, g_net_time, w);
+    // What they hit, and what lands in a hand, is heard.
+    for (auto [e, thing, at] : g_registry.view<game::Thrown, ecs::CylindricalPosition>().each()) {
+        const bool caught = thing.holder != game::k_nobody && thing.since <= dt;
+        if (thing.hit > 0.8f || caught)
+            g_sound.knock(static_cast<int>(thing.kind), caught ? 2.0f : thing.hit, caught, at.theta * g_cylinder_radius, at.z,
+                          g_cylinder_radius - at.r, g_trains.clock);
+    }
     const bool holding = game::held_thrown(g_registry) != entt::null;
     if (holding && !g_holding) g_throw_notice = 2.0;
     g_holding = holding;
@@ -1140,8 +1286,10 @@ static void fill_tablet_map(const bx::Vec3& look)
     m.heading = std::atan2(look.x, look.z);
     m.ahead   = !g_map_north && !end;
     m.turn    = end ? -bx::kPiHalf : m.ahead ? m.heading : 0.0f;
-    m.x       = end ? 0.5 * world::kMapW : g_cam.x;
-    m.y       = end ? 0.5 * g_map_h : g_cam.y;
+    m.about   = !end && (g_map_view.dx != 0 || g_map_view.dy != 0);
+    m.me_x    = g_cam.x, m.me_y = g_cam.y;
+    m.x       = end ? 0.5 * world::kMapW : world::wrap_x(g_cam.x + g_map_view.dx);
+    m.y       = end ? 0.5 * g_map_h : g_cam.y + g_map_view.dy;
     m.across  = end ? 53000.0f : static_cast<float>(g_map_across_now);
 
     const auto name = [&](double x, double y, float heading, float size, const std::string& text, std::array<float, 3> plate,
@@ -1161,16 +1309,21 @@ static void fill_tablet_map(const bx::Vec3& look)
     const double reach = 0.75 * m.across;
     const auto   near  = [&](double x, double y) { return end || (std::fabs(world::wrap_dx(x - m.x)) < reach && std::fabs(y - m.y) < reach); };
     double nearest = 1e18;
+    const auto lead = [&](const std::string& what, double x, double y, double d) {
+        char far[32];
+        if (d < 995.0) std::snprintf(far, sizeof far, "  %.0f m", 10.0 * std::round(d / 10.0));
+        else           std::snprintf(far, sizeof far, "  %.1f km", d / 1000.0);
+        m.to   = what + far;
+        m.to_x = x, m.to_y = y;
+    };
+    if (g_map_view.marked) {        // the place marked comes before the nearest station
+        const game::MapView& v = g_map_view;
+        dot(v.mark_x, v.mark_y, {0.95f, 0.15f, 0.45f}, end ? 0.0016f : 0.0030f, false);
+        if (!end) nearest = 0, lead("Mark", v.mark_x, v.mark_y, std::hypot(world::wrap_dx(v.mark_x - g_cam.x), v.mark_y - g_cam.y));
+    }
     for (const auto& s : g_signs.stops()) {
         const double d = std::hypot(world::wrap_dx(s.x - g_cam.x), s.y - g_cam.y);
-        if (d < nearest && !end) {
-            nearest = d;
-            char far[32];
-            if (d < 995.0) std::snprintf(far, sizeof far, "  %.0f m", 10.0 * std::round(d / 10.0));
-            else           std::snprintf(far, sizeof far, "  %.1f km", d / 1000.0);
-            m.to   = s.name + far;
-            m.to_x = s.x, m.to_y = s.y;
-        }
+        if (d < nearest && !end) nearest = d, lead(s.name, s.x, s.y, d);
         if (!near(s.x, s.y)) continue;
         dot(s.x, s.y, s.rgb, end ? 0.0012f : 0.0026f, true);
         // Its name under it, whichever way is up.
@@ -1191,6 +1344,24 @@ static void fill_tablet_map(const bx::Vec3& look)
             for (double y = end ? 0.5 * g_map_h : 7200.0; y < 27000.0; y += end ? g_map_h : 4400.0)      // between the stations
                 if (near(x, y)) name(end ? x - 1900.0 : x, y, bx::kPiHalf, 0.0046f, g_signs.strip_at(x, y), k_dark, k_white, false);     // over its stations
         }
+    // The trains, as they are now, and the craft. An express has its strip's stations' colour, more or less: gold.
+    if (end || m.across < 16000.0f) {
+        const float size = end ? 0.0009f : 0.0016f;
+        for (size_t k = 0; k < g_trains.count(); ++k) {
+            const game::TrainState s = g_trains.state(static_cast<int>(k), g_trains.clock);
+            if (near(s.x, s.y))
+                dot(s.x, s.y, s.service == game::Service::Express ? std::array{1.0f, 0.72f, 0.10f} : s.service == game::Service::Local ? std::array{0.20f, 0.65f, 1.0f}
+                                                                                                                                 : std::array{0.35f, 0.90f, 0.75f}, size, false);
+        }
+        for (size_t k = 0; k < g_craft.count(); ++k) {
+            double x, y, alt;
+            g_craft.rider_to_map({static_cast<int>(k)}, g_craft.clock, x, y, alt);
+            if (y > 0 && y < g_map_h && near(x, y)) dot(x, y, {1.0f, 0.35f, 0.20f}, size, false);
+        }
+    }
+    if (!end && m.across < 12000.0f)
+        for (const game::MapView::Place& p : g_map_view.places)
+            if (near(p.x, p.y)) name(p.x, p.y, 0, 0.0034f, p.name, {0.24f, 0.12f, 0.32f}, {0.96f, 0.90f, 1.0f}, true);
     if (!end && m.across < 12000.0f)
         for (const world::Manifest::Site& s : g_sites) {
             const double x = 0.5 * (s.x0 + s.x1), y = 0.5 * (s.y0 + s.y1);
@@ -1230,16 +1401,18 @@ static void fill_tablet_map(const bx::Vec3& look)
         m.title  = g_cam.y > 0 ? "North Hub" : "Heat Works";
         m.corner = "";
     } else {
-        const std::string at = g_signs.address(g_cam.x, g_cam.y);
+        const std::string at = g_signs.address(m.x, m.y);       // or where one looks
         m.title  = at.empty() ? "Open country" : at;
-        m.corner = g_signs.strip_at(g_cam.x, g_cam.y);
-        if (g_cam.alt > 60.0) {
+        m.corner = g_signs.strip_at(m.x, m.y);
+        if (g_cam.alt > 60.0 && !m.about) {
             char up[32];
             std::snprintf(up, sizeof up, "%.0f m UP", 10.0 * std::round(g_cam.alt / 10.0));
             m.corner = up;
         }
     }
 }
+
+static core::Spans g_spans;    // --bench
 
 static void render_scene()
 {
@@ -1281,7 +1454,9 @@ static void render_scene()
                                                      : bgfx::TextureHandle BGFX_INVALID_HANDLE;
     g_world.cloud_shadow.offset_x = g_clouds.offset_x();
     g_world.cloud_shadow.offset_y = g_clouds.offset_y();
+    g_spans.lap(core::Spans::Rest);
     g_trees.update_shadow(k_view_tree_shadow, g_cam);
+    g_spans.lap(core::Spans::Shade);
     // The maps carry the lamps' pools as well as the crowns' shade, so with the trees off they stay.
     g_world.tree_shadow = g_trees.shadow();
     if (!g_trees.enabled) g_world.tree_shadow.strength = 0;
@@ -1293,45 +1468,67 @@ static void render_scene()
     float view_proj[16];
     bx::mtxMul(view_proj, view, proj);
     g_world.submit(k_view_world, g_cam, view_proj, reversed_z);
+    g_spans.lap(core::Spans::World);
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
+    g_spans.lap(core::Spans::Trees);
     g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                      g_world.tree_shadow, g_world.walls());
     move_table_decks();
     move_rides();
     for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners,
-                                      &g_shops, &g_eateries, &g_lobbies, &g_street_signs})
+                                      &g_shops, &g_eateries, &g_lobbies, &g_fronts, &g_cathedrals, &g_street_signs})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow, g_world.walls());
+    g_spans.lap(core::Spans::Modules);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_trains);
     g_craft_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_craft);
     g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
+    g_spans.lap(core::Spans::Vehicles);
     g_sign_list.clear();
     g_signs.gather(g_cam.x, g_cam.y, g_cam.alt, g_trains.clock, g_sign_list);
     g_sign_faces.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow,
                         world::kMapW / (2.0 * std::numbers::pi), g_map_h, g_crt, g_sign_list);
+    g_spans.lap(core::Spans::Signs);
     g_sky.submit(k_view_world, g_cam, reversed_z, g_trains.clock);
     g_pipes.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light);
-    g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
+    // The player's own parachute, over their head.
+    if (const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius); !g_noclip && pv.canopy > 0) {
+        std::vector<render::Avatar> list = g_avatar_list;
+        render::Avatar a;
+        a.x = pv.x, a.y = pv.y, a.alt = pv.alt;
+        a.rgb[0] = 0.85f, a.rgb[1] = 0.33f, a.rgb[2] = 0.10f;
+        a.only_canopy = true;
+        under_canopy(a, pv.heading, pv.v, pv.bank, pv.canopy);
+        list.push_back(a);
+        g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, list);
+    } else {
+        g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
+    }
     submit_balls(reversed_z);
-    gather_figures();
+    g_spans.lap(core::Spans::Rest);
+    gather_figures(view_proj);
     g_head_lights.draw(k_view_headlights, g_cam, g_world.light.lamps, g_beams);
     g_figures.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow, world::kMapW,
                      g_map_h, g_figure_list);
+    g_spans.lap(core::Spans::Life);
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_markings.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                       g_world.tree_shadow);
     g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
     g_craft_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_craft);
     g_lamp_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
+    g_spans.lap(core::Spans::Lights);
     g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
+    g_spans.lap(core::Spans::Clouds);
     // The light comes from the axis: render space's +Y, in eye space.
     const bx::Vec3 up_eye = bx::mulXyz0({0.0f, 1.0f, 0.0f}, view);
     const float    up3[3] = {up_eye.x, up_eye.y, up_eye.z};
     if (g_tablet_raise > 0.0f) fill_tablet_map(at);
     g_tablet.submit(k_view_held, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height),
                     !reversed_z, g_tablet_raise, up3, g_world.light, g_tablet_map, g_crt, g_shot_path || g_film_path);
+    g_spans.lap(core::Spans::Rest);
 }
 
 // -----------------------------------------------------------------------
@@ -1404,6 +1601,9 @@ static net::PlayerState local_net_state()
         s.alt = pv.alt;
         for (int k = 0; k < 3; ++k) s.vel[k] = pv.v[k];
         s.flags = pv.grounded ? net::k_flag_grounded : 0;
+        if (pv.floating) s.flags |= net::k_flag_floating, s.roll = g_view_roll;
+        if (pv.suit) s.flags |= pv.canopy > 0 ? net::k_flag_canopy : net::k_flag_suit, s.roll = pv.bank;
+        if (game::player_seat(g_registry, g_player) >= 0) s.flags |= net::k_flag_seated;
         if (const game::Ride ride = game::player_ride(g_registry, g_player); ride.train >= 0) {
             s.train = static_cast<int16_t>(ride.train);
             s.x     = ride.s;
@@ -1426,6 +1626,15 @@ static net::PlayerState local_net_state()
     return s;
 }
 
+// Someone under a parachute: upright but for its bank, facing the way it flies.
+static void under_canopy(render::Avatar& a, float yaw, const float v[3], float bank, float open)
+{
+    if (std::hypot(v[0], v[1]) > 1.0f) yaw = std::atan2(v[0], v[1]);
+    a.fwd[0] = std::sin(yaw), a.fwd[1] = std::cos(yaw), a.fwd[2] = 0;
+    a.up[0]  = std::cos(yaw) * std::sin(bank), a.up[1] = -std::sin(yaw) * std::sin(bank), a.up[2] = std::cos(bank);
+    a.canopy = open;
+}
+
 static void update_net(bool world_ready)
 {
     g_net_time = SDL_GetTicksNS() * 1e-9;
@@ -1436,6 +1645,7 @@ static void update_net(bool world_ready)
         g_net.update(g_net_time, nullptr);
     }
 
+    g_net.drum_wrap = g_hub_walk.count() ? g_hub_walk.wrap(0) : 0.0;
     g_avatar_list.clear();
     g_others.clear();
     for (int c = 0; c < net::k_max_players; ++c) {
@@ -1455,20 +1665,40 @@ static void update_net(bool world_ready)
                 else o.feet.pos = {g_cylinder_radius - st->alt, world::wrap_x(st->x) / g_cylinder_radius, st->y};
                 g_others.push_back(o);
             }
+            render::Avatar a;
+            a.fwd[0] = std::sin(st->yaw);
+            a.fwd[1] = std::cos(st->yaw);
+            if (st->flags & net::k_flag_seated) st->alt -= 0.45;      // no knees to bend, so into the seat
             if (st->craft >= 0) {
-                // Drawn upright where they are, facing where they look.
+                // As the cabin leans, facing where they look.
                 g_craft.rider_to_map({st->craft, st->x, st->y, st->alt}, g_craft.clock, st->x, st->y, st->alt);
-                double d[3];
-                g_craft.look_from_cabin(st->craft, st->yaw, st->pitch, st->x, g_craft.clock, d);
-                st->yaw = static_cast<float>(std::atan2(d[0], d[1]));
+                double f[3], u[3];
+                g_craft.view_axes(st->craft, st->yaw, 0.0f, st->x, g_craft.clock, f, u);
+                for (int k = 0; k < 3; ++k) a.fwd[k] = static_cast<float>(f[k]), a.up[k] = static_cast<float>(u[k]);
+            } else if (st->flags & net::k_flag_canopy) {
+                under_canopy(a, st->yaw, st->vel, st->roll, 1.0f);
+            } else if (st->flags & (net::k_flag_floating | net::k_flag_suit)) {
+                // The whole body turned: as they look, floating; in the suit, lying along the flight. Banked about that.
+                float yaw = st->yaw, pitch = st->pitch;
+                const bool  suit  = st->flags & net::k_flag_suit;
+                const float speed = std::hypot(st->vel[0], st->vel[1], st->vel[2]);
+                if (suit && speed > 1.0f) yaw = std::atan2(st->vel[0], st->vel[1]), pitch = std::asin(st->vel[2] / speed);
+                const float sy = std::sin(yaw), cy = std::cos(yaw), sp = std::sin(pitch), cp = std::cos(pitch);
+                const float cr = std::cos(st->roll), sr = std::sin(st->roll);
+                const float f[3] = {sy * cp, cy * cp, sp};
+                const float u[3] = {-sp * sy * cr + cy * sr, -sp * cy * cr - sy * sr, cp * cr};
+                for (int k = 0; k < 3; ++k) a.fwd[k] = suit ? -u[k] : f[k], a.up[k] = suit ? f[k] : u[k];
+                // About the eyes, floating, and about the middle, in the suit.
+                const double about = suit ? 0.9 : game::k_eye_height;
+                st->x   -= about * a.up[0];
+                st->y   -= about * a.up[1];
+                st->alt += about * (1.0 - a.up[2]);
             }
             if (st->train >= 0) g_trains.rider_to_map(st->train, {st->x, st->y, st->alt}, st->x, st->y, st->alt);
             if (st->hub >= 0) g_hub_walk.to_map({st->hub, st->x, st->y, st->alt}, st->x, st->y, st->alt);
-            render::Avatar a;
             a.x   = st->x;
             a.y   = st->y;
             a.alt = st->alt;
-            a.yaw = st->yaw;
             const auto rgb = net::color_rgb(color);
             for (int k = 0; k < 3; ++k) a.rgb[k] = rgb[k];
             g_avatar_list.push_back(a);
@@ -1480,6 +1710,8 @@ static void update_net(bool world_ready)
 // E: what the eyes are on
 // -----------------------------------------------------------------------
 
+static std::string use_key() { return "[" + g_input.label(input::Action::Use) + "]"; }
+
 // The thing the eyes are on within reach, if any.
 static void find_target()
 {
@@ -1489,14 +1721,18 @@ static void find_target()
         if (game::player_held(g_registry, g_player))
             g_target = Target{"Seated until the craft is in", {}};
         else
-            g_target = Target{"[E] stand up", [] { game::stand(g_registry, g_player, &g_trains, &g_craft); }};
+            g_target = Target{use_key() + " stand up", [] { game::stand(g_registry, g_player, &g_trains, &g_craft, g_cylinder_radius); }};
+        return;
+    }
+    if (const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius); pv.suit && pv.canopy <= 0) {
+        g_target = Target{"[" + g_input.label(input::Action::Jump) + "] parachute", {}};
         return;
     }
     // The look, along the map's axes (or, in a craft, the cabin's).
     const double cp = std::cos(g_cam_pitch);
     const double d[3] = {std::sin(g_cam_yaw) * cp, std::cos(g_cam_yaw) * cp, std::sin(g_cam_pitch)};
     auto offer = [](int seat) {
-        g_target = Target{"[E] sit down", [seat] {
+        g_target = Target{use_key() + " sit down", [seat] {
                               const float yaw = game::sit(g_registry, g_player, &g_trains, &g_craft, seat);
                               if (!std::isnan(yaw)) {
                                   g_cam_yaw   = yaw;
@@ -1513,7 +1749,7 @@ static void find_target()
             const double look[3] = {std::sin(yaw) * c, std::cos(yaw) * c, std::sin(pitch)};
             const int seat = game::seat_in_view(g_craft.shape().seats, game::craft_key(in->craft), game::k_craft_riders, eye, look);
             if (seat >= 0) {
-                g_target = Target{"[E] sit down", [seat] {
+                g_target = Target{use_key() + " sit down", [seat] {
                                       const auto at = game::floating_in(g_registry, g_player, g_hub_walk, g_craft);
                                       if (!at) return;
                                       const float to = game::sit_in_berth(g_registry, g_player, g_craft, *at, seat);
@@ -1523,7 +1759,7 @@ static void find_target()
             }
         }
         if (game::can_push_off(g_registry, g_player, g_hub_walk, &g_craft))
-            g_target = Target{"[E] push off", [] { game::push_off(g_registry, g_player, g_hub_walk, &g_craft); }};
+            g_target = Target{use_key() + " push off", [] { game::push_off(g_registry, g_player, g_hub_walk, &g_craft); }};
         return;
     }
     if (const game::Ride ride = game::player_ride(g_registry, g_player); ride.train >= 0) {
@@ -1541,6 +1777,14 @@ static void find_target()
         const double eye[3] = {at.x, at.y, at.z + game::k_eye_height};
         const int k = game::seat_in_view(g_craft.shape().seats, game::craft_key(c), game::k_craft_riders, eye, d);
         if (k >= 0) offer(k);
+        return;
+    }
+    if (game::player_hub(g_registry, g_player).hub >= 0) return;
+    if (const auto seat = g_ground_seats.in_view(g_cam.x, g_cam.y, g_cam.alt, d, &g_life)) {
+        g_target = Target{use_key() + " sit down", [seat = *seat] {
+                              g_cam_yaw   = game::sit_on_ground(g_registry, g_player, g_cylinder_radius, seat);
+                              g_cam_pitch = 0.0f;
+                          }};
     }
 }
 
@@ -1646,6 +1890,8 @@ static void free_scene()
     g_diners.destroy();
     g_shops.destroy();
     g_eateries.destroy();
+    g_fronts.destroy();
+    g_cathedrals.destroy();
     g_lobbies.destroy();
     g_lamps.destroy();
     g_street_signs.destroy();
@@ -1670,6 +1916,78 @@ static void free_scene()
 }
 
 // -----------------------------------------------------------------------
+// --bench: what frames cost on the move
+// -----------------------------------------------------------------------
+
+// Flies a fixed route, each leg for as many seconds in real time, and says how long the frames took: the middle one, the
+// hundredth worst and the worst, which a mean over a still view hides. A leg starts with a jump, whose frames
+// (half a second) aren't counted.
+struct BenchLeg
+{
+    const char* name;
+    double      x, y, alt, vx, vy;      // map metres, m/s
+    float       yaw, pitch;             // degrees
+    float       lamps;                  // night (1) or day (0)
+};
+static constexpr BenchLeg k_bench_legs[] = {
+    {"forest, 6 m up",        3000,    800,   6,  60,   0,  90,  2, 0},
+    {"strip, on foot",        7096,   9000, 1.7,   0,   6,   0,  4, 0},
+    {"strip at night, 40 m",  7110,  12000,  40,   0,  60,   0, -4, 1},
+    {"old city, 30 m",        3000,  16000,  30,  80,  40,  60, -5, 0},
+    {"high, 300 m",          15000,  14000, 300,   0, 250,   0, -8, 0},
+};
+static constexpr double k_bench_secs = 7.0, k_bench_skip = 0.5;
+
+static void report(const char* name, std::vector<std::array<double, 2>>& frames, std::array<double, core::Spans::count>& parts)
+{
+    if (frames.empty()) return;
+    std::array<std::vector<double>, 2> v;
+    for (const auto& f : frames)
+        for (int k = 0; k < 2; ++k) v[k].push_back(f[k]);
+    for (auto& list : v) std::sort(list.begin(), list.end());
+    const auto at = [](const std::vector<double>& l, double q) { return l[std::min(l.size() - 1, static_cast<size_t>(q * l.size()))]; };
+    printf("bench: %-22s %5zu frames  work %5.2f / %5.2f / %5.2f ms  gpu %5.2f / %5.2f / %5.2f ms (middle, 99%%, worst)\n      ",
+           name, frames.size(), at(v[0], 0.5), at(v[0], 0.99), v[0].back(), at(v[1], 0.5), at(v[1], 0.99), v[1].back());
+    for (size_t k = 0; k < parts.size(); ++k) printf(" %s %.2f", core::Spans::k_names[k], parts[k] / frames.size());
+    printf("\n");
+    fflush(stdout);
+    frames.clear();
+    parts.fill(0.0);
+}
+
+// Places the camera for the moment, and after the last leg returns false.
+static bool bench_step(double dt)
+{
+    static double at = -1.0;
+    static size_t leg = 0;
+    static std::vector<std::array<double, 2>>      frames;
+    static std::array<double, core::Spans::count>  parts{};
+    constexpr size_t n = std::size(k_bench_legs);
+    if (at >= k_bench_skip) {
+        // What the last frame's work took this thread, and the GPU (a frame or two late, it doesn't matter).
+        const bgfx::Stats* st = bgfx::getStats();
+        double work = 0;
+        for (size_t k = 0; k < parts.size(); ++k) work += g_spans.ms[k], parts[k] += g_spans.ms[k];
+        frames.push_back({work, st->gpuTimerFreq ? 1000.0 * double(st->gpuTimeEnd - st->gpuTimeBegin) / double(st->gpuTimerFreq) : 0.0});
+    }
+    at = at < 0 ? 0.0 : at + dt;
+    if (at > k_bench_secs) {
+        report(k_bench_legs[leg].name, frames, parts);
+        at = 0.0;
+        if (++leg == n) return false;
+    }
+    const BenchLeg& l = k_bench_legs[leg];
+    if (!g_noclip) set_noclip(true);
+    g_cam.x     = world::wrap_x(l.x + l.vx * at);
+    g_cam.y     = l.y + l.vy * at;
+    g_cam.alt   = l.alt;
+    g_cam_yaw   = bx::toRad(l.yaw);
+    g_cam_pitch = bx::toRad(l.pitch);
+    g_light.set(g_world.light, l.lamps > 0 ? render::LightMode::Night : render::LightMode::Day, 0.0f);
+    return true;
+}
+
+// -----------------------------------------------------------------------
 // Command line
 // -----------------------------------------------------------------------
 
@@ -1680,6 +1998,7 @@ static void free_scene()
 //   --mute                    no sound at all (--shot mixes it, but with no device)
 //   --console <ruby>          open the console and run a line (repeatable)
 //   --exec <ruby>             run a line without opening the console (repeatable)
+//   --bench                   fly a fixed route and say what its frames cost, then exit
 //   --server [--port <n>]     run headless as a multiplayer server; prints the invite code
 //   --connect <host[:port]> <invite>   join a server once the world has loaded
 //   --script <file.rb>        run a file of the console's Ruby once the world has loaded
@@ -1695,6 +2014,8 @@ static bool parse_args(int argc, char* argv[])
         const char* a = argv[i];
         if (!strcmp(a, "--shot") && i + 1 < argc) {
             g_shot_path = argv[++i];
+        } else if (!strcmp(a, "--bench")) {
+            g_bench = true;
         } else if (!strcmp(a, "--film") && i + 1 < argc) {
             g_film_path = argv[++i];
         } else if (!strcmp(a, "--film-size") && i + 1 < argc) {
@@ -1812,10 +2133,17 @@ int main(int argc, char* argv[])
     // ---------------------------------------------------------------
     // SDL3: window
     // ---------------------------------------------------------------
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
+    // A scripted run is the same whatever the player has set, and sets nothing.
+    if (!g_shot_path && !g_film_path && !g_bench) {
+        g_settings_path = core::Settings::default_path();
+        g_settings.load(g_settings_path);
+    }
+    const core::Settings settings_were = g_settings;
+    g_input.bind(g_settings.bindings);
     SDL_Window* window = SDL_CreateWindow(
         "Eschaton",
         static_cast<int>(g_width), static_cast<int>(g_height),
@@ -1834,7 +2162,7 @@ int main(int argc, char* argv[])
     init.type              = bgfx::RendererType::Count; // auto-select
     init.swapChain.width  = g_width;
     init.swapChain.height = g_height;
-    init.reset             = (g_film_path ? 0u : BGFX_RESET_VSYNC) | BGFX_RESET_MSAA_X4 | BGFX_RESET_MAXANISOTROPY;
+    init.reset             = (g_film_path || g_bench ? 0u : BGFX_RESET_VSYNC) | BGFX_RESET_MSAA_X4 | BGFX_RESET_MAXANISOTROPY;
     // 32-bit float depth for reversed-Z (see render_scene).
     init.swapChain.formatDepthStencil = bgfx::TextureFormat::D32F;
     init.callback          = &g_bgfx_callback;
@@ -1886,7 +2214,7 @@ int main(int argc, char* argv[])
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
                         &g_net, &g_net_time, &g_trees, &g_light, &g_figures, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
-                        &g_telemetry, &g_tablet_up, &g_map_across, &g_map_north, &g_fov};
+                        &g_telemetry, &g_tablet_up, &g_map_across, &g_map_north, &g_map_view, &g_fov};
         debug::install_bindings(g_console, g_debug_host);
     }
 
@@ -1895,21 +2223,23 @@ int main(int argc, char* argv[])
     // that screenshots exercise the sounds too, unheard.
     if (!g_mute_arg && g_mixer.init(!g_shot_path && !g_film_path) && g_sound.open(g_mixer, g_assets_dir + "/audio")) {
         g_debug_host.sound = &g_sound;
+        g_sound.settings   = {g_settings.volume, g_settings.music, g_settings.mute};
         g_debug_host.mixer = &g_mixer;
     }
 
     // ---------------------------------------------------------------
     // UI state
     // ---------------------------------------------------------------
-    Screen   screen      = g_shot_path || g_film_path ? Screen::Game : Screen::Title;
+    Screen   screen      = g_shot_path || g_film_path || g_bench ? Screen::Game : Screen::Title;
     uint64_t title_start = SDL_GetTicks();
-    int      menu_sel    = 0;   // 0 = PLAY, 1 = QUIT
+    int      menu_sel    = 0;   // 0 = PLAY, 1 = CREDITS, 2 = QUIT
 
-    static const char* k_menu_items[] = { "PLAY", "QUIT" };
-    static constexpr int k_menu_count = 2;
+    static const char* k_menu_items[] = { "PLAY", "CREDITS", "QUIT" };
+    static constexpr int k_menu_count = 3;
     // Text sizes in pixels (the font's full height; capitals are about 0.6 of it), at 720 lines.
     static constexpr float k_title_px = 210.0f;
     static constexpr float k_menu_px  = 46.0f;
+    static constexpr float k_credit_px = 30.0f;
 
     // ---------------------------------------------------------------
     // Game loop
@@ -1936,100 +2266,103 @@ int main(int argc, char* argv[])
             // while it is open nothing reaches the game.
             if (g_console.handle_event(ev, window))
                 continue;
-            if (ev.type == SDL_EVENT_KEY_DOWN) {
-                const SDL_Scancode sc = ev.key.scancode;
-                switch (screen) {
-
-                    case Screen::Title:
-                        // Any key skips the timed title card.
-                        screen = Screen::Menu;
+            const bool scripted = g_shot_path || g_film_path || g_bench;
+            if (screen == Screen::Title && (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) {
+                screen = Screen::Menu;      // anything skips the timed title card
+                g_input.event(ev);
+                continue;
+            }
+            if (screen == Screen::Credits) {
+                if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) screen = Screen::Menu;
+                g_input.event(ev);
+                continue;
+            }
+            if (screen == Screen::Menu) {
+                // The menu's own keys, whatever the actions' are.
+                int  step = 0;
+                bool take = false;
+                if (ev.type == SDL_EVENT_KEY_DOWN) {
+                    const SDL_Scancode sc = ev.key.scancode;
+                    step = sc == SDL_SCANCODE_UP ? -1 : sc == SDL_SCANCODE_DOWN ? 1 : 0;
+                    take = sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER;
+                } else if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                    step = ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_UP ? -1 : ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? 1 : 0;
+                    take = ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH;
+                }
+                menu_sel = (menu_sel + step + k_menu_count) % k_menu_count;
+                if (take && menu_sel == 0) {
+                    screen = Screen::Game;
+                    // Relative mode, not just a grab: a grab only confines
+                    // the pointer, and once it pins against the window edge
+                    // (always, on Wayland) the deltas stop and yaw stalls.
+                    SDL_SetWindowRelativeMouseMode(window, true);
+                } else if (take && menu_sel == 1) {
+                    screen = Screen::Credits;
+                } else if (take) {
+                    running = false;         // QUIT
+                }
+                g_input.event(ev);
+                if (take) continue;
+            }
+            for (const input::Input::Press& press : g_input.event(ev)) {
+                using input::Action;
+                if (screen != Screen::Game) break;
+                if (!press.down) {
+                    if (press.action == Action::Throw && g_throw_held >= 0) {
+                        throw_in_hand(static_cast<float>(0.15 + 0.85 * std::min(1.0, g_throw_held / k_throw_windup)));
+                        g_throw_held = -1.0;
+                    }
+                    continue;
+                }
+                // Only the map's zoom goes on while a key repeats.
+                if (press.repeat && press.action != Action::MapIn && press.action != Action::MapOut) continue;
+                const bool walking = !g_noclip && g_player != entt::null;
+                switch (press.action) {
+                    case Action::Menu:      // to the menu, without resetting game state
+                        screen       = Screen::Menu;
+                        g_throw_held = -1.0;
+                        SDL_SetWindowRelativeMouseMode(window, false);
                         break;
-
-                    case Screen::Menu:
-                        if (sc == SDL_SCANCODE_UP)
-                            menu_sel = (menu_sel - 1 + k_menu_count) % k_menu_count;
-                        else if (sc == SDL_SCANCODE_DOWN)
-                            menu_sel = (menu_sel + 1) % k_menu_count;
-                        else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
-                            if (menu_sel == 0) {
-                                screen = Screen::Game;
-                                // Relative mode, not just a grab: a grab only confines
-                                // the pointer, and once it pins against the window edge
-                                // (always, on Wayland) the deltas stop and yaw stalls.
-                                SDL_SetWindowRelativeMouseMode(window, true);
-                            } else {
-                                running = false;         // QUIT
-                            }
-                        }
+                    case Action::Noclip:    set_noclip(!g_noclip); break;
+                    case Action::Jump:      if (walking) game::queue_jump(g_registry, g_player); break;
+                    case Action::Telemetry: g_telemetry = !g_telemetry; break;
+                    case Action::Tablet:    g_tablet_up = !g_tablet_up; break;
+                    case Action::MapIn:     if (g_tablet_up) zoom_map(1.0); break;
+                    case Action::MapOut:    if (g_tablet_up) zoom_map(-1.0); break;
+                    case Action::MapNorth:  if (g_tablet_up) g_map_north = !g_map_north; break;
+                    case Action::MapMark:   if (g_tablet_up) mark_map(); break;
+                    case Action::Use:       if (!g_noclip) interact(); break;
+                    case Action::Suit:      if (walking) game::toggle_suit(g_registry, g_player, g_cam_yaw); break;
+                    // Throwing: the button winds up, and lets go when it does.
+                    case Action::Throw:     if (!scripted) g_throw_held = 0.0; break;
+                    case Action::Pick1: case Action::Pick2: case Action::Pick3:
+                    case Action::Pick4: case Action::Pick5: case Action::Pick6: {
+                        const int kind = static_cast<int>(press.action) - static_cast<int>(Action::Pick1);
+                        if (kind >= static_cast<int>(game::ThrownKind::count)) break;
+                        // Whatever was caught is let go of, for this instead.
+                        if (walking) game::throw_held(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch, 0.0f, &g_craft);
+                        g_throw_kind   = kind;
+                        g_throw_notice = 2.0;
                         break;
-
-                    case Screen::Game:
-                        // ESC suspends to menu without resetting game state.
-                        if (sc == SDL_SCANCODE_ESCAPE) {
-                            screen       = Screen::Menu;
-                            g_throw_held = -1.0;
-                            SDL_SetWindowRelativeMouseMode(window, false);
-                        } else if (sc == SDL_SCANCODE_F && !ev.key.repeat) {
-                            set_noclip(!g_noclip);
-                        } else if (sc == SDL_SCANCODE_SPACE && !ev.key.repeat && !g_noclip
-                                   && g_player != entt::null) {
-                            game::queue_jump(g_registry, g_player);
-                        } else if (sc == SDL_SCANCODE_F3 && !ev.key.repeat) {
-                            g_telemetry = !g_telemetry;
-                        } else if (sc == SDL_SCANCODE_TAB && !ev.key.repeat) {
-                            g_tablet_up = !g_tablet_up;
-                        } else if (g_tablet_up && (sc == SDL_SCANCODE_EQUALS || sc == SDL_SCANCODE_KP_PLUS)) {
-                            zoom_map(1.0);
-                        } else if (g_tablet_up && (sc == SDL_SCANCODE_MINUS || sc == SDL_SCANCODE_KP_MINUS)) {
-                            zoom_map(-1.0);
-                        } else if (g_tablet_up && sc == SDL_SCANCODE_N && !ev.key.repeat) {
-                            g_map_north = !g_map_north;
-                        } else if (sc == SDL_SCANCODE_E && !ev.key.repeat && !g_noclip) {
-                            interact();
-                        } else if (sc == SDL_SCANCODE_Q && !ev.key.repeat && !g_noclip
-                                   && g_player != entt::null) {
-                            game::toggle_suit(g_registry, g_player, g_cam_yaw);
-                        } else if (sc >= SDL_SCANCODE_1 && sc < SDL_SCANCODE_1 + static_cast<int>(game::ThrownKind::count)) {
-                            // Whatever was caught is let go of, for this instead.
-                            if (g_player != entt::null && !g_noclip)
-                                game::throw_held(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch, 0.0f, &g_craft);
-                            g_throw_kind   = sc - SDL_SCANCODE_1;
-                            g_throw_notice = 2.0;
-                        }
-                        break;
+                    }
+                    default: break;
                 }
             }
             // The wheel zooms the tablet's map.
             if (ev.type == SDL_EVENT_MOUSE_WHEEL && screen == Screen::Game && g_tablet_up && !g_shot_path && !g_film_path)
                 zoom_map(ev.wheel.y);
-            // Throwing: the left button winds up, and lets go when it does.
-            if ((ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP)
-                && ev.button.button == SDL_BUTTON_LEFT && screen == Screen::Game && !g_shot_path && !g_film_path) {
-                if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-                    g_throw_held = 0.0;
-                } else if (g_throw_held >= 0) {
-                    throw_in_hand(static_cast<float>(0.15 + 0.85 * std::min(1.0, g_throw_held / k_throw_windup)));
-                    g_throw_held = -1.0;
-                }
-            }
             // Mouselook: accumulate relative mouse motion while in-game.
             // --shot frames are scripted; a live mouse must not swing the camera.
-            if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && !g_shot_path && !g_film_path) {
-                g_mouse_still = 0.0;
-                if (!g_noclip && g_player != entt::null && game::player_floating(g_registry, g_player)) {
-                    // Next to weightless, the whole body turns, about its own axes; with R held, over sideways.
-                    const double x = ev.motion.xrel * k_mouse_sens, y = -ev.motion.yrel * k_mouse_sens;
-                    const bool   rolling = SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_R];
-                    game::float_turn(g_registry, g_player, rolling ? 0.0 : x, rolling ? 0.0 : y, rolling ? x : 0.0);
-                    follow_float_look();
-                    continue;
-                }
-                g_cam_yaw   += ev.motion.xrel * k_mouse_sens;
-                g_cam_pitch -= ev.motion.yrel * k_mouse_sens;
-                g_cam_yaw    = std::remainder(g_cam_yaw, bx::kPi2);   // keep in [-π, π]
-                if (g_cam_pitch >  k_pitch_max) g_cam_pitch =  k_pitch_max;
-                if (g_cam_pitch < -k_pitch_max) g_cam_pitch = -k_pitch_max;
+            if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && !scripted) {
+                const float k = k_mouse_sens * g_settings.mouse;
+                turn_head(ev.motion.xrel * k, -ev.motion.yrel * k);
             }
+        }
+        if (screen == Screen::Game && !g_console.is_open() && g_scene_loaded) {
+            float right, up;
+            g_input.look(right, up);
+            const float k = k_stick_turn * g_settings.stick * static_cast<float>(std::min(dt, 0.1));
+            if (right != 0 || up != 0) turn_head(right * k, up * k);
         }
 
         // Auto-advance title card after 3 seconds.
@@ -2069,12 +2402,34 @@ int main(int argc, char* argv[])
                     const bool sel = i == menu_sel;
                     if (g_crt.ready()) {
                         const std::string item = sel ? std::string("> ") + k_menu_items[i] + " <" : k_menu_items[i];
-                        g_crt.print(item, 0.5f * g_width, 0.5f * g_height + (i - 0.5f) * 1.8f * k_menu_px, k_menu_px,
+                        g_crt.print(item, 0.5f * g_width, 0.5f * g_height + (i - 1.0f) * 1.8f * k_menu_px, k_menu_px,
                                     sel ? 1.0f : 0.5f);
                     } else {
                         bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(k_menu_items[i]))), g_rows / 2 - 1 + i * 2,
                                             sel ? 0x0F : 0x07, k_menu_items[i]);
                     }
+                }
+                break;
+            }
+
+            case Screen::Credits: {
+                if (g_scene_loaded) {
+                    render_scene();
+                    menu_dim = 0.7f;
+                }
+                // The music's licence asks for these words on such a screen (assets/audio/README.md).
+                static const char* k_credits[] = {
+                    "ESCHATON", "", "Music by Eric Matyas", "www.soundimage.org", "",
+                    "Sounds by Kenney, Maximilian Feix, Team Forbidden and others, CC0", "Ground and wall textures from Poly Haven, CC0",
+                    "Moon, Milky Way and stars from NASA and ESA data", "",
+                    "bgfx   SDL3   EnTT   miniaudio   mruby   cgltf   ENet"};
+                const int n = static_cast<int>(std::size(k_credits));
+                for (int i = 0; i < n; ++i) {
+                    if (g_crt.ready())
+                        g_crt.print(k_credits[i], 0.5f * g_width, 0.5f * g_height + (i - 0.5f * (n - 1)) * 1.5f * k_credit_px, k_credit_px,
+                                    i == 0 || i == 2 || i == 3 ? 1.0f : 0.7f);
+                    else
+                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(k_credits[i]))), static_cast<uint16_t>(g_rows / 2 - n / 2 + i), 0x0F, "%s", k_credits[i]);
                 }
                 break;
             }
@@ -2116,6 +2471,9 @@ int main(int argc, char* argv[])
                         }
                     }
                     if (g_film_path && g_startup_done && !g_console.call("Film", "__frame", film_time)) running = false;
+                    if (g_bench && g_startup_done && !bench_step(dt)) running = false;
+                    g_spans.on = g_bench;
+                    g_spans.begin();
                     g_clouds.update(dt);
                     g_beacons.update(dt);
                     // Before the player, who may be aboard one.
@@ -2130,7 +2488,8 @@ int main(int argc, char* argv[])
                     g_map_across_now *= std::pow(g_map_across / g_map_across_now, g_shot_path ? 1.0 : 1.0 - std::exp(-12.0 * dt));
                     // The player keeps simulating (and falling) while the console is
                     // open; it just doesn't hear the keyboard.
-                    const bool take_input = !g_shot_path && !g_film_path && !g_console.is_open();
+                    const bool take_input = !g_shot_path && !g_film_path && !g_bench && !g_console.is_open();
+                    if (take_input) move_map(dt);
                     if (g_noclip) {
                         if (take_input) update_camera(dt);
                     } else {
@@ -2139,12 +2498,23 @@ int main(int argc, char* argv[])
                     update_net(true);
                     update_thrown(dt);
                     find_target();
+                    g_spans.lap(core::Spans::Moving);
                     render_scene();
                     g_hurt_time += dt;
                     g_tint.submit(k_view_hurt, 0.6f, 0.0f, 0.02f,
-                                  game::hurt_pulse(static_cast<game::Hurt>(g_hurt_level), g_hurt_time),
+                                  game::hurt_pulse(static_cast<game::Hurt>(g_hurt_level), g_hurt_time,
+                                                   g_registry.get<ecs::Injury>(g_player).speed),
                                   static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height));
 
+                    if (g_player != entt::null) {
+                        const auto& inj = g_registry.get<ecs::Injury>(g_player);
+                        if (inj.down >= 0) menu_dim = std::clamp(static_cast<float>((inj.down - 1.0) / 2.0), 0.0f, 1.0f);
+                        if (inj.health < 99.5f && !g_noclip) {
+                            const int bars = static_cast<int>(std::ceil(inj.health / 10.0f));
+                            bgfx::dbgTextPrintf(2, g_rows - 3, inj.health > 50 ? 0x8F : inj.health > 25 ? 0x8E : 0x8C, " HEALTH [%.*s%.*s] ",
+                                                bars, "==========", 10 - bars, "          ");
+                        }
+                    }
                     draw_prompt();
                     if (g_telemetry) {
                         const bgfx::Stats* st = bgfx::getStats();
@@ -2173,7 +2543,7 @@ int main(int argc, char* argv[])
                             if (pv.suit) {
                                 const float fwd = std::hypot(pv.v[0], pv.v[1]), sink = -pv.v[2];
                                 bgfx::dbgTextPrintf(1, 2, 0x0E, "SUIT %5.1f m/s  forward %5.1f  sink %5.1f  glide %4.1f  "
-                                                    "aoa %5.1f  bank %4.0f  W dive, S pull up, A/D bank, Q off",
+                                                    "aoa %5.1f  bank %4.0f  W dive, S pull up, A/D bank, Space parachute, Q off",
                                                     std::hypot(fwd, sink), fwd, sink, sink > 0.5f ? fwd / sink : 99.0f,
                                                     bx::toDeg(pv.alpha), bx::toDeg(pv.bank));
                             } else if (pv.floating) {
@@ -2271,6 +2641,14 @@ int main(int argc, char* argv[])
     // Shutdown
     // ---------------------------------------------------------------
     const uint32_t sample_rate = g_mixer.ready() ? g_mixer.sample_rate() : 48000;
+    if (g_debug_host.sound) {
+        g_settings.volume = g_sound.settings.master;
+        g_settings.music  = g_sound.settings.music;
+        g_settings.mute   = g_sound.settings.mute;
+    }
+    // The first run writes the file too, with every binding in it, to edit.
+    if (!g_settings_path.empty() && g_settings != settings_were) g_settings.save(g_settings_path);
+    g_input.close();
     g_net.disconnect();
     g_sound.close();
     g_mixer.shutdown();
@@ -2283,5 +2661,9 @@ int main(int argc, char* argv[])
     const bool filmed = !g_film_path || g_film.close(sample_rate);
     SDL_DestroyWindow(window);
     SDL_Quit();
+    if (g_bench && g_bgfx_callback.asserts) {
+        fprintf(stderr, "bench: %u bgfx asserts\n", g_bgfx_callback.asserts.load());
+        return 1;
+    }
     return filmed ? 0 : 1;
 }

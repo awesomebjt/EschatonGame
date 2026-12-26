@@ -21,6 +21,7 @@
 #include "audio/soundscape.h"
 #include "debug/console.h"
 #include "ecs/components/physics.h"
+#include "game/map_view.h"
 #include "game/craft.h"
 #include "game/hubs.h"
 #include "game/player.h"
@@ -341,8 +342,11 @@ mrb_value player_fly(mrb_state* mrb, mrb_value)
     require_player(mrb);
     if (height < 3 || height > 3000) mrb_raise(mrb, E_ARGUMENT_ERROR, "height must be within 3..3000 m");
     const game::PlayerView v = game::player_view(*g_host->registry, *g_host->player, g_host->radius);
-    const double alt = (*g_host->noclip ? g_host->cam->alt - game::k_eye_height : v.alt) + height;
-    const double x = *g_host->noclip ? g_host->cam->x : v.x, y = *g_host->noclip ? g_host->cam->y : v.y;
+    // Where the camera is when it leads: in noclip, or moved by a teleport that the next frame will take the player along with.
+    const render::CameraPos &c = *g_host->cam, &w = *g_host->cam_written;
+    const bool   leads = *g_host->noclip || c.x != w.x || c.y != w.y || c.alt != w.alt;
+    const double alt = (leads ? c.alt - game::k_eye_height : v.alt) + height;
+    const double x = leads ? c.x : v.x, y = leads ? c.y : v.y;
     game::launch_suit(*g_host->registry, *g_host->player, g_host->radius, x, y, alt, *g_host->yaw,
                       static_cast<float>(speed));
     *g_host->noclip = false;
@@ -1183,6 +1187,25 @@ mrb_value hud_set_map_north(mrb_state* mrb, mrb_value)
     return mrb_bool_value(on);
 }
 
+// Hud.mark(x, y): a place on the tablet's map to be shown the way to; Hud.mark: no more.
+mrb_value hud_mark(mrb_state* mrb, mrb_value self)
+{
+    mrb_float x = 0, y = 0;
+    game::MapView& v = *g_host->map_view;
+    v.marked = mrb_get_args(mrb, "|ff", &x, &y) == 2;
+    if (v.marked) v.mark_x = x, v.mark_y = y;
+    return self;
+}
+
+// Hud.map_look(dx, dy): the map moved so far off the player; Hud.map_look: back over them.
+mrb_value hud_map_look(mrb_state* mrb, mrb_value self)
+{
+    mrb_float x = 0, y = 0;
+    mrb_get_args(mrb, "|ff", &x, &y);
+    g_host->map_view->dx = x, g_host->map_view->dy = y;
+    return self;
+}
+
 // Trains.ride: the train the player is on, or nil.
 mrb_value trains_ride(mrb_state* mrb, mrb_value)
 {
@@ -1860,6 +1883,7 @@ def help
     Hub.look_at(:north, x, y, z)  look at a point of a hub's frame; Hub.look_at(:north, *Craft.where(i))
     Hud.telemetry  Hud.tablet   the numbers along the top (F3), the tablet in hand (TAB); both settable
     Hud.map_across  Hud.map_north    metres across its map (the wheel), north up (N); likewise
+    Hud.mark(x, y)  Hud.map_look(dx, dy)   a place marked on it (M), the map moved off one (the arrows); neither with no numbers
     Audio.volume  Audio.music   everything's loudness (1) and the music's (0.3); Audio.mute = true; Audio.status
     screenshot("file.png")      save the next frame (console included)
     clear                       clear this console      quit    exit the game
@@ -2004,6 +2028,8 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, hud, "tablet", hud_tablet, hud_set_tablet);
     define_accessor(mrb, hud, "map_across", hud_map_across, hud_set_map_across);
     define_accessor(mrb, hud, "map_north", hud_map_north, hud_set_map_north);
+    mrb_define_module_function(mrb, hud, "mark", hud_mark, MRB_ARGS_OPT(2));
+    mrb_define_module_function(mrb, hud, "map_look", hud_map_look, MRB_ARGS_OPT(2));
 
     RClass* streets = mrb_define_module(mrb, "Streets");
     mrb_define_module_function(mrb, streets, "here", streets_here, MRB_ARGS_NONE());

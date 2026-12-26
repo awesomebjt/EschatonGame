@@ -82,6 +82,8 @@ CLEARING_TRUNKS = 4.0                   # m beyond a clearing's edge where no tr
                                         # crowns round it don't close over it
 
 BENCH_PITCH = 30.0                      # m along a park path
+FOREST_PITCH = 240.0                    # and along a forest's
+LOGS = 3                                # round the stones in a clearing's middle
 BENCH_END = 8.0                         # m: none nearer a path's ends (its nodes, its entrances)
 BENCH_OFF = 0.25                        # m from the path's edge to the seat's front
 BENCH_CLEAR = 1.4                       # m round a bench where no tree grows
@@ -596,8 +598,8 @@ def rewrite_chunks(world, manifest, faces):
 # --------------------------------------------------------------------------- #
 # Benches and the keep-out
 # --------------------------------------------------------------------------- #
-def benches(lines, half, park, pdist, grid, ground_z, all_lines, rng):
-    """(x, y, z, heading) per bench: every BENCH_PITCH along each park path, sides alternating,
+def benches(lines, half, park, pdist, grid, ground_z, all_lines, pitch=BENCH_PITCH):
+    """(x, y, z, heading) per bench: every `pitch` along each path, sides alternating,
     each facing its path, kept where it stands in the green clear of every path and other bench."""
     W = grid.W
     seat = prop_shapes.SEAT_DEPTH
@@ -613,7 +615,7 @@ def benches(lines, half, park, pdist, grid, ground_z, all_lines, rng):
         L = s[-1]
         if L < 2 * BENCH_END:
             continue
-        for at in np.arange(BENCH_END + (L - 2 * BENCH_END) % BENCH_PITCH / 2, L - BENCH_END + 1e-6, BENCH_PITCH):
+        for at in np.arange(BENCH_END + (L - 2 * BENCH_END) % pitch / 2, L - BENCH_END + 1e-6, pitch):
             k = min(np.searchsorted(s, at) - 1, len(seg) - 1)
             k = max(k, 0)
             f = (at - s[k]) / max(sl[k], 1e-9)
@@ -695,13 +697,35 @@ def keepout_keys(lines_by_width, bench_xy, W):
     return np.unique(np.concatenate(keys)), nxk
 
 
+def furnish(glades, ground_z, rng):
+    """(prop, x, y, z, heading) in the clearings: logs about a ring of stones, facing it, and boulders and flowers toward the edge."""
+    out = []
+
+    def put(prop, x, y, h):
+        out.append((prop, x, y, float(ground_z(np.array([x]), np.array([y]))[0]), h % (2 * math.pi)))
+
+    for cx, cy, d in glades:
+        put(prop_shapes.PROPS.index("hearth"), cx, cy, rng.uniform(0, 6.28))
+        a0 = rng.uniform(0, 2 * math.pi)
+        for k in range(LOGS):
+            a = a0 + 2 * math.pi * k / LOGS + rng.uniform(-0.15, 0.15)
+            r = 2.5 + rng.uniform(0.0, 0.3)
+            put(prop_shapes.PROPS.index("log"), cx + r * math.cos(a), cy + r * math.sin(a), a - math.pi / 2)       # its -y toward the middle
+        for prop, n in (("boulders", 2), ("flowers", 9)):
+            for _ in range(n):
+                a, r = rng.uniform(0, 2 * math.pi), d / 2 * rng.uniform(0.55, 0.95)
+                put(prop_shapes.PROPS.index(prop), cx + r * math.cos(a), cy + r * math.sin(a), rng.uniform(0, 6.28))
+    return out
+
+
 def write_props(world, rows, W, chunk_x, chunk_y, cols):
     """props.bin: export_chunks.write_modules's format (module, number, chunk, x, y, z, heading,
-    stretch, slope), every bench module 0 of PROPS, number 0, unstretched, level."""
+    stretch, slope), number 0, unstretched, level; the benches first."""
     out = bytearray()
-    for x, y, z, heading in rows:
+    for prop, x, y, z, heading in rows:
+        x %= W
         i, j = int(x // chunk_x) % cols, int(y // chunk_y)
-        out += struct.pack("<2H2h6f", 0, 0, i, j, x - (i + 0.5) * chunk_x, y - (j + 0.5) * chunk_y,
+        out += struct.pack("<2H2h6f", int(prop), 0, i, j, x - (i + 0.5) * chunk_x, y - (j + 0.5) * chunk_y,
                            z, heading, 1.0, 0.0)
     path = os.path.join(world, "props.bin")
     with open(path + ".tmp", "wb") as f:
@@ -759,8 +783,15 @@ def apply(world, report=False, seed=None):
     park_lines, park_dist = made["park"]
     all_lines = made["forest"][0] + park_lines
     seats = benches(park_lines, SETTINGS["park"]["width"] / 2, park, park_dist, grid, ground_z,
-                    park_lines, rng)
-    write_props(world, seats, W, m["chunk_x"], m["chunk_y"], cols)
+                    park_lines)
+    n_park = len(seats)                     # street_lamps.py stands its lamps by these, the first
+    seats = np.vstack([seats, benches(made["forest"][0], SETTINGS["forest"]["width"] / 2, forest, made["forest"][1], grid, ground_z,
+                                      made["forest"][0], FOREST_PITCH)])
+    things = [(0, *s) for s in seats] + furnish(glades, ground_z, np.random.default_rng([seed, 10]))
+    # And the benches of the cathedrals' closes.
+    import cathedrals
+    things += [(0, x, y, 0.0, h) for x, y, h in cathedrals.left(world, "benches")]
+    write_props(world, things, W, m["chunk_x"], m["chunk_y"], cols)
     written, tris = rewrite_chunks(world, manifest, faces)
     t3 = time.time()
 
@@ -778,12 +809,12 @@ def apply(world, report=False, seed=None):
         file="paths.npz", lift=PATH_LIFT, alphas=dict(dirt=DIRT_ALPHA, paved=PAVED_ALPHA),
         forest=dict(width=SETTINGS["forest"]["width"], **stats["forest"]),
         park=dict(width=SETTINGS["park"]["width"], **stats["park"]),
-        triangles=int(tris), benches=int(len(seats)), bench_pitch=BENCH_PITCH,
+        triangles=int(tris), benches=int(len(seats)), park_benches=int(n_park), bench_pitch=BENCH_PITCH,
         clearings=[[round(float(x), 1), round(float(y), 1), round(float(d), 1)] for x, y, d in glades])
+    import export_chunks as ec              # which imports this
     manifest["props"] = dict(
-        file="props.bin", modules=int(len(seats)), width=0.0,
-        types=[dict(name=n, collision=[[round(v, 3) for v in b] for b in prop_shapes.collision()[n]])
-               for n in prop_shapes.PROPS])
+        file="props.bin", modules=len(things), width=0.0,
+        types=ec.module_types(prop_shapes.PROPS, prop_shapes.collision()))
     tmp = manifest_path + ".tmp"
     with open(tmp, "w") as fh:
         json.dump(manifest, fh, indent=1)

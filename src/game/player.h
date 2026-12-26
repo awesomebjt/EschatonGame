@@ -12,6 +12,7 @@ namespace game {
 class TrainSystem;
 class HubSystem;
 class CraftSystem;
+struct GroundSeat;
 class StreetLife;
 struct DrumPlace;
 struct CraftPlace;
@@ -36,6 +37,7 @@ struct PlayerView
     float  v[3] = {0, 0, 0};
     bool   grounded = false;
     bool   suit = false;            // the wingsuit is on
+    float  canopy = 0;              // ... and its parachute, 0 packed to 1 open
     bool   floating = false;        // next to weightless; x, y and alt are then k_eye_height outward from the eyes
     float  heading = 0, bank = 0, alpha = 0, stick = 0;
 };
@@ -73,8 +75,10 @@ float sit(entt::registry& reg, entt::entity e, const TrainSystem* trains, const 
 // Likewise for one who floats, into a seat of a craft standing at the gallery that they are in.
 float sit_in_berth(entt::registry& reg, entt::entity e, const CraftSystem& craft, const CraftPlace& at, int seat,
                    bool held = false);
+// Onto a seat that stands still; the way one then looks.
+float sit_on_ground(entt::registry& reg, entt::entity e, double radius, const GroundSeat& seat);
 // Up from the seat, standing in the aisle beside it; at the gallery they float from there (update_player).
-void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft);
+void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft, double radius);
 // The seat the player sits in (−1: none), and whether they are held in it.
 int  player_seat(const entt::registry& reg, entt::entity e);
 bool player_held(const entt::registry& reg, entt::entity e);

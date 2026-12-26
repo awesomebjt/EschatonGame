@@ -23,17 +23,19 @@ float lerp_angle(float a, float b, float t)
     return a + d * t;
 }
 
-PlayerState lerp_state(const PlayerState& a, const PlayerState& b, float t)
+PlayerState lerp_state(const PlayerState& a, const PlayerState& b, float t, double drum_wrap)
 {
     PlayerState s = t < 0.5f ? a : b;   // flags and action from the nearer sample
     if (a.train != b.train || a.hub != b.hub || a.craft != b.craft) return s;   // getting on or off: the positions don't compare
-    // Round a drum's seam (x wraps at its floor's circumference, which only the hubs know): the nearer.
-    if (a.hub >= 0 && std::fabs(b.x - a.x) > 50.0) return s;
-    s.x     = a.x + world::wrap_dx(b.x - a.x) * t;
+    if (a.hub >= 0 && drum_wrap <= 0 && std::fabs(b.x - a.x) > 50.0) return s;     // over a seam no one told us of
+    // Round the habitat, or a drum's floor, whichever way is shorter.
+    const double dx = a.hub >= 0 && drum_wrap > 0 ? std::remainder(b.x - a.x, drum_wrap) : world::wrap_dx(b.x - a.x);
+    s.x     = a.x + dx * t;
     s.y     = a.y + (b.y - a.y) * t;
     s.alt   = a.alt + (b.alt - a.alt) * t;
     s.yaw   = lerp_angle(a.yaw, b.yaw, t);
     s.pitch = a.pitch + (b.pitch - a.pitch) * t;
+    s.roll  = lerp_angle(a.roll, b.roll, t);
     for (int k = 0; k < 3; ++k) s.vel[k] = a.vel[k] + (b.vel[k] - a.vel[k]) * t;
     return s;
 }
@@ -316,8 +318,9 @@ std::optional<PlayerState> Client::remote(PlayerColor c, double caller_now) cons
         if (t >= a.time) {
             const double span = b.time - a.time;
             const float  u    = span > 1e-6 ? static_cast<float>((t - a.time) / span) : 1.0f;
-            PlayerState  s    = lerp_state(a.state, b.state, u);
+            PlayerState  s    = lerp_state(a.state, b.state, u, drum_wrap);
             if (s.train < 0 && s.hub < 0 && s.craft < 0) s.x = world::wrap_x(s.x);
+            if (s.hub >= 0 && drum_wrap > 0) s.x -= drum_wrap * std::floor(s.x / drum_wrap);
             return s;
         }
     }

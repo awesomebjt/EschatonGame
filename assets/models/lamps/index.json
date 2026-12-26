@@ -157,6 +157,72 @@
      ]
     }
    ]
+  },
+  {
+   "index": 2,
+   "name": "station_lamp",
+   "lods": [
+    {
+     "glb": "02_station_lamp/lod0.glb",
+     "triangles": 72,
+     "vertices": 144,
+     "min": [
+      -1.15,
+      -0.14,
+      -0.18
+     ],
+     "max": [
+      1.15,
+      0.14,
+      0.06
+     ]
+    },
+    {
+     "glb": "02_station_lamp/lod1.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -1.15,
+      -0.14,
+      -0.16
+     ],
+     "max": [
+      1.15,
+      0.14,
+      0.06
+     ]
+    },
+    {
+     "glb": "02_station_lamp/lod2.glb",
+     "triangles": 24,
+     "vertices": 48,
+     "min": [
+      -1.15,
+      -0.14,
+      -0.16
+     ],
+     "max": [
+      1.15,
+      0.14,
+      0.06
+     ]
+    },
+    {
+     "glb": "02_station_lamp/lod3.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -1.1,
+      -0.09,
+      -0.16
+     ],
+     "max": [
+      1.1,
+      0.09,
+      -0.06
+     ]
+    }
+   ]
   }
  ]
 }
