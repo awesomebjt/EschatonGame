@@ -9,7 +9,14 @@ Last reviewed: 2026-12-26.
 
 ## Broken
 
-Nothing known. Add it here when you find it.
+- [ ] **The riverwalk has holes in three places**, at bends of the river: about (14623, 19203), (15777, 20002) and (23405, 22048), up to
+  ~20 m long. The people, benches and lamps are there but the ground isn't, only water (`tools/riverwalk.py`; 10 of the 1,269 who
+  stand on the walks have nothing under them). `physics_check world life` sees one of them, but allows for a few.
+- [ ] Two of the riverwalk's trees stand 0.7 m apart at (14632, 19215), too close to walk between, so `physics_check world world` fails
+  "the capsule fits between any two trunks": where two stretches meet, `tools/riverwalk.py` doesn't keep its own trees apart, and
+  `place_trees.py` takes them as they are.
+- [ ] **Hairline gaps in some Forma building models**: thin blue lines between stones on a wall near a corner
+  diner, seen from a few metres.
 
 ## Performance
 
@@ -18,11 +25,16 @@ the main thread's work by part. On 2026-12-26, on an RX 7600-class GPU and a Ryz
 
 | Leg | CPU, middle / 99% / worst | GPU, middle / 99% / worst |
 |---|---|---|
-| End forest, 6 m up, 60 m/s | 1.8 / 2.1 / 6.0 | 2.3 / 2.6 / 7.5 |
-| Skyscraper strip, on foot | 3.4 / 3.6 / 4.7 | 5.1 / 5.1 / 5.1 |
-| The strip at night, 40 m up, 60 m/s | 3.1 / 3.3 / 5.0 | 4.5 / 4.5 / 5.1 |
-| Old city, 30 m up, 90 m/s | 2.1 / 2.3 / 2.8 | 1.9 / 2.3 / 2.3 |
-| 300 m up, 250 m/s | 2.6 / 2.8 / 4.2 | 3.4 / 3.8 / 4.2 |
+| End forest, 6 m up, 60 m/s | 3.2 / 4.3 / 7.5 | 2.9 / 3.1 / 7.9 |
+| Skyscraper strip, on foot | 4.2 / 5.1 / 5.1 | 5.9 / 5.9 / 5.9 |
+| The strip at night, 40 m up, 60 m/s | 4.7 / 5.7 / 6.4 | 5.3 / 5.4 / 6.0 |
+| Old city, 30 m up, 90 m/s | 2.8 / 3.8 / 4.3 | 2.3 / 2.4 / 2.5 |
+| 300 m up, 250 m/s | 4.4 / 6.6 / 8.2 | 4.1 / 5.0 / 5.5 |
+| River, 1 m over it | 4.0 / 6.6 / 7.1 | 3.2 / 3.3 / 3.3 |
+| River at night | 4.1 / 6.8 / 7.3 | 3.3 / 3.5 / 3.5 |
+
+The first measurements, before the water and the riverwalks were in, were lower: 1.8 ms of CPU in the forest and 3.4 in the strip,
+2.3 and 5.1 of GPU. Why hasn't been looked into, and the forest's rise is the odd one.
 
 The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M triangles on 2026-12-24.
 
@@ -97,9 +109,6 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
 ### Trees
 
 - [ ] Trees change LOD at distances of their own, spread by a quarter, so that no ring of them changes at once; each one still pops.
-- [ ] Two of the riverwalk's trees stand 0.7 m apart at (14632, 19215), too close to walk between, so `physics_check world world` fails
-  "the capsule fits between any two trunks": where two stretches meet, `tools/riverwalk.py` doesn't keep its own trees apart, and
-  `place_trees.py` takes them as they are.
 - [ ] Dark trunk tips poke through the canopy on far LODs, where the stems are extended
   into the crown so it joins up (`bark_pieces` in `forma_trees.py`). Most visible from
   above.
@@ -126,8 +135,8 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
 - [ ] Those who walk don't collide, and those who stand never move. Those who walk stay on their own pavement: nobody
   crosses a road or goes through a door, they pass through each other and the player, and at the end of a broken
   pavement they turn on the spot. Pigeons don't land, and don't collide.
-- [ ] A few still figures are off the ground: in 52,738 sampled, 6 stood over 15 cm off what is under
-  them (worst 0.60 m), where a curb's face misleads the placement (`physics_check world life`).
+- [ ] A few still figures are off the ground: in 76,133 sampled, 5 stood over 15 cm off what is under
+  them, where a curb's face misleads the placement or the riverwalk has a hole (above; `physics_check world life`).
 - [ ] The figures have no shadows and no LOD hysteresis; past 450 m there are none at all, so a street seen
   from a tower is empty.
 - [ ] The headlights' light has no shadows: a beam goes through a car or a person ahead of it, and onto a wall whichever
@@ -164,8 +173,6 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
   the coaster track are walk-through. Nothing can be ridden.
 - [ ] A feature's empty ground is the strips' slab paving throughout: the fair and zoo walks have
   no pattern of their own, and the stadium's column has no plaza or trees.
-- [ ] Module faces are chords (`vs_bridge` bends vertex by vertex): any future module with a
-  flat face wider than ~10 m stacked on another needs `Features.flat`-style strips.
 - [ ] Tower glass reflects a guess at the world (haze colour, and the column when looking up),
   not what is really opposite. Fine at a distance; close up the curtain walls look painted.
 - [ ] A slab's or drum's massing is fixed per type, and each type has one height, so two towers of
@@ -212,7 +219,7 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
   floor.
 - [ ] A tower's upper storeys collide in map metres but are drawn rigid, so 400 m up its walls are
   10% nearer its middle than they look. Nobody walks up there yet; the cure is to collide them in
-  the tower's own straight frame, as the scaffold once did and the hubs will.
+  the tower's own straight frame, as the hubs' drums do.
 - [ ] The trains cast no shade.
 - [ ] Factories are empty: no lorries, stacks or pipes in the yards, and nobody at the machines.
 - [ ] Nothing above the skyscrapers' ground floors can be reached, and the towers have no Forma models.
@@ -259,8 +266,6 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **Thrown things have gaps.** They cast no shadow and don't hurt or
   startle anyone; they pass through people, pigeons and each other. Avatars have no hands, so what a player holds
   floats beside them.
-- [ ] **Hairline gaps in some Forma building models**: thin blue lines between stones on a wall near a corner
-  diner, seen from a few metres.
 - [ ] **Travel between cylinders**: transitions, persistent-state snapshots, save games. Their worlds can be generated
   (`docs/decisions/0041-many-cylinders.md`) and loaded one at a time with `--world`.
 - [ ] **Interactive buildings** (an override list turning chosen instances into
@@ -268,5 +273,3 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **Generator passes**: science districts, agriculture and forest zones, density variation.
 - [ ] **Vegetation**: ground cover as geometry (the grass is a texture). Also choose a
   compression format for the backdrop textures.
-
-## Housekeeping
