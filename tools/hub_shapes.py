@@ -134,6 +134,7 @@ CLAMP_EVERY = 5                     # bays between the clamps that hold the cond
 # Clear of the floor it sweeps 25-40 degrees round before it is past the trusses, so it is let go
 # only when none is within 45 degrees ahead: never more than a 3 s wait.
 CRAFT = (15.0, 11.0, 5.0)
+GALLERY_BAY = 4                     # the bay whose craft fly to the Heat Works, not to a pad: by the second lounge
 CRAFT_LUGS = 4.5                    # the top of the lugs on a craft's back, over its feet: the harness's
                                     # clamps take it by them (tools/craft.py builds to this)
 CLAMP_AT = (0.6, 4.0)               # the lugs, across the craft and along it from its middle
@@ -174,7 +175,14 @@ TUNNEL_R = 4.0
 WINDOW_R = 6.0                      # it looks at the Moon (tools/sky.py); what is outside is drawn on the disc at
 WINDOW_Z = 0.15                     # this z, just before the dark one that closes the hole
 SPOKES = (30.0, 150.0, 270.0)       # passages from the garden to the ring, between the trusses
-DOCK_AT = 30.0                      # where a cable car up the dome would arrive, on the ring's outside
+# Berths for the passenger craft at the gallery's city side (docs/decisions/0035): a doorway in its end glass
+# with a hood round it, that a craft puts its nose to, its feet outward as everything's are here. Degrees round
+# from +x, clear of the trusses' feet: the shuttles', each in line with its strip's pad, and the direct flights'.
+BERTH_AT = (12.0, 132.0, 252.0, 304.0)
+BERTH_R = 46.2                      # a craft's feet in one, from the axis: inside the frame and the collar
+BERTH_Z = 136.0                     # its middle, in from the apex
+BERTH_HALF, BERTH_TOP = 1.35, 42.9  # half the doorway's width; how near the axis it reaches from the floor
+BERTH_HOOD = 128.25                 # the hood's mouth, 20 cm short of the nose
 WARM_HEADER = (52.6, 40.0, 2.6)     # the ring mains round the frame that the pipes meet (brine_pipes.py):
 COLD_HEADER = (52.0, 65.0, 2.1)     # from the axis, along it, radius
 HOT_HEADERS = ((51.6, 76.0, 1.35), (51.6, 84.0, 1.35))      # from the lamp, and back to it
@@ -204,7 +212,9 @@ def block():
         trusses=dict(count=TRUSSES, at=TRUSS_AT, foot=list(TRUSS_FOOT), head=list(TRUSS_HEAD),
                      reach=round(CONDUITS[1] + CONDUIT_R, 4)),
         cap=dict(radius=CAP_R, z=list(CAP_Z)),
-        works=dict(gallery=list(GALLERY), garden=list(GARDEN), window=[WINDOW_R, WINDOW_Z]),
+        works=dict(gallery=list(GALLERY), garden=list(GARDEN), window=[WINDOW_R, WINDOW_Z],
+                   berths=dict(at=list(BERTH_AT), rest=BERTH_R, middle=BERTH_Z, half=BERTH_HALF, top=BERTH_TOP,
+                               hood=BERTH_HOOD, leaf=GATE_LEAF)),
         hangar=dict(bays=DOORS, middle=BAY_MID, trapdoor=dict(z=list(TRAPDOOR_Z), half=TRAPDOOR_HALF,
                                                              leaf=list(LEAF_R), slide=LEAF_SLIDE),
                     gate=dict(z=GATE_Z, width=GATE_W, height=GATE_H, leaf=GATE_LEAF),

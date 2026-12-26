@@ -11,7 +11,7 @@ $output v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 uniform vec4 u_shadowUv;    // xy: camera's cloud-shadow uv, zw: uv per map metre
 uniform vec4 u_treeShadow;  // xy: camera's uv in the tree shade window, z: uv per map metre
 uniform vec4 u_train[14];   // rgb by material
-uniform vec4 u_accent[3];
+uniform vec4 u_accent[4];
 uniform vec4 u_craft;       // xy: its map position from the camera, for the shadows; z: which accent;
                             // w: how far its fans have turned (radians)
 

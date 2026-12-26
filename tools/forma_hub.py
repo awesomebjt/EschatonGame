@@ -29,6 +29,10 @@ to place in every bay and move with its craft (game/craft.h), two LODs (the hub'
     harness           the beam, its carriages, and the harness hanging from it: riding the rails
     gate_a, gate_b    the glass leaves of the gate's doorway, sliding apart in the glass wall
 
+And of a berth at the Heat Works' gallery, at the works' +x (GALLERY_PARTS):
+
+    berth_a, berth_b  the glass leaves of its doorway, sliding apart in the gallery's end glass
+
     LOD0   to 300 m   everything
     LOD1   to 1.5 km  without the small parts (portholes, lamps, hoops, mullions)
     LOD2   to 6 km    what shows from outside: the hull, the glass end, the floor and walls behind it
@@ -87,6 +91,7 @@ fb.MAT_INDEX = {name: i for i, (name, _, _) in enumerate(MATERIALS)}
 PARTS = ["shell", "drum", "spar"]
 BAY_PARTS = ["leaf_a", "leaf_b", "harness", "gate_a", "gate_b"]   # moved by the engine, two LODs
 LAST_PARTS = ["works"]           # after the bays', so that their folders keep their numbers
+GALLERY_PARTS = ["berth_a", "berth_b"]                          # moved by the engine too, two LODs
 LOD_BANDS = [300.0, 1500.0, 6000.0]
 SEGS = (192, 96, 48, 24)            # round the axis, per LOD
 
@@ -534,7 +539,7 @@ class Hub(fbr.Module):
         self.around("strip_rib", box(c_out + 0.1, c_out + 0.65, -0.15, 0.15, s0, s1), (48, 24, 24, 12)[lod], "hull")
         ceiling = self.ring("gallery_glass", c_in, c_in - 0.12, g0, g1, "glass", n)
         for k, z in enumerate((g0, g1)):
-            self.ring(f"gallery_end{k}", c_out + 0.05, c_in - 0.12, z - 0.05, z + 0.05, "glass", n)
+            glass_end = self.ring(f"gallery_end{k}", c_out + 0.05, c_in - 0.12, z - 0.05, z + 0.05, "glass", n)
             self.ring(f"gallery_top{k}", c_in + 0.05, c_in - 0.45, z - 0.3, z + 0.3, "hull", n)
             inside = 0.45 if z == g0 else -0.45
             self.ring(f"gallery_lamp{k}", c_in + 0.35, c_in + 0.06, min(z, z + inside), max(z, z + inside), "lamp", n)
@@ -551,7 +556,7 @@ class Hub(fbr.Module):
             for k, z in enumerate((g0 + 0.5, g1 - 0.5)):
                 self.ring(f"hand{k}", c_out - 1.05, c_out - 1.12, z - 0.04, z + 0.04, "steel", n)
 
-        # The passages between them, open at both ends, and where a cable car up the dome would dock.
+        # The passages between them, open at both ends.
         r_in, r_out = garden - 1.45, c_in + 0.05
         for k, at in enumerate(hs.SPOKES if lod < 3 else ()):
             segs, t = (24, 12, 8)[lod], math.radians(at)
@@ -561,12 +566,48 @@ class Hub(fbr.Module):
             self.solid(f"spoke{k}", bore(2.2, r_in, r_out), mat="hull").cut(bore(2.0, r_in - 1.0, r_out + 1.0))
             for wall in (glass, bed, ceiling):
                 wall.cut(bore(2.1, r_in - 1.0, r_out + 1.0))
-        if lod < 3:
-            self.around("dock", box(c_out + 0.5, 56.0, -4.0, 4.0, mid - 7.0, mid + 7.0), 1, "plate", hs.DOCK_AT)
-            self.around("dock_door", box(55.9, 56.1, -2.4, 2.4, mid - 3.5, mid + 3.5), 1, "dark", hs.DOCK_AT)
-        if lod == 0:
-            for k, (y0, y1, a, b) in enumerate(((-2.8, -2.4, -3.9, 3.9), (2.4, 2.8, -3.9, 3.9), (-2.4, 2.4, -3.9, -3.5), (-2.4, 2.4, 3.5, 3.9))):
-                self.around(f"dock_rim{k}", box(55.9, 56.2, y0, y1, mid + a, mid + b), 1, "frame", hs.DOCK_AT)
+        self.berths(glass_end)
+
+    def berths(self, glass_end):
+        """The craft's berths at the gallery's city side: a doorway in its end glass, and a hood from there to
+        the nose of a craft standing in one. The doorway's leaves are parts of their own (berth_a, berth_b)."""
+        lod = self.lod
+        if lod > 2:
+            return
+        _, floor, _, g1 = hs.GALLERY
+        half, top, mouth = hs.BERTH_HALF, hs.BERTH_TOP, hs.BERTH_HOOD
+        for at in hs.BERTH_AT:
+            glass_end.cut(box(top, floor - 0.02, -half, half, g1 - 0.5, g1 + 0.5) + f" | rot(0,0,{f(at)})")
+        t = 0.14
+        hood = box(top - t, floor + t, -half - t, half + t, g1 - 0.06, mouth)
+        for k, at in enumerate(hs.BERTH_AT):
+            unit = self.around("hood", hood, 1, "hull", at)
+            if not k:
+                unit.cut(box(top, floor, -half, half, g1 - 1.0, mouth + 1.0))
+            unit = self.around("hood_lip", box(top - 0.3, floor + 0.3, -half - 0.3, half + 0.3, mouth - 0.12, mouth), 1, "frame", at)
+            if not k:
+                unit.cut(box(top - 0.01, floor + 0.01, -half - 0.01, half + 0.01, mouth - 1.0, mouth + 1.0))
+            if lod == 0:
+                for j, sg in enumerate((-1.0, 1.0)):        # lamps down both its sides, inside
+                    y = sg * (half - 0.03)
+                    self.around(f"hood_lamp{j}", box(top + 0.3, floor - 0.6, min(y, y + sg * 0.05), max(y, y + sg * 0.05),
+                                                     g1 + 0.9, g1 + 1.05), 1, "lamp", at)
+
+    def berth_leaf(self, side):
+        """One of the two glass leaves of a berth's doorway, shut, `side` +1 toward +y."""
+        t, top, floor, z = hs.GATE_LEAF, hs.BERTH_TOP, hs.GALLERY[1], hs.GALLERY[3]
+        y0, y1 = (0.0, hs.BERTH_HALF + 0.02) if side > 0 else (-hs.BERTH_HALF - 0.02, 0.0)
+        self.solid("pane", box(top + 0.05, floor - 0.02, y0, y1, z - t, z + t), mat="glass")
+        edge = (y0, y0 + 0.07) if side > 0 else (y1 - 0.07, y1)
+        self.solid("edge", box(top + 0.03, floor - 0.02, *edge, z - t - 0.02, z + t + 0.02), mat="frame")
+        for j, x in enumerate((top + 0.03, floor - 0.12)):
+            self.solid(f"rail{j}", box(x, x + 0.1, y0, y1, z - t - 0.01, z + t + 0.01), mat="steel")
+
+    def berth_a(self):
+        self.berth_leaf(1)
+
+    def berth_b(self):
+        self.berth_leaf(-1)
 
     # -- the spar ----------------------------------------------------------------------------
     def spar(self):
@@ -787,7 +828,7 @@ def main():
     ap.add_argument("--forma", default=shutil.which("forma") or "forma")
     a = ap.parse_args()
     jobs = max(1, min(a.jobs, (os.cpu_count() or 4) * 3 // 4))
-    want = [t for t in a.types.split(",") if t] or PARTS + BAY_PARTS + LAST_PARTS + ["props"]
+    want = [t for t in a.types.split(",") if t] or PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS + ["props"]
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     index_path = os.path.join(out, "index.json")
@@ -809,12 +850,14 @@ def main():
             old[name] = fbr.build(len(PARTS) + len(BAY_PARTS) + ti, name, out, a.forma, jobs, Hub, {}, tool)
             print(f"{name:9s} {' / '.join(str(l['triangles']) for l in old[name]['lods'])} triangles, "
                   f"{time.time() - t0:.1f} s")
-    # The bays' moving parts are drawn only near (the hub's LOD0 and 1): two LODs.
+    # The bays' and the berths' moving parts are drawn only near (the hub's LOD0 and 1): two LODs.
     fbr.LODS = 2
-    for ti, name in enumerate(BAY_PARTS):
+    moved = {n: len(PARTS) + k for k, n in enumerate(BAY_PARTS)}
+    moved |= {n: len(PARTS) + len(BAY_PARTS) + len(LAST_PARTS) + k for k, n in enumerate(GALLERY_PARTS)}
+    for name, number in moved.items():
         if name in want:
             t0 = time.time()
-            old[name] = fbr.build(len(PARTS) + ti, name, out, a.forma, jobs, Hub, {}, tool)
+            old[name] = fbr.build(number, name, out, a.forma, jobs, Hub, {}, tool)
             print(f"{name:9s} {' / '.join(str(l['triangles']) for l in old[name]['lods'])} triangles, "
                   f"{time.time() - t0:.1f} s")
     if "props" in want:
@@ -831,7 +874,7 @@ def main():
             props[name] = e
         print(f"props     {sum(e['lods'][0]['triangles'] for e in props.values())} triangles in "
               f"{len(props)} props, {time.time() - t0:.1f} s")
-    missing = [n for n in PARTS + BAY_PARTS + LAST_PARTS if n not in old] + [n for n in hi.PROP_NAMES if n not in props]
+    missing = [n for n in PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS if n not in old] + [n for n in hi.PROP_NAMES if n not in props]
     if missing:
         sys.exit(f"no model yet for {', '.join(missing)}; run without --types")
     doc = dict(version=1, generator=tool,
@@ -841,7 +884,7 @@ def main():
                axes="glTF Y-up; hub-local (x, y across the axis, z along it from the apex inward) "
                     "= (x, -z, y) of glTF; a prop's local (x across, y back, z up) likewise",
                materials=[dict(name=n, color=list(c), roughness=r) for n, c, r in MATERIALS],
-               lod_bands=LOD_BANDS, modules=[old[n] for n in PARTS + BAY_PARTS + LAST_PARTS],
+               lod_bands=LOD_BANDS, modules=[old[n] for n in PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS],
                props=[props[n] for n in hi.PROP_NAMES])
     with open(index_path + ".tmp", "w") as fh:
         json.dump(doc, fh, indent=1)

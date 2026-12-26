@@ -149,6 +149,7 @@ void board_train(entt::registry& reg, entt::entity e, double radius, const Train
 bool craft_holds_riders(const CraftSystem& craft, int c, double t)
 {
     const CraftPose p = craft.pose(c, t);
+    if (craft.service(c) != CraftService::Pads) return p.door <= 0;
     return (p.phase == CraftPhase::Back || p.phase == CraftPhase::Axis || p.phase == CraftPhase::Dock) && !p.docked;
 }
 
@@ -183,6 +184,13 @@ float sit(entt::registry& reg, entt::entity e, const TrainSystem* trains, const 
         return static_cast<float>(std::atan2(q.fx, q.fy));
     }
     return std::nanf("");
+}
+
+float sit_in_berth(entt::registry& reg, entt::entity e, const CraftSystem& craft, const CraftPlace& at, int seat, bool held)
+{
+    reg.get<ecs::Floating>(e) = {};
+    reg.get<ecs::InCraft>(e)  = {at.craft, at.x, at.y, craft.shape().floor + 0.02};
+    return sit(reg, e, nullptr, &craft, seat, held);
 }
 
 void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft)
@@ -399,22 +407,34 @@ void float_turn(entt::registry& reg, entt::entity e, double right, double up, do
     std::copy(b.u, b.u + 3, at.u);
 }
 
-bool can_push_off(const entt::registry& reg, entt::entity e, const HubSystem& hubs)
+bool can_push_off(const entt::registry& reg, entt::entity e, const HubSystem& hubs, const CraftSystem* craft)
 {
     if (!player_floating(reg, e) || !hubs.has_axis()) return false;
     const int end = hubs.axis_end(reg.get<ecs::CylindricalPosition>(e).z);
     static std::vector<physics::Tri> scratch;
     double n[3];
-    return physics::float_reach(float_body(reg, e, hubs.axis_frame(end)), k_float, hubs.axis_solids(end), scratch, n);
+    return physics::float_reach(float_body(reg, e, hubs.axis_frame(end)), k_float, BesideAxis(hubs, end, craft, craft ? craft->clock : 0.0),
+                                scratch, n);
 }
 
-bool push_off(entt::registry& reg, entt::entity e, const HubSystem& hubs)
+std::optional<CraftPlace> floating_in(const entt::registry& reg, entt::entity e, const HubSystem& hubs,
+                                      const CraftSystem& craft, bool shut)
+{
+    if (!player_floating(reg, e) || !hubs.has_axis() || !craft.enabled()) return std::nullopt;
+    const world::HubFrame& f = hubs.axis_frame(hubs.axis_end(reg.get<ecs::CylindricalPosition>(e).z));
+    double x, y, alt;
+    to_map(reg.get<ecs::CylindricalPosition>(e), f.radius, x, y, alt);
+    const world::HubPoint p = f.from_map(x, y, alt);
+    return craft.in_berth(f.inward, p.x, p.y, p.z, craft.clock, shut);
+}
+
+bool push_off(entt::registry& reg, entt::entity e, const HubSystem& hubs, const CraftSystem* craft)
 {
     if (!player_floating(reg, e) || !hubs.has_axis()) return false;
     const int end = hubs.axis_end(reg.get<ecs::CylindricalPosition>(e).z);
     static std::vector<physics::Tri> scratch;
     physics::FloatBody b = float_body(reg, e, hubs.axis_frame(end));
-    if (!physics::push_off(b, k_float, hubs.axis_solids(end), scratch)) return false;
+    if (!physics::push_off(b, k_float, BesideAxis(hubs, end, craft, craft ? craft->clock : 0.0), scratch)) return false;
     store(reg, e, hubs.axis_frame(end), b);
     return true;
 }
@@ -445,13 +465,35 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     if (craft && (!craft->enabled() || !hubs)) craft = nullptr;
     if (!craft) aboard = {};
     if (pax.train < 0 && aboard.craft < 0) seated = {};
-    // A craft flying back to the hub keeps its riders in their seats until it is docked.
+    // In a craft at the gallery they float, but in a seat; and when it shuts its door to leave it takes them along.
+    if (craft && adrift.on) {
+        if (const auto in = floating_in(reg, e, *hubs, *craft, true)) {
+            const int k = nearest_free_seat(craft->shape().seats, craft_key(in->craft), k_craft_riders, in->x, in->y);
+            if (k >= 0) sit_in_berth(reg, e, *craft, *in, k, true);
+        }
+    } else if (craft && aboard.craft >= 0 && seated.seat < 0 && hubs->has_axis()) {
+        const CraftPose p = craft->pose(aboard.craft, craft->clock);
+        if (p.berthed && p.door > 0) {
+            double x, y, alt, d[3];
+            craft->rider_to_map({aboard.craft, aboard.x, aboard.y, aboard.z + k_eye_height}, craft->clock, x, y, alt);
+            craft->look_from_cabin(aboard.craft, input.yaw, input.gaze, x, craft->clock, d);
+            aboard    = {};
+            vel       = {};
+            pos       = to_cylindrical(frame.radius, x, y, alt);
+            adrift.on = true;
+            set_float_look(reg, e, frame.radius, static_cast<float>(std::atan2(d[0], d[1])),
+                           static_cast<float>(std::asin(std::clamp(d[2], -1.0, 1.0))));
+        }
+    }
+    // A craft flying back to the hub keeps its riders in their seats until it is docked; the gallery's, all the way.
     if (craft && aboard.craft >= 0) {
         if (craft_holds_riders(*craft, aboard.craft, craft->clock)) {
             if (seated.seat < 0) {
                 const int k = nearest_free_seat(craft->shape().seats, craft_key(aboard.craft), k_craft_riders,
                                                 aboard.x, aboard.y);
                 if (k >= 0) sit(reg, e, nullptr, craft, k, true);
+            } else {
+                seated.held = true;     // whoever sat down of their own accord too
             }
         } else {
             seated.held = false;
@@ -517,14 +559,14 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         if (adrift.on) {
             const int              end = hubs->axis_end(pos.z);
             const world::HubFrame& h   = hubs->axis_frame(end);
-            if (intent.jump) push_off(reg, e, *hubs);
+            if (intent.jump) push_off(reg, e, *hubs, craft);
             physics::FloatBody b = float_body(reg, e, h);
             double swim[3];
             const double r[3] = {b.u[1] * b.f[2] - b.u[2] * b.f[1], b.u[2] * b.f[0] - b.u[0] * b.f[2], b.u[0] * b.f[1] - b.u[1] * b.f[0]};
             const double most = std::max(1.0f, std::hypot(input.forward, input.right));
             for (int k = 0; k < 3; ++k) swim[k] = (input.forward * b.f[k] + input.right * r[k]) / most;
             physics::step_float(b, k_float, h.inward * frame.omega * frame.spin,
-                                world::Air::density(frame.radius - pos.r, frame.radius), swim, hubs->axis_solids(end), k_step,
+                                world::Air::density(frame.radius - pos.r, frame.radius), swim, BesideAxis(*hubs, end, craft, t0), k_step,
                                 scratch);
             store(reg, e, h, b);
             impact         = std::max(impact, b.impact);
@@ -578,7 +620,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
                 hub    = {craft->hub(), body.x, body.y, body.alt};
                 aboard = {};
             } else if (p.landed) {
-                const float  k = static_cast<float>(craft->along_map());
+                const float  k = static_cast<float>(craft->along_map(aboard.craft));
                 const float  v[3] = {body.v[0] * k, body.v[1] * k, body.v[2]};
                 craft->cabin_to_map(aboard.craft, c1, body.x, body.y, body.alt);
                 std::copy(v, v + 3, body.v);
@@ -649,7 +691,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
             physics::step_character(body, intent, shape, k_params, frame, world, map_h, k_step, scratch, &moving,
                                     nullptr, column_gap);
             if (const auto in = craft ? craft->board_map(body.x, body.y, body.alt, t1) : std::nullopt) {
-                const float k = static_cast<float>(craft->along_map());
+                const float k = static_cast<float>(craft->along_map(in->craft));
                 body.v[0] *= k;
                 body.v[1] *= k;
                 aboard = {in->craft, in->x, in->y, in->z};

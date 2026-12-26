@@ -49,6 +49,7 @@ assets/models/hub/
 ├── interior.json            the drums' furniture, walls and start (tools/hub_interior.py)
 ├── 00_shell/, 01_drum/, 02_spar/   lod0…3.glb, the hub's three parts (tools/forma_hub.py)
 ├── 08_works/                lod0…3.glb, the Heat Works
+├── 09_berth_a/, 10_berth_b/ lod0…1.glb, a gallery doorway's leaves
 ├── 03_leaf_a/ … 07_gate_b/  lod0…1.glb, a bay's moving parts: trap-door leaves, harness, gate leaves
 └── props/                   one glb per piece of furniture
 
@@ -366,8 +367,9 @@ The manifest's `maglev` block has `file`, `modules`, `width`, `types` as the bri
   224 × 178 m of lawn with a paved rim and a street all round it.
 - `clear`: rectangles `[x0, y0, x1, y1]` (`x1` may pass the map's width) under the lines and
   on the plots, where `hills.py` raises nothing and `place_trees.py` plants nothing.
-- `pads`: the landing pads in the north end stations' concourses, where the passenger craft land
-  (`station_shapes.pads`): `x`, `y`, `alt` (the pad's top) and `radius`.
+- `pads`: the landing pads in the end stations' concourses, where the passenger craft land
+  (`station_shapes.pads`), the north end's three first: `x`, `y`, `alt` (the pad's top), `radius` and `end` (+1 north,
+  −1 south).
 - `tables`: the transfer tables, two to a strip (`station_shapes.tables`): `zone`, `end` (+1 north,
   −1 south), where a train stands on the deck (`x`, `y`; `x` the track it waits on, the one trains
   come in on), `to_x` (the other track) and the deck's `length`.
@@ -382,7 +384,7 @@ below: `[x0, y0, x1, y1, z0, z1]`, the underside's height at either end of x.
 existing world.
 
 - `stations`: platforms by the bay, roofs, legs, stairs, ramps, and the end stations' island
-  platforms and concourse over the tracks' ends (`hall`; `hall_pad` at the north end, the same with
+  platforms and concourse over the tracks' ends (`hall_pad`, with
   a landing pad in its far end) with the stairs up to it (`hall_stair`), and past it the transfer
   table's frame (`table_frame`) and deck (`table_deck`, which the engine moves, and which has no
   collision). They are laid on the cylinder vertex by vertex, as the lines are, so anything
@@ -418,14 +420,18 @@ The manifest's `hubs` block carries the dimensions of the hubs at the apexes (`t
   hub with cargo also has the craft); `works`, true where the Heat Works stand in place of a hub, without a drum.
   Those ends come last.
 - `works`: the Heat Works' rooms: `gallery` (its ceiling and floor from the axis, and its two ends along it) and
-  `garden` (its middle on the axis, and its radius).
+  `garden` (its middle on the axis, and its radius); `berths`, where craft stand at the gallery (`hub_shapes.BERTH_*`): `at`
+  (their angles about z, in degrees in the south end's frame; the direct flights' last), `rest` (the radius their feet stand
+  at), `middle` (z of their middles), and the doorways' `half` width, `top` (radius), `hood` (z of its lip) and `leaf`.
 - `flights` (`tools/craft_routes.py`): the craft's routes, in the north hub's frame, for the first
   pad, turned about z for the others: `out` (from the drop's end to the pad), `back` (from the pad to
   the axis) and `axis` (along it into the hangar), each a list of knots `[t, x, y, z, vx, vy, vz,
   ax, ay, az]` of the craft's middle, the engine joining each two by the quintic that meets both;
   `pad_phi` (the first pad's angle about z), `drop` (s of free fall), `lift` (m the harness lifts a
   craft off its doors before they open), `release` (the bay's angle past `pad_phi` when it lets go)
-  and `queue` (z on the axis where a craft starts in).
+  and `queue` (z on the axis where a craft starts in). `gallery` has the routes to the Heat Works, in the same frame: `bay` (the
+  one whose craft fly there), `pad` (the one they flew to, whose release they keep), `direct` and `shuttle` (from and to the
+  first south pad), each with `out` and `back`; a shuttle's `out` is down from the gallery.
 - `pipes` (`tools/brine_pipes.py`): the cooling's pipes, whose `file` is `pipes.bin`: `bundles` round each hub, alike;
   `saddle_every`, metres between a pipe's flanges and saddles; `kinds`, each a `name` and `color`, in the order of
   `world::PipeKind` (cold, warm, hot, steel, concrete).

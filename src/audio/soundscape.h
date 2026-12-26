@@ -156,6 +156,7 @@ private:
 
     std::vector<TrainVoice> m_train;
     std::vector<CraftVoice> m_craft;
+    std::vector<CraftVoice> m_berth;     // the gallery's doorways: their gates alone
     std::vector<Tail>       m_tails;
 
     double       m_clock = 0;

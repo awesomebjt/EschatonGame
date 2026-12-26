@@ -439,8 +439,16 @@ gallery_lamp0 = cyl(39.35, 0.45, segs=192, z0=104)
 
 # ---- lod0 gallery_end1, placed 1x, op order 0
 h1 = cyl(38.88, 2.1, segs=192, z0=124.95)
+h2 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,12)
+h3 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,132)
+h4 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,252)
+h5 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,304)
 gallery_end1 = cyl(47.55, 0.1, segs=192, z0=125.95)
   | cut(h1)
+  | cut(h2)
+  | cut(h3)
+  | cut(h4)
+  | cut(h5)
   | mat("glass", color=(0.62,0.7,0.74), metallic=0, roughness=0.05)
 
 # ---- lod0 gallery_top1, placed 1x, op order 0
@@ -509,29 +517,25 @@ spoke2 = cyl(2.2, 20.5, segs=24, axis=x, at=(28.8,0,0)) | rot(0, 0, 270) | move(
   | cut(h1)
   | mat("hull", color=(0.8,0.8,0.78), metallic=0, roughness=0.55)
 
-# ---- lod0 dock, placed 1x, op order 0
-dock = box(8, 8, 14, at=(52,0,0), z0=107)
-  | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
+# ---- lod0 hood, placed 4x, op order 0
+h1 = box(4.6, 2.7, 4.25, at=(45.2,0,0), z0=125)
+hood = box(4.88, 2.98, 2.31, at=(45.2,0,0), z0=125.94)
+  | cut(h1)
+  | mat("hull", color=(0.8,0.8,0.78), metallic=0, roughness=0.55)
 
-# ---- lod0 dock_door, placed 1x, op order 0
-dock_door = box(0.2, 4.8, 7, at=(56,0,0), z0=110.5)
-  | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
-
-# ---- lod0 dock_rim0, placed 1x, op order 0
-dock_rim0 = box(0.3, 0.4, 7.8, at=(56.05,-2.6,0), z0=110.1)
+# ---- lod0 hood_lip, placed 4x, op order 0
+h1 = box(4.62, 2.72, 2, at=(45.2,0,0), z0=127.25)
+hood_lip = box(5.2, 3.3, 0.12, at=(45.2,0,0), z0=128.13)
+  | cut(h1)
   | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
 
-# ---- lod0 dock_rim1, placed 1x, op order 0
-dock_rim1 = box(0.3, 0.4, 7.8, at=(56.05,2.6,0), z0=110.1)
-  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
+# ---- lod0 hood_lamp0, placed 4x, op order 0
+hood_lamp0 = box(3.7, 0.05, 0.15, at=(45.05,-1.345,0), z0=126.9)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
 
-# ---- lod0 dock_rim2, placed 1x, op order 0
-dock_rim2 = box(0.3, 4.8, 0.4, at=(56.05,0,0), z0=110.1)
-  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
-
-# ---- lod0 dock_rim3, placed 1x, op order 0
-dock_rim3 = box(0.3, 4.8, 0.4, at=(56.05,0,0), z0=117.5)
-  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
+# ---- lod0 hood_lamp1, placed 4x, op order 0
+hood_lamp1 = box(3.7, 0.05, 0.15, at=(45.05,1.345,0), z0=126.9)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
 
 # ---- lod1 wall, placed 1x, op order 0
 h1 = cyl(6, 2.95, segs=24, z0=0.05)
@@ -879,8 +883,16 @@ gallery_lamp0 = cyl(39.35, 0.45, segs=96, z0=104)
 
 # ---- lod1 gallery_end1, placed 1x, op order 0
 h1 = cyl(38.88, 2.1, segs=96, z0=124.95)
+h2 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,12)
+h3 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,132)
+h4 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,252)
+h5 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,304)
 gallery_end1 = cyl(47.55, 0.1, segs=96, z0=125.95)
   | cut(h1)
+  | cut(h2)
+  | cut(h3)
+  | cut(h4)
+  | cut(h5)
   | mat("glass", color=(0.62,0.7,0.74), metallic=0, roughness=0.05)
 
 # ---- lod1 gallery_top1, placed 1x, op order 0
@@ -925,13 +937,17 @@ spoke2 = cyl(2.2, 20.5, segs=12, axis=x, at=(28.8,0,0)) | rot(0, 0, 270) | move(
   | cut(h1)
   | mat("hull", color=(0.8,0.8,0.78), metallic=0, roughness=0.55)
 
-# ---- lod1 dock, placed 1x, op order 0
-dock = box(8, 8, 14, at=(52,0,0), z0=107)
-  | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
+# ---- lod1 hood, placed 4x, op order 0
+h1 = box(4.6, 2.7, 4.25, at=(45.2,0,0), z0=125)
+hood = box(4.88, 2.98, 2.31, at=(45.2,0,0), z0=125.94)
+  | cut(h1)
+  | mat("hull", color=(0.8,0.8,0.78), metallic=0, roughness=0.55)
 
-# ---- lod1 dock_door, placed 1x, op order 0
-dock_door = box(0.2, 4.8, 7, at=(56,0,0), z0=110.5)
-  | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
+# ---- lod1 hood_lip, placed 4x, op order 0
+h1 = box(4.62, 2.72, 2, at=(45.2,0,0), z0=127.25)
+hood_lip = box(5.2, 3.3, 0.12, at=(45.2,0,0), z0=128.13)
+  | cut(h1)
+  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
 
 # ---- lod2 wall, placed 1x, op order 0
 h1 = cyl(6, 2.95, segs=24, z0=0.05)
@@ -1159,8 +1175,16 @@ gallery_lamp0 = cyl(39.35, 0.45, segs=48, z0=104)
 
 # ---- lod2 gallery_end1, placed 1x, op order 0
 h1 = cyl(38.88, 2.1, segs=48, z0=124.95)
+h2 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,12)
+h3 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,132)
+h4 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,252)
+h5 = box(4.58, 2.7, 1, at=(45.19,0,0), z0=125.5) | rot(0,0,304)
 gallery_end1 = cyl(47.55, 0.1, segs=48, z0=125.95)
   | cut(h1)
+  | cut(h2)
+  | cut(h3)
+  | cut(h4)
+  | cut(h5)
   | mat("glass", color=(0.62,0.7,0.74), metallic=0, roughness=0.05)
 
 # ---- lod2 gallery_top1, placed 1x, op order 0
@@ -1205,13 +1229,17 @@ spoke2 = cyl(2.2, 20.5, segs=8, axis=x, at=(28.8,0,0)) | rot(0, 0, 270) | move(0
   | cut(h1)
   | mat("hull", color=(0.8,0.8,0.78), metallic=0, roughness=0.55)
 
-# ---- lod2 dock, placed 1x, op order 0
-dock = box(8, 8, 14, at=(52,0,0), z0=107)
-  | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
+# ---- lod2 hood, placed 4x, op order 0
+h1 = box(4.6, 2.7, 4.25, at=(45.2,0,0), z0=125)
+hood = box(4.88, 2.98, 2.31, at=(45.2,0,0), z0=125.94)
+  | cut(h1)
+  | mat("hull", color=(0.8,0.8,0.78), metallic=0, roughness=0.55)
 
-# ---- lod2 dock_door, placed 1x, op order 0
-dock_door = box(0.2, 4.8, 7, at=(56,0,0), z0=110.5)
-  | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
+# ---- lod2 hood_lip, placed 4x, op order 0
+h1 = box(4.62, 2.72, 2, at=(45.2,0,0), z0=127.25)
+hood_lip = box(5.2, 3.3, 0.12, at=(45.2,0,0), z0=128.13)
+  | cut(h1)
+  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
 
 # ---- lod3 wall, placed 1x, op order 0
 wall = cyl(50, 2, segs=24, z0=-0.6)

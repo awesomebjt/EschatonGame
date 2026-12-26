@@ -237,7 +237,7 @@ def platform_people(manifest, rng):
                     continue        # at the ends, the stairs up to the concourse
                 spots.append((cx + s * rng.uniform(ss.AXIS_X + 0.9, ss.AXIS_X + 4.8), cy + y, hi_z))
         if out_dir:                 # on the concourse over the tracks' ends, off the pad
-            pad = k == ss.NORTH
+            pad = k in ss.ENDS
             for _ in range(rng.poisson(PLATFORM_PEOPLE)):
                 x, y = rng.uniform(-ss.HALL_W + 1, ss.HALL_W - 1), rng.uniform(ss.TRACK_END + 2, ss.HALL - 1)
                 if pad and math.hypot(x, y - ss.PAD_AT) < ss.PAD_R + 2:

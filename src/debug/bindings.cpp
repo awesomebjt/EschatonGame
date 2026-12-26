@@ -217,7 +217,7 @@ mrb_value player_push(mrb_state* mrb, mrb_value)
 {
     require_player(mrb);
     take_look();
-    return mrb_bool_value(!*g_host->noclip && g_host->hub_walk && game::push_off(*g_host->registry, *g_host->player, *g_host->hub_walk));
+    return mrb_bool_value(!*g_host->noclip && g_host->hub_walk && game::push_off(*g_host->registry, *g_host->player, *g_host->hub_walk, g_host->craft));
 }
 
 mrb_value player_roll(mrb_state* mrb, mrb_value)
@@ -1142,7 +1142,8 @@ int arg_craft(mrb_state* mrb)
     return static_cast<int>(k);
 }
 
-// Craft.__state(i) → [phase (game::CraftPhase), seconds left in it, pad, map x, y, alt of its feet]
+// Craft.__state(i) → [phase (game::CraftPhase), seconds left in it, pad (-1: none), map x, y, alt of its feet,
+// what it does (game::CraftService)]
 mrb_value craft_state(mrb_state* mrb, mrb_value)
 {
     const int k = arg_craft(mrb);
@@ -1152,23 +1153,24 @@ mrb_value craft_state(mrb_state* mrb, mrb_value)
     const game::CraftPose  p  = c.pose(k, c.clock);
     double x, y, alt;
     c.frame().to_map({p.o[0], p.o[1], p.o[2]}, x, y, alt);
-    const mrb_value v[6] = {mrb_int_value(mrb, static_cast<mrb_int>(ph)), mrb_float_value(mrb, left),
+    const mrb_value v[7] = {mrb_int_value(mrb, static_cast<mrb_int>(ph)), mrb_float_value(mrb, left),
                             mrb_int_value(mrb, c.pad(k)), mrb_float_value(mrb, x), mrb_float_value(mrb, y),
-                            mrb_float_value(mrb, alt)};
-    return mrb_ary_new_from_values(mrb, 6, v);
+                            mrb_float_value(mrb, alt), mrb_int_value(mrb, static_cast<mrb_int>(c.service(k)))};
+    return mrb_ary_new_from_values(mrb, 7, v);
 }
 
-// Craft.__times(i) → [its release, then each phase's length from the drop to the bay], s.
+// Craft.__times(i) → [its release, then each phase of its day from there and its length, s, by turns].
 mrb_value craft_times(mrb_state* mrb, mrb_value)
 {
     const int k = arg_craft(mrb);
     const game::CraftSystem& c = *g_host->craft;
-    using P = game::CraftPhase;
-    const mrb_value v[8] = {mrb_float_value(mrb, c.release(k)),       mrb_float_value(mrb, c.leg(P::Drop)),
-                            mrb_float_value(mrb, c.leg(P::Out)),      mrb_float_value(mrb, c.leg(P::Pad)),
-                            mrb_float_value(mrb, c.leg(P::Back)),     mrb_float_value(mrb, c.leg(P::Axis)),
-                            mrb_float_value(mrb, c.leg(P::Dock)),     mrb_float_value(mrb, c.leg(P::Bay))};
-    return mrb_ary_new_from_values(mrb, 8, v);
+    const mrb_value out = mrb_ary_new(mrb);
+    mrb_ary_push(mrb, out, mrb_float_value(mrb, c.release(k)));
+    for (const game::CraftSystem::Leg& l : c.day(k)) {
+        mrb_ary_push(mrb, out, mrb_int_value(mrb, static_cast<mrb_int>(l.phase)));
+        mrb_ary_push(mrb, out, mrb_float_value(mrb, l.time));
+    }
+    return out;
 }
 
 // Craft.__hub(i) → [x, y, z]: its middle in the north hub's frame, now.
@@ -1441,17 +1443,28 @@ module Trains
 end
 
 module Craft
-  PHASES = [:bay, :drop, :out, :pad, :back, :axis, :dock]
-  ORDER  = [:drop, :out, :pad, :back, :axis, :dock, :bay]   # its day, from its release
+  PHASES   = [:bay, :drop, :out, :pad, :back, :axis, :dock, :berth]
+  SERVICES = [:pads, :direct, :shuttle]     # hub to a north pad; hub to the gallery; a south pad to the gallery
+
+  # Its day from its release: [[phase, seconds], ...].
+  def self.day(i)
+    t = __times(i)
+    (0...t.size / 2).map { |k| [PHASES[t[2 * k + 1]], t[2 * k + 2]] }
+  end
 
   # The clock at which craft i is `secs` into `phase` of its day; Craft.show(i, :pad, 10) sets it
   # (offline, through Trains.clock: everything runs by it).
   def self.time(i, phase, secs = 0)
-    release, *legs = __times(i)
-    k = ORDER.index(phase)
-    raise ArgumentError, "the phases are #{ORDER.inspect}" unless k
-    release + legs[0, k].inject(0.0) { |a, b| a + b } + secs
+    t = __times(i)[0]
+    day(i).each do |ph, long|
+      return t + secs if ph == phase
+      t += long
+    end
+    raise ArgumentError, "craft #{i}'s phases are #{day(i).map { |ph, _| ph }.inspect}"
   end
+
+  # The craft that do that: Craft.on(:direct), Craft.on(:shuttle).
+  def self.on(service) = (0...count).select { |i| SERVICES[__state(i)[6]] == service }
 
   def self.show(i, phase, secs = 0)
     Trains.clock = time(i, phase, secs)
@@ -1467,8 +1480,9 @@ module Craft
   end
 
   def self.state(i = ride || 0)
-    phase, left, pad, x, y, alt = __state(i)
-    format("craft %d, pad %d: %s for %.0f s more; x=%.1f y=%.1f alt=%.1f", i, pad, PHASES[phase], left, x, y, alt)
+    phase, left, pad, x, y, alt, service = __state(i)
+    format("craft %d (%s)%s: %s for %.0f s more; x=%.1f y=%.1f alt=%.1f", i, SERVICES[service],
+           pad < 0 ? "" : ", pad #{pad}", PHASES[phase], left, x, y, alt)
   end
 
   def self.inspect

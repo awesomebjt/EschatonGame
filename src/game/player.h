@@ -70,14 +70,18 @@ Ride player_ride(const entt::registry& reg, entt::entity e);
 // craft. False-y (NaN) if they aren't aboard anything with that seat.
 float sit(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft, int seat,
           bool held = false);
-// Up from the seat, standing in the aisle beside it.
+// Likewise for one who floats, into a seat of a craft standing at the gallery that they are in.
+float sit_in_berth(entt::registry& reg, entt::entity e, const CraftSystem& craft, const CraftPlace& at, int seat,
+                   bool held = false);
+// Up from the seat, standing in the aisle beside it; at the gallery they float from there (update_player).
 void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft);
 // The seat the player sits in (−1: none), and whether they are held in it.
 int  player_seat(const entt::registry& reg, entt::entity e);
 bool player_held(const entt::registry& reg, entt::entity e);
 // Whether a craft at time t is on a flight that keeps its riders in their seats: from leaving its pad until
 // it is docked in its bay. Back near the axis its riders weigh next to nothing while the cabin rolls to
-// match the drum, and a walker there isn't simulated well enough to stay inside it.
+// match the drum, and a walker there isn't simulated well enough to stay inside it. To or from the gallery, whenever
+// its door is shut.
 bool craft_holds_riders(const CraftSystem& craft, int c, double t);
 
 // Nearest street-level spot to (x, y): a terrain hit (not a roof, platform or
@@ -99,8 +103,11 @@ void float_turn(entt::registry& reg, entt::entity e, double right, double up, do
 void set_float_look(entt::registry& reg, entt::entity e, double radius, float yaw, float pitch);
 // Whether something is within arm's reach of one who floats, or under their feet; and pushing off it, the way they
 // look as far as that leads away from it.
-bool can_push_off(const entt::registry& reg, entt::entity e, const HubSystem& hubs);
-bool push_off(entt::registry& reg, entt::entity e, const HubSystem& hubs);
+bool can_push_off(const entt::registry& reg, entt::entity e, const HubSystem& hubs, const CraftSystem* craft = nullptr);
+bool push_off(entt::registry& reg, entt::entity e, const HubSystem& hubs, const CraftSystem* craft = nullptr);
+// The craft at the gallery whose cabin one who floats is in, and where in it their eyes are; `shut`: its door is, too.
+std::optional<CraftPlace> floating_in(const entt::registry& reg, entt::entity e, const HubSystem& hubs,
+                                      const CraftSystem& craft, bool shut = false);
 
 // Q: puts the wingsuit on, facing `yaw` (the camera's) until the flight has a direction of its own, or takes
 // it off. It goes on only in the air of the habitat (not standing, in a train, a drum or a craft); touching

@@ -530,8 +530,8 @@
    "lods": [
     {
      "glb": "08_works/lod0.glb",
-     "triangles": 56774,
-     "vertices": 97288,
+     "triangles": 57118,
+     "vertices": 97832,
      "min": [
       -60.0,
       -60.0,
@@ -545,8 +545,8 @@
     },
     {
      "glb": "08_works/lod1.glb",
-     "triangles": 24314,
-     "vertices": 41437,
+     "triangles": 24610,
+     "vertices": 41869,
      "min": [
       -60.0,
       -60.0,
@@ -560,8 +560,8 @@
     },
     {
      "glb": "08_works/lod2.glb",
-     "triangles": 14418,
-     "vertices": 23813,
+     "triangles": 14714,
+     "vertices": 24245,
      "min": [
       -60.0,
       -60.0,
@@ -586,6 +586,78 @@
       60.0,
       60.0,
       150.3
+     ]
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "name": "berth_a",
+   "lods": [
+    {
+     "glb": "09_berth_a/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      42.93,
+      0.0,
+      125.95
+     ],
+     "max": [
+      47.48,
+      1.37,
+      126.05
+     ]
+    },
+    {
+     "glb": "09_berth_a/lod1.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      42.93,
+      0.0,
+      125.95
+     ],
+     "max": [
+      47.48,
+      1.37,
+      126.05
+     ]
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "name": "berth_b",
+   "lods": [
+    {
+     "glb": "10_berth_b/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      42.93,
+      -1.37,
+      125.95
+     ],
+     "max": [
+      47.48,
+      0.0,
+      126.05
+     ]
+    },
+    {
+     "glb": "10_berth_b/lod1.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      42.93,
+      -1.37,
+      125.95
+     ],
+     "max": [
+      47.48,
+      0.0,
+      126.05
      ]
     }
    ]

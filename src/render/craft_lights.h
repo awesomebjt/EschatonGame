@@ -45,7 +45,6 @@ public:
 private:
     PointLights m_points;
     double      m_radius = 0;
-    std::vector<world::HubPoint> m_pads;     // where a craft stands on each pad, in the hub's frame
     uint32_t    m_drawn  = 0;
 };
 

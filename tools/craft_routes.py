@@ -12,9 +12,16 @@ hangar through the opening in its glass end, where it rolls to match the drum. T
 the drop, its attitude and the docking under the harness beam) the engine works out from these
 (src/game/craft.h).
 
-The three pads lie alike between the trusses (120 degrees apart, each 18 past one), so one route serves
+The three north pads lie alike between the trusses (120 degrees apart, each 18 past one), so one route serves
 them all: written for the first pad, in the north hub's frame (world/hub.h: x and y across the axis, z in
 from the apex), turned about z for the others.
+
+Two services besides go to the Heat Works' gallery at the south end (docs/decisions/0035): the craft of one bay
+of the hangar fly to it direct, the length of the habitat beside the light column, and others climb to it from
+the pads at the strips' south ends. Their routes are in the same frame, the north hub's: the south end's is that
+frame turned half round about x, so its point (x, y, z) is (x, -y, L - z) here. The shuttles', one for the first
+strip, are turned for the others; the direct flights', from a bay to a berth, are where they are. In a berth a
+craft stands with its nose to the gallery's glass; it comes in and backs out straight along the axis.
 
 Each route is a list of knots (t, p, v, a): time from its start, position, velocity and acceleration of the
 craft's middle (hub_shapes.CRAFT_LUGS / 2 over its feet), in the hub's frame, which turns with the habitat;
@@ -52,6 +59,10 @@ PAD_AFTER = math.radians(12.0)  # where the drop ends, past the pad's angle (the
 QUEUE_Z = 320.0         # the axis, where a craft stops before coming in
 GAP = math.radians(42.0)        # the middle of the truss gap a craft climbs to the axis by, past its pad
 SAMPLE = 0.1
+RIDE = 3.0              # m/s^2, the most a direct flight speeds up or brakes at: they sit, belted, all the way
+CRUISE_R, CRUISE = 320.0, 136.0     # how far from the axis it flies, and how fast
+LANES = (-10.0, 14.0)   # degrees round from its berth, where the way out and the way back pass the south end
+TURNS, PLACES = 27, 18  # the hangar's cycle in the drum's turns, and its releases: which pad's a bay's are
 
 
 # --------------------------------------------------------------------------- #
@@ -142,6 +153,10 @@ class Planner:
         self.middle = hubs["hangar"]["lugs"] / 2
         self.w = [0.0, 0.0, self.s * self.omega]
         pad = pads[0]
+        self.pads = pads
+        self.length = map_h + 2.0 * radius                      # apex to apex
+        self.works = hubs["works"]["berths"]
+        self.bay = hs.GALLERY_BAY
         p = self.from_map(pad["x"], pad["y"], pad["alt"])
         self.pad_phi = math.atan2(p[1], p[0])
         self.pad_y = pad["y"]
@@ -221,7 +236,107 @@ class Planner:
         pts = [[0.0, 0.0, QUEUE_Z], [0.0, 0.0, self.hangar["middle"]]]
         return self.fit(pts, [5.0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0])
 
-    def violation(self, knots, i):
+    # -- to the gallery --------------------------------------------------------------------------
+    def south(self, rho, phi, z):
+        """A point by its distance in from the south apex."""
+        return cyl(rho, phi, self.length - z)
+
+    def berth(self, k):
+        """The middle of a craft in berth k, and its angle here."""
+        phi = -math.radians(self.works["at"][k])
+        return self.works["rest"] - self.middle, phi
+
+    def off_berth(self, k, run):
+        """The straight way out of berth k: its middle there, and at each of `run` metres back from it."""
+        rho, phi = self.berth(k)
+        return [self.south(rho, phi, self.works["middle"] + d) for d in (0.0,) + run]
+
+    def south_pad(self):
+        """The first strip's pad at its south end: a craft's middle on it, its up, its angle and map y."""
+        pad = next(p for p in self.pads if p.get("end", 1) < 0)
+        p = self.from_map(pad["x"], pad["y"], pad["alt"])
+        r = math.hypot(p[0], p[1])
+        up = [-p[0] / r, -p[1] / r, 0.0]
+        return add(p, mul(up, self.middle)), up, math.atan2(p[1], p[0]), pad["y"]
+
+    def shuttle_down(self):
+        mid, up, phi, y = self.south_pad()
+        d = math.radians
+        pts = self.off_berth(0, (28.0, 52.0)) + [
+            self.south(105.0, phi - d(3.0), 300.0),
+            self.south(420.0, phi - d(8.0), 620.0),
+            self.south(self.rho_of(2600.0), phi - d(8.0), 1500.0),
+            cyl(self.rho_of(1450.0), phi - d(5.0), self.z_of(-600.0)),
+            cyl(self.rho_of(1350.0), phi - d(3.0), self.z_of(1000.0)),
+            cyl(self.rho_of(160.0), phi, self.z_of(y - 750.0)),
+            add(add(mid, mul(up, 30.0)), [0.0, 0.0, 12.0]),
+            mid]
+        speeds = [2.2, 5.0, 14.0, 45.0, 90.0, 115.0, 120.0, 105.0, 45.0, 5.0]
+        return self.fit(pts, speeds, *[[0, 0, 0]] * 4)
+
+    def shuttle_up(self):
+        mid, up, phi, y = self.south_pad()
+        d = math.radians
+        pts = [mid, add(mid, mul(up, 35.0)),
+               cyl(self.rho_of(180.0), phi, self.z_of(y - 800.0)),
+               cyl(self.rho_of(1350.0), phi + d(4.0), self.z_of(1000.0)),
+               cyl(self.rho_of(1450.0), phi + d(8.0), self.z_of(-600.0)),
+               self.south(self.rho_of(2600.0), phi + d(8.0), 1500.0),
+               self.south(420.0, phi + d(8.0), 620.0),
+               self.south(105.0, phi + d(3.0), 300.0)] + self.off_berth(0, (28.0, 52.0))[::-1]
+        speeds = [5.0, 45.0, 105.0, 120.0, 115.0, 90.0, 40.0, 14.0, 5.0, 2.2]
+        return self.fit(pts, speeds, *[[0, 0, 0]] * 4)
+
+    def bay_pad(self):
+        """The north pad that the gallery's bay would serve, whose moment of release it keeps: the engine's
+        spread of the releases over the cycle (CraftSystem::create), pad by pad."""
+        phis = [math.atan2(p[1], p[0]) for p in (self.from_map(q["x"], q["y"], q["alt"]) for q in self.pads
+                                                  if q.get("end", 1) > 0)]
+        for i in range(PLACES):
+            turned = 2.0 * math.pi * TURNS * i / PLACES         # the drum, since the first place's release
+            b = self.s * (phis[i % len(phis)] - phis[0] - self.s * turned) / (2.0 * math.pi) * self.hangar["bays"]
+            if round(b) % self.hangar["bays"] == self.bay:
+                return i % len(phis), phis[i % len(phis)]
+        sys.exit("craft_routes: no release falls to the gallery's bay")
+
+    def lane(self, n0, s0):
+        """The long middle of a direct flight, from angle n0 near the north end to s0 near the south."""
+        L = self.length
+        at = [1700.0, 3900.0] + [3900.0 + (L - 7800.0) * i / 8 for i in range(1, 8)] + [L - 3900.0, L - 1700.0]
+        return [cyl(CRUISE_R, n0 + (s0 - n0) * (z - at[0]) / (at[-1] - at[0]), z) for z in at]
+
+    def nearest(self, k, phi):
+        """Berth k's angle, whole turns off so that it is the nearest to phi."""
+        at = self.berth(k)[1]
+        return at - 2.0 * math.pi * round((at - phi) / (2.0 * math.pi))
+
+    def direct_out(self):
+        q, phi = self.bay_pad()
+        turn = lambda v: [math.cos(phi - self.pad_phi) * v[0] - math.sin(phi - self.pad_phi) * v[1],
+                          math.sin(phi - self.pad_phi) * v[0] + math.cos(phi - self.pad_phi) * v[1], v[2]]
+        pF, vF, aF = (turn(v) for v in self.drop_end())
+        k, d = len(self.works["at"]) - 1, math.radians
+        n0 = phi + d(8.0)
+        end = self.nearest(k, phi) + d(LANES[0])
+        pts = [pF, cyl(140.0, n0, 300.0), cyl(270.0, n0, 800.0)] + self.lane(n0, end) + [
+            self.south(250.0, end, 1000.0), self.south(140.0, end + d(5.0), 540.0),
+            self.south(75.0, end - d(LANES[0]), 300.0)] + self.off_berth(k, (28.0, 52.0))[::-1]
+        speeds = [35.0, 75.0, 112.0, 125.0] + [CRUISE] * 8 + [125.0, 75.0, 50.0, 30.0, 14.0, 6.0, 2.4]
+        return self.fit(pts, speeds, vF, aF, [0, 0, 0], [0, 0, 0], RIDE, 7.0, True)
+
+    def direct_back(self):
+        q, phi = self.bay_pad()
+        k, d = len(self.works["at"]) - 1, math.radians
+        gap, at = phi + GAP, self.nearest(k, phi)
+        start = at + d(LANES[1])
+        pts = self.off_berth(k, (28.0, 52.0)) + [
+            self.south(75.0, at + d(2.0), 300.0), self.south(140.0, start - d(5.0), 540.0),
+            self.south(250.0, start, 1000.0)] + self.lane(gap, start)[::-1] + [
+            cyl(270.0, gap, 1000.0), cyl(170.0, gap, 560.0), [0.0, 0.0, QUEUE_Z]]
+        speeds = [2.4, 6.0, 14.0, 30.0, 50.0, 75.0, 125.0] + [CRUISE] * 8 + [125.0, 95.0, 62.0, 16.0]
+        return self.fit(pts, speeds, *[[0, 0, 0]] * 4, RIDE, None, True)
+
+    def violation(self, knots, i, accel=ACCEL, first=None):
         """How far segment i goes past the limits, as a ratio over 1 (or 1)."""
         t0, t1 = knots[i][0], knots[i + 1][0]
         n = max(4, int((t1 - t0) / SAMPLE))
@@ -232,21 +347,24 @@ class Planner:
         up = np.stack([-p[:, 0] / rho, -p[:, 1] / rho, np.zeros_like(rho)], axis=1)
         mag = np.linalg.norm(f, axis=1)
         fu = np.einsum("ij,ij->i", f, up)
-        worst = max(1.0, np.max(np.linalg.norm(a, axis=1)) / ACCEL, np.max(mag) / PEAK)
+        worst = max(1.0, np.max(np.linalg.norm(a, axis=1)) / (first if first and i == 0 else accel), np.max(mag) / PEAK)
         far = rho > 1.0
         lift = np.where(far & (fu < -LIFT), 1.0 + (-fu - LIFT) / G * 4.0, 1.0)
         tilt = np.arccos(np.clip(fu / np.maximum(mag, 1e-9), -1.0, 1.0))
         lean = np.where(far & (mag > G / 3.0) & (tilt > TILT), 1.0 + (tilt - TILT), 1.0)
         return float(max(worst, lift.max(), lean.max()))
 
-    def fit(self, pts, speeds, v0, a0, vn, an):
+    def fit(self, pts, speeds, v0, a0, vn, an, accel=ACCEL, first=None, tight=False):
+        """Knots through pts, no faster than `speeds` and within the limits; `first`: the first segment's own
+        limit of acceleration (out of the drop, which it must turn from)."""
         h = [norm(sub(pts[i + 1], pts[i])) / speeds[i] for i in range(len(pts) - 1)]
+        least = list(h)
         for it in range(400):
             ts = [0.0]
             for x in h:
                 ts.append(ts[-1] + x)
             knots = route_knots(ts, pts, v0, a0, vn, an)
-            bad = [self.violation(knots, i) for i in range(len(h))]
+            bad = [self.violation(knots, i, accel, first) for i in range(len(h))]
             if max(bad) <= 1.0:
                 break
             # Stretch the worst segments, and a little their neighbours, which share their knots.
@@ -255,7 +373,31 @@ class Planner:
                     h[i] *= min(1.25, 1.0 + 0.5 * (b - 1.0) + 0.02)
         else:
             sys.exit(f"craft_routes: a route can't be made to keep within the limits: {bad}")
-        return knots
+        return self.tighten(h, least, pts, (v0, a0, vn, an), accel, first) if tight else knots
+
+    def tighten(self, h, least, pts, ends, accel, first):
+        """The stretching overshoots, each segment calming its neighbours too: takes back what it can, segment
+        by segment, no faster on average than it was asked to be."""
+        def knots_of(h):
+            ts = [0.0]
+            for x in h:
+                ts.append(ts[-1] + x)
+            return route_knots(ts, pts, *ends)
+        for step in (0.9, 0.95, 0.98, 0.99):
+            for _ in range(12):
+                gained = False
+                for i in range(len(h)):
+                    was = h[i]
+                    h[i] = max(least[i], was * step)
+                    knots = knots_of(h)
+                    if h[i] < was and max(self.violation(knots, j, accel, first)
+                                          for j in range(max(0, i - 2), min(len(h), i + 3))) <= 1.0:
+                        gained = True
+                    else:
+                        h[i] = was
+                if not gained:
+                    break
+        return knots_of(h)
 
     def truss_clearance(self, knots, span):
         """The least room between the craft (a sphere of `span`) and a truss, along a route."""
@@ -264,12 +406,13 @@ class Planner:
         t, t1 = knots[0][0], knots[-1][0]
         while t <= t1:
             p, _, _ = sample(knots, t)
+            q = p if p[2] < 0.5 * self.length else [p[0], -p[1], self.length - p[2]]     # each end has the same trusses
             for k in range(tr["count"]):
                 ang = math.radians(tr["at"] + 360.0 * k / tr["count"])
                 f0, f1 = cyl(tr["foot"][0], ang, tr["foot"][1]), cyl(tr["head"][0], ang, tr["head"][1])
                 d = sub(f1, f0)
-                w = max(0.0, min(1.0, dot(sub(p, f0), d) / dot(d, d)))
-                best = min(best, norm(sub(p, add(f0, mul(d, w)))) - tr["reach"] - span)
+                w = max(0.0, min(1.0, dot(sub(q, f0), d) / dot(d, d)))
+                best = min(best, norm(sub(q, add(f0, mul(d, w)))) - tr["reach"] - span)
             t += 0.05
         return best
 
@@ -287,13 +430,18 @@ def plan(hubs, pads, radius, map_h):
         note="tools/craft_routes.py: the craft's routes in the north hub's frame, for the first pad; turn them "
              "about z for the others. Knots: t, position, velocity, acceleration of the craft's middle.",
         pad_phi=round(p.pad_phi, 9), drop=DROP, lift=LIFT_OFF, release=round(p.release_angle(), 9),
-        queue=QUEUE_Z, out=round_knots(out), back=round_knots(back), axis=round_knots(axis))
+        queue=QUEUE_Z, out=round_knots(out), back=round_knots(back), axis=round_knots(axis),
+        gallery=dict(bay=p.bay, pad=p.bay_pad()[0],
+                     direct=dict(out=round_knots(p.direct_out()), back=round_knots(p.direct_back())),
+                     shuttle=dict(out=round_knots(p.shuttle_down()), back=round_knots(p.shuttle_up()))))
 
 
 def describe(hubs, pads, radius, map_h):
     p = Planner(hubs, pads, radius, map_h)
     span = math.hypot(hs.CRAFT[0] / 2, hs.CRAFT[1] / 2)
-    for name, knots in (("out", p.out_route()), ("back", p.back_route()), ("axis", p.axis_route())):
+    for name, knots in (("out", p.out_route()), ("back", p.back_route()), ("axis", p.axis_route()),
+                        ("direct, out", p.direct_out()), ("direct, back", p.direct_back()),
+                        ("shuttle, down", p.shuttle_down()), ("shuttle, up", p.shuttle_up())):
         worst = dict(v=0.0, a=0.0, f=0.0, up=0.0, tilt=0.0)
         t = 0.0
         while t <= knots[-1][0]:
@@ -308,7 +456,7 @@ def describe(hubs, pads, radius, map_h):
                     worst["tilt"] = max(worst["tilt"], math.degrees(math.acos(max(-1, min(1, fu / norm(f))))))
             t += 0.1
         segs = " ".join(f"{knots[i + 1][0] - knots[i][0]:.0f}" for i in range(len(knots) - 1))
-        print(f"{name:5s} {knots[-1][0]:6.1f} s ({segs}): up to {worst['v']:.0f} m/s, {worst['a']:.1f} m/s2, "
+        print(f"{name:13s} {knots[-1][0]:6.1f} s ({segs}): up to {worst['v']:.0f} m/s, {worst['a']:.1f} m/s2, "
               f"{worst['f'] / G:.2f} g, lifting {-worst['up'] / G:.2f} g, tilting {worst['tilt']:.0f} deg; "
               f"{p.truss_clearance(knots, span) if name != 'axis' else 0:.1f} m clear of the trusses")
     print(f"release {math.degrees(p.release_angle()):.1f} deg past the pad; the pad at {math.degrees(p.pad_phi):.2f}")

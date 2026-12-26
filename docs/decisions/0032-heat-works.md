@@ -12,7 +12,7 @@ Status: decided (replaces the south hub of 0015)
   habitat, the hub's size, and holds the column's trusses by the same collar.
 - **Room is kept for visitors beyond the machinery, toward the city**, and is empty: a glass ring 300 m round (the
   gallery), a glass sphere 40 m across on the axis (the garden), three passages between them, a tunnel through the stacks to a
-  window onto space, and a dock on the ring for a cable car up the dome.
+  window onto space. (A dock for a cable car was there too; craft come instead: 0035.)
 - Dimensions in `tools/hub_shapes.py` (`WORKS_*`, `GALLERY`, `GARDEN` …), the model `works` in `tools/forma_hub.py`, its
   pipes in `tools/brine_pipes.py`. An end with `works` in the manifest has no drum in `game::HubSystem`; such ends come last.
 
@@ -35,4 +35,4 @@ Status: decided (replaces the south hub of 0015)
 ## Still to come
 
 The rooms are solid and one floats about in them (0033), and the window looks at the Moon (0034), but there is nothing in
-them and no way to get there.
+them. Craft bring visitors (0035).

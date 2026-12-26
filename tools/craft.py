@@ -96,7 +96,8 @@ MATERIALS = [
     ("glass", (0.05, 0.07, 0.08), 0.05),
 ]
 # A craft's stripe: the colour of the strip whose pad it flies to.
-ACCENTS = [(0.05, 0.38, 0.62), (0.80, 0.27, 0.08), (0.88, 0.66, 0.12)]
+ACCENTS = [(0.05, 0.38, 0.62), (0.80, 0.27, 0.08), (0.88, 0.66, 0.12),    # the north pads' craft
+           (0.30, 0.16, 0.60)]                                              # those to the gallery
 
 
 def chord(x):
@@ -150,9 +151,10 @@ class Craft(fbr.Module):
                 x0, x1 = sorted((sx * 0.72, sx * 1.22))
                 shell.cut(box(x0, x1, FACE - 0.4, FACE + 0.1, 2.05, 2.95))
             # Their panes, a little inside the skin.
-            panes = [(0.0, y, 0.0) for y in ROWS[1:]]
-            self.solid("pane", box(-1.66, 1.66, -0.29, 0.29, 2.11, 2.83), panes, mat="glass")
-            self.solid("front_pane", box(-1.23, 1.23, FACE - 0.07, FACE - 0.05, 2.04, 2.96), mat="glass")
+            panes = [(sx * 1.65, y, 0.0) for y in ROWS[1:] for sx in (-1.0, 1.0)]
+            self.solid("pane", box(-0.01, 0.01, -0.29, 0.29, 2.11, 2.83), panes, mat="glass")
+            self.solid("front_pane", box(-0.26, 0.26, FACE - 0.07, FACE - 0.05, 2.04, 2.96),
+                       [(sx * 0.97, 0.0, 0.0) for sx in (-1.0, 1.0)], mat="glass")
             self.solid("door_frame_l", box(-DOOR_HALF - 0.06, -DOOR_HALF, FACE - 0.12, FACE + 0.01, FLOOR - 0.05,
                                            DOOR_TOP + 0.06), mat="yellow")
             self.solid("door_frame_r", box(DOOR_HALF, DOOR_HALF + 0.06, FACE - 0.12, FACE + 0.01, FLOOR - 0.05,

@@ -555,7 +555,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                 around.world = &cabin;
                 physics::step_ball(b, shape, k_cabin, around, physics::MapBounds::of_cabin(), h, scratch, &c);
                 const double c1[3] = {b.x, b.y, b.alt};
-                if (craft->holds(c1, 0.05)) {
+                if (craft->holds(c1, 0.05) && !(p.berthed && p.door > 0)) {
                     aboard = {aboard.craft, b.x, b.y, b.alt};
                 } else {
                     // Out of the door, onto the drum's floor or the pad; or, with the door shut, lost through a
@@ -569,7 +569,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                         hub = {craft->hub(), b.x, b.y, b.alt};
                     } else if (p.landed) {
                         craft->cabin_to_map(aboard.craft, c1, b.x, b.y, b.alt);
-                        along(craft->along_map());
+                        along(craft->along_map(aboard.craft));
                     } else {
                         const CraftPlace r{aboard.craft, c1[0], c1[1], c1[2]};
                         float v[3];
@@ -602,11 +602,13 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                     hub = {};
                 }
             } else if (axis) {
-                if (thrown.still >= 0.5) {
+                const world::HubFrame& f = hubs->axis_frame(end);
+                // In a craft at the gallery, it goes along when that shuts its door.
+                const auto taken = craft ? craft->in_berth(f.inward, b.x, b.y, b.alt, t0, true) : std::optional<CraftPlace>{};
+                if (thrown.still >= 0.5 && !taken) {
                     vel = {}, spin = {};
                     continue;
                 }
-                const world::HubFrame& f = hubs->axis_frame(end);
                 // The frame turns about its z; what it does to a ball there comes in the carrier, as a cabin's does.
                 const double omega = f.inward * w.frame->omega * w.frame->spin, rho = std::max(1e-6, std::hypot(b.x, b.y));
                 physics::Carrier c;
@@ -618,9 +620,19 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                 c.up[0]  = static_cast<float>(-b.x / rho);
                 c.up[1]  = static_cast<float>(-b.y / rho);
                 c.up[2]  = 0.0f;
-                around.world = &hubs->axis_solids(end);
-                physics::step_ball(b, shape, k_cabin, around, physics::MapBounds::of_cabin(), h, scratch, &c);
-                to_axis(b, f, false, at_x);
+                if (taken) {
+                    float v[3], s[3];
+                    craft->axis_to_cabin(taken->craft, f.inward, t0, b.v, v);
+                    craft->axis_to_cabin(taken->craft, f.inward, t0, b.spin, s);
+                    std::copy(v, v + 3, b.v);
+                    std::copy(s, s + 3, b.spin);
+                    aboard = {taken->craft, taken->x, taken->y, taken->z};
+                } else {
+                    const BesideAxis solid(*hubs, end, craft, t0);
+                    around.world = &solid;
+                    physics::step_ball(b, shape, k_cabin, around, physics::MapBounds::of_cabin(), h, scratch, &c);
+                    to_axis(b, f, false, at_x);
+                }
             } else if (pax.train >= 0) {
                 // In a car: only its own boxes, which stand still in its frame. What goes by outside can't come in.
                 const TrainState s0 = trains->state(pax.train, t0), s1 = trains->state(pax.train, t1);
@@ -674,7 +686,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                     }
                 }
                 if (const auto in = craft ? craft->board_map(b.x, b.y, b.alt - shape.radius, t1) : std::nullopt) {
-                    const float k = static_cast<float>(craft->along_map());
+                    const float k = static_cast<float>(craft->along_map(in->craft));
                     for (float* a : {b.v, b.spin}) a[0] *= k, a[1] *= k;
                     aboard = {in->craft, in->x, in->y, in->z + shape.radius};
                     pax    = {};

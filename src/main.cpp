@@ -1336,14 +1336,9 @@ static void find_target()
     if (g_noclip || g_player == entt::null) return;
     if (game::player_seat(g_registry, g_player) >= 0) {
         if (game::player_held(g_registry, g_player))
-            g_target = Target{"Seated until the craft docks", {}};
+            g_target = Target{"Seated until the craft is in", {}};
         else
             g_target = Target{"[E] stand up", [] { game::stand(g_registry, g_player, &g_trains, &g_craft); }};
-        return;
-    }
-    if (game::player_floating(g_registry, g_player)) {
-        if (game::can_push_off(g_registry, g_player, g_hub_walk))
-            g_target = Target{"[E] push off", [] { game::push_off(g_registry, g_player, g_hub_walk); }};
         return;
     }
     // The look, along the map's axes (or, in a craft, the cabin's).
@@ -1358,6 +1353,28 @@ static void find_target()
                               }
                           }};
     };
+    if (game::player_floating(g_registry, g_player)) {
+        // In a craft at the gallery, a seat first.
+        if (const auto in = game::floating_in(g_registry, g_player, g_hub_walk, g_craft)) {
+            float yaw, pitch;
+            g_craft.look_in_cabin(in->craft, d, g_cam.x, g_craft.clock, yaw, pitch);
+            const double eye[3] = {in->x, in->y, in->z}, c = std::cos(pitch);
+            const double look[3] = {std::sin(yaw) * c, std::cos(yaw) * c, std::sin(pitch)};
+            const int seat = game::seat_in_view(g_craft.shape().seats, game::craft_key(in->craft), game::k_craft_riders, eye, look);
+            if (seat >= 0) {
+                g_target = Target{"[E] sit down", [seat] {
+                                      const auto at = game::floating_in(g_registry, g_player, g_hub_walk, g_craft);
+                                      if (!at) return;
+                                      const float to = game::sit_in_berth(g_registry, g_player, g_craft, *at, seat);
+                                      if (!std::isnan(to)) g_cam_yaw = to, g_cam_pitch = 0.0f;
+                                  }};
+                return;
+            }
+        }
+        if (game::can_push_off(g_registry, g_player, g_hub_walk, &g_craft))
+            g_target = Target{"[E] push off", [] { game::push_off(g_registry, g_player, g_hub_walk, &g_craft); }};
+        return;
+    }
     if (const game::Ride ride = game::player_ride(g_registry, g_player); ride.train >= 0) {
         const game::TrainState s = g_trains.state(ride.train, g_trains.clock);
         const game::TrainSystem::Local p = game::TrainSystem::to_local(s, g_cam.x, g_cam.y, g_cam.alt);
@@ -1432,15 +1449,20 @@ static void draw_craft(uint16_t row)
     const physics::Carrier k = g_craft.carrier(c, at, g_craft.clock);
     const double weight = std::sqrt(double{k.a[0]} * k.a[0] + double{k.a[1]} * k.a[1] + double{k.a[2]} * k.a[2]) / 9.81;
     const int pad = g_craft.pad(c);
+    const bool gallery = g_craft.service(c) != game::CraftService::Pads;
     char what[96];
     switch (ph) {
-    case game::CraftPhase::Bay:  snprintf(what, sizeof what, "in bay %d, leaves in %.0f s", c, std::ceil(left)); break;
+    case game::CraftPhase::Bay:  snprintf(what, sizeof what, "in bay %d, leaves in %.0f s", g_craft.bay_of(c), std::ceil(left)); break;
     case game::CraftPhase::Drop: snprintf(what, sizeof what, "dropping out of the hangar"); break;
-    case game::CraftPhase::Out:  snprintf(what, sizeof what, "flying to pad %d, lands in %.0f s", pad, std::ceil(left)); break;
+    case game::CraftPhase::Berth: snprintf(what, sizeof what, "at the gallery, leaves in %.0f s", std::ceil(left)); break;
+    case game::CraftPhase::Out:
+        if (pad < 0) snprintf(what, sizeof what, "flying to the Heat Works' gallery, %.0f s", std::ceil(left));
+        else snprintf(what, sizeof what, "flying to pad %d, lands in %.0f s", pad, std::ceil(left));
+        break;
     case game::CraftPhase::Pad:  snprintf(what, sizeof what, "on pad %d, leaves in %.0f s", pad, std::ceil(left)); break;
-    case game::CraftPhase::Back: snprintf(what, sizeof what, "flying up to the hub, %.0f s", std::ceil(left)); break;
+    case game::CraftPhase::Back: snprintf(what, sizeof what, "flying %s, %.0f s", !gallery ? "up to the hub" : pad < 0 ? "back to the hub" : "up to the gallery", std::ceil(left)); break;
     case game::CraftPhase::Axis: snprintf(what, sizeof what, "coming in along the axis, %.0f s", std::ceil(left)); break;
-    case game::CraftPhase::Dock: snprintf(what, sizeof what, "docking in bay %d, %.0f s", c, std::ceil(left)); break;
+    case game::CraftPhase::Dock: snprintf(what, sizeof what, "docking in bay %d, %.0f s", g_craft.bay_of(c), std::ceil(left)); break;
     }
     bgfx::dbgTextPrintf(1, row, 0x0E, "CRAFT %d  %s, %.2f g", c, what, weight);
 }

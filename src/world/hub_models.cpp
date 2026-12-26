@@ -84,7 +84,7 @@ std::optional<HubModels> load_hub_models(const std::string& dir)
         }
     }
     // The bays' parts came later: an index without them leaves the trap doors open holes, with a word.
-    static const char* const k_bay_names[k_bay_parts] = {"leaf_a", "leaf_b", "harness", "gate_a", "gate_b"};
+    static const char* const k_bay_names[k_bay_parts] = {"leaf_a", "leaf_b", "harness", "gate_a", "gate_b", "berth_a", "berth_b"};
     for (int b = 0; b < k_bay_parts; ++b) {
         const json::Value* found = nullptr;
         for (size_t k = 0; k < parts.size(); ++k)

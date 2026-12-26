@@ -53,7 +53,9 @@ AI architecture, dialogue tree format, save-game format once chosen.
   renderer and anything else that reads the habitat's coordinates need nothing new. The network
   sends drum coordinates with the hub's index (`PlayerState::hub`).
 - **Craft** (`craft.*`, `game::CraftSystem`; `docs/decisions/0015-hubs-at-the-apexes.md` → "How the
-  craft fly"): eighteen, three to a bay (`bay_of`; `in_bay` says whose doings a bay shows), each a
+  craft fly", and `0035-flights-to-the-gallery.md`): 26 in three services (`CraftService`: `Pads`, `Direct`, `Shuttle`), each with
+  its day, a list of phases and their lengths (`day`, `leg(craft, phase)`, `cycle(craft)`); three to a bay, five to the direct
+  flights' (`bay_of`, −1 for a shuttle; `in_bay` says whose doings a bay shows), each a
   pure function of `clock` (the trains', copied by `main.cpp` each frame and
   by the console's `Trains.clock` setter). `pose(craft, t)` is its place and axes in the north hub's
   frame, its phase, door and whether it stands in its bay or on its pad; `bay(k, t)` the bay's
@@ -65,6 +67,11 @@ AI architecture, dialogue tree format, save-game format once chosen.
     y forward, z up from its feet, laid out as map space is). Aboard, `Velocity` is relative to the
     cabin and the step is in its frame (`CabinWorld`, an inert `RotatingFrame` with the craft's own
     forces from `carrier`); `CylindricalPosition` is where that is at `clock` (`rider_to_map`).
+  - At the gallery (`CraftPhase::Berth`, `berth_of`) nobody walks: with the door open, a rider out of a seat is made to float
+    (`ecs::Floating`) in the south end's frame, and `BesideAxis` is what is solid there, the hub's models with the craft and the
+    doorways' leaves (`gather_axis`). Give it, not `HubSystem::axis_solids`, to whatever moves beside the axis. When the door
+    shuts, `in_berth(…, shut)` finds who and what is still inside, and they are aboard again. `craft_holds_riders` is
+    true for these craft whenever the door is shut.
   - Boarding is walking in: after each step on the drum or the map, `board_drum`/`board_map` take a
     walker inside a craft's hull aboard; aboard, leaving its hull (`holds`) hands them back to the
     drum in a bay (`cabin_to_drum`), the habitat on a pad (`cabin_to_map`), or the habitat falling

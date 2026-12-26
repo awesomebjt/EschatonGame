@@ -412,6 +412,24 @@ void Soundscape::crafts(const Scene& s, double dt, bool flowing)
             play(Cue::Gate, m_doors[m_rng() % m_doors.size()], k_gate_falloff, Follow::Gate,
                  at_hub(s, cs.gate_point(c, s.clock)), uniform(0.9f, 1.0f));
     }
+    // The gallery's doorways, where they are for good; numbered after the bays.
+    m_berth.resize(static_cast<size_t>(cs.berths()));
+    for (int b = 0; b < cs.berths(); ++b) {
+        CraftVoice& bv  = m_berth[static_cast<size_t>(b)];
+        const float now = cs.berth_gate(b, s.clock);
+        const bool  moving = flowing && std::fabs(now - bv.gate) > k_still, start = moving && !bv.gate_moving;
+        bv.gate = now, bv.gate_moving = moving;
+        if (!start || m_doors.empty()) continue;
+        double x, y, alt;
+        cs.frame().to_map(cs.berth_point(b), x, y, alt);
+        const Vec3 at    = at_map(s, x, y, alt);
+        const bool heard = length(at) < k_gate_falloff.far;
+        if (heard)
+            if (const Voice v = m_mixer->start(m_doors[m_rng() % m_doors.size()], Bus::World, false, 1.0f, uniform(0.9f, 1.0f),
+                                               k_gate_falloff, at))
+                m_tails.push_back({v, Follow::Map, b, x, y, alt});
+        cue(Cue::Gate, cs.bays() + b, s.clock, heard);
+    }
 }
 
 void Soundscape::tails(const Scene& s)

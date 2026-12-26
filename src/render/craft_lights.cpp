@@ -46,7 +46,7 @@ double flash(double u, double at, double len)
 // The landing light goes out as the fans run down on the pad, and comes on with them.
 double landing(const game::CraftPose& p, double fans)
 {
-    return p.docked ? 0.0 : p.landed ? smoothstep(0.02, 0.4, fans) : 1.0;
+    return p.docked ? 0.0 : p.landed || p.berthed ? smoothstep(0.02, 0.4, fans) : 1.0;
 }
 
 constexpr double k_beacon_period = 1.2, k_strobe_period = 1.5;
@@ -62,16 +62,6 @@ std::array<CraftSpot, k_craft_spots> CraftLights::spots(const CameraPos& cam, co
     std::array<CraftSpot, k_craft_spots> out{};
     if (!enabled || !craft.enabled()) return out;
     const double t = craft.clock;
-    if (m_pads.empty()) {
-        m_pads.resize(3);
-        for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
-            using P = game::CraftPhase;
-            const double at = craft.release(c) + craft.leg(P::Drop) + craft.leg(P::Out) + 0.5 * craft.leg(P::Pad);
-            const game::CraftPose p = craft.pose(c, at);
-            const size_t          k = static_cast<size_t>(craft.pad(c));
-            if (k < m_pads.size() && p.landed) m_pads[k] = {p.o[0], p.o[1], p.o[2]};
-        }
-    }
     const double          cam_x = world::wrap_x(cam.x);
     const world::HubPoint eye   = craft.frame().from_map(cam_x, cam.y, cam.alt);
     const world::HubBasis b     = world::hub_basis(craft.frame(), cam_x, cam.y, cam.alt);
@@ -107,7 +97,9 @@ std::array<CraftSpot, k_craft_spots> CraftLights::spots(const CameraPos& cam, co
             s.reach    = k_reach;
             s.strength = static_cast<float>(level * on * (1.0 - smoothstep(0.8 * k_seen, k_seen, d)));
         }
-        const world::HubPoint& pad = m_pads[std::min(static_cast<size_t>(craft.pad(c)), m_pads.size() - 1)];
+        if (craft.pad(c) < 0) continue;
+        const world::LandingPad& lp  = craft.pads()[static_cast<size_t>(craft.pad(c))];
+        const world::HubPoint    pad = craft.frame().from_map(lp.x, lp.y, lp.alt);
         if (std::hypot(pad.x - p.o[0], pad.y - p.o[1], pad.z - p.o[2]) < 200.0) {
             place(pad, s.pad);
             s.deck = k_deck;
@@ -134,7 +126,7 @@ void CraftLights::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_
     out.reserve(craft.count() * craft.shape().lights.size());
     for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
         const game::CraftPose p      = craft.pose(c, t);
-        const bool            flying = !p.docked && !p.landed;
+        const bool            flying = !p.docked && !p.landed && !p.berthed;
         const double          fans   = craft.fans(c, t);
         // Each craft at a place of its own in the beat.
         const double phase = std::fmod(c * 0.6180339887, 1.0);

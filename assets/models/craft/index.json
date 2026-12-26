@@ -137,6 +137,11 @@
    0.88,
    0.66,
    0.12
+  ],
+  [
+   0.3,
+   0.16,
+   0.6
   ]
  ],
  "length": 15.0,
@@ -1234,8 +1239,8 @@
    "lods": [
     {
      "glb": "00_body/lod0.glb",
-     "triangles": 10604,
-     "vertices": 17552,
+     "triangles": 10736,
+     "vertices": 17816,
      "min": [
       -5.5,
       -7.53,
@@ -1249,8 +1254,8 @@
     },
     {
      "glb": "00_body/lod1.glb",
-     "triangles": 7856,
-     "vertices": 12770,
+     "triangles": 7988,
+     "vertices": 13034,
      "min": [
       -5.5,
       -7.53,

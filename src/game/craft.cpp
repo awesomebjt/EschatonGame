@@ -54,6 +54,17 @@ constexpr double k_tilt = 55.0 * k_pi / 180.0;
 // of it within this radius, none beyond the outer one (where the habitat's up is still worth following).
 constexpr double k_axis_near = 30.0, k_axis_far = 150.0;
 
+// The gallery's services. A direct flight's day is this many of its bay's turns with a craft, so the bay is kept as
+// the others are; each shuttle has a pad and a berth, k_shuttles to each, evenly spread. What is left of the day,
+// they stand at the gallery.
+constexpr int    k_direct = 5, k_shuttles = 2;
+constexpr double k_south_dwell = 90.0, k_berth_least = 60.0;
+// Within this of its berth a craft holds the attitude it stands there in; beyond the other it flies as elsewhere.
+constexpr double k_berth_near = 40.0, k_berth_far = 95.0;
+// A direct flight's riders sit all the way, so it leans little, whatever way it pushes.
+constexpr double k_direct_tilt = 20.0 * k_pi / 180.0;
+constexpr double k_berth_gate_time = 2.0;
+
 // -- small vectors ------------------------------------------------------------------------------
 struct D3
 {
@@ -68,6 +79,7 @@ double len(D3 a) { return std::sqrt(dot(a, a)); }
 D3     unit(D3 a) { const double l = len(a); return l > 1e-12 ? a * (1.0 / l) : D3{0, 0, 1}; }
 D3     load(const double* p) { return {p[0], p[1], p[2]}; }
 void   store(D3 a, double* p) { p[0] = a.x; p[1] = a.y; p[2] = a.z; }
+void   store_f(D3 a, float* p) { p[0] = static_cast<float>(a.x); p[1] = static_cast<float>(a.y); p[2] = static_cast<float>(a.z); }
 D3     rot_z(D3 a, double ang)
 {
     const double c = std::cos(ang), s = std::sin(ang);
@@ -279,17 +291,42 @@ bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shap
     m_rel    = m_spin - m_omega;
     m_turn   = 2.0 * k_pi / m_rel;
     m_drum_sign = -m_inward;
-    m_pad_sign  = -1.0;
+    m_works  = h.works;
+    m_length = m.map_h + 2.0 * m.radius;
+    // The gallery's services fly if everything they need is there.
+    const bool gallery = m_routes.gallery_bay >= 0 && m_works.berth_at.size() >= 2;
     if (std::fabs(m_shape.middle - 0.5 * m_hangar.lugs) > 0.01 || m_shape.length > m_hangar.craft[0] + 0.01) {
         std::fprintf(stderr, "craft: the model doesn't fit the hangar's; regenerate tools/craft.py and the manifest\n");
         return false;
     }
 
-    // The drop's end for the first pad, as this engine works it out, in place of the route's first knot
-    // (the same but for rounding), so the drop and the flight meet exactly.
-    {
+    const world::HubFrame& f = m_frame;
+    // The north pads come first, and the hub's craft fly to those.
+    int np = 0;
+    std::vector<double> pad_turn;
+    for (const world::LandingPad& pad : m_pads) {
+        const world::HubPoint pp = f.from_map(pad.x, pad.y, pad.alt);
+        const double phi = std::atan2(pp.y, pp.x);
+        if (pad.end > 0) {
+            ++np;
+            pad_turn.push_back(phi - m_routes.pad_phi);
+        } else {
+            // From the first of the south's: the shuttles' routes are for that one.
+            const world::HubPoint p0 = f.from_map(m_pads[static_cast<size_t>(np)].x, pad.y, pad.alt);
+            pad_turn.push_back(phi - std::atan2(p0.y, p0.x));
+        }
+    }
+    const int south = static_cast<int>(m_pads.size()) - np;
+    if (np <= 0) {
+        std::fprintf(stderr, "craft: the manifest has no pads at the north end (export_chunks.py --maglev)\n");
+        return false;
+    }
+
+    // The drop's end as this engine works it out, in place of the routes' first knots (the same but for
+    // rounding), so the drop and the flight meet exactly.
+    const auto drop_end = [&](double turn, world::CraftKnot& k) {
         const double rho0 = m_hangar.rest - m_routes.lift - m_shape.middle;
-        const double phi  = m_routes.pad_phi + m_routes.release;
+        const double phi  = m_routes.pad_phi + turn + m_routes.release;
         const D3     c0{rho0 * std::cos(phi), rho0 * std::sin(phi), m_hangar.middle};
         const D3     wh{0, 0, m_inward * m_omega};
         const D3     u = cross(D3{0, 0, m_inward * m_spin}, c0);
@@ -298,24 +335,51 @@ bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shap
         const D3     ru = rot_z(u, th);
         const D3     v  = ru - cross(wh, c);
         const D3     a  = cross(wh, ru) * -2.0 + cross(wh, cross(wh, c));
-        world::CraftKnot& k = m_routes.out.front();
+        const double off = len(load(k.p) - c);
         store(c, k.p);
         store(v, k.v);
         store(a, k.a);
+        return off;
+    };
+    drop_end(0.0, m_routes.out.front());
+    if (gallery) {
+        if (m_routes.gallery_pad >= np || south <= 0
+            || drop_end(pad_turn[static_cast<size_t>(m_routes.gallery_pad)], m_routes.direct_out.front()) > 0.05) {
+            std::fprintf(stderr, "craft: the gallery's routes don't fit this hangar; export_chunks.py --maglev\n");
+            return false;
+        }
     }
-    m_out       = m_routes.out.back().t;
-    m_pad_dwell = k_pad_dwell;
-    m_back      = m_routes.back.back().t;
-    m_axis      = m_routes.axis.back().t;
-    m_dock      = k_dock;
-    const double busy = m_routes.drop + m_out + m_pad_dwell + m_back + m_axis + m_dock;
+    const double out = m_routes.out.back().t, back = m_routes.back.back().t;
+    m_axis = m_routes.axis.back().t;
+    m_dock = k_dock;
+    const double busy = m_routes.drop + out + k_pad_dwell + back + m_axis + m_dock;
     // A whole number of turns between a bay's craft too, so every one of them finds it where the route
     // wants it (and then a share of the cycle is a whole number of the bays' sixths of a turn, which the
     // even spread below needs).
     m_cycle = std::ceil((busy + k_bay_least) / (k_per_bay * m_turn)) * k_per_bay * m_turn;
     m_bay   = m_cycle - busy;
+    using P = CraftPhase;
+    m_services[size_t(CraftService::Pads)] = {{{P::Drop, m_routes.drop}, {P::Out, out}, {P::Pad, k_pad_dwell}, {P::Back, back},
+                                               {P::Axis, m_axis}, {P::Dock, m_dock}, {P::Bay, m_bay}}, m_cycle};
+    if (gallery) {
+        // From a bay as those are, k_direct of its turns long; the gallery has what the flights leave.
+        const double there = m_routes.direct_out.back().t, home = m_routes.direct_back.back().t;
+        const double day   = k_direct * m_cycle / k_per_bay;
+        const double at    = day - m_routes.drop - there - home - m_axis - m_dock - m_bay;
+        m_services[size_t(CraftService::Direct)] = {{{P::Drop, m_routes.drop}, {P::Out, there}, {P::Berth, at}, {P::Back, home},
+                                                     {P::Axis, m_axis}, {P::Dock, m_dock}, {P::Bay, m_bay}}, day};
+        const double down = m_routes.shuttle_out.back().t, up = m_routes.shuttle_back.back().t;
+        const double rest = m_cycle - down - k_south_dwell - up;
+        m_services[size_t(CraftService::Shuttle)] = {{{P::Out, down}, {P::Pad, k_south_dwell}, {P::Back, up}, {P::Berth, rest}},
+                                                     m_cycle};
+        // One berth serves them all, so each must be gone before the next comes in.
+        if (at < k_berth_least || rest < k_berth_least || at + 60.0 > m_cycle / k_per_bay
+            || rest + 60.0 > m_cycle / k_shuttles) {
+            std::fprintf(stderr, "craft: %.0f and %.0f s at the gallery don't fit its berths\n", at, rest);
+            return false;
+        }
+    }
 
-    const world::HubFrame& f = m_frame;
     const int bays = m_hangar.bays;
     const int n    = bays * k_per_bay;
     // The releases, evenly spread: the hangar takes its craft in single file along the axis, so none may
@@ -323,13 +387,6 @@ bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shap
     // (the bay's hub angle runs α + inward·rel·t, so t ≡ inward·(φ − α)/rel, mod a turn), and bays and
     // pads lie on a grid of angles, so each place of the spread takes the bay that comes round to its pad's
     // route then. Pads go in turn. The bays then come out each k_per_bay-th of the cycle in turn.
-    const int np = static_cast<int>(m_pads.size());
-    std::vector<double> pad_turn(static_cast<size_t>(np));
-    for (int q = 0; q < np; ++q) {
-        const world::LandingPad& pad = m_pads[static_cast<size_t>(q)];
-        const world::HubPoint    pp  = f.from_map(pad.x, pad.y, pad.alt);
-        pad_turn[static_cast<size_t>(q)] = std::atan2(pp.y, pp.x) - m_routes.pad_phi;
-    }
     auto release_at = [&](int bay, int q) {     // one release of bay `bay` to pad q, mod a turn
         const double phi   = m_routes.pad_phi + pad_turn[static_cast<size_t>(q)] + m_routes.release;
         const double alpha = m_inward * 2.0 * k_pi * bay / bays;
@@ -354,6 +411,17 @@ bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shap
         }
         c.release = want + std::remainder(release_at(c.bay, c.pad) - want, m_turn);
         by_bay[static_cast<size_t>(c.bay)].push_back(c.release);
+        if (gallery && c.bay == m_routes.gallery_bay) {
+            if (c.pad != m_routes.gallery_pad) {
+                std::fprintf(stderr, "craft: bay %d lets go toward pad %d, not %d as the gallery's route has it\n", c.bay,
+                             c.pad, m_routes.gallery_pad);
+                return false;
+            }
+            c.service = CraftService::Direct;
+            c.pad     = -1;
+            c.turn    = 0;
+            c.berth   = berths() - 1;
+        }
         m_craft.push_back(std::move(c));
     }
     // Each bay's craft must wait for one another to clear it.
@@ -366,6 +434,28 @@ bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shap
             std::fprintf(stderr, "craft: bay %d has %zu, %.0f s apart, %.0f s in it each\n", k, r.size(), least,
                          m_dock + m_bay);
             return false;
+        }
+    }
+    if (gallery) {
+        // The rest of the direct flights, in the turns of the bay after those it had; then the shuttles.
+        const std::vector<double>& r = by_bay[static_cast<size_t>(m_routes.gallery_bay)];
+        for (int j = k_per_bay; j < k_direct; ++j) {
+            Craft c;
+            c.service = CraftService::Direct;
+            c.bay     = m_routes.gallery_bay;
+            c.berth   = berths() - 1;
+            c.release = r.front() + j * m_cycle / k_per_bay;
+            m_craft.push_back(std::move(c));
+        }
+        const int pads = std::min(south, berths() - 1);
+        for (int j = 0; j < pads * k_shuttles; ++j) {
+            Craft c;
+            c.service = CraftService::Shuttle;
+            c.pad     = np + j % pads;
+            c.berth   = j % pads;
+            c.turn    = pad_turn[static_cast<size_t>(c.pad)];
+            c.release = m_cycle * j / (pads * k_shuttles);
+            m_craft.push_back(std::move(c));
         }
     }
     // Consecutive arrivals dock in neighbouring bays (the spread puts them a turn and a half apart), so
@@ -381,30 +471,71 @@ bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shap
         drum_locked(a.bay, t, m_hangar.rest, 0, m_hangar.middle, 0, 0, 0, 0, last);
         m_aside = dot(load(side.o) - load(at.o), load(last.o)) > 0 ? -k_dock_aside : k_dock_aside;
     }
-    // The attitude, leg by leg. Out from the drop's end, turning with the drum as it fell; back from
-    // the pad, standing.
-    for (int k = 0; k < n; ++k) {
+    // The attitude, leg by leg: out from the drop's end, turning with the drum as it fell, or from its berth; back
+    // from where it stood.
+    for (int k = 0; k < static_cast<int>(m_craft.size()); ++k) {
         Craft& c = m_craft[static_cast<size_t>(k)];
-        const double t_out = c.release + m_routes.drop;
+        const double t_out = c.release + start(k, P::Out), t_back = c.release + start(k, P::Back);
         CraftPose at;
-        drum_locked(c.bay, t_out, 0, 0, m_hangar.middle, 0, 0, 0, 0, at);
-        const D3 w0{0, 0, m_inward * m_rel};
+        D3 w0{};
+        if (c.bay >= 0) {
+            drum_locked(c.bay, t_out, 0, 0, m_hangar.middle, 0, 0, 0, 0, at);
+            w0 = {0, 0, m_inward * m_rel};
+        } else {
+            standing(k, P::Berth, at);
+        }
         const Q  q0 = from_view(load(at.fwd), load(at.up));
         const double qa[4] = {q0.w, q0.x, q0.y, q0.z}, wa[3] = {w0.x, w0.y, w0.z};
-        c.out = follow(k, 0, t_out, t_out + m_out, qa, wa);
-        const double t_back = t_out + m_out + m_pad_dwell;
-        D3 pend, vend, aend;
-        quintic_knots(m_routes.out[m_routes.out.size() - 2], m_routes.out.back(), m_out, pend, vend, aend);
-        const D3 pad_up = unit(D3{-pend.x, -pend.y, 0});
-        const D3 pad_fwd{0, 0, -double(m_inward)};
-        const Q  qp = from_view(rot_z(pad_fwd, 0), rot_z(pad_up, c.turn));
+        c.out = follow(k, 0, t_out, t_out + leg(k, P::Out), qa, wa);
+        standing(k, c.pad >= 0 ? P::Pad : P::Berth, at);
+        const Q  qp = from_view(load(at.fwd), load(at.up));
         const double qb[4] = {qp.w, qp.x, qp.y, qp.z}, wb[3] = {0, 0, 0};
-        c.back = follow(k, 1, t_back, t_back + m_back + m_axis, qb, wb);
+        c.back = follow(k, 1, t_back, t_back + leg(k, P::Back) + leg(k, P::Axis), qb, wb);
     }
     std::printf("craft: %zu, %d to a bay; a cycle of %.0f s (%d of the drum's turns); out %.0f s, back %.0f + %.0f s, "
-                "%.0f s in a bay\n", m_craft.size(), k_per_bay, m_cycle, static_cast<int>(std::lround(m_cycle / m_turn)), m_out,
-                m_back, m_axis, m_bay);
+                "%.0f s in a bay\n", m_craft.size(), k_per_bay, m_cycle, static_cast<int>(std::lround(m_cycle / m_turn)), out,
+                back, m_axis, m_bay);
+    if (gallery) {
+        const int d = n, u = static_cast<int>(m_craft.size()) - 1;      // one of each
+        std::printf("craft: to the gallery, %d direct from bay %d (%.0f s there, %.0f back, %.0f at it), %d from the south "
+                    "pads (%.0f up, %.0f down, %.0f at it)\n", k_direct, m_routes.gallery_bay, leg(d, P::Out), leg(d, P::Back),
+                    leg(d, P::Berth), u + 1 - n - (k_direct - k_per_bay), leg(u, P::Back), leg(u, P::Out), leg(u, P::Berth));
+    }
     return true;
+}
+
+int CraftSystem::livery(int craft) const
+{
+    return service(craft) == CraftService::Pads ? pad(craft) : world::k_craft_accents - 1;
+}
+
+const std::vector<world::CraftKnot>& CraftSystem::route(int craft, int leg) const
+{
+    switch (service(craft)) {
+    case CraftService::Direct:  return leg == 0 ? m_routes.direct_out : m_routes.direct_back;
+    case CraftService::Shuttle: return leg == 0 ? m_routes.shuttle_out : m_routes.shuttle_back;
+    default:                    return leg == 0 ? m_routes.out : m_routes.back;
+    }
+}
+
+void CraftSystem::standing(int craft, CraftPhase where, CraftPose& out) const
+{
+    // Where its way there ends: a shuttle comes back to its berth, the others go out to where they stand.
+    const Craft& c = m_craft[static_cast<size_t>(craft)];
+    const bool   berth = where == CraftPhase::Berth;
+    const world::CraftKnot& k = route(craft, berth && c.service == CraftService::Shuttle ? 1 : 0).back();
+    const D3 p  = rot_z(load(k.p), c.turn);
+    const D3 up = unit(D3{-p.x, -p.y, 0});
+    // The nose toward the south apex in a berth and toward the concourse, the strip's middle, on a pad: both the
+    // way in from the north hub, but for a south pad's.
+    const D3 fwd{0, 0, !berth && m_pads[static_cast<size_t>(c.pad)].end < 0 ? double(m_inward) : -double(m_inward)};
+    store(up, out.up);
+    store(fwd, out.fwd);
+    store(cross(up, fwd), out.right);
+    const double at[3] = {p.x, p.y, p.z}, z[3] = {0, 0, 0};
+    store(D3{}, out.w);
+    store(D3{}, out.dw);
+    from_middle(at, z, z, out);
 }
 
 double CraftSystem::bay_angle(int bay, double t) const
@@ -416,36 +547,38 @@ double CraftSystem::drum_x(int bay) const { return m_drum.wrap() * bay / m_hanga
 
 double CraftSystem::local(int craft, double t) const
 {
-    double u = std::fmod(t - m_craft[static_cast<size_t>(craft)].release, m_cycle);
-    return u < 0 ? u + m_cycle : u;
+    const double cycle = serving(craft).cycle;
+    double u = std::fmod(t - m_craft[static_cast<size_t>(craft)].release, cycle);
+    return u < 0 ? u + cycle : u;
 }
 
-double CraftSystem::leg(CraftPhase p) const
+double CraftSystem::leg(int craft, CraftPhase p) const
 {
-    switch (p) {
-    case CraftPhase::Drop: return m_routes.drop;
-    case CraftPhase::Out:  return m_out;
-    case CraftPhase::Pad:  return m_pad_dwell;
-    case CraftPhase::Back: return m_back;
-    case CraftPhase::Axis: return m_axis;
-    case CraftPhase::Dock: return m_dock;
-    case CraftPhase::Bay:  return m_bay;
-    }
+    for (const Leg& l : day(craft))
+        if (l.phase == p) return l.time;
     return 0;
+}
+
+double CraftSystem::start(int craft, CraftPhase p) const
+{
+    double t = 0;
+    for (const Leg& l : day(craft)) {
+        if (l.phase == p) break;
+        t += l.time;
+    }
+    return t;
 }
 
 CraftPhase CraftSystem::phase(int craft, double t, double* left) const
 {
     double u = local(craft, t);
-    const double legs[7] = {m_routes.drop, m_out, m_pad_dwell, m_back, m_axis, m_dock, m_bay};
-    static const CraftPhase k_phase[7] = {CraftPhase::Drop, CraftPhase::Out,  CraftPhase::Pad, CraftPhase::Back,
-                                          CraftPhase::Axis, CraftPhase::Dock, CraftPhase::Bay};
-    for (int k = 0; k < 7; ++k) {
-        if (u < legs[k] || k == 6) {
-            if (left) *left = legs[k] - u;
-            return k_phase[k];
+    const std::vector<Leg>& legs = day(craft);
+    for (size_t k = 0; k < legs.size(); ++k) {
+        if (u < legs[k].time || k + 1 == legs.size()) {
+            if (left) *left = legs[k].time - u;
+            return legs[k].phase;
         }
-        u -= legs[k];
+        u -= legs[k].time;
     }
     return CraftPhase::Bay;
 }
@@ -521,10 +654,26 @@ void CraftSystem::target(int craft, int leg, double t, const double p[3], const 
         return;
     }
     const D3 P = load(p), V = load(v), A = load(a), wh{0, 0, m_inward * m_omega};
-    // Near the axis, coming back: toward the attitude it will dock in (below), by its distance from it.
-    const double near = leg == 1 ? smooth((k_axis_far - std::hypot(P.x, P.y)) / (k_axis_far - k_axis_near)) : 0.0;
+    // Near the axis, coming back to the hub: toward the attitude it will dock in (below), by its distance from it.
+    // Near its berth: toward the one it stands in there.
+    const bool home = leg == 1 && c.bay >= 0 && P.z < 0.5 * m_length;
+    double near = home ? smooth((k_axis_far - std::hypot(P.x, P.y)) / (k_axis_far - k_axis_near)) : 0.0;
+    CraftPose moored;
+    if (c.berth >= 0 && !home) {
+        standing(craft, CraftPhase::Berth, moored);
+        const D3 at = load(moored.o) + load(moored.up) * m_shape.middle;
+        near = smooth((k_berth_far - len(P - at)) / (k_berth_far - k_berth_near));
+    }
+    const auto dock = [&](double df[3], double du[3]) {
+        if (home) {
+            target(craft, 2, t, p, v, a, df, du);
+        } else {
+            std::copy(moored.fwd, moored.fwd + 3, df);
+            std::copy(moored.up, moored.up + 3, du);
+        }
+    };
     if (near >= 1.0) {
-        target(craft, 2, t, p, v, a, fwd, up);
+        dock(fwd, up);
         return;
     }
     const D3 sf = A + cross(wh, V) * 2.0 + cross(wh, cross(wh, P));
@@ -534,24 +683,27 @@ void CraftSystem::target(int craft, int leg, double t, const double p[3], const 
     // Within k_tilt of the habitat's up where the craft pushes its riders hard, as the routes are planned
     // (a third of a g); where it hardly does, beside the axis, wherever that push is.
     const double g     = std::sqrt(dot(sf, sf));
-    const double hold  = smooth((g - 0.2 * 9.81) / (0.13 * 9.81));
-    const double limit = k_tilt + (k_pi - k_tilt) * (1.0 - hold);
+    // Bound for the gallery, where they are belted in, no farther at any time.
+    const double hold  = c.service == CraftService::Pads ? smooth((g - 0.2 * 9.81) / (0.13 * 9.81)) : 1.0;
+    const double most  = c.service == CraftService::Direct ? k_direct_tilt : k_tilt;
+    const double limit = most + (k_pi - most) * (1.0 - hold);
     const double tilt  = std::acos(std::clamp(dot(u, h), -1.0, 1.0));
     if (tilt > limit) {
         const D3 side = unit(u - h * dot(u, h));
         u = h * std::cos(limit) + side * std::sin(limit);
     }
-    // The nose: its way, and toward the pads out, toward the hub back (a little aside, so that the turn
-    // off the pad goes one way and not by chance).
-    D3 hint{0, 0, leg == 0 ? 1.0 : -1.0};
-    if (leg == 1) hint = hint + rot_z(D3{0, 1, 0}, m_routes.pad_phi + c.turn) * 0.1;
+    // The nose: its way, and from the hub out, toward it back (a shuttle's day runs the other way); a little
+    // aside, where it stood facing the other way, so that the turn goes one way and not by chance.
+    const bool from_hub = c.service != CraftService::Shuttle;
+    D3 hint{0, 0, (leg == 0) == from_hub ? 1.0 : -1.0};
+    if (leg == 1 || !from_hub) hint = hint + rot_z(D3{0, 1, 0}, std::atan2(P.y, P.x)) * 0.1;
     D3 f = V + hint * 10.0;
     f = f - u * dot(f, u);
     if (len(f) < 1e-3) f = hint - u * dot(hint, u);
     f = unit(f);
     if (near > 0.0) {
         double df[3], du[3];
-        target(craft, 2, t, p, v, a, df, du);
+        dock(df, du);
         const Q q = slerp(from_view(f, u), from_view(load(df), load(du)), near);
         f = rotate(q, {0, 1, 0});
         u = rotate(q, {0, 0, 1});
@@ -564,40 +716,30 @@ CraftSystem::Track CraftSystem::follow(int craft, int leg, double t0, double t1,
                                        const double w0[3]) const
 {
     const Craft& c = m_craft[static_cast<size_t>(craft)];
+    const double back = this->leg(craft, CraftPhase::Back);
     // The target at absolute time t, and where on the routes that is.
     auto aim = [&](double t, int& which) {
         double p[3], v[3], a[3], fwd[3], up[3];
         double r = t - t0;
         which = leg;
-        if (leg == 0) {
-            route_at(m_routes.out, c.turn, r, p, v, a);
-        } else if (r < m_back) {
-            route_at(m_routes.back, c.turn, r, p, v, a);
+        if (leg == 0 || r < back || c.bay < 0) {
+            route_at(route(craft, leg), c.turn, r, p, v, a);
         } else {
             which = 2;
-            route_at(m_routes.axis, c.turn, r - m_back, p, v, a);
+            route_at(m_routes.axis, c.turn, r - back, p, v, a);
         }
         target(craft, which, t, p, v, a, fwd, up);
         return from_view(load(fwd), load(up));
     };
-    // The exact attitude it must end in: on the pad, or in its bay.
-    CraftPose end;
-    if (leg == 0) {
-        double p[3], v[3], a[3];
-        route_at(m_routes.out, c.turn, m_out, p, v, a);
-        store(unit(D3{-p[0], -p[1], 0}), end.up);
-        store(D3{0, 0, -double(m_inward)}, end.fwd);
-    } else {
-        drum_locked(c.bay, t1, 0, 0, m_hangar.middle, 0, 0, 0, 0, end);
-    }
-    const Q q_end = from_view(load(end.fwd), load(end.up));
-    const D3 w_end = leg == 0 ? D3{} : D3{0, 0, m_inward * m_rel};
-    // What it blends onto at time t: standing on the pad, or turning with the drum as it will in its bay.
+    // The exact attitude it must end in, and blends onto: standing where it is bound, or turning with the drum as
+    // it will in its bay.
+    const bool docks = leg == 1 && c.bay >= 0;
+    CraftPose  end;
+    if (!docks) standing(craft, leg == 1 || c.pad < 0 ? CraftPhase::Berth : CraftPhase::Pad, end);
+    const D3   w_end = docks ? D3{0, 0, m_inward * m_rel} : D3{};
     auto exact = [&](double t) {
-        if (leg == 0) return q_end;
-        CraftPose e;
-        drum_locked(c.bay, t, 0, 0, m_hangar.middle, 0, 0, 0, 0, e);
-        return from_view(load(e.fwd), load(e.up));
+        if (docks) drum_locked(c.bay, t, 0, 0, m_hangar.middle, 0, 0, 0, 0, end);
+        return from_view(load(end.fwd), load(end.up));
     };
 
     Track track;
@@ -668,29 +810,27 @@ CraftPose CraftSystem::pose(int craft, double t) const
         break;
     }
     case CraftPhase::Out:
-        route_at(m_routes.out, c.turn, tau - m_routes.drop, p, v, a);
-        attitude_at(c.out, tau - m_routes.drop, out);
+    {
+        const double r = tau - start(craft, CraftPhase::Out);
+        route_at(route(craft, 0), c.turn, r, p, v, a);
+        attitude_at(c.out, r, out);
         from_middle(p, v, a, out);
         break;
-    case CraftPhase::Pad: {
-        route_at(m_routes.out, c.turn, m_out, p, v, a);
-        const D3 up = unit(D3{-p[0], -p[1], 0}), fwd{0, 0, -double(m_inward)};
-        store(up, out.up);
-        store(fwd, out.fwd);
-        store(cross(up, fwd), out.right);
-        const double z[3] = {0, 0, 0};
-        from_middle(p, z, z, out);
-        out.landed = true;
-        const double u = m_pad_dwell - left;
+    }
+    case CraftPhase::Pad:
+    case CraftPhase::Berth: {
+        standing(craft, out.phase, out);
+        (out.phase == CraftPhase::Pad ? out.landed : out.berthed) = true;
+        const double stay = leg(craft, out.phase), u = stay - left;
         out.door = static_cast<float>(open_shut(u, k_pad_door_open, m_shape.door_time,
-                                                m_pad_dwell - k_pad_door_shut - m_shape.door_time));
+                                                stay - k_pad_door_shut - m_shape.door_time));
         break;
     }
     case CraftPhase::Back:
     case CraftPhase::Axis: {
-        const double r = tau - m_routes.drop - m_out - m_pad_dwell;
-        if (out.phase == CraftPhase::Back) route_at(m_routes.back, c.turn, r, p, v, a);
-        else route_at(m_routes.axis, c.turn, r - m_back, p, v, a);
+        const double r = tau - start(craft, CraftPhase::Back);
+        if (out.phase == CraftPhase::Back) route_at(route(craft, 1), c.turn, r, p, v, a);
+        else route_at(m_routes.axis, c.turn, r - leg(craft, CraftPhase::Back), p, v, a);
         attitude_at(c.back, r, out);
         from_middle(p, v, a, out);
         break;
@@ -739,11 +879,12 @@ float CraftSystem::fans(int craft, double t) const
     constexpr double k_spool = 4.0;   // s for the fans to wind up or down
     double left = 0;
     const CraftPhase ph  = phase(craft, t, &left);
-    const double     len = leg(ph), u = len - left;
+    const double     len = leg(craft, ph), u = len - left;
     switch (ph) {
     case CraftPhase::Bay:  return 0.0f;
     case CraftPhase::Drop: return static_cast<float>(smooth(u / len));
-    case CraftPhase::Pad:  return static_cast<float>(std::max(1.0 - smooth(u / k_spool), smooth((k_spool - left) / k_spool)));
+    case CraftPhase::Pad:
+    case CraftPhase::Berth: return static_cast<float>(std::max(1.0 - smooth(u / k_spool), smooth((k_spool - left) / k_spool)));
     case CraftPhase::Dock: {
         // Flown aside and out under its harness, then held by it: the clamps close here.
         const double clamped = k_aside_time + k_out_time + k_aside_time;
@@ -908,8 +1049,8 @@ void CraftSystem::cabin_to_map(int craft, const double c[3], double& x, double& 
 {
     const world::LandingPad& pad = m_pads[static_cast<size_t>(m_craft[static_cast<size_t>(craft)].pad)];
     const double k = m_frame.radius / std::max(1.0, m_frame.radius - pad.alt);
-    x   = world::wrap_x(pad.x + m_pad_sign * c[0] * k);
-    y   = pad.y + m_pad_sign * c[1];
+    x   = world::wrap_x(pad.x + along_map(craft) * c[0] * k);
+    y   = pad.y + along_map(craft) * c[1];
     alt = pad.alt + c[2];
 }
 
@@ -917,8 +1058,8 @@ void CraftSystem::map_to_cabin(int craft, double x, double y, double alt, double
 {
     const world::LandingPad& pad = m_pads[static_cast<size_t>(m_craft[static_cast<size_t>(craft)].pad)];
     const double k = std::max(1.0, m_frame.radius - pad.alt) / m_frame.radius;
-    c[0] = world::wrap_dx(x - pad.x) * k * m_pad_sign;
-    c[1] = (y - pad.y) * m_pad_sign;
+    c[0] = world::wrap_dx(x - pad.x) * k * along_map(craft);
+    c[1] = (y - pad.y) * along_map(craft);
     c[2] = alt - pad.alt;
 }
 
@@ -984,7 +1125,8 @@ std::optional<CraftPlace> CraftSystem::board_drum(double x, double y, double alt
 void CraftSystem::gather_map(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out) const
 {
     for (int k = 0; k < static_cast<int>(m_craft.size()); ++k) {
-        const world::LandingPad& pad = m_pads[static_cast<size_t>(m_craft[static_cast<size_t>(k)].pad)];
+        if (this->pad(k) < 0) continue;
+        const world::LandingPad& pad = m_pads[static_cast<size_t>(this->pad(k))];
         const double lim = 0.5 * std::hypot(m_shape.length, m_shape.span) + 2.0 + reach;
         if (std::fabs(world::wrap_dx(x - pad.x)) > lim || std::fabs(y - pad.y) > lim || std::fabs(alt - pad.alt) > 8 + reach)
             continue;
@@ -994,7 +1136,8 @@ void CraftSystem::gather_map(double x, double y, double alt, float reach, double
         map_to_cabin(k, x, y, alt, oc);
         const D3 o{oc[0], oc[1], oc[2]};
         // In cabin metres about the walker, then turned onto the map's axes (both of the cabin's are
-        // the map's reversed there).
+        // the map's reversed at a north pad).
+        const float along = static_cast<float>(along_map(k));
         D3 c[8];
         auto emit = [&](D3* q) {
             if (!near_box(q, o, reach)) return;
@@ -1002,8 +1145,8 @@ void CraftSystem::gather_map(double x, double y, double alt, float reach, double
             emit_box(q, o, 1.0, out);
             for (size_t i = from; i < out.size(); ++i)
                 for (float* v : {out[i].a, out[i].b, out[i].c}) {
-                    v[0] *= static_cast<float>(m_pad_sign);
-                    v[1] *= static_cast<float>(m_pad_sign);
+                    v[0] *= along;
+                    v[1] *= along;
                 }
         };
         for (const auto& b : m_shape.hull) {
@@ -1018,12 +1161,128 @@ void CraftSystem::gather_map(double x, double y, double alt, float reach, double
 std::optional<CraftPlace> CraftSystem::board_map(double x, double y, double alt, double t) const
 {
     for (int k = 0; k < static_cast<int>(m_craft.size()); ++k) {
+        if (pad(k) < 0) continue;
         double c[3];
         map_to_cabin(k, x, y, alt, c);
         if (!holds(c) || !pose(k, t).landed) continue;
         return CraftPlace{k, c[0], c[1], c[2]};
     }
     return std::nullopt;
+}
+
+// ---------------------------------------------------------------------------------------------------
+double CraftSystem::berth_angle(int berth) const
+{
+    return m_works.berth_at[static_cast<size_t>(berth)] * k_pi / 180.0;
+}
+
+world::HubPoint CraftSystem::berth_point(int berth) const
+{
+    const double rho = 0.5 * (m_works.berth_top + m_works.gallery[1]), a = berth_angle(berth);
+    return across(-m_inward, rho * std::cos(a), rho * std::sin(a), m_works.gallery[3]);
+}
+
+float CraftSystem::berth_gate(int berth, double t) const
+{
+    // Open once the ramp is down, shut before it goes up.
+    for (int k = 0; k < static_cast<int>(m_craft.size()); ++k) {
+        if (berth_of(k) != berth) continue;
+        double left = 0;
+        if (phase(k, t, &left) != CraftPhase::Berth) continue;
+        const double stay = leg(k, CraftPhase::Berth), door = m_shape.door_time;
+        return static_cast<float>(open_shut(stay - left, k_pad_door_open + 0.5 * door, k_berth_gate_time,
+                                            stay - k_pad_door_shut - door - k_berth_gate_time));
+    }
+    return 0.0f;
+}
+
+world::HubPoint CraftSystem::across(int inward, double x, double y, double z) const
+{
+    // The two ends' frames are each other's turned half round about x, an apex-to-apex length off.
+    return inward == m_inward ? world::HubPoint{x, y, z} : world::HubPoint{x, -y, m_length - z};
+}
+
+void CraftSystem::gather_axis(int inward, double x, double y, double z, float reach, double t,
+                              std::vector<physics::Tri>& out) const
+{
+    constexpr double k_room = 60.0;     // m beyond the berths a craft is met in: past that it is under way
+    if (inward == m_inward || berths() == 0 || z < m_works.gallery[2] - reach || z > m_works.berth_middle + k_room
+        || std::hypot(x, y) > m_works.gallery[1] + k_room)
+        return;
+    D3 c[8];
+    // The doorways' leaves, in the works' frame.
+    const double half = m_works.berth_half, z1 = m_works.gallery[3];
+    if (std::fabs(z - z1) < reach + 1.0)
+        for (int b = 0; b < berths(); ++b) {
+            const double slide = half * berth_gate(b, t), a = berth_angle(b);
+            const D3 o = rot_z({x, y, z}, -a);
+            for (const double y0 : {slide, -half - slide}) {
+                for (int i = 0; i < 8; ++i)
+                    c[i] = {(i & 1) ? m_works.gallery[1] : m_works.berth_top, (i & 2) ? y0 + half : y0,
+                            (i & 4) ? z1 + m_works.berth_leaf : z1 - m_works.berth_leaf};
+                if (!near_box(c, o, reach)) continue;
+                const size_t from = out.size();
+                emit_box(c, o, 1.0, out);
+                for (size_t i = from; i < out.size(); ++i)
+                    for (float* v : {out[i].a, out[i].b, out[i].c}) store_f(rot_z({v[0], v[1], v[2]}, a), v);
+            }
+        }
+    // The craft, in their cabins' metres and then turned into the frame.
+    const world::HubPoint q = across(inward, x, y, z);
+    for (int k = 0; k < static_cast<int>(m_craft.size()); ++k) {
+        if (berth_of(k) < 0) continue;
+        const CraftPose p = pose(k, t);
+        const D3 d = D3{q.x, q.y, q.z} - load(p.o);
+        if (len(d) > m_shape.length + reach) continue;
+        const D3 R = load(p.right), F = load(p.fwd), U = load(p.up);
+        const double in[3] = {dot(d, R), dot(d, F), dot(d, U)};
+        const D3 o{in[0], in[1], in[2]};
+        const size_t from = out.size();
+        if (holds(in, 0.4)) {
+            CabinWorld(m_shape, p.door).gather(o.x, o.y, o.z, reach, out);
+        } else {
+            for (const auto& b : m_shape.hull) {
+                corners(b, c);
+                if (near_box(c, o, reach)) emit_box(c, o, 1.0, out);
+            }
+            door_corners(m_shape, p.door, c);
+            if (near_box(c, o, reach)) emit_box(c, o, 1.0, out);
+        }
+        for (size_t i = from; i < out.size(); ++i)
+            for (float* v : {out[i].a, out[i].b, out[i].c}) {
+                const D3 h = R * v[0] + F * v[1] + U * v[2];
+                store_f({h.x, -h.y, -h.z}, v);
+            }
+    }
+}
+
+std::optional<CraftPlace> CraftSystem::in_berth(int inward, double x, double y, double z, double t, bool shut) const
+{
+    if (inward == m_inward || berths() == 0 || z < m_works.gallery[3] || z > m_works.berth_middle + m_shape.length)
+        return std::nullopt;
+    const world::HubPoint q = across(inward, x, y, z);
+    for (int k = 0; k < static_cast<int>(m_craft.size()); ++k) {
+        if (berth_of(k) < 0) continue;
+        const CraftPose p = pose(k, t);
+        if (!p.berthed || (shut && p.door > 0)) continue;
+        const D3 d = D3{q.x, q.y, q.z} - load(p.o);
+        const double c[3] = {dot(d, load(p.right)), dot(d, load(p.fwd)), dot(d, load(p.up))};
+        if (holds(c)) return CraftPlace{k, c[0], c[1], c[2]};
+    }
+    return std::nullopt;
+}
+
+void CraftSystem::axis_to_cabin(int craft, int inward, double t, const float v[3], float out[3]) const
+{
+    const CraftPose p = pose(craft, t);
+    const D3 h = inward == m_inward ? D3{v[0], v[1], v[2]} : D3{v[0], -v[1], -v[2]};
+    store_f({dot(h, load(p.right)), dot(h, load(p.fwd)), dot(h, load(p.up))}, out);
+}
+
+void BesideAxis::gather(double x, double y, double z, float half, std::vector<physics::Tri>& out) const
+{
+    m_hubs.axis_solids(m_end).gather(x, y, z, half, out);
+    if (m_craft && m_craft->enabled()) m_craft->gather_axis(m_hubs.axis_frame(m_end).inward, x, y, z, half, m_t, out);
 }
 
 void CraftSystem::view_axes(int craft, float yaw, float pitch, double map_x, double t, double forward[3],

@@ -239,6 +239,16 @@ void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float
         m_stats.lod[e] = end.lod;
         if (end.works) {
             draw(view, m_works[end.lod], fixed, colors.data(), end_u, solid, glass);
+            if (!craft || !craft->enabled() || end.lod >= 2) continue;
+            // The berths' doorways, open while a craft stands there with its ramp down.
+            for (int b = 0; b < craft->berths(); ++b) {
+                const double slide = craft->works().berth_half * craft->berth_gate(b, clock);
+                float mtx[16];
+                transform(craft->berth_angle(b), mtx, 0.0, slide);
+                draw(view, m_bay[world::k_berth_leaf_a][end.lod], mtx, colors.data(), end_u, solid, glass);
+                transform(craft->berth_angle(b), mtx, 0.0, -slide);
+                draw(view, m_bay[world::k_berth_leaf_b][end.lod], mtx, colors.data(), end_u, solid, glass);
+            }
             continue;
         }
         float turning[16];

@@ -3,13 +3,20 @@
 // feels; their clearance from the hub (the drum's skin but for the trap door, the ring in the glass end,
 // the shell, the trusses, the column's cap), from the hull, the mountains and the city, and from one
 // another; the docking under the harness; and riding them: in at the gate, down to a pad and off it,
-// on again and back to the bay, and out through an open trap door.
+// on again and back to the bay, and out through an open trap door. The services to the Heat Works' gallery
+// (docs/decisions/0035) too: their berths, and floating off and on there.
 
 #include <array>
 #include <chrono>
 #include <numbers>
+#include <optional>
+#include <set>
 
+#include "ecs/components/player.h"
+#include "ecs/components/spatial.h"
 #include "game/craft.h"
+#include "game/seats.h"
+#include "game/thrown.h"
 #include "sim.h"
 #include "world/hub_models.h"
 #include "world/craft_shape.h"
@@ -35,7 +42,7 @@ V3     ld(const double* p) { return {p[0], p[1], p[2]}; }
 
 const char* phase_name(game::CraftPhase p)
 {
-    static const char* const k_names[] = {"bay", "drop", "out", "pad", "back", "axis", "dock"};
+    static const char* const k_names[] = {"bay", "drop", "out", "pad", "back", "axis", "dock", "berth"};
     return k_names[static_cast<int>(p)];
 }
 
@@ -97,7 +104,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         const double turns = made ? craft.cycle() / turn : 0.0;
         std::snprintf(buf, sizeof buf, "%zu craft, a cycle of %.1f s, %.4f of the drum's turns on the habitat",
                       made ? craft.count() : 0, made ? craft.cycle() : 0.0, turns);
-        check(made && craft.count() >= static_cast<size_t>(h.hangar.bays) && craft.count() % h.hangar.bays == 0
+        check(made && craft.count() == 26
                   && std::fabs(turns - std::round(turns)) < 1e-6,
               "the craft's timetable", buf);
     }
@@ -108,17 +115,26 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
     const int in    = h.ends[static_cast<size_t>(north)].inward;
     const double cycle = craft.cycle();
     // When craft c's phase `ph` begins, in the cycle from its release.
-    auto start = [&](int c, game::CraftPhase ph) {
-        static const game::CraftPhase k_order[] = {game::CraftPhase::Drop, game::CraftPhase::Out, game::CraftPhase::Pad,
-                                                   game::CraftPhase::Back, game::CraftPhase::Axis, game::CraftPhase::Dock,
-                                                   game::CraftPhase::Bay};
-        double t = craft.release(c);
-        for (const game::CraftPhase q : k_order) {
-            if (q == ph) break;
-            t += craft.leg(q);
-        }
-        return t;
-    };
+    auto start = [&](int c, game::CraftPhase ph) { return craft.release(c) + craft.start(c, ph); };
+    const int n_craft = static_cast<int>(craft.count());
+    std::vector<int> pads_craft, direct, shuttles;
+    for (int c = 0; c < n_craft; ++c)
+        (craft.service(c) == game::CraftService::Pads ? pads_craft : craft.service(c) == game::CraftService::Direct ? direct : shuttles).push_back(c);
+    // From the south end's frame to the hub's: half a turn about x, and the length from apex to apex.
+    const double span = m.map_h + 2.0 * m.radius;
+    const auto from_south = [&](V3 q) { return V3{q.x, -q.y, span - q.z}; };
+    const int south = hubs.axis_end(0.0);
+    {
+        const bool some = pads_craft.size() == 15 && direct.size() == 5 && shuttles.size() == 6 && craft.berths() == 4;
+        std::snprintf(buf, sizeof buf, "%zu to the north pads, %zu direct to the gallery (%.0f s out, %.0f back, %.0f at it), %zu "
+                      "from the south pads (%.0f s up, %.0f down, %.0f at it)", pads_craft.size(), direct.size(),
+                      some ? craft.leg(direct[0], game::CraftPhase::Out) : 0, some ? craft.leg(direct[0], game::CraftPhase::Back) : 0,
+                      some ? craft.leg(direct[0], game::CraftPhase::Berth) : 0, shuttles.size(),
+                      some ? craft.leg(shuttles[0], game::CraftPhase::Back) : 0, some ? craft.leg(shuttles[0], game::CraftPhase::Out) : 0,
+                      some ? craft.leg(shuttles[0], game::CraftPhase::Berth) : 0);
+        check(some, "the services", buf);
+        if (!some) return;
+    }
 
     // -- A whole cycle of each craft, every 10 ms -------------------------------------------------
     // Smoothness: each step's change of place and velocity against the mean velocity and acceleration
@@ -134,11 +150,14 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
     double light_push = 0;
     std::string where_push;
     std::string where_up, where_side;
+    // Bound for the gallery they are belted in: what counts is how hard, whatever way, and how hard across.
+    double belt_sf = 0, belt_side = 0, belt_up = 1e9, moored = 0;
+    std::string where_belt;
     const double cabin_mid[3] = {0.0, 1.5, s.floor};
     for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
         const double t0 = craft.release(c);
         game::CraftPose prev = craft.pose(c, t0 - dt);
-        for (double u = 0; u < cycle + dt; u += dt) {
+        for (double u = 0; u < craft.cycle(c) + dt; u += dt) {
             const double t = t0 + u;
             const game::CraftPose p = craft.pose(c, t);
             const V3 dp = ld(p.o) - ld(prev.o) - (ld(p.v) + ld(prev.v)) * (0.5 * dt);
@@ -168,6 +187,22 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
             if (p.phase == game::CraftPhase::Bay) {
                 bay_sf[0] = std::min(bay_sf[0], sf);
                 bay_sf[1] = std::max(bay_sf[1], sf);
+            }
+            if (craft.service(c) != game::CraftService::Pads && p.phase != game::CraftPhase::Bay
+                && p.phase != game::CraftPhase::Axis && p.phase != game::CraftPhase::Dock) {
+                if (p.berthed) {
+                    moored = std::max(moored, sf);
+                    continue;
+                }
+                belt_sf = std::max(belt_sf, sf);
+                belt_up = std::min(belt_up, double{k.a[2]});
+                if (side > belt_side) {
+                    belt_side = side;
+                    char w[96];
+                    std::snprintf(w, sizeof w, "craft %d %s at %.1f s", c, phase_name(p.phase), u);
+                    where_belt = w;
+                }
+                continue;
             }
             peak_sf = std::max(peak_sf, sf);
             if (k.a[2] < min_up) {
@@ -213,6 +248,11 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
     check(worst_side < 20.0 * k_pi / 180.0 && light_push < 0.25 * k_g && worst_tilt < 56.0 * k_pi / 180.0,
           "a craft's riders stand straight", buf);
 
+    std::snprintf(buf, sizeof buf, "peak %.2f g, across the seats at most %.2f g (%s), up out of them %.2f g; %.3f g at the berths",
+                  belt_sf / k_g, belt_side / k_g, where_belt.c_str(), std::max(0.0, -belt_up) / k_g, moored / k_g);
+    check(belt_sf < 1.45 * k_g && belt_side < 0.45 * k_g && belt_up > -0.35 * k_g && moored < 0.02 * k_g,
+          "what the gallery's passengers feel", buf);
+
     // -- Clearance from the hub -------------------------------------------------------------------
     // Every 20 ms of each craft's cycle, the box's points: inside the drum only in the hangar; through
     // its skin only where its own trap door is; through the glass end only within the ring; never at
@@ -228,13 +268,14 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         std::string where;
         const double foot_r = h.trusses.foot[0], foot_z = h.trusses.foot[1];
         const double head_r = h.trusses.head[0], head_z = h.trusses.head[1];
-        for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
+        for (int c = 0; c < n_craft; ++c) {
             const double t0 = craft.release(c);
-            for (double u = 0; u < cycle; u += 0.02) {
+            const bool   hub = craft.bay_of(c) >= 0;
+            for (double u = 0; u < craft.cycle(c); u += 0.02) {
                 const double t = t0 + u;
                 const game::CraftPose p = craft.pose(c, t);
                 const int             bay = craft.bay_of(c);
-                const game::BayState  bs = craft.bay(bay, t);
+                const game::BayState  bs = hub ? craft.bay(bay, t) : game::BayState{};
                 const double drum = world::drum_angle(h.spin, omega, in, t);
                 const double bay_phi = drum + in * 2.0 * k_pi * bay / h.hangar.bays;
                 for (const V3& q : hull_points(s, p)) {
@@ -263,16 +304,19 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
                     }
                     // The cap and the column beyond it.
                     const double cz = h.cap_z[0];
-                    const double d = q.z >= cz ? rho - h.cap_radius : std::hypot(std::max(0.0, rho - h.cap_radius), cz - q.z);
+                    const double qz = std::min(q.z, span - q.z);     // the other end's likewise
+                    const double d = qz >= cz ? rho - h.cap_radius : std::hypot(std::max(0.0, rho - h.cap_radius), cz - qz);
                     cap_gap = std::min(cap_gap, d);
                 }
                 // The trusses, out of the drum (in it, the drum's skin is what clears them).
                 if (p.phase == game::CraftPhase::Bay || p.phase == game::CraftPhase::Dock) continue;
                 const V3 mid = ld(p.o) + ld(p.up) * s.middle;
+                const bool far = mid.z > 0.5 * span;                // the trusses of the end it is nearer
                 for (int k = 0; k < h.trusses.count; ++k) {
                     const double a = (h.trusses.at + 360.0 * k / h.trusses.count) * k_pi / 180.0;
                     const V3 e{std::cos(a), std::sin(a), 0};
-                    const V3 A = e * foot_r + V3{0, 0, foot_z}, B = e * head_r + V3{0, 0, head_z};
+                    V3 A = e * foot_r + V3{0, 0, foot_z}, B = e * head_r + V3{0, 0, head_z};
+                    if (far) A = from_south(A), B = from_south(B);
                     const V3 AB = B - A;
                     const double L = norm(AB);
                     const double tm = std::clamp(dot(mid - A, AB) / (L * L), 0.0, 1.0);
@@ -299,9 +343,10 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         if (!pipes) check(false, "the pipes load", "no pipes.bin");
         else {
             struct Dot { V3 p; double r; };
-            std::vector<Dot> dots;
+            std::vector<Dot> at_end[2];                               // the hub's, the Heat Works'
+            for (int e = 0; e < 2; ++e)
             for (int k = 0; k < h.pipes.bundles; ++k)
-                for (const world::Pipe& pipe : (*pipes)[static_cast<size_t>(north)].pipes)
+                for (const world::Pipe& pipe : (*pipes)[static_cast<size_t>(e ? south : north)].pipes)
                     for (size_t i = 1; i < pipe.stations.size(); ++i) {
                         const world::PipeStation &a = pipe.stations[i - 1], &b = pipe.stations[i];
                         if (std::hypot(a.x, a.y) > 200.0) continue;
@@ -310,19 +355,22 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
                             const double w = static_cast<double>(q) / n;
                             const world::HubPoint o = world::turn_about_z({a.x + w * (b.x - a.x), a.y + w * (b.y - a.y),
                                                                            a.z + w * (b.z - a.z)}, 2.0 * k_pi * k / h.pipes.bundles);
-                            dots.push_back({{o.x, o.y, o.z}, std::max(a.r, b.r)});
+                            const V3 at{o.x, o.y, o.z};
+                            at_end[e].push_back({e ? from_south(at) : at, std::max(a.r, b.r)});
                         }
                     }
             double gap = 1e9;
             std::string where_pipe;
-            for (int c = 0; c < static_cast<int>(craft.count()); ++c)
-                for (double u = 0; u < cycle; u += 0.05) {
+            for (int c = 0; c < n_craft; ++c)
+                for (double u = 0; u < craft.cycle(c); u += 0.05) {
                     const game::CraftPose p = craft.pose(c, craft.release(c) + u);
                     if (p.phase == game::CraftPhase::Bay || p.phase == game::CraftPhase::Dock || p.phase == game::CraftPhase::Pad)
                         continue;
                     const V3 mid = ld(p.o) + ld(p.up) * s.middle;
-                    if (mid.z > 650.0 || std::hypot(mid.x, mid.y) > 250.0) continue;
-                    for (const Dot& d : dots) {
+                    if (std::min(mid.z, span - mid.z) > 650.0 || std::hypot(mid.x, mid.y) > 250.0) continue;
+                    // (Standing at the gallery, once is enough.)
+                    if (p.berthed && std::fmod(u, 60.0) >= 0.05) continue;
+                    for (const Dot& d : at_end[mid.z > 0.5 * span]) {
                         if (norm(d.p - mid) > gap + 12.0) continue;
                         const double g = hull_distance(s, p, d.p) - d.r;
                         if (g < gap) {
@@ -352,12 +400,15 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         double least = 1e9, least_away = 1e9, hull = 1e9;
         std::string where;
         const double R = m.radius;
-        for (int c = 0; c < static_cast<int>(std::min(craft.count(), m.pads.size())); ++c) {
-            const world::LandingPad& pad = m.pads[static_cast<size_t>(craft.pad(c))];
+        std::set<int> flown;       // one to each pad, and one that has none
+        for (int c = 0; c < n_craft; ++c) {
+            if (!flown.insert(craft.pad(c)).second) continue;
+            const bool padded = craft.pad(c) >= 0;
+            const world::LandingPad& pad = m.pads[static_cast<size_t>(std::max(0, craft.pad(c)))];
             const double t0 = craft.release(c);
-            for (double u = 0; u < cycle; u += 0.1) {
+            for (double u = 0; u < craft.cycle(c); u += 0.1) {
                 const game::CraftPose p = craft.pose(c, t0 + u);
-                if (p.phase == game::CraftPhase::Bay || p.phase == game::CraftPhase::Dock) continue;
+                if (p.phase == game::CraftPhase::Bay || p.phase == game::CraftPhase::Dock || p.berthed) continue;
                 for (const V3& q : hull_points(s, p)) {
                     double x, y, alt;
                     f.to_map({q.x, q.y, q.z}, x, y, alt);
@@ -367,7 +418,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
                     if (alt > 1500.0) continue;    // over the highest peaks
                     const auto hit = cw.raycast_down(x, y, std::max(alt + 600.0, 1800.0));
                     const double gap = hit ? alt - hit->alt : alt;
-                    const double from_pad = std::hypot(world::wrap_dx(x - pad.x), y - pad.y);
+                    const double from_pad = !padded ? 1e9 : std::hypot(world::wrap_dx(x - pad.x), y - pad.y);
                     if (gap < least) least = gap;
                     if (from_pad > 40.0 && gap < least_away) {
                         least_away = gap;
@@ -386,7 +437,8 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
     // -- On the pads ---------------------------------------------------------------------------------
     {
         double worst = 0;
-        for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
+        for (int c = 0; c < n_craft; ++c) {
+            if (craft.pad(c) < 0) continue;
             const double t = start(c, game::CraftPhase::Pad) + 10.0;
             const game::CraftPose p = craft.pose(c, t);
             const world::LandingPad& pad = m.pads[static_cast<size_t>(craft.pad(c))];
@@ -395,11 +447,93 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
             worst = std::max({worst, std::hypot(world::wrap_dx(x - pad.x), y - pad.y), std::fabs(alt - pad.alt),
                               p.landed ? 0.0 : 1e3});
         }
-        const world::LandingPad& pad = m.pads[0];
-        const auto hit = cw.raycast_down(pad.x, pad.y, pad.alt + 1.0);
-        std::snprintf(buf, sizeof buf, "feet within %.3f m of the pads' middles; pad 0's top %.2f m under them", worst,
-                      hit ? pad.alt - hit->alt : -1.0);
-        check(worst < 0.01 && hit && std::fabs(pad.alt - hit->alt) < 0.05, "the craft stand on their pads", buf);
+        double off = 0;
+        for (const world::LandingPad& pad : m.pads) {
+            const auto hit = cw.raycast_down(pad.x, pad.y, pad.alt + 1.0);
+            off = std::max(off, hit ? std::fabs(pad.alt - hit->alt) : 1e3);
+        }
+        std::snprintf(buf, sizeof buf, "feet within %.3f m of the pads' middles; the tops of all %zu within %.2f m of them", worst,
+                      m.pads.size(), off);
+        check(worst < 0.01 && m.pads.size() == 6 && off < 0.05, "the craft stand on their pads", buf);
+    }
+
+    // -- At the gallery: its glass, hoods, frame and doorways against the craft that come to them ----------------
+    {
+        const world::HubWorks& w = h.works;
+        double worst = 0, moving = 1e9, standing = 1e9, ramp = 1e9;
+        std::string where, where_ramp;
+        std::vector<physics::Tri> tris;
+        // The least distance from the works to a craft's outside, or (`door`) to the way in over its ramp, as tall as
+        // a head goes: each triangle quartered down to 15 cm, wherever it could still be the nearest.
+        const auto gap_at = [&](const game::CraftPose& p, bool door) {
+            const V3 mid = ld(p.o) + ld(p.up) * s.middle, q = from_south(mid);     // its own inverse
+            tris.clear();
+            hubs.axis_solids(south).gather(q.x, q.y, q.z, 14.0f, tris);
+            double least = 3.0;      // m: farther counts as that
+            const auto off = [&](V3 at) {
+                const V3 hp = from_south(q + at);
+                if (!door) return hull_distance(s, p, hp);
+                const V3 d = hp - ld(p.o);
+                const double y = dot(d, ld(p.fwd)), z = dot(d, ld(p.up));
+                return std::hypot(std::max(0.0, std::fabs(dot(d, ld(p.right))) - 0.6), std::max({0.0, s.aisle[1] - y, y - 9.5}),
+                                  std::max({0.0, s.floor + 0.1 - z, z - s.floor - 1.9}));
+            };
+            const auto search = [&](const auto& self, V3 a, V3 b, V3 c) -> void {
+                const V3     m3 = (a + b + c) * (1.0 / 3.0);
+                const double r = std::max({norm(a - m3), norm(b - m3), norm(c - m3)}), d = off(m3);
+                if (d - r >= least) return;
+                least = std::min(least, d);
+                if (r < 0.15) return;
+                const V3 ab = (a + b) * 0.5, bc = (b + c) * 0.5, ca = (c + a) * 0.5;
+                self(self, ab, bc, ca), self(self, a, ab, ca), self(self, ab, b, bc), self(self, ca, bc, c);
+            };
+            for (const physics::Tri& t : tris)
+                search(search, {t.a[0], t.a[1], t.a[2]}, {t.b[0], t.b[1], t.b[2]}, {t.c[0], t.c[1], t.c[2]});
+            return least;
+        };
+        std::set<int> seen;
+        for (int c = 0; c < n_craft; ++c) {
+            const int b = craft.berth_of(c);
+            if (b < 0) continue;
+            const double at = start(c, game::CraftPhase::Berth), stay = craft.leg(c, game::CraftPhase::Berth);
+            const game::CraftPose p = craft.pose(c, at + 0.5 * stay);
+            const V3 mid = from_south(ld(p.o) + ld(p.up) * s.middle);
+            const double a = craft.berth_angle(b), da = std::remainder(std::atan2(mid.y, mid.x) - a, 2.0 * k_pi);
+            // Feet out, nose at the glass.
+            const V3 feet = from_south(ld(p.o)), nose = V3{p.fwd[0], -p.fwd[1], -p.fwd[2]};
+            worst = std::max({worst, std::fabs(da) * w.berth_rest, std::fabs(std::hypot(feet.x, feet.y) - w.berth_rest),
+                              std::fabs(mid.z - w.berth_middle), norm(nose - V3{0, 0, -1}), p.berthed ? 0.0 : 1e3});
+            if (!seen.insert(b).second) continue;
+            standing = std::min(standing, gap_at(p, false));
+            if (const double r0 = gap_at(p, true); r0 < ramp) {
+                ramp = r0;
+                where_ramp = "berth " + std::to_string(b);
+            }
+            for (double u = 1.0; u < 60.0; u += u < 20 ? 0.5 : 1.0)
+                for (const double t : {at - u, at + stay + u}) {
+                    const double g = gap_at(craft.pose(c, t), false);
+                    if (g < moving) {
+                        moving = g;
+                        std::snprintf(buf, sizeof buf, "craft %d, %.1f s %s", c, u, t < at ? "before" : "after");
+                        where = buf;
+                    }
+                }
+        }
+        std::snprintf(buf, sizeof buf, "within %.3f m of the berths' places; %.2f m from the works standing, %.2f m moving (%s); %s the way in",
+                      worst, standing, moving, where.c_str(), ramp > 0 ? "nothing in" : ("something in " + where_ramp + "'s").c_str());
+        check(worst < 0.02 && standing > 0.05 && moving > 0.05 && ramp > 0, "the craft stand at the gallery", buf);
+
+        // The doorways: shut but while a craft stands there with its ramp down.
+        int wrong = 0;
+        for (double t = 0; t < craft.cycle(direct[0]); t += 0.25)
+            for (int b = 0; b < craft.berths(); ++b) {
+                bool down = false;
+                for (int c = 0; c < n_craft; ++c)
+                    if (craft.berth_of(c) == b && craft.pose(c, t).berthed && craft.pose(c, t).door > 0.49f) down = true;
+                if (craft.berth_gate(b, t) > 0 && !down) ++wrong;
+            }
+        std::snprintf(buf, sizeof buf, "open %d times with no craft there", wrong);
+        check(wrong == 0, "the gallery's doorways", buf);
     }
 
     // -- Apart from one another ---------------------------------------------------------------------
@@ -436,7 +570,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         // In the bay's frame: radius out from the axis, round the floor, along z. The craft's box
         // there, its feet out; the harness's, from the model's (tools/forma_hub.py: beam to clamps).
         double gap_before = 1e9, gap_after = 0;
-        const double dock_from = start(0, game::CraftPhase::Dock), dock = craft.leg(game::CraftPhase::Dock);
+        const double dock_from = start(0, game::CraftPhase::Dock), dock = craft.leg(0, game::CraftPhase::Dock);
         const double h_out = h.hangar.harness + 0.2 + 0.9;   // the clamps' tips, holding a craft at rest
         for (double t = dock_from; t < dock_from + dock; t += 0.02) {
             const game::CraftPose p = craft.pose(0, t);
@@ -524,7 +658,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         std::string rose;
         bool   off = false;
         pen = 0;
-        const double until = clock + to_pad + craft.leg(game::CraftPhase::Drop) + craft.leg(game::CraftPhase::Out) + 6.0;
+        const double until = clock + to_pad + craft.leg(c0, game::CraftPhase::Drop) + craft.leg(c0, game::CraftPhase::Out) + 6.0;
         while (clock < until) {
             run(0.25, 0, 0);
             const game::CraftPlace r = game::player_craft(sim.reg, sim.player);
@@ -584,8 +718,8 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         bool off = false;
         int  loose = 0, held = 0;      // steps in flight back not seated, and seated
         pen = 0;
-        const double until = clock + to_bay + craft.leg(game::CraftPhase::Back) + craft.leg(game::CraftPhase::Axis) +
-                             craft.leg(game::CraftPhase::Dock) + 8.0;
+        const double until = clock + to_bay + craft.leg(c0, game::CraftPhase::Back) + craft.leg(c0, game::CraftPhase::Axis) +
+                             craft.leg(c0, game::CraftPhase::Dock) + 8.0;
         while (clock < until) {
             // Trying to walk all the way once it is off (on its pad they would walk out at the door): held in a
             // seat, they go nowhere.
@@ -642,6 +776,141 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         std::snprintf(buf, sizeof buf, "%s on the leaf; then in hub %d, %.1f m from the axis, falling at %.1f m/s", stood ? "stood" : "fell",
                       sim.in_hub().hub, rho, -v.v[2]);
         check(stood && sim.in_hub().hub < 0 && rho > h.floor_radius + 1.0 && v.v[2] < -1.0, "out through an open trap door", buf);
+    }
+    // -- To the gallery -------------------------------------------------------------------------------------------
+    const auto& fs = hubs.axis_frame(south);
+    const auto eyes = [&] {
+        const auto& pos = sim.reg.get<ecs::CylindricalPosition>(sim.player);
+        const world::HubPoint q = fs.from_map(pos.theta * m.radius, pos.z, m.radius - pos.r);
+        return V3{q.x, q.y, q.z};
+    };
+    // Afloat at the eyes' place, on the way to `to` (the south end's frame) at v m/s.
+    const auto drift_to = [&](V3 to, double v) {
+        const V3 at = eyes(), d = (to - at) * (1.0 / std::max(1e-6, norm(to - at)));
+        const double x = sim.reg.get<ecs::CylindricalPosition>(sim.player).theta * m.radius;
+        double l[3], g[3];
+        fs.dir_to_local({d.x * v, d.y * v, d.z * v}, x, l);
+        fs.dir_to_local({d.x, d.y, d.z}, x, g);
+        sim.reg.get<ecs::Velocity>(sim.player) = {static_cast<float>(l[0]), static_cast<float>(l[1]), static_cast<float>(l[2])};
+        game::set_float_look(sim.reg, sim.player, m.radius, static_cast<float>(std::atan2(g[0], g[1])),
+                             static_cast<float>(std::asin(std::clamp(g[2], -1.0, 1.0))));
+    };
+    // Goes there, aiming again every quarter of a second; how near it came.
+    const auto float_to = [&](V3 to, double near, double secs) {
+        double t = 0;
+        for (; t < secs && norm(to - eyes()) > near; t += 0.25) {
+            drift_to(to, 1.2);
+            run(0.25, 0, 0);
+        }
+        return norm(to - eyes());
+    };
+    const auto in_ring = [&](V3 p) {
+        const float* g = h.works.gallery;
+        const double rho = std::hypot(p.x, p.y);
+        return rho > g[0] && rho < g[1] && p.z > g[2] && p.z < g[3];
+    };
+    // From a south pad: up the ramp, seated and held once the door is shut, let go at the berth; up from the seat,
+    // afloat, out at the door and into the gallery; back in, and off with the craft again.
+    {
+        const int c = shuttles[0];
+        const world::LandingPad& pad = m.pads[static_cast<size_t>(craft.pad(c))];
+        clock = start(c, game::CraftPhase::Pad) + 15.0;
+        hubs.clock = craft.clock = clock;
+        game::place_player(sim.reg, sim.player, m.radius, pad.x, pad.y + craft.along_map(c) * 9.4, pad.alt, nullptr, &hubs);
+        run(0.5, 0, 0);
+        const bool out_front = game::player_craft(sim.reg, sim.player).craft < 0;
+        run(3.5, 1.0f, craft.along_map(c) > 0 ? static_cast<float>(k_pi) : 0.0f);
+        const int got = game::player_craft(sim.reg, sim.player).craft;
+        std::snprintf(buf, sizeof buf, "%s in front of its ramp, then aboard %d", out_front ? "stood" : "didn't stand", got);
+        check(out_front && got == c, "aboard a shuttle at a south pad", buf);
+
+        int loose = 0, held = 0;
+        bool off = false;
+        const double at = start(c, game::CraftPhase::Berth);
+        while (clock < at + 8.0) {
+            run(0.25, 0, 0);
+            if (game::player_craft(sim.reg, sim.player).craft != c) {
+                off = true;
+                break;
+            }
+            if (game::craft_holds_riders(craft, c, clock)) ++(game::player_held(sim.reg, sim.player) ? held : loose);
+        }
+        const bool freed = !off && game::player_seat(sim.reg, sim.player) >= 0 && !game::player_held(sim.reg, sim.player);
+        std::snprintf(buf, sizeof buf, "%s; held in a seat %d of %d steps; at the gallery %s", off ? "thrown out" : "aboard all the way",
+                      held, held + loose, freed ? "free to get up" : "not freed");
+        check(!off && loose == 0 && held > 700 && freed, "riding a shuttle up to the gallery", buf);
+
+        game::stand(sim.reg, sim.player, nullptr, &craft);
+        run(1.0, 0, 0);
+        const bool afloat = game::player_floating(sim.reg, sim.player) && game::floating_in(sim.reg, sim.player, hubs, craft).has_value();
+        // Along the aisle to the doorway and through it.
+        const double a = craft.berth_angle(craft.berth_of(c)), z1 = h.works.gallery[3];
+        const double line = h.works.berth_rest - s.floor - 1.05;       // half way up the cabin
+        const auto on_line = [&](double z) { return V3{line * std::cos(a), line * std::sin(a), z}; };
+        const double aisle = float_to(on_line(h.works.berth_middle - 4.0), 0.5, 25.0);
+        const double inside = float_to(on_line(z1 - 3.0), 0.5, 25.0);
+        const V3 e = eyes();
+        std::snprintf(buf, sizeof buf, "%s in the cabin; %.1f m from the door's line, then %.1f m from a place in the gallery, at (%.1f, %.1f, %.1f)",
+                      afloat ? "afloat" : "not afloat", aisle, inside, e.x, e.y, e.z);
+        check(afloat && in_ring(e) && inside < 0.6, "floating off into the gallery", buf);
+
+        // And in again: sitting down by hand, then up, and left afloat in the cabin when it goes, with a balloon.
+        float_to(on_line(z1 + 1.0), 0.5, 20.0);
+        const double back = float_to(on_line(h.works.berth_middle - 1.5), 0.5, 25.0);
+        const auto here = game::floating_in(sim.reg, sim.player, hubs, craft);
+        bool sat = false;
+        if (here) {
+            const int k = game::nearest_free_seat(s.seats, game::craft_key(c), game::k_craft_riders, here->x, here->y);
+            game::sit_in_berth(sim.reg, sim.player, craft, *here, k);
+            run(0.5, 0, 0);
+            sat = game::player_seat(sim.reg, sim.player) == k && !game::player_held(sim.reg, sim.player);
+            game::stand(sim.reg, sim.player, nullptr, &craft);
+            run(0.5, 0, 0);
+        }
+        const bool up = game::player_floating(sim.reg, sim.player);
+        game::ThrownWorld tw;
+        tw.collision = &cw, tw.frame = &sim.frame, tw.map_h = m.map_h, tw.hubs = &hubs, tw.craft = &craft;
+        game::throw_one(sim.reg, sim.player, m.radius, game::ThrownKind::ball, 0.0f, 0.0f, 0.02f, &craft);
+        const double leave = start(c, game::CraftPhase::Berth) + craft.leg(c, game::CraftPhase::Berth);
+        while (clock < leave + 40.0) {
+            run(1.0 / 30.0, 0, 0);
+            tw.clock = clock;
+            game::update_thrown(sim.reg, sim.player, tw, 1.0 / 30.0);
+        }
+        int with = 0, balls = 0;
+        for (const auto b : sim.reg.view<game::Thrown>()) {
+            ++balls;
+            if (sim.reg.get<ecs::InCraft>(b).craft == c) ++with;
+        }
+        game::clear_thrown(sim.reg);
+        const int now = game::player_craft(sim.reg, sim.player).craft;
+        std::snprintf(buf, sizeof buf, "%.1f m from a place in the cabin; %s, %s up again; when it left aboard %d, %s, with %d of %d balls", back,
+                      sat ? "sat down" : "didn't sit", up ? "afloat" : "not afloat", now,
+                      game::player_held(sim.reg, sim.player) ? "held in a seat" : "loose", with, balls);
+        check(back < 0.6 && sat && up && now == c && game::player_held(sim.reg, sim.player) && with == 1 && balls == 1,
+              "leaving the gallery with a craft", buf);
+    }
+    // Direct from the hub, from the bay's door shutting to the gallery and home.
+    {
+        const int c = direct[0];
+        clock = craft.release(c) - 20.0;
+        hubs.clock = craft.clock = clock;
+        game::board_craft(sim.reg, sim.player, m.radius, craft, {c, s.aisle[0], s.aisle[1], s.aisle[2]});
+        int loose = 0, held = 0;
+        bool off = false, let_go = false;
+        while (clock < craft.release(c) - 20.0 + craft.cycle(c)) {
+            run(0.5, 0, 0);
+            if (game::player_craft(sim.reg, sim.player).craft != c) {
+                off = true;
+                break;
+            }
+            if (game::craft_holds_riders(craft, c, clock)) ++(game::player_held(sim.reg, sim.player) ? held : loose);
+            else if (craft.phase(c, clock) == game::CraftPhase::Berth) let_go = !game::player_held(sim.reg, sim.player);
+        }
+        std::snprintf(buf, sizeof buf, "%s; held in a seat %d of %d steps; %s at the gallery; back in %s", off ? "thrown out" : "aboard all the way",
+                      held, held + loose, let_go ? "free" : "held", phase_name(craft.phase(c, clock)));
+        check(!off && loose == 0 && held > 1500 && let_go && craft.phase(c, clock) == game::CraftPhase::Bay,
+              "to the gallery and back, direct", buf);
     }
     // What a step costs aboard, walking in the aisle in flight.
     {

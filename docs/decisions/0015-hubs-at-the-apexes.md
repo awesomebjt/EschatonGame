@@ -162,6 +162,7 @@ scaffolds. The flying craft are still to come.
   turn, so a whole number of turns brings it there at the same moment of every cycle (the least that
   leaves 75 s in the bay). The six releases are spread through the cycle as evenly as that allows;
   craft k flies to pad k mod 3.
+- **Later still: bay 4 flies to the Heat Works' gallery**, and shuttles do from pads at the south end (0035).
 - **Later: three craft to a bay.** Six craft left the bays empty three quarters of the time, so there
   are now eighteen, three taking turns in each bay. The limits that set the numbers:
   - A craft is away from its bay for its flight and its stay on the pad, and in the bay for the rest

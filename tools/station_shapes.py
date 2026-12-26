@@ -104,9 +104,9 @@ TABLE_HALF = gc.AXIS_TRACKS[-1][0] + 3.0    # half the frame's width: the deck's
 TABLE_POST = TABLE_HALF - 0.2               # its posts, off the middle
 
 # --------------------------------------------------------------------------- #
-# The pad, at the north end only: the last station of every strip, toward +y
+# The pads, at both ends of every strip: the north's for the hub's craft, the south's for the gallery's
 # --------------------------------------------------------------------------- #
-NORTH = gc.STATIONS - 1                     # the station the pad is at
+ENDS = {gc.STATIONS - 1: 1, 0: -1}          # the stations with one, and which way each faces along y
 PAD_AT = (END + HALL) / 2                   # its middle, from the crossing: the concourse's wide end
 PAD_R = 9.5                                 # its painted ring, 19 m across: for a craft the size of a small bus
 
@@ -336,7 +336,7 @@ def plan(zones):
             for way in (-1, 1):
                 put("island_end", sg * ISLAND_Y, way * (4 * BAY - 0.1), axis, quarter)
         heading = out * quarter
-        put("hall_pad" if k == NORTH else "hall", 0.0, out * HALL_X, axis, heading)
+        put("hall_pad", 0.0, out * HALL_X, axis, heading)
         for x in HS_X:
             for sg in (-1, 1):
                 put("hall_stair", sg * x, out * (TRACK_END - HS_L), axis, heading)
@@ -347,12 +347,15 @@ def plan(zones):
 
 
 def pads(zones):
-    """The landing pads, one at the north end of every strip: where a craft's feet stand on one (map x,
-    y and altitude: the deck plate's face) and the ring's radius. The concourse is toward -y."""
+    """The landing pads, one at either end of every strip, the north ends' first: where a craft's feet stand on
+    one (map x, y and altitude: the deck plate's face), the ring's radius, and which end it is at (+1 north). The
+    concourse is toward the middle of the strip."""
     out = []
-    for z in zones:
-        xc, yc = z.stations()[NORTH]
-        out.append(dict(x=round(xc, 3), y=round(yc + PAD_AT, 3), alt=round(gc.AXIS_Z + HALL_TOP + 0.02, 3), radius=PAD_R))
+    for k, end in ENDS.items():
+        for z in zones:
+            xc, yc = z.stations()[k]
+            out.append(dict(x=round(xc, 3), y=round(yc + end * PAD_AT, 3), alt=round(gc.AXIS_Z + HALL_TOP + 0.02, 3),
+                            radius=PAD_R, end=end))
     return out
 
 

@@ -18,8 +18,12 @@ struct DrumPlace;
 
 // Where a craft is in its day (docs/decisions/0015-hubs-at-the-apexes.md, phase 5): in its bay, falling
 // out through the trap door, flying out to its pad, standing on it, flying back to the axis, coming in
-// along it, and being put down in its bay again.
-enum class CraftPhase : uint8_t { Bay, Drop, Out, Pad, Back, Axis, Dock };
+// along it, and being put down in its bay again; or standing at the Heat Works' gallery (docs/decisions/0035).
+enum class CraftPhase : uint8_t { Bay, Drop, Out, Pad, Back, Axis, Dock, Berth };
+
+// What a craft does all day: between the hub and a north pad; between the hub and the gallery, direct; or between a
+// south pad and the gallery.
+enum class CraftService : uint8_t { Pads, Direct, Shuttle };
 
 // A craft at a moment, in the north hub's frame (world/hub.h), which turns with the habitat: its origin
 // (between its feet), its axes, and the origin's motion. right = up × fwd, a mirror, as map space's axes
@@ -33,6 +37,7 @@ struct CraftPose
     CraftPhase phase = CraftPhase::Bay;
     bool   docked = false;          // standing in its bay (or lifted by the harness): the drum carries it
     bool   landed = false;          // standing on its pad
+    bool   berthed = false;         // standing at the gallery
 };
 
 // A bay's moving parts (tools/forma_hub.py: leaf_a, leaf_b, harness, gate_a, gate_b).
@@ -85,7 +90,12 @@ private:
 //     and lowered onto its trap door;
 //   - the bays' doors, gates and harnesses, from their craft's time.
 //
-// A rider is simulated in the cabin (ecs::InCraft), its floor's specific force their weight.
+// Two services besides go to the Heat Works' gallery at the south end (docs/decisions/0035): the craft of one bay
+// fly to it instead of to a pad, k_direct of them taking their turns in the bay in the same moments; and shuttles
+// climb to it from the south pads. All of it is in the north hub's frame too.
+//
+// A rider is simulated in the cabin (ecs::InCraft), its floor's specific force their weight; at the gallery, where
+// nothing weighs much, whoever gets up from a seat floats, and the cabin is one more thing beside the axis.
 class CraftSystem
 {
 public:
@@ -93,26 +103,43 @@ public:
     bool   enabled() const { return !m_craft.empty(); }
     size_t count() const { return m_craft.size(); }
     int    hub() const { return m_hub; }            // its index among the manifest's hub ends (HubSystem's)
-    double cycle() const { return m_cycle; }
+    double cycle() const { return m_cycle; }        // of the hub's craft and the shuttles
+    double cycle(int craft) const { return serving(craft).cycle; }
     double clock = 0;                               // main.cpp keeps it at TrainSystem::clock
 
     const world::CraftShape& shape() const { return m_shape; }
     const world::HubFrame&   frame() const { return m_frame; }
+    CraftService             service(int craft) const { return m_craft[static_cast<size_t>(craft)].service; }
+    // The pad it flies to, its bay in the hangar and its berth at the gallery; -1 for one it has none of.
     int                      pad(int craft) const { return m_craft[static_cast<size_t>(craft)].pad; }
     int                      bay_of(int craft) const { return m_craft[static_cast<size_t>(craft)].bay; }
+    int                      berth_of(int craft) const { return m_craft[static_cast<size_t>(craft)].berth; }
+    // Which of CraftShape::accents its stripe is in: its pad's, or the gallery's.
+    int                      livery(int craft) const;
+    const std::vector<world::LandingPad>& pads() const { return m_pads; }
     int                      bays() const { return m_hangar.bays; }
     // The craft whose doings bay k shows at t: one just gone from it (its doors shutting, its harness
     // going up), else one coming into it or standing in it, else the last to leave.
     int                      in_bay(int bay, double t) const;
     double                   release(int craft) const { return m_craft[static_cast<size_t>(craft)].release; }
 
-    double     leg(CraftPhase p) const;              // its length, s: the same for every craft
+    double     leg(int craft, CraftPhase p) const;   // how long that lasts in its day, s; 0 if it never does
+    double     start(int craft, CraftPhase p) const; // when it begins, from its release
+    // Its day from its release (the moment its fans take it out), phase by phase.
+    struct Leg { CraftPhase phase; double time; };
+    const std::vector<Leg>& day(int craft) const { return serving(craft).day; }
     CraftPose  pose(int craft, double t) const;
     CraftPhase phase(int craft, double t, double* left = nullptr) const;   // and the seconds left in it
     BayState   bay(int bay, double t) const;         // as its craft in_bay(bay, t) leaves it
     // How hard a craft's fans run, 0 to 1: up as it drops from its bay, full out and back, down on its pad
     // (and up again to leave) and once the harness has it. What its sound follows.
     float      fans(int craft, double t) const;
+    // Berth k's doorway in the gallery's glass, 0 shut to 1 open, and the angle of the berth in its own end's frame.
+    int        berths() const { return static_cast<int>(m_works.berth_at.size()); }
+    float      berth_gate(int berth, double t) const;
+    double     berth_angle(int berth) const;
+    world::HubPoint berth_point(int berth) const;    // its doorway's middle, in the hub's frame
+    const world::HubWorks& works() const { return m_works; }
     // The middle of bay k's trap door, and of its gate, in the hub's frame at t: they turn with the drum.
     world::HubPoint trap_point(int bay, double t) const;
     world::HubPoint gate_point(int bay, double t) const;
@@ -143,7 +170,7 @@ public:
     void map_to_cabin(int craft, double x, double y, double alt, double c[3]) const;
     // Axes of the cabin in the drum's or the habitat's map at the craft (±1: they are the map's, turned).
     double along_drum() const { return m_drum_sign; }
-    double along_map() const { return m_pad_sign; }
+    double along_map(int craft) const { return -m_pads[static_cast<size_t>(pad(craft))].end; }
 
     // For a walker in the drum (its map, `hub()`): every triangle of the bays' moving parts and the
     // craft standing in them within `reach` of (x, y, alt), relative to it in local metres; and the
@@ -153,6 +180,16 @@ public:
     // Likewise for a walker in the habitat, near a craft on its pad.
     void gather_map(double x, double y, double alt, float reach, double t, std::vector<physics::Tri>& out) const;
     std::optional<CraftPlace> board_map(double x, double y, double alt, double t) const;
+
+    // For who or what floats beside the axis, in the frame of the end `inward` (world::HubFrame): the gallery's
+    // doorways and the craft near it, the cabin of one it is in; none at the hub's end, where they pass unmet.
+    void gather_axis(int inward, double x, double y, double z, float reach, double t, std::vector<physics::Tri>& out) const;
+    // The craft standing at the gallery whose cabin holds that point, and where in it; `shut`: with its door shut
+    // too, about to leave.
+    std::optional<CraftPlace> in_berth(int inward, double x, double y, double z, double t, bool shut) const;
+
+    // A velocity in the frame of the end `inward`, in the axes of a craft that stands still.
+    void axis_to_cabin(int craft, int inward, double t, const float v[3], float out[3]) const;
 
     // The view's axes for a rider: their look (yaw, pitch in cabin axes) and the cabin's up, along the
     // habitat's map axes at map x. (In the habitat's map the view goes by yaw and pitch alone.)
@@ -172,16 +209,27 @@ private:
         std::vector<Sample> s;
         double step = 0.1;
     };
+    struct Service
+    {
+        std::vector<Leg> day;
+        double           cycle = 1;
+    };
     struct Craft
     {
-        int    bay = 0;
-        int    pad = 0;
+        CraftService service = CraftService::Pads;
+        int    bay = -1;
+        int    pad = -1;
+        int    berth = -1;
         double release = 0;                 // its first release after 0, mod the cycle
         double turn = 0;                    // its pad's angle on the first pad's, about the hub's z
         Track  out, back;                   // the attitude, out from the drop's end, back from the pad
     };
 
-    double local(int craft, double t) const;     // time since its release, in [0, cycle)
+    const Service& serving(int craft) const { return m_services[static_cast<size_t>(service(craft))]; }
+    double local(int craft, double t) const;     // time since its release, in [0, its cycle)
+    const std::vector<world::CraftKnot>& route(int craft, int leg) const;  // out (0) or back (1)
+    void   standing(int craft, CraftPhase where, CraftPose& out) const;    // on its pad or in its berth
+    world::HubPoint across(int inward, double x, double y, double z) const;    // from an end's frame to the hub's
     void   drum_locked(int bay, double t, double rho_feet, double across, double z, double drho, double dacross,
                        double ddrho, double ddacross, CraftPose& out) const;
     void   route_at(const std::vector<world::CraftKnot>& route, double turn, double t, double p[3], double v[3],
@@ -199,17 +247,35 @@ private:
     world::HubFlights  m_routes;
     world::HubHangar   m_hangar;
     world::DrumMap     m_drum;
+    world::HubWorks    m_works;
     std::vector<world::LandingPad> m_pads;
+    std::array<Service, 3> m_services;
     std::vector<Craft> m_craft;
     int    m_hub = -1;
     int    m_inward = -1;
     double m_omega = 0, m_spin = 0, m_rel = 0;     // the habitat's, the drum's, the drum's on the habitat
     double m_turn = 0;                             // the drum's turn on the habitat, s
     double m_cycle = 0;
-    // The legs' lengths, s.
-    double m_out = 0, m_pad_dwell = 0, m_back = 0, m_axis = 0, m_dock = 0, m_bay = 0;
-    double m_drum_sign = 1, m_pad_sign = 1;
+    double m_length = 0;                           // from apex to apex
+    double m_axis = 0, m_dock = 0, m_bay = 0;      // these legs' lengths, s
+    double m_drum_sign = 1;
     double m_aside = 0;                            // m round the floor a docking craft moves aside, and which way
+};
+
+// What is solid at time t to whoever or whatever floats beside the axis at an end: what the hubs' models are there
+// (HubSystem::axis_solids), and the craft and doorways at the gallery (`craft` may be null).
+class BesideAxis final : public physics::StaticWorld
+{
+public:
+    BesideAxis(const HubSystem& hubs, int end, const CraftSystem* craft, double t)
+        : m_hubs(hubs), m_end(end), m_craft(craft), m_t(t) {}
+    void gather(double x, double y, double z, float half, std::vector<physics::Tri>& out) const override;
+
+private:
+    const HubSystem&   m_hubs;
+    int                m_end;
+    const CraftSystem* m_craft;
+    double             m_t;
 };
 
 } // namespace game

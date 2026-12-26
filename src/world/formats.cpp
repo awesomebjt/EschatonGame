@@ -332,6 +332,15 @@ std::optional<Manifest> load_manifest(const std::string& path)
             for (size_t k = 0; k < 2; ++k) hub.works.garden[k] = f(w["garden"][k]);
             if (const json::Value& o = w["window"]; o.size() == 2)      // an older export has none: a dark window
                 for (size_t k = 0; k < 2; ++k) hub.works.window[k] = f(o[k]);
+            if (const json::Value& b = w["berths"]; b.is_object()) {
+                for (size_t k = 0; k < b["at"].size(); ++k) hub.works.berth_at.push_back(f(b["at"][k]));
+                hub.works.berth_rest   = f(b["rest"]);
+                hub.works.berth_middle = f(b["middle"]);
+                hub.works.berth_half   = f(b["half"]);
+                hub.works.berth_top    = f(b["top"]);
+                hub.works.berth_hood   = f(b["hood"]);
+                hub.works.berth_leaf   = f(b["leaf"]);
+            }
         }
         if (const json::Value& p = h["pipes"]; p.is_object()) {
             hub.pipes.bundles      = p["bundles"].as_int();
@@ -366,6 +375,15 @@ std::optional<Manifest> load_manifest(const std::string& path)
                 std::fprintf(stderr, "world: manifest hubs.flights is malformed\n");
                 return std::nullopt;
             }
+            if (const json::Value& g = fl["gallery"]; g.is_object()) {
+                out.gallery_bay = g["bay"].as_int();
+                out.gallery_pad = g["pad"].as_int();
+                if (!route(g["direct"]["out"], out.direct_out) || !route(g["direct"]["back"], out.direct_back)
+                    || !route(g["shuttle"]["out"], out.shuttle_out) || !route(g["shuttle"]["back"], out.shuttle_back)) {
+                    std::fprintf(stderr, "world: manifest hubs.flights.gallery is malformed\n");
+                    return std::nullopt;
+                }
+            }
             hub.flights = std::move(out);
         }
         const json::Value& ends = h["ends"];
@@ -393,7 +411,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
     for (size_t k = 0; k < pads.size(); ++k)
         m.pads.push_back({pads[k]["x"].as_double(), pads[k]["y"].as_double(),
                           static_cast<float>(pads[k]["alt"].as_double()),
-                          static_cast<float>(pads[k]["radius"].as_double())});
+                          static_cast<float>(pads[k]["radius"].as_double()), pads[k]["end"].as_int(1)});
     const json::Value& strips = (*doc)["strips"];
     for (size_t k = 0; k < strips.size(); ++k) {
         const json::Value& r = strips[k]["rect"];

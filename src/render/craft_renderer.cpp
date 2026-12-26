@@ -213,7 +213,7 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         craft.frame().to_map({p.o[0], p.o[1], p.o[2]}, mx, my, malt);
         m_craft[0] = static_cast<float>(world::wrap_dx(mx - m_cam.x));
         m_craft[1] = static_cast<float>(my - m_cam.y);
-        m_craft[2] = static_cast<float>(craft.pad(c));
+        m_craft[2] = static_cast<float>(craft.livery(c));
         m_craft[3] = m_spin[static_cast<size_t>(c)];
         draw(view, m_body[lod], mtx, solid, glass);
 

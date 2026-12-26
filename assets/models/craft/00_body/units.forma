@@ -33,12 +33,12 @@ shell = revolve([(0,-7.5),(0.45,-7.5),(0.85,-7),(1.35,-6),(1.65,-5),(1.75,-4.4),
   | cut(h14)
   | mat("body", color=(0.92,0.93,0.94), metallic=0, roughness=0.35)
 
-# ---- lod0 pane, placed 10x, op order 0
-pane = box(3.32, 0.58, 0.72, at=(0,0,0), z0=2.11)
+# ---- lod0 pane, placed 20x, op order 0
+pane = box(0.02, 0.58, 0.72, at=(0,0,0), z0=2.11)
   | mat("glass", color=(0.05,0.07,0.08), metallic=0, roughness=0.05)
 
-# ---- lod0 front_pane, placed 1x, op order 0
-front_pane = box(2.46, 0.02, 0.92, at=(0,7.44,0), z0=2.04)
+# ---- lod0 front_pane, placed 2x, op order 0
+front_pane = box(0.52, 0.02, 0.92, at=(0,7.44,0), z0=2.04)
   | mat("glass", color=(0.05,0.07,0.08), metallic=0, roughness=0.05)
 
 # ---- lod0 door_frame_l, placed 1x, op order 0
@@ -259,12 +259,12 @@ shell = revolve([(0,-7.5),(0.45,-7.5),(0.85,-7),(1.35,-6),(1.65,-5),(1.75,-4.4),
   | cut(h14)
   | mat("body", color=(0.92,0.93,0.94), metallic=0, roughness=0.35)
 
-# ---- lod1 pane, placed 10x, op order 0
-pane = box(3.32, 0.58, 0.72, at=(0,0,0), z0=2.11)
+# ---- lod1 pane, placed 20x, op order 0
+pane = box(0.02, 0.58, 0.72, at=(0,0,0), z0=2.11)
   | mat("glass", color=(0.05,0.07,0.08), metallic=0, roughness=0.05)
 
-# ---- lod1 front_pane, placed 1x, op order 0
-front_pane = box(2.46, 0.02, 0.92, at=(0,7.44,0), z0=2.04)
+# ---- lod1 front_pane, placed 2x, op order 0
+front_pane = box(0.52, 0.02, 0.92, at=(0,7.44,0), z0=2.04)
   | mat("glass", color=(0.05,0.07,0.08), metallic=0, roughness=0.05)
 
 # ---- lod1 door_frame_l, placed 1x, op order 0

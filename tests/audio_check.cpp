@@ -335,7 +335,9 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
             std::string worst;
             // A bay's doors are heard once a release, for every craft that takes turns in it (their cues
             // carry the bay's number, in the slot of the craft with that number).
-            const int bays = craft.bays(), per_bay = static_cast<int>(craft.count()) / bays;
+            // The gallery's doorways are numbered after the bays; and a direct flight's day is longer than this one, so
+            // what its ramp does in it is counted from its poses.
+            const int bays = craft.bays(), per_bay = 3;
             for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
                 int ramp = 0, trap = 0, gate = 0;
                 double open_at = -1, shut_at = -1, worst_off = 0;
@@ -350,7 +352,7 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
                         for (int k = 0; k < static_cast<int>(craft.count()); ++k) {
                             if (craft.bay_of(k) != c) continue;
                             const double from = e.clock - craft.release(k);
-                            const double r = from - craft.cycle() * std::round(from / craft.cycle());
+                            const double r = from - craft.cycle(k) * std::round(from / craft.cycle(k));
                             if (std::fabs(r) < std::fabs(rel)) rel = r;
                         }
                         (rel < 0 ? open_at : shut_at) = rel;
@@ -358,7 +360,18 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
                     }
                 }
                 const int doors = c < bays ? 2 * per_bay : 0;
-                const bool good = ramp == 4 && trap == doors && gate == doors && worst_off < 0.1;
+                int berth = 0, ramps = 4;
+                if (c >= bays && c < bays + craft.berths()) berth = c == bays + craft.berths() - 1 ? 2 * per_bay : 4;
+                if (craft.service(c) == game::CraftService::Direct) {
+                    ramps = 0;
+                    bool was = true;
+                    for (double t = w0 - dt; t < w1; t += dt) {
+                        const bool moves = std::fabs(craft.pose(c, t).door - craft.pose(c, t - dt).door) > 1e-4f;
+                        ramps += moves && !was;
+                        was = moves;
+                    }
+                }
+                const bool good = std::abs(ramp - ramps) <= (ramps == 4 ? 0 : 1) && trap == doors && gate == doors + berth && worst_off < 0.1;
                 if (!good && worst.empty()) {
                     std::snprintf(buf, sizeof buf, "craft %d: %d ramp, %d trap door (opening %.2f s, shutting %+.2f s "
                                   "from its release), %d gate", c, ramp, trap, open_at, shut_at, gate);
@@ -367,7 +380,7 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
                 all = all && good;
             }
             std::snprintf(buf, sizeof buf, "%s; %d heard from the reception", worst.empty()
-                              ? "each craft's ramp ×4; each bay's trap door and gate ×2 a release (9 s before it, 4 s after)" : worst.c_str(),
+                              ? "each craft's ramp ×4; each bay's trap door and gate ×2 a release (9 s before it, 4 s after), a berth's a stay" : worst.c_str(),
                           run.count(audio::Cue::TrapDoor, -2, true) + run.count(audio::Cue::Gate, -2, true));
             check(all, "the craft's doors are heard moving", buf);
 

@@ -23,8 +23,9 @@ enum HubMaterial : int
 inline constexpr int k_hub_lods = 4;
 
 // The hangar's bays' moving parts (BAY_PARTS in tools/forma_hub.py), each modelled once, in bay 0
-// (the drum frame's +x), shut and at rest: the engine moves them and turns them to each bay.
-enum HubBayPart : int { k_bay_leaf_a, k_bay_leaf_b, k_bay_harness, k_bay_gate_a, k_bay_gate_b, k_bay_parts };
+// (the drum frame's +x), shut and at rest: the engine moves them and turns them to each bay. Last, the leaves of
+// a berth's doorway at the Heat Works' gallery (GALLERY_PARTS), likewise in the works' frame.
+enum HubBayPart : int { k_bay_leaf_a, k_bay_leaf_b, k_bay_harness, k_bay_gate_a, k_bay_gate_b, k_berth_leaf_a, k_berth_leaf_b, k_bay_parts };
 inline constexpr int k_bay_lods = 2;
 
 // A part at one LOD, in hub-local metres (world/hub.h); the glass last in the index list, because

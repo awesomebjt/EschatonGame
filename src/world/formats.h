@@ -364,10 +364,16 @@ struct CraftKnot
 // others, which lie alike between the trusses. `release` is the hub angle of a bay as it lets its craft
 // go, from the first pad's (`pad_phi`); `drop` the seconds it falls free, `lift` how far the harness
 // lifts it off its doors first; `queue` the z on the axis where it stops on the way in.
+//
+// Two services besides go to the Heat Works' gallery (docs/decisions/0035-flights-to-the-gallery.md): from bay
+// `gallery_bay`, whose craft would else have flown to pad `gallery_pad`, direct, as the routes stand; and from the
+// south pads, by the routes for the first of them turned for the others. No bay (-1): neither flies.
 struct HubFlights
 {
     double pad_phi = 0, drop = 0, lift = 0, release = 0, queue = 0;
     std::vector<CraftKnot> out, back, axis;
+    int gallery_bay = -1, gallery_pad = 0;
+    std::vector<CraftKnot> direct_out, direct_back, shuttle_out, shuttle_back;
 };
 
 // The cooling's big pipes where they show (tools/brine_pipes.py; world/pipes.h has them): `bundles` alike
@@ -386,6 +392,11 @@ struct HubWorks
     float gallery[4] = {0, 0, 0, 0};
     float garden[2]  = {0, 0};
     float window[2]  = {0, 0};     // its radius, and the z where what is outside is drawn
+    // The craft's berths at the gallery's city side: their angles round the axis (degrees), the shuttles' first, one
+    // to a south pad, then the direct flights'; the radius of a craft's feet in one and its middle's z; and the
+    // doorway in the glass: half its width, its edge nearest the axis, the hood's mouth, half its leaves' thickness.
+    std::vector<float> berth_at;
+    float berth_rest = 0, berth_middle = 0, berth_half = 0, berth_top = 0, berth_hood = 0, berth_leaf = 0;
 };
 
 struct HubManifest
@@ -407,11 +418,12 @@ struct HubManifest
     std::vector<HubEnd> ends;
 };
 
-// A landing pad for the craft, at the north end of each strip: where a craft's feet stand on it.
+// A landing pad for the craft, at an end of a strip: where a craft's feet stand on it.
 struct LandingPad
 {
     double x = 0, y = 0;
     float  alt = 0, radius = 0;
+    int    end = 1;         // which end of the strip: +1 north (+y), -1 south
 };
 
 // A transfer table past an end of a strip (tools/station_shapes.py): a train stands on its deck at (x, y)
@@ -463,7 +475,7 @@ struct Manifest
     std::optional<BridgeManifest> features;      // the strips' stadiums, park, fairs and zoos; likewise
     std::optional<BridgeManifest> lamps;         // the street and park lamps (tools/street_lamps.py); likewise
     std::optional<HubManifest>    hubs;          // absent in worlds from before them
-    std::vector<LandingPad>       pads;          // strip by strip
+    std::vector<LandingPad>       pads;          // the strips' north ends, then their south
     std::vector<TransferTable>    tables;        // two to a strip; none in worlds from before them
     // The skyscraper strips, as map rectangles (x0, y0, x1, y1; x within the map, not wrapping). Empty in
     // worlds from before them.

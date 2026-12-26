@@ -11,7 +11,7 @@
 namespace world {
 
 constexpr int k_craft_lods    = 4;
-constexpr int k_craft_accents = 3;
+constexpr int k_craft_accents = 4;
 
 // One of a craft's lights (render::CraftLights): the navigation lights, the anticollision beacons, the strobes
 // and the landing light.
@@ -46,7 +46,7 @@ struct CraftShape
     float duct_radius = 0, duct_z[2] = {0, 0};
     std::array<float, k_craft_lods - 1> lod_bands{};
     std::vector<std::array<float, 3>>   colors;     // by world::TrainMaterial
-    std::array<std::array<float, 3>, k_craft_accents> accents{};   // one to a pad
+    std::array<std::array<float, 3>, k_craft_accents> accents{};   // one to a north pad, and the gallery's craft
     std::array<std::string, k_craft_lods> body, door_glbs;
 };
 

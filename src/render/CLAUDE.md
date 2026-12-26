@@ -412,7 +412,7 @@ lifetime/threading rules.
   `vs_pipe` stands it off by the radius or 0.6 pixels, its alpha the share that is pipe. Sections by distance from the
   apex (450 m), a LOD each (24 / 12 / 6 sides to 120 / 700 m, the same vertices), neighbours at one LOD in one draw; the
   last LOD is blended and writes no depth, since the widened tubes overlap. Supports within 2.5 km. Culled CCW, as the hubs.
-- **Craft** (`craft_renderer.*`, `vs_craft` with `fs_train`): eighteen, wherever
+- **Craft** (`craft_renderer.*`, `vs_craft` with `fs_train`): 26, wherever
   `game::CraftSystem::pose` says at its clock, one rigid draw each (`u_model[0]`, built from the pose
   through `world::hub_basis`), a LOD each with ±10% hysteresis (bands 70 / 300 / 1,300 m from
   `index.json`), sphere-culled; solid, then glass blended, as the trains. The nose door is a part of
@@ -420,7 +420,7 @@ lifetime/threading rules.
   space's are, so the craft cull CW like the trains and buildings, not CCW like the hubs. `vs_craft`
   takes up from the render position toward the axis, for the haze and light; `u_craft` carries its
   map offset from the camera, for the cloud and tree shadows on it, and its accent (one stripe
-  colour a pad), and colours the lights' lenses by where they are.
+  colour a north pad, and one for the gallery's: `CraftSystem::livery`), and colours the lights' lenses by where they are.
 - **Craft lights** (`craft_lights.*`): the navigation lights, beacons, strobes and landing light as
   points (`point_lights.*`, `vs_beacon`/`fs_beacon`, shared with the monuments' lights), up to 8 a craft,
   worked out on the CPU from `CraftShape::lights` (the model's `index.json`), the pose and the craft's
