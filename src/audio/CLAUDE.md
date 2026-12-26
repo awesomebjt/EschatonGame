@@ -54,6 +54,9 @@ and train door cue over a craft's day and a train's stop, and the glide's wind a
   the terminal in a lit drum or a craft docked in its bay. Inside a drum, craft or train the outside beds
   are dulled by fixed factors; there is no occlusion.
 - **Footsteps** take their surface from the collision world: a hub, craft or train is metal; otherwise
-  `raycast_down` gives the terrain's `TerrainSurface` (grass is grass; plain, water and bank are concrete;
+  `raycast_down` gives the terrain's `TerrainSurface` (grass is grass; plain and bank are concrete; in the water its own;
   buildings are concrete). Stride grows with speed: about 2.2 steps a second walking, 3 sprinting.
+- **Water**: the river's loop by the nearest water within 22 m (`CollisionWorld::water`), strokes by the distance swum, `splash` for what
+  goes in (small a plop, large a splash). With the ears under, `Mixer::muffle` puts a low-pass (495 Hz) behind the world's bus and the
+  murmur comes up. The bus goes round the filter otherwise, so it costs and changes nothing.
 - **What is thrown is heard** where it lands or is caught (`Soundscape::knock`): the footsteps' clips for now, by what it is made of, louder the harder it hits.

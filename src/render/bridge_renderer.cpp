@@ -201,6 +201,8 @@ void BridgeRenderer::destroy()
     m_types.clear();
     destroy_handle(m_prog);
     destroy_handle(m_glass);
+    destroy_handle(m_mirror_prog);
+    destroy_handle(u_mirror);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_cam_chunk, &u_grid, &u_material, &u_fog, &u_fog_color,
                                    &u_shadow_uv, &u_cloud_shadow, &s_cloud_shadow, &s_walls, &u_light_color, &u_stone, &u_palette, &u_accents,
                                    &u_spin})
@@ -211,10 +213,18 @@ void BridgeRenderer::destroy()
 
 void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
                             const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
-                            const TreeShadowBinding& shade, bgfx::TextureHandle walls)
+                            const TreeShadowBinding& shade, bgfx::TextureHandle walls, const Mirrored* mirrored)
 {
-    m_stats = {};
+    if (!mirrored) m_stats = {};
     if (!enabled || !ready()) return;
+    if (mirrored && !bgfx::isValid(m_mirror_prog)) {
+        m_mirror_prog = load_program("vs_bridge_mirror.sc", "fs_building.sc");
+        u_mirror      = bgfx::createUniform("u_mirror", bgfx::UniformType::Vec4);
+        if (!bgfx::isValid(m_mirror_prog)) return;
+    }
+    const float far = mirrored ? (this->far > 0 ? std::min(this->far, mirrored->reach) : mirrored->reach) : this->far;
+    // Where the middle of something at altitude z is seen.
+    const auto  seen = [&](double z) { return mirrored ? 2.0 * mirrored->level - z : z; };
 
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
@@ -249,7 +259,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             const double dx = world::wrap_dx((c + 0.5) * m_chunk_x - cam.x);
             const double dy = (r + m_row0 + 0.5) * m_chunk_y - cam.y;
             float p[3];
-            cyl_position(m_radius, cam.alt, dx, dy, 0.0, p);
+            cyl_position(m_radius, cam.alt, dx, dy, seen(0.0), p);
             const float reach = far + size;
             if (far > 0 && p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > reach * reach) continue;
             if (sphere_visible(planes, p, size)) m_near.push_back(at);
@@ -261,9 +271,13 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             const double dx = world::wrap_dx((b.col + 0.5) * m_chunk_x + b.x - cam.x);
             const double dy = (b.row + 0.5) * m_chunk_y + b.y - cam.y;
             float p[3];
-            cyl_position(m_radius, cam.alt, dx, dy, b.z + t.mid, p);
+            cyl_position(m_radius, cam.alt, dx, dy, seen(b.z + t.mid), p);
             const float d2  = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
             if (far > 0 && d2 > far * far) return;
+            if (mirrored) {
+                if (sphere_visible(planes, p, t.radius)) t.bucket[d2 < m_bands[2] * m_bands[2] ? 2 : 3].push_back(b);
+                return;
+            }
             uint8_t&    lod = t.lod[k];
             while (lod > 0 && d2 < finer[lod - 1u]) --lod;
             while (lod < m_bands.size() && d2 > coarser[lod]) ++lod;
@@ -294,7 +308,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
                                 static_cast<float>(m_columns), 0.0f};
     const float material[4]  = {0, 0, 0, 1};   // fs_building's masonry mode, with the palette's own light
     const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_MSAA
-                         | BGFX_STATE_CULL_CW
+                         | (mirrored ? BGFX_STATE_CULL_CCW : BGFX_STATE_CULL_CW)
                          | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS);
     // Glass: over what is behind it, and no depth, so that panes behind one another all show.
     const uint64_t glass = (state & ~(BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z))
@@ -312,7 +326,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             const Mesh& mesh = t.lods[l];
             for (int pass = 0; pass < 2; ++pass) {
                 const uint32_t count = pass ? 3 * mesh.triangles - mesh.solid : mesh.solid;
-                if (count == 0 || (pass && !bgfx::isValid(m_glass))) continue;
+                if (count == 0 || (pass && (mirrored || !bgfx::isValid(m_glass)))) continue;
                 bgfx::setUniform(u_cylinder, cylinder);
                 bgfx::setUniform(u_cam_chunk, cam_chunk);
                 bgfx::setUniform(u_grid, grid);
@@ -334,9 +348,14 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
                 bgfx::setIndexBuffer(mesh.ib, pass ? mesh.solid : 0, count);
                 bgfx::setInstanceDataBuffer(&idb);
                 bgfx::setState(pass ? glass : state);
-                bgfx::submit(view, pass ? m_glass : m_prog);
-                ++m_stats.draws;
+                if (mirrored) {
+                    const float mirror[4] = {mirrored->level, 0, 0, 0};
+                    bgfx::setUniform(u_mirror, mirror);
+                }
+                bgfx::submit(view, mirrored ? m_mirror_prog : pass ? m_glass : m_prog);
+                if (!mirrored) ++m_stats.draws;
             }
+            if (mirrored) continue;
             m_stats.drawn[l]  += n;
             m_stats.triangles += uint64_t{t.lods[l].triangles} * n;
         }

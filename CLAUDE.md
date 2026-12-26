@@ -66,7 +66,7 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 - **Urban zones** — Haussmann-style city: boulevards between monumental roundabouts, minor street grids, continuous block frontage
 - **Skyscraper strips** — three, 2 km wide and ~22 km long, a third of the circumference apart: a Manhattan grid of 60–400 m towers of tinted glass between slim fins, stepped back in tiers, thin slabs on podiums or round drums on stone bases, with Gothic pinnacles, gables and glass crowns, their heights in a noisy wave; where they are lowest, six stretches are a stadium, a park, a fair or a zoo (see "Skyscraper Strips and Maglev" under World Generation)
 - **Maglev lines** — straight viaducts down each strip and round the cylinder, with trains one can ride and sit in and a station at each of the 18 crossings (see "Trains and Stations")
-- **Street lamps** — ~386k, along every kerb of the old city and the strips and by the park benches, lit at night with the windows (see "Street Lamps and Lit Windows")
+- **Street lamps** — ~403k, along every kerb of the old city and the strips and by the park benches, lit at night with the windows (see "Street Lamps and Lit Windows")
 - **Street life** — people on the pavements, platforms, benches and in the seats of trains and craft, parked cars at the curbs, traffic on the boulevards, and flocks of pigeons, all of them figures placed offline (see "Street Life")
 - **Corner diners** — 1,594 buildings of the old city have a diner in the ground floor at a major junction, with a room to walk into and tables outside (see "Corner Diners")
 - **Shops, restaurants and lobbies** — every ground floor of every skyscraper: 233k shopfronts to look into, 5.6k restaurants and 25k lobbies with lifts to walk into (see "Skyscraper Ground Floors")
@@ -77,7 +77,7 @@ The "floor" is the **inner wall** of the cylinder. Gravity points radially outwa
 - **Factories and forest** — a straight belt from strip to strip along every lateral maglev line: 2 km of corrugated steel sheds against each strip, one block deep either side of the line (0.7 km wide), unbroken forest between them (see "Factories and the Forests Between")
 - **Green zones** — 7.5% of city superblocks are parkland mid-map, rising to all of them toward each end (from 3 km out to the forest strip), plus a 500 m forest strip at each end in front of the mountains, plus riverside parks; all of it planted with trees (five species, ~2.03M trees), the four largest expanses, the end strips and the ground between the factories as dense forest, and the broad expanses rolling in hills up to 20 m; earth footpaths and clearings in the forests, paved paths with benches in the parks (see "Trees", "Hills" and "Footpaths, Clearings and Benches" under World Generation)
 - **Mountains** — a ring range at each end, under the end cap (see "Mountains and End Caps" below)
-- **Water features** — a single river making five helical laps of the circumference, 3 m below the ground between sloped concrete banks (lakes and canals not yet generated)
+- **Water features** — a single river making five helical laps of the circumference, 3 m below the ground between sloped concrete banks; other cylinders can have lakes
 - **Infrastructure** — Art Deco limestone bridges carrying boulevards and avenues over the river, quay streets along both banks, monument platforms at every roundabout
 
 ### Coordinate Systems
@@ -178,7 +178,7 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Terrain** — the exporter's own triangles, before the render-side curvature cuts. They already include roads (sunk 12 cm below the pavement behind vertical curbs, an easy step at 0.35 m step height), roundabout platforms (1.5 m), the river's banks (27°, climbable), bridge roadways (ramping to 6 m over 80 m) and the hills (slopes under 14°).
 - **Buildings** — each instance tested against its type's collision shell (`prototypes_collision.bin`, 74–556 triangles) rather than a footprint box or the detail render mesh: 12 cm wall slabs open at every street door (1.6 × 3 m), the 2 m × 3 m carriage passage and between the courtyard pillars, so the player can walk into ground floors and courtyards. Windows are solid (glazed); upper floors are unreachable (no stairs).
 - **Bridges, maglev lines and stations** — the stonework and steel (parapets, spandrels, pillars, abutments; guideway, platforms, ramps, stairs) collides as boxes per module type, from the manifest's `bridges`, `maglev` and `stations` blocks. Parapets stop a walk but not a jump.
-- **Water** — the river lies 3 m down between its banks as a flat **solid** surface for now, so one can walk on it. Swimming comes with the water work.
+- **Water** — the river and the lakes have a bed, 4.5–5 m down in the middle, and a current, from `water.bin` (`CollisionWorld::water`). One wades in, swims from 1.2 m deep, dives, has breath for 45 s and gets out up the banks (the concrete is 27°); what is thrown floats, sinks or skips by its density (see "Water" under Rendering)
 - **Cars** — parked and moving, as boxes solid to the ground, from `game::StreetLife` near the player; a moving one throws the player aside. People standing are boxes too; walkers and pigeons don't collide
 - **Trees** — each trunk is an open octagonal prism, 15% wider than modelled, up to the crown base or first fork; crowns don't collide. Planting keeps 0.8 m of air between trunk colliders, more than the capsule's 0.6 m, so the player can't wedge between two.
 - **Benches** — two boxes each, the seat and the back, from the manifest's `props` block (a module set like the bridges'). The footpaths are terrain.
@@ -194,7 +194,7 @@ The exporter emits no collision meshes; `src/physics/collision_world.*` derives 
 - **Beside the axis** — within 180 m of it, in the open, one floats in the hub's Cartesian frame: a ball about the eyes that turns any way, the legs taking up landings (`physics::step_float`; `docs/decisions/0033-weightless.md`). Thrown things there use the same solids
 - **Map ends** — the mountains are terrain like any other, so they collide; the end caps are not geometry but a hull constraint on the player (`world/hull.h`: beyond an end, stay within R of the cap's centre on the axis). Slopes over 45° stop a climb.
 
-The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); `eschaton --bench` flies a fixed route and says what its frames cost, by part. For `physics_check`, name a part (`world`, `trains`, `hubs`, `float`, `craft`, `signs`, `suit`, `life`, `audio`, `thrown`, `catch`) after the world directory (`physics_check world trains`) to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
+The player is an upright capsule (r 0.3 m, h 1.8 m, eyes at 1.65 m) driven by a kinematic move-and-slide controller at a fixed 120 Hz; see `src/physics/CLAUDE.md`. `./build/physics_check` (CMake target `physics_check`) runs headless scenarios against the real exported world (or the world directory given as its argument); `eschaton --bench` flies a fixed route and says what its frames cost, by part. For `physics_check`, name a part (`world`, `trains`, `hubs`, `float`, `craft`, `signs`, `suit`, `water`, `life`, `audio`, `thrown`, `catch`) after the world directory (`physics_check world trains`) to run only that, so that they can go side by side. It and the other checks are excluded from the default build: build them by name (`cmake --build build --target physics_check net_check clouds_check`), or a run tests a stale binary.
 
 ---
 
@@ -206,6 +206,7 @@ The visual strategy prioritizes **shaders over high-resolution textures** to kee
 
 - **Procedural texturing** — noise-based materials for terrain, concrete, vegetation
 - **Grass and water** — a hex-tiled blade texture that never visibly repeats; a rippling river that reflects the far side of the cylinder (`shaders/grass.sh`, `shaders/water.sh`)
+- **Water near by** — within 430 m the river and lakes are water one sees into, over a bed (see "Water" below)
 - **Roads and pavements** — photographed asphalt, hexagonal paving (old city) and slabs (strips, factories) as close-up detail over the world's own colours, fading out with distance (`shaders/paving.sh`, `assets/textures/ground/`)
 - **River banks** — cast concrete slabs with joints, rain streaks and a weedy waterline (`shaders/bank.sh`)
 - **Road markings** — 908k painted lines, zebra crossings, stop lines, cycle lanes, car-park bays and manhole covers, laid out offline from the kerbs (`tools/road_markings.py`, `world/markings.bin`) and drawn as worn paint within 1.4 km (`src/render/marking_renderer.*`; `docs/decisions/0024-road-markings-and-wall-textures.md`)
@@ -216,6 +217,10 @@ The visual strategy prioritizes **shaders over high-resolution textures** to kee
 - **Central column lighting** — the light column is a massive linear area light; approximate with a multi-sample linear light model
 - **Curved horizon rendering** — the ground curves up on all sides; this must feel natural and not produce visual artifacts
 - **LOD-aware shading** — distant objects use simpler shaders automatically
+
+### Water
+
+`docs/decisions/0042-water.md`. The means are Half-Life 2's. Far water is an opaque ripple that reflects a plan view of the far side (`shaders/water.sh`, in `fs_world`). Within 430 m `render::WaterRenderer` draws the bed (sand, gravel, weed, threads of light) and the surface over it, which fades to the water's own colour with depth and reflects the banks, bridges and trees near by, drawn once more upside down at half size (view `k_view_mirror`). The ripples run with the current. **Whatever moves in the water leaves a wake**: `render::Wake`, a 51 m square of waves round the camera worked out on the CPU, pushed by the player, the others in a session, thrown things and the current at 7,900 piers, with foam and spray. Under water the light is dim and blue-green, the view short and swaying, sounds dull, and the surface overhead a window onto the world (Snell's).
 
 ### The Curved World Problem
 
@@ -389,6 +394,7 @@ Generation order, each pass constraining the next:
 | Facades | 4 finishes, one per block (plots within 8 m): regolith 30%, plaster 27%, brick 25%, concrete 18%; four steel ones for factories, one per shed (`FACADES`) |
 | Courtyards | any side over 60 m; 10 m wings; 2 m × 3 m street passage |
 | River | 5 laps, 50–300 m wide (mean ~180 m), islands in the middle 50 m where over 270 m wide; water at z = −3 |
+| Water's bed | 4.5 m under the river's surface in the middle, 5 m in a lake; a current of 0.6 m/s down the middle where the river is 180 m wide, faster where narrower (`tools/water.py`) |
 | River banks | concrete (material 10): slope 6 m out for 3 m up, then a 0.8 m coping, outside the water's width |
 | Bridges | boulevards and avenues (205 on the default seed); deck at 6 m with 80 m ramps, never steeper than 12%; ~24 m spans; limestone |
 
@@ -450,7 +456,7 @@ Every seat in a train or craft answers **E**: one sits, the eye 1 m over the cus
 
 ### Street Lamps and Lit Windows
 
-`tools/street_lamps.py` (after the paths; ~1 min) places a cast-iron street lamp every 34 m along every kerb of the old city and the skyscraper strips (378,909 on the default seed: none in the factory belts or the forests between them, none on bridges, within 4 m of a corner or in front of a door), and a park lamp by every second bench on the paved paths (7,490), in `lamps.bin` and the manifest's `lamps` block (each type's glow point, reach and power; shapes `tools/lamp_shapes.py`). At night (`LightParams::lamps`: dusk 0.5, night 1, dawn 0.25):
+`tools/street_lamps.py` (after the paths; ~1 min) places a cast-iron street lamp every 34 m along every kerb of the old city and the skyscraper strips (395,372 on the default seed: none in the factory belts or the forests between them, none on or under bridges, within 4 m of a corner or in front of a door), and a park lamp by every second bench on the paved paths (7,490), in `lamps.bin` and the manifest's `lamps` block (each type's glow point, reach and power; shapes `tools/lamp_shapes.py`). At night (`LightParams::lamps`: dusk 0.5, night 1, dawn 0.25):
 
 - **glows**: a warm point with a halo at every lantern on the cylinder, one draw from a static buffer (`render::LampLights`, `vs_lamp_glow`), a far lamp keeping only a share of its light, falling with the square of the distance past 5 km, so the far side's streets are strings of faint points and the far end is dark (`docs/decisions/0028-aircraft-lights-and-far-lamps.md`)
 - **pools**: each lamp's light on the ground, walls and trees, carried by the trees' shade maps, which every lit shader samples: the near window's g and b, drawn per lamp (`TreeRenderer::lamps`, `fs_lamp_pool`), and the far map's b, averaged at load; `lamp_light` in `shaders/tree_shadow.sh`
@@ -461,7 +467,7 @@ They cost ~0.25–1 ms of GPU at night and nothing by day. Rationale: `docs/deci
 
 ### Street Names and Signs
 
-Each kind of way has a word of its own. In the strips the lengthwise ones are **Avenues**, named after people, a theme to a strip (Xanadu spaceflight and physics, Shakari invention and computing, Trantor science fiction and philosophy; the malls are O'Neill, Turing and Asimov Avenue), and the ones across **Streets**, numbered from 1st at the north end southward. The old city's broad ways are **Boulevards**, 643, each name used once in the habitat, and those between them **Roads**, 10.5k, which use the names again but so that **two names meet at one place only**. Its 21 districts (between two strips and two belts) have a theme each: astronauts, cosmonauts, astronomers, chemists and so on. `tools/street_names.toml` is the list for every map, 999 names; `tools/street_names.py` says which way has which; `tools/street_signs.py` (after the lamps; 47 s) writes the strips' into the manifest's `strips` and places 35,324 signs on the corners (`street_signs.bin`; shapes `tools/sign_shapes.py`, models `tools/forma_signs.py`), whose blades `game::SignSystem` writes, a colour to a kind of way. The console's `teleport(:Asimov, 45)` or `teleport(:Armstrong, :Aldrin)` goes to a corner, `Streets.here` says where one is. Rationale: `docs/decisions/0037-street-names.md`.
+Each kind of way has a word of its own. In the strips the lengthwise ones are **Avenues**, named after people, a theme to a strip (Xanadu spaceflight and physics, Shakari invention and computing, Trantor science fiction and philosophy; the malls are O'Neill, Turing and Asimov Avenue), and the ones across **Streets**, numbered southward from 1st at the northmost end of any strip, so a number is level in all three. The old city's broad ways are **Boulevards**, 643, each name used once in the habitat, and those between them **Roads**, 10.5k, which use the names again but so that **two names meet at one place only**. Its 21 districts (between two strips and two belts) have a theme each: astronauts, cosmonauts, astronomers, chemists and so on. `tools/street_names.toml` is the list for every map, 999 names; `tools/street_names.py` says which way has which; `tools/street_signs.py` (after the lamps; 47 s) writes the strips' into the manifest's `strips` and places 35,322 signs on the corners (`street_signs.bin`; shapes `tools/sign_shapes.py`, models `tools/forma_signs.py`), whose blades `game::SignSystem` writes, a colour to a kind of way. The console's `teleport(:Asimov, 45)` or `teleport(:Armstrong, :Aldrin)` goes to a corner, `Streets.here` says where one is. Rationale: `docs/decisions/0037-street-names.md`.
 
 ### Corner Diners
 
@@ -512,39 +518,17 @@ The biome targets from earlier drafts (30% water, 20% park, 25% urban, 25% indus
 
 Planned as later passes, on a coarse biome grid feeding the generator as a mask:
 
-- **Lakes** — Poisson-disk seeds, noise-modulated blob growth, connected to the river
 - **Science districts** — low-frequency noise partition of the urban area, kept off the waterfront
 - **Agricultural and forest zones** — one large contiguous forest reserved away from the lake cluster
 - **Density variation** — the old city is currently uniform; building-height and block-size gradients by district would do a lot
 
 Each of these is a mask applied *before* the hub pass, since hub placement is what everything else derives from.
 
-### Generator Configuration and Modding
+### Cylinders and Their Settings
 
-Configuration currently lives in a constants block at the top of `paris_city.py` (`SEED`, `MAP_W`, `MAP_H`, `RIVER_LAPS`, `GREEN_ZONE_SHARE`, `ROUNDABOUT_TYPES`, `BUILDING_TYPES`, …). To preserve the modding story from earlier drafts, this block should move into a TOML seed file the script reads. Illustrative shape (field names not final — the constants above are the source of truth until this lands):
+Each cylinder is a file, `tools/cylinders/<name>.toml`, that says what sets it apart from the first (`first.toml`): the seed, the river's laps, width and meander, lakes, the green's share, the hills' height, the factories' length and rows, the skyline, the old city's heights and finishes, the strips' features, names. `python3 generate.py --cylinder <name>` makes its whole world, into `worlds/<name>/` (`world/` for the first); `preview.py` draws its plan first. A module takes a setting where it defines the constant (`cylinder.setting("hills.height", 20.0, 0.0, 45.0)`), whose default is the first cylinder's value. The strips' places, stations, maglev, hubs, craft, street widths, end mountains and the cooling are the same in all of them, since the models are built to them. **Whatever is added to the world goes into `STEPS` in `tools/generate.py`**, or the next cylinder won't have it. Rationale and the list of settings: `docs/decisions/0041-many-cylinders.md`.
 
-```toml
-[generator]
-seed = 847291
-map_w = 25100
-map_h = 32000
-
-[river]
-laps = 5
-width_min = 50
-width_max = 300
-meander_factor = 0.6
-
-[green]
-superblock_share = 0.075
-border_z = 1000
-
-[roundabouts]
-ratio = [31, 17, 2]   # S : M : L
-
-[buildings]
-types = 20
-```
+**Lakes** (`tools/lakes.py`; the first cylinder has none) each lie in a park of their own, clear of the river, strips and belts: water at the river's level, a sand beach (material 11, vertex alpha 250), some with an island.
 
 The exported `manifest.json` is already the human-readable index: map constants, material palette, the building catalogue with exact footprints, roundabout specs, and the chunk table.
 
@@ -553,6 +537,12 @@ The exported `manifest.json` is already the human-readable index: map constants,
 ### Tooling Commands
 
 ```bash
+# a whole cylinder, all steps in order (~15 min, 7 workers); --steps lists them, --from paths resumes, --only trees reruns one
+python3 generate.py --cylinder NAME --jobs 7
+
+# its plan as a picture, before that (~1 min; writes plan_NAME.png)
+python3 preview.py --cylinder NAME
+
 # whole-map overview in Blender, half a minute, no buildings (sanity check the layout)
 blender --background --python preview_network.py -- --out //preview.blend
 
@@ -682,6 +672,10 @@ python3 surface_textures.py
 # texturec; ~15 s, writes assets/textures/sky/, sources cached in ~/.cache/eschaton-sky)
 python3 sky.py
 
+# the bed under the river and lakes and the current alone on an existing export (~25 s; writes world/water.bin and the
+# manifest's water block)
+python3 water.py --world ../world
+
 # the road markings and manhole covers alone on an existing export (writes world/markings.bin and the manifest's
 # markings block; rerun street_life.py after, which parks nobody on a crossing)
 python3 road_markings.py --world ../world
@@ -697,13 +691,13 @@ blender city.blend --background --python bake_height.py -- --frame 0 0 25100 320
 
 **Keep exports at or under half the logical CPUs.** Sustained load on nearly every core has crashed and rebooted the development machine three times (taking worker processes down with it), while each worker needs only ~0.2 GB. `export_chunks.py` defaults `--jobs` to a quarter of the CPUs and clamps anything above half; `forma_buildings.py` and `forma_trees.py` (short runs) default to and clamp at 3/4. Don't work around the clamps.
 
-Run from `tools/`. Tiles are generated separately and can place different buildings near a shared border (~390 pairs inside each other on the default seed); `export_chunks.py` runs `resolve_overlaps.py` after every export (`--all`, `--ends` and `--region`), which drops the smaller of each pair and refills its plot with the largest types that fit, leaving the odd narrow gap in a frontage at a seam.
+Run from `tools/`. Every tool that works on a world takes `--cylinder NAME`, and by default works on that cylinder's. Tiles are generated separately and can place different buildings near a shared border (~390 pairs inside each other on the default seed); `export_chunks.py` runs `resolve_overlaps.py` after every export (`--all`, `--ends` and `--region`), which drops the smaller of each pair and refills its plot with the largest types that fit, leaving the odd narrow gap in a frontage at a seam.
 
 ---
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `world/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `street_signs.bin` (the signs on the streets' corners), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `fronts.bin` (the old city's), `cathedrals.bin`, `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin`, `traffic.bin` and `walks.bin` (street life); `markings.bin` (road markings and manhole covers); `pipes.bin` (the cooling's pipes at the hubs); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `world/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `street_signs.bin` (the signs on the streets' corners), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `fronts.bin` (the old city's), `cathedrals.bin`, `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin`, `traffic.bin` and `walks.bin` (street life); `markings.bin` (road markings and manhole covers); `water.bin` (the bed under the water, and its current); `pipes.bin` (the cooling's pipes at the hubs); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -812,7 +806,7 @@ enum class Action {
 
 Input bindings are stored in a configuration file and are remappable at runtime. Support keyboard+mouse and gamepad from the start.
 
-`input::Input` (`src/input/`) turns keys, mouse buttons and a gamepad into `Action`s. The bindings, the volumes and how fast the head turns are in `settings.json` in the player's own folder (`core::Settings`; on Linux `~/.local/share/eschaton/`), written by the first run; the keys below are the defaults. The menu has a **credits** screen, which the music's licence asks for. **Q** puts on a **wingsuit** in the air (falling or jumping, in the habitat; landing takes it off): W dives and S pulls up (the angle of attack; held too long it stalls), A and D bank and so turn, the mouse looks round and the view eases back along the flight. It glides about 2.4 : 1 at 38–41 m/s forward and 16 down, and the frame is felt: anti-spinward one is a third lighter, spinward heavier. Hitting anything hurts by the speed the collision takes away: minor from 8 m/s, medium 12, serious 17, fatal 24 (a fall's on Earth; `game/injury.h`). It takes health (`ecs::Injury::health`), which comes back with time; under 25 one can't sprint, and at none one blacks out and wakes in the north hub. Cars and trains hurt by their speed. In the suit **Space** opens a **parachute** (8.5 m/s forward, 3.4 down). A wind blows spinward aloft, 5 m/s from 1 km up (`world::Air::wind`), on whoever and whatever is in the air. The console has `Player.fly(height, speed)` and `Player.suit` (`docs/decisions/0020-wingsuit-and-injury.md`). **Beside the axis one floats** (`docs/decisions/0033-weightless.md`): the mouse turns the whole body, holding **R** and moving it sideways rolls in place, **E** or Space pushes off whatever is in arm's reach or underfoot, the way one looks, and WASD paddles feebly; the console's `Player.push`, `Player.roll(deg)`. **1–6** pick something to throw (a stone, a ball, a bouncy ball, a beach ball, crumpled paper, a balloon) and the **left mouse button** throws it, harder the longer it is held (0.8 s for the hardest); whatever meets the player while they face it is caught (or picked up) and goes with the next throw, a number key lets go of it, and with a hand full or a back turned it bounces off; in a session everyone sees the same things and can play catch (`game::ThrownLink`, `docs/decisions/0026-playing-catch.md`); the console's `Throw.it(:ball, 1.0)`, `Throw.drop`, `Throw.list`, `Throw.clear`. **E** is the interact key: a seat in a train or craft offers itself when one looks at it nearby, and E sits down or stands up (`g_target` in `main.cpp`, where the hubs' doors will offer themselves too). The console's `Audio.volume`, `Audio.music` and `Audio.mute` set the sound (`--mute` starts without any). **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand with a map of the floor round the player: the crossing, the streets' names, the stations and the way to the nearest (`render::TabletRenderer`, tiles from `world/minimap/`; the wheel zooms, **N** puts north up, the arrows move it, **M** marks a place to be led to; trains, craft and cathedrals are on it; `docs/decisions/0038-tablet-map.md`).
+`input::Input` (`src/input/`) turns keys, mouse buttons and a gamepad into `Action`s. The bindings, the volumes and how fast the head turns are in `settings.json` in the player's own folder (`core::Settings`; on Linux `~/.local/share/eschaton/`), written by the first run; the keys below are the defaults. The menu has a **credits** screen, which the music's licence asks for. **Q** puts on a **wingsuit** in the air (falling or jumping, in the habitat; landing takes it off): W dives and S pulls up (the angle of attack; held too long it stalls), A and D bank and so turn, the mouse looks round and the view eases back along the flight. It glides about 2.4 : 1 at 38–41 m/s forward and 16 down, and the frame is felt: anti-spinward one is a third lighter, spinward heavier. Hitting anything hurts by the speed the collision takes away: minor from 8 m/s, medium 12, serious 17, fatal 24 (a fall's on Earth; `game/injury.h`). It takes health (`ecs::Injury::health`), which comes back with time; under 25 one can't sprint, and at none one blacks out and wakes in the north hub. Cars and trains hurt by their speed. In the suit **Space** opens a **parachute** (8.5 m/s forward, 3.4 down). A wind blows spinward aloft, 5 m/s from 1 km up (`world::Air::wind`), on whoever and whatever is in the air. The console has `Player.fly(height, speed)` and `Player.suit` (`docs/decisions/0020-wingsuit-and-injury.md`). **In deep water one swims** the way one looks (Shift faster), Space comes up and C goes down; at the surface one floats. A BREATH bar shows under water; out of breath, health goes. The console's `Player.hold(forward: 1, sprint: true)` holds the movement keys, `Player.hold` lets go. **Beside the axis one floats** (`docs/decisions/0033-weightless.md`): the mouse turns the whole body, holding **R** and moving it sideways rolls in place, **E** or Space pushes off whatever is in arm's reach or underfoot, the way one looks, and WASD paddles feebly; the console's `Player.push`, `Player.roll(deg)`. **1–6** pick something to throw (a stone, a ball, a bouncy ball, a beach ball, crumpled paper, a balloon) and the **left mouse button** throws it, harder the longer it is held (0.8 s for the hardest); whatever meets the player while they face it is caught (or picked up) and goes with the next throw, a number key lets go of it, and with a hand full or a back turned it bounces off; in a session everyone sees the same things and can play catch (`game::ThrownLink`, `docs/decisions/0026-playing-catch.md`); the console's `Throw.it(:ball, 1.0)`, `Throw.drop`, `Throw.list`, `Throw.clear`. **E** is the interact key: a seat in a train or craft offers itself when one looks at it nearby, and E sits down or stands up (`g_target` in `main.cpp`, where the hubs' doors will offer themselves too). The console's `Audio.volume`, `Audio.music` and `Audio.mute` set the sound (`--mute` starts without any). **F3** shows the lines of numbers along the top of the screen (hidden by default; the console's `Hud.telemetry`; aboard a craft one says where it is in its day and what a rider weighs), and **TAB** lowers the gaze a little and raises a tablet in the left hand with a map of the floor round the player: the crossing, the streets' names, the stations and the way to the nearest (`render::TabletRenderer`, tiles from `world/minimap/`; the wheel zooms, **N** puts north up, the arrows move it, **M** marks a place to be led to; trains, craft and cathedrals are on it; `docs/decisions/0038-tablet-map.md`).
 
 ---
 
@@ -835,6 +829,7 @@ The snapshot format should be compact and versioned. Prefer flat binary over JSO
 - **This file** — project-wide architecture and invariants, loaded into every session. Keep it lean; move anything byte-level, tool-specific, or long-tail into a linked doc.
 - **`docs/WORLD_PIPELINE.md`** — byte-level world data reference and the placeholder-art replacement contract.
 - **`docs/CLIMATE.md`** — a design, of which only the pipes at the two ends and the Heat Works are built: how the skyscrapers, a ring of brine and radiators at the south end keep the habitat cool.
+- **`docs/CYLINDERS.md`** — the other cylinders so far: seeds, tentative names, what each is like. Nothing in it is decided.
 - **`TODO.md`** — the running list of what's broken, rough or not built yet. Add to it when you find a problem you aren't fixing on the spot; remove items when they're fixed.
 - **`docs/decisions/`** — one file per standing decision with rationale (format in `docs/decisions/README.md`), for things resolved mid-task that don't belong inlined here. Not auto-loaded; link from here when a decision should surface automatically.
 - **Per-module `CLAUDE.md`** (`src/*/CLAUDE.md`, `tools/CLAUDE.md`) — module-scoped implementation notes and decisions, auto-loaded only when working in that directory.
@@ -879,6 +874,7 @@ eschaton/
 │   ├── float_check.cpp          # weightless beside the axis, and the Heat Works' rooms
 │   ├── craft_check.cpp          # the passenger craft, their flights and riders
 │   ├── signs_check.cpp          # what the boards say, against what the trains and craft do
+│   ├── water_check.cpp          # wading, swimming, diving, floating and skipping
 │   ├── suit_check.cpp           # the wingsuit's flight, and how hard a fall hurts
 │   ├── thrown_check.cpp         # thrown and floating things: flight, bounces, trains, the drum
 │   ├── catch_check.cpp          # catching, and two games playing catch over a real server (~1 min)
@@ -925,9 +921,9 @@ eschaton/
 - [x] Terrain polygon subdivision — done at load time: faces are cut along global map-X lines every ~24 m (see `src/world/CLAUDE.md`)
 - [ ] Texture compression format for the backdrop plate (BC7 colour, BC4 height?)
 - [ ] Ground cover as geometry (the grass is a texture; trees are instanced geometry, `docs/decisions/0004-trees.md`)
-- [ ] Water as a volume: the river runs in a channel, but its surface is flat and solid (no swimming, no flow)
-- [ ] Lake, science and agricultural generation passes
-- [ ] Move generator config from Python constants into a TOML seed file
+- [x] Water as a volume: a bed, a current, swimming and floating (`docs/decisions/0042-water.md`)
+- [ ] Science and agricultural generation passes
+- [x] Generator config in TOML: a file per cylinder (`docs/decisions/0041-many-cylinders.md`)
 - [ ] Interactive-building override list format (which instances become entities)
 - [ ] NPC/AI architecture; nav mesh generation from the street graph (the generator already has it)
 - [ ] Save game format
@@ -970,6 +966,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **The boards at the stations and hubs, their names and countdowns**: `docs/decisions/0036-signs-and-countdowns.md`
 - **The streets' names, their signs and the list they come from**: `docs/decisions/0037-street-names.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
+- **How the water looks, bears, runs and is swum in**: `docs/decisions/0042-water.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`
 - **How the factories and forests between the strips are laid out, and what limits the trains' speed**: `docs/decisions/0011-factories-and-trains.md`
@@ -981,6 +978,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **What the tablet's map shows, and how**: `docs/decisions/0038-tablet-map.md`
 - **The old city's shops, offices and lobbies**: `docs/decisions/0039-old-city-ground-floors.md`
 - **The six cathedrals, and how they are placed**: `docs/decisions/0040-cathedrals.md`
+- **The cylinders' settings, the one pipeline, and the lakes**: `docs/decisions/0041-many-cylinders.md`
 - **O'Neill Cylinder Physics**: ω = sqrt(g/r), Coriolis acceleration = -2(ω × v), centrifugal gradient linear with radius
 - **bgfx documentation**: https://bkaradzic.github.io/bgfx/
 - **bgfx shaderc**: https://bkaradzic.github.io/bgfx/tools.html#shader-compiler-shaderc

@@ -2,10 +2,11 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
-namespace world { struct WorldData; }
+namespace world { struct WorldData; struct WaterGrid; }
 
 namespace physics {
 
@@ -23,9 +24,23 @@ inline constexpr float k_trunk_margin = 1.15f;
 
 // What a character collides with, as step_character asks for it: every triangle near a point, in
 // local metres. The habitat's CollisionWorld is one, a hub's drum (DrumCollision) another.
+struct Water
+{
+    double level = 0;               // the altitude of its surface
+    float  depth = 0;               // m from there to its bed
+    float  flow[2] = {0, 0};        // its current along x and y, m/s
+};
+
+class StaticWorld;
+// How low a camera flies at (x, y): eye height over the floor, or in water to just off the bed.
+double flight_floor(const StaticWorld& world, double x, double y);
+
 class StaticWorld
 {
 public:
+    // The water over or under map point (x, y), if there is any.
+    virtual std::optional<Water> water(double, double) const { return std::nullopt; }
+
     // Appends every triangle whose cell overlaps the box [x ± half, y ± half] to `out`, relative to
     // (ox, oy, oz) in metres as they are at that altitude: along the tangent, the axis and up. The box
     // is in those too; x wraps.
@@ -39,7 +54,8 @@ struct RayHit
 {
     double  alt      = 0;       // map altitude of the hit
     bool    building = false;   // hit a building rather than terrain
-    uint8_t surface  = 0;       // a terrain hit's world::TerrainSurface (grass, water, …); 0, plain, for a building
+    uint8_t surface  = 0;       // a terrain hit's world::TerrainSurface (grass, …); 0, plain, for a building; k_surface_water
+                                // for the bed under the water
 };
 
 // Static collision geometry for a whole cylinder, in flat map space: the
@@ -63,6 +79,10 @@ public:
     bool empty() const { return m_cells.empty(); }
 
     void gather(double ox, double oy, double oz, float half, std::vector<Tri>& out) const override;
+
+    // The river and the lakes. Their surface isn't solid but the bed under it is, and a ray meets that. In worlds from
+    // before water.bin it is the other way round.
+    std::optional<Water> water(double x, double y) const override;
 
     // Highest surface at or below `from_alt` under map point (x, y).
     std::optional<RayHit> raycast_down(double x, double y, double from_alt) const;
@@ -111,6 +131,8 @@ private:
                                                    // (x0, y0, x1, y1), to reject before rotating
 
     std::vector<Tree> m_trees;
+
+    std::shared_ptr<const world::WaterGrid> m_water;    // may be null
 
     // Grid: CSR lists of item ids, numbered terrain, then buildings, then trees.
     double                m_cell_w = 0, m_cell_h = 0;

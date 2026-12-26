@@ -29,11 +29,17 @@ Output, inside a collection named "ParisCity":
 """
 
 import math
+import os
 import random
+import sys
 import time
 import zlib
 
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
+from cylinder import setting  # noqa: E402
 
 try:
     import bpy
@@ -42,15 +48,16 @@ except ImportError:          # the geometry stages also run in plain CPython for
 
 # --------------------------------------------------------------------------- #
 # CONFIG
+# `setting`s can differ from cylinder to cylinder (cylinders/*.toml); the values here are the first's.
 # --------------------------------------------------------------------------- #
-SEED = 7
+SEED = setting("cylinder.seed", 7, 0, 2 ** 31)
 
 MAP_W = 25100.0             # X, periodic: x and x + MAP_W are the same place
 MAP_H = 32000.0             # Y, open ends
 GREEN_BORDER = 1000.0       # green band along both 25.1 km edges (river passes through)
 REGION = None            # "river" | None | (x0, y0, x1, y1)
 REGION_SIZE = 5000.0        # size of the "river" sample window
-WORK_MARGIN = 3000.0        # network context generated around the region
+WORK_MARGIN = 3000.0        # network context generated around the region (more with lakes: see LAKE_R)
 
 CHUNK_X = 502.0             # 25100 / 502 = 50 chunks, so chunks tile with the map
 CHUNK_Y = 500.0             # 32000 / 500 = 64 chunks
@@ -95,12 +102,17 @@ HUB_SWEEPS = 14             # random-walk sweeps over all hubs (more = less latt
 HUB_JITTER = 78.0
 
 # River
-RIVER_LAPS = 5              # complete laps around the cylinder between the two short edges
-RIVER_START_X = 4000.0      # where it meets the y = 0 edge
-RIVER_END_X = 16000.0       # where it meets the y = MAP_H edge
+RIVER_LAPS = setting("river.laps", 5, -9, 9)    # complete laps round the cylinder between the two short edges;
+                            # negative: the other way round
+RIVER_START_X = setting("river.start_x", 4000.0, -1.0, MAP_W)   # where it meets the y = 0 edge. -1: wherever the
+                            # strips' stations, ends and avenues are best clear of it (grid_city.place_river)
+RIVER_DRIFT = setting("river.drift", 12000.0, -MAP_W, MAP_W)    # how much further round it leaves, laps apart
+RIVER_MEANDER = setting("river.meander", 1.0, 0.0, 1.6)         # how far it swings about its helix
 RIVER_END_TAPER = 3000.0    # meanders fade out over this much arc at each end
 RIVER_STEP = 20.0           # centreline sampling
-RIVER_W_MIN, RIVER_W_MAX = 50.0, 300.0
+RIVER_W_MIN = setting("river.width_min", 50.0, 30.0, 300.0)
+RIVER_W_MAX = setting("river.width_max", 300.0, 60.0, 450.0)
+RIVER_ISLANDS = setting("river.islands", True)
 ISLAND_WIDTH = 50.0         # middle 50 m where the river is widest
 ISLAND_MIN_WIDTH = 0.9 * RIVER_W_MAX   # river width at which an island starts to appear
 ISLAND_MIN_LENGTH = 120.0
@@ -129,7 +141,15 @@ BRIDGE_STONE_FROM = 0.35    # parapets start where the deck is a step above the 
 BRIDGE_ABUTMENT_FROM = 3.3  # the arches start where the deck is at least this high...
 BRIDGE_QUAY_CLEAR = 22.0    # ...and far enough from the bank for the quay street to pass
 BRIDGE_MODULES = ["span", "pier", "abutment", "wall", "pylon"]
-MAX_BRIDGE_SPAN = 900.0     # 3 × the widest river; boulevards that would graze the river for longer are dropped
+MAX_BRIDGE_SPAN = 3.0 * RIVER_W_MAX     # boulevards that would graze the river for longer are dropped
+
+# Lakes (lakes.py), each in a park of its own: no roundabout, boulevard or street comes near.
+LAKE_COUNT = setting("lakes.count", 0, 0, 40)
+LAKE_R = setting("lakes.radius", [250.0, 700.0], 120.0, 1000.0)     # mean radius, from the least to the most
+LAKE_ROAD_CLEAR = 60.0      # m from a lake's water to a boulevard's middle, at least
+LAKE_ISLANDS = setting("lakes.islands", 0.5, 0.0, 1.0)              # the share that have one
+if LAKE_COUNT:
+    WORK_MARGIN += 2.0 * max(LAKE_R)        # the park round a lake must fit in the window whole
 
 # Roads
 MAJOR_WIDTH = 30.0
@@ -159,11 +179,12 @@ MONUMENT_M = (2.7, 10.1)
 MONUMENT_L = (65.0, 40.0)   # the hall's drum, plus its pointed dome (105 m to the finial)
 
 # Green zones
-GREEN_ZONE_SHARE = 0.075    # fraction of superblocks left entirely as parkland, mid-map
-GREEN_END_RAMP = 3000.0     # from this far from an end the share rises, until every
+GREEN_ZONE_SHARE = setting("green.share", 0.075, 0.0, 0.6)    # fraction of superblocks left entirely as parkland, mid-map
+GREEN_END_RAMP = setting("green.end_ramp", 3000.0, 1200.0, 14000.0)     # from this far from an end the share rises, until every
                             # superblock is parkland at the forest strip (GREEN_BORDER)
 
 # Buildings
+TALL = setting("city.tall", 0.0, -4.0, 4.0)     # over 0 the old city has more of its taller types (20-40 m), under 0 more of the lower
 COURTYARD_THRESHOLD = 60.0
 COURTYARD_WALL = 10.0
 PASSAGE_WIDTH = 2.0
@@ -224,6 +245,8 @@ FACADES = [
     dict(name="silver", finish="concrete", use="tower", share=0.27, color=(0.86, 0.90, 0.95), trim=(0.92, 0.93, 0.94)),
     dict(name="bronze", finish="concrete", use="tower", share=0.18, color=(0.52, 0.42, 0.31), trim=(0.88, 0.84, 0.76)),
 ]
+for _f, _share in zip(FACADES, setting("city.facades", [f["share"] for f in FACADES[:4]], 0.0, 1.0)):
+    _f["share"] = _share        # of the old city's blocks: regolith, plaster, brick, concrete
 MAT_CURB = 8
 COL_CURB = (0.58, 0.57, 0.54)
 MAT_MOUNTAIN = 9
@@ -234,6 +257,8 @@ COL_BANK = (0.62, 0.62, 0.60)       # the river's banks; the engine draws cast c
 # alpha): how far along its RIVER_STEP section of bank a vertex is, and the section's own
 # number. This is what a face without sections has: the middle of one of its slabs.
 BANK_PLAIN = (0.125, 0.0, 0.0)
+MAT_SHORE = 11
+COL_SHORE = (0.72, 0.64, 0.48)      # the lakes' beaches: sand (lakes.py)
 COL_BRIDGE = (0.98, 0.91, 0.76)     # the bridges' limestone (past the walls' beige: see FACADES)
 
 COL_GOLD = (0.83, 0.66, 0.20)
@@ -394,13 +419,14 @@ class SpatialHash:
 # RIVER
 # --------------------------------------------------------------------------- #
 class River:
-    """Helical centreline: enters at (RIVER_START_X, 0), leaves at (RIVER_END_X, MAP_H),
+    """Helical centreline: enters at (start_x, 0), leaves `drift` further round at MAP_H,
     and makes exactly RIVER_LAPS crossings of the x seam on the way. Meanders are applied
     perpendicular to that base direction, so they read as meanders whatever the drift angle.
     Width varies 50-300 m; where it is widest a tapered island takes the middle 50 m."""
 
-    def __init__(self, rng):
-        drift = RIVER_LAPS * MAP_W + (RIVER_END_X - RIVER_START_X)
+    def __init__(self, rng, start_x=RIVER_START_X, drift=RIVER_DRIFT):
+        self.lakes = []             # lakes.Lake: water as well, for signed() and whatever asks that
+        drift = RIVER_LAPS * MAP_W + drift
         base_len = math.hypot(drift, MAP_H)
         ux, uy = drift / base_len, MAP_H / base_len       # along the helix
         nx, ny = -uy, ux                                  # perpendicular to it
@@ -408,7 +434,7 @@ class River:
 
         env = np.clip(np.minimum(t, base_len - t) / RIVER_END_TAPER, 0.0, 1.0)
         env = env * env * (3 - 2 * env)                   # meanders vanish at both mouths
-        meanders = [(amp, lam, rng.uniform(0, 2 * np.pi))
+        meanders = [(amp * RIVER_MEANDER, lam, rng.uniform(0, 2 * np.pi))
                     for amp, lam in ((620.0, 7300.0), (260.0, 2600.0), (95.0, 880.0), (40.0, 360.0))]
 
         w = np.zeros_like(t)
@@ -426,23 +452,29 @@ class River:
         long_m = [m for m in meanders if m[1] >= 2000.0]
         short_m = [m for m in meanders if m[1] < 2000.0]
         k_ok = 1.0 / (w / 2.0 + RIVER_SETBACK + 10.0)
-        damp = np.clip((k_ok - kappa(long_m)) / kappa(short_m), 0.0, 1.0)
+        if kappa(long_m) > 0.95 * k_ok.min():
+            sys.exit(f"{cylinder.PATH}: a river {RIVER_W_MAX:.0f} m wide can't meander that much: its bends would fold")
+        damp = np.clip((k_ok - kappa(long_m)) / max(1e-12, kappa(short_m)), 0.0, 1.0)
         off = np.zeros_like(t)
         for amp, lam, ph in meanders:
             a = amp * damp if lam < 2000.0 else amp
             off = off + a * env * np.sin(2 * np.pi * t / lam + ph)
-        xs = RIVER_START_X + ux * t + nx * off
+        xs = start_x + ux * t + nx * off
         ys = uy * t + ny * off
 
         seg = np.hypot(np.diff(xs), np.diff(ys))          # resample at uniform arclength
         s = np.concatenate([[0.0], np.cumsum(seg)])
         su = np.append(np.arange(0.0, s[-1], RIVER_STEP), s[-1])   # keep the exact mouth
         self.x = np.interp(su, s, xs)
-        self.y = np.clip(np.interp(su, s, ys), 0.0, MAP_H)
+        y = np.interp(su, s, ys)
+        # Metres of it that a bend would take past an end, where it is held to the map's edge instead. A river of
+        # many laps runs nearly along the ends, so its meanders can.
+        self.over = RIVER_STEP * int(np.count_nonzero((y < -1.0) | (y > MAP_H + 1.0)))
+        self.y = np.clip(y, 0.0, MAP_H)
         self.w = np.interp(su, s, w)
 
         f = np.clip((self.w - ISLAND_MIN_WIDTH) / (RIVER_W_MAX - ISLAND_MIN_WIDTH), 0.0, 1.0)
-        self.ih = (ISLAND_WIDTH / 2.0) * (f * f * (3 - 2 * f))     # smooth taper
+        self.ih = (ISLAND_WIDTH / 2.0) * (f * f * (3 - 2 * f)) * (1.0 if RIVER_ISLANDS else 0.0)    # smooth taper
         self._drop_short_islands()
 
         tx, ty = np.gradient(self.x), np.gradient(self.y)
@@ -495,7 +527,12 @@ class River:
     def signed(self, p):
         """Distance outside the bank; negative means in the water (or on an island)."""
         d, k = self.nearest(p)
-        return 1e6 if k < 0 else d - self.w[k] / 2.0
+        d = 1e6 if k < 0 else d - self.w[k] / 2.0
+        return min([d] + [lake.signed(p) for lake in self.lakes]) if self.lakes else d
+
+    def in_lake(self, a, b, clear):
+        """Whether the straight road a -> b comes within `clear` of a lake."""
+        return any(lake.near(a, b, clear) for lake in self.lakes)
 
     def blocks(self, p, extra=RIVER_SETBACK):
         return self.signed(p) < extra
@@ -701,7 +738,8 @@ def finalize_network(hubs, river):
     # picked one at a time so two picks can't both draw down a shared neighbour.
     while True:
         long_bridge = {e for e in build_edges(hubs)[0]
-                       if water_span(river, *edge_segment(hubs, e)) > MAX_BRIDGE_SPAN}
+                       if water_span(river, *edge_segment(hubs, e)) > MAX_BRIDGE_SPAN
+                       or river.in_lake(*edge_segment(hubs, e), LAKE_ROAD_CLEAR)}
         edges, counts = build_edges(hubs, banned=long_bridge)
         drop = {i for i, c in enumerate(counts) if c < HUB_LINKS_MIN}
         if not drop:
@@ -1012,7 +1050,9 @@ def green_share(y):
     return GREEN_ZONE_SHARE + (1.0 - GREEN_ZONE_SHARE) * t * t * (3.0 - 2.0 * t)
 
 
-def is_green_face(pts):
+def is_green_face(pts, river=None):
+    if river is not None and any(lake.within(pts) for lake in river.lakes):
+        return True                 # a lake's own park
     cx = sum(p[0] for p in pts) / len(pts)
     cy = sum(p[1] for p in pts) / len(pts)
     # The same draw as ever, against a share that rises toward the ends: superblocks
@@ -1225,7 +1265,7 @@ def streets_for_superblock(face, river, discs=(), depth=0):
 class BType:
     def __init__(self, name, front, back, depth, height, align="center", weight=1.0):
         self.name, self.F, self.B, self.D, self.H = name, front, back, depth, height
-        self.weight = weight
+        self.weight = weight * (self.H / 30.0) ** TALL
         bx = {"center": (front - back) / 2, "left": 0.0, "right": front - back}[align]
         self.local = [(0.0, 0.0), (front, 0.0), (bx + back, depth), (bx, depth)]
         sides = [math.dist(self.local[i], self.local[(i + 1) % 4]) for i in range(4)]
@@ -1652,10 +1692,18 @@ def generate_network(seed=SEED):
     rng = np.random.default_rng(seed)
     base_rng = random.Random(seed)
 
+    import grid_city
     print("[1/8] river")
-    river = River(rng)
+    river = grid_city.place_river(rng) if RIVER_START_X < 0.0 else River(rng)
+    if river.over > 0.0:
+        sys.exit(f"{cylinder.PATH}: the river runs along the map's end for {river.over:.0f} m; try another seed or river.start_x = -1")
     print(f"  {len(river.x) * RIVER_STEP / 1000:.1f} km of channel, "
           f"{float((river.ih > 0.5).sum()) * RIVER_STEP / 1000:.1f} km of it with islands")
+
+    if LAKE_COUNT:
+        import lakes
+        river.lakes = lakes.plan(river, grid_city.plan_zones(river))
+        print(f"  {len(river.lakes)} lakes, {sum(l.area for l in river.lakes) / 1e6:.1f} km2")
 
     print("[2/8] hubs")
     hubs, edges, counts, sizes, dropped_bridges = finalize_network(
@@ -1665,7 +1713,6 @@ def generate_network(seed=SEED):
     print(f"  {len(hubs)} hubs, {len(edges)} boulevards, links per hub {hist}")
     print(f"  {dropped_bridges} river-grazing boulevards dropped; roundabouts {smlh}")
 
-    import grid_city
     net = dict(river=river, **grid_city.join_network(river, hubs, edges, sizes))
     kinds = [r.kind for r in net["roads"]]
     smlh = {ROUNDABOUT_TYPES[t][0]: net["sizes"].count(t) for t in (0, 1, 2)}
@@ -1727,7 +1774,7 @@ def plan_streets(net, reg):
             continue
         faces.append((pts, rids))
 
-    is_green = [is_green_face(pts) for pts, _ in faces]
+    is_green = [is_green_face(pts, river) for pts, _ in faces]
     green = GreenZones([pts for (pts, _), g in zip(faces, is_green) if g])
     discs = []
     for i, h in enumerate(net["hubs"]):
@@ -2226,6 +2273,8 @@ class Channel:
                 q = [self._p(i, -1, CHANNEL_MARGIN, sh), self._p(i + 1, -1, CHANNEL_MARGIN, sh),
                      self._p(i + 1, 1, CHANNEL_MARGIN, sh), self._p(i, 1, CHANNEL_MARGIN, sh)]
                 self.outlines.append(Polygon([p[:2] for p in q]).intersection(inside))
+        self.lakes = [(lake, sh) for lake in river.lakes for sh in (-MAP_W, 0.0, MAP_W) if lake.touches(reg, sh)]
+        self.outlines += [lake.outline(sh) for lake, sh in self.lakes]
 
     def _p(self, i, side, out, sh, z=0.0):
         """A point `out` metres outside the water's edge at river sample i."""
@@ -2247,6 +2296,8 @@ class Channel:
     def emit(self, acc_at, decks):
         """`decks`: the bridges' road footprints near the region, which keep the islands'
         lawn (and so the trees) from under them."""
+        for lake, sh in self.lakes:
+            lake.emit(acc_at, sh)
         import shapely
         from shapely.geometry import Polygon
         last = len(self.river.x) - 2

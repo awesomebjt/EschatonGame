@@ -21,6 +21,7 @@ from multiprocessing import Pool
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import diners  # noqa: E402
 import front_shapes as fr  # noqa: E402
 import ground_floors as gf  # noqa: E402
@@ -95,7 +96,7 @@ def apply(world, jobs=None, dry_run=False):
 
 def main():
     ap = argparse.ArgumentParser(description="tools/fronts.py")
-    ap.add_argument("--world", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--jobs", type=int, default=None, help="worker processes (default: a quarter of the logical CPUs; more than half is clamped)")
     ap.add_argument("--dry-run", action="store_true", help="report, write nothing")
     a = ap.parse_args()

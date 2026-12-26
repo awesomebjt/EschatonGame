@@ -75,6 +75,8 @@ struct Thrown
     double     still = 0;        // s it has lain still for: past half a second it is out of the physics
     bool       clear = false;    // has left whoever threw it, who is in its way from then on
     float      hit   = 0;        // the hardest it hit something in the last update, m/s
+    float      splash = 0;       // ... and the speed it went into the water at, or skipped off it
+    float      wet   = 0;        // the share of it under water
 
     int8_t     holder = k_nobody;           // whose hand it is in, where it goes with them and has no physics
     int8_t     by     = k_me;               // who touched it last
@@ -155,6 +157,7 @@ struct ThrownView
     float        turn[4] = {0, 0, 0, 1};
     float        v[3] = {0, 0, 0};       // in its frame
     float        radius = 0, hit = 0;
+    float        splash = 0, wet = 0;
     int8_t       holder = k_nobody;
     ThrownKind   kind = ThrownKind::ball;
     entt::entity entity{};

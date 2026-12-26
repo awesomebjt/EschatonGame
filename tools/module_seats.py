@@ -12,6 +12,8 @@ import argparse
 import json
 import os
 
+import cylinder
+
 
 def of(name):
     """[(x, y, z of the cushion, the way one faces in degrees from x)], module-local; [] for what has none."""
@@ -35,10 +37,8 @@ def of(name):
     return front_shapes.seats(name)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--world", default="../world")
-    path = os.path.join(ap.parse_args().world, "manifest.json")
+def apply(world):
+    path = os.path.join(world, "manifest.json")
     with open(path) as fh:
         manifest = json.load(fh)
     n = 0
@@ -52,6 +52,12 @@ def main():
         json.dump(manifest, fh, indent=1)
     os.replace(path + ".tmp", path)
     print(f"seats: {n} on the modules that have them")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--world", default=cylinder.world_dir())
+    apply(ap.parse_args().world)
 
 
 if __name__ == "__main__":

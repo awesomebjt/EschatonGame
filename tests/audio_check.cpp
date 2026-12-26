@@ -309,6 +309,72 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
         }
     }
 
+    // -- The water: wading, swimming, diving, the bank, and things going in ---------------------------------------
+    {
+        double bank[2] = {-1, -1};
+        for (double y = 0.5 * m.map_h; y < 0.5 * m.map_h + 6000 && bank[0] < 0; y += 11)
+            for (double x = 500; x < m.map_w && bank[0] < 0; x += 503)
+                if (const auto w = cw.water(x, y); w && w->depth > 4) bank[0] = x, bank[1] = y;
+        Run run;
+        if (bank[0] >= 0 && run.open(m)) {
+            audio::Scene s;
+            s.cam_x = bank[0], s.cam_y = bank[1], s.cam_alt = -2.8, s.collision = &cw, s.walking = true, s.grounded = true;
+            s.feet_x = s.cam_x, s.feet_y = s.cam_y, s.feet_alt = -4.0, s.wet = 0.6f, s.v[1] = 2.0f;
+            const auto go = [&](double secs) {
+                const size_t from = run.samples;
+                const double sum  = run.sum2;
+                for (double t = 0; t < secs; t += 1.0 / 60) run.step(s, 1.0 / 60);
+                return std::sqrt((run.sum2 - sum) / std::max<size_t>(1, run.samples - from));
+            };
+            go(5);
+            const int waded = run.count(audio::Cue::Step, 3), dry = run.count(audio::Cue::Step) - waded;
+            s.grounded = false, s.swimming = true, s.wet = 1.5f;
+            go(8);
+            const int   strokes = run.count(audio::Cue::Stroke, 0);
+            const float river = run.sound.levels().river;
+            s.v[1] = 0, s.under = true;
+            go(2);
+            const float under = run.sound.levels().under;
+            run.sound.splash(6.0f, 0.45f, s.cam_x, s.cam_y, -3, 100.0);
+            run.sound.splash(6.0f, 0.04f, s.cam_x, s.cam_y, -3, 101.0);
+            go(1);
+            s.under = s.swimming = false, s.wet = 0, s.cam_alt = 500, s.feet_alt = 498;
+            go(5);
+            const auto off = run.sound.levels();
+            std::snprintf(buf, sizeof buf, "%d wading steps (%d dry), %d strokes in 8 s, river %.2f, under %.2f; %d large and %d small splash; "
+                          "500 m up %.2f, %.2f", waded, dry, strokes, river, under, run.count(audio::Cue::Splash, 1),
+                          run.count(audio::Cue::Splash, 0), off.river, off.under);
+            check(waded >= 6 && dry == 0 && strokes >= 7 && strokes <= 13 && river > 0.8f && under > 0.95f
+                      && run.count(audio::Cue::Splash, 1) == 1 && run.count(audio::Cue::Splash, 0) == 1 && off.river < 0.05f
+                      && off.under == 0 && !run.nan, "the water is heard", buf);
+        } else {
+            check(false, "the water is heard", "no deep water found, or no mixer");
+        }
+
+        // What muffling takes: the high of a sound, not its low. The hum is 86 Hz; half of the woods' sound lies under 500, so
+        // the filter is set lower for it, where a
+        // second-order one takes 8.5 dB by the clip's spectrum.
+        audio::Mixer mixer;
+        const bool ok  = mixer.init(false);
+        double lost[2] = {0, 0};
+        const char* clips[2] = {"/vehicles/train_hum_loop.ogg", "/ambience/forest_loop.ogg"};
+        for (int k = 0; k < 2 && ok; ++k) {
+            const int c = mixer.load(k_audio + clips[k], false);
+            double level[2];
+            for (int muffled = 0; muffled < 2; ++muffled) {
+                mixer.muffle(!muffled ? 0.0f : k == 0 ? 495.0f : 60.0f);
+                const audio::Voice v = mixer.start(c, audio::Bus::World, true, 1.0f, 1.0f, std::nullopt);
+                double l, r;
+                ears(mixer, 0.3, 2.0, l, r);
+                mixer.stop(v);
+                level[muffled] = l + r;
+            }
+            lost[k] = db(level[0], level[1]);
+        }
+        std::snprintf(buf, sizeof buf, "a hum loses %.1f dB at 495 Hz, a wood %.1f at 60", lost[0], lost[1]);
+        check(ok && lost[0] < 0.5 && std::fabs(lost[1] - 8.5) < 1.5, "water muffles the world", buf);
+    }
+
     // -- A craft's day, heard from the terminal -------------------------------------------------------
     const std::string dir = std::string(ASSETS_DIR) + "/models/";
     if (m.hubs && m.hubs->flights) {

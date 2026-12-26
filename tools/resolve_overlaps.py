@@ -44,6 +44,7 @@ import shapely
 from shapely import STRtree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 from paris_city import convex_overlap  # noqa: E402
 
 HEADER = struct.Struct("<4sI2i2f4I")    # ChunkHeader, 40 bytes
@@ -233,7 +234,7 @@ def resolve(world, dry_run=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0].strip())
-    ap.add_argument("--world", default=os.path.join(os.path.dirname(__file__), "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--dry-run", action="store_true", help="report, write nothing")
     a = ap.parse_args()
     resolve(a.world, a.dry_run)

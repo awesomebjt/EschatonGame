@@ -36,6 +36,11 @@ inline constexpr float  k_heal_rate    = 1.5f;
 // Out cold for so long before they come to; the picture is black for the last of it.
 inline constexpr double k_down_time    = 5.0;
 
+// Under water: a breath lasts so long, comes back so many times as fast, and without one so much health goes a second.
+inline constexpr float k_breath_time = 45.0f;
+inline constexpr float k_breathe     = 8.0f;
+inline constexpr float k_drown_rate  = 9.0f;
+
 inline const char* hurt_name(Hurt h)
 {
     static const char* names[] = {"none", "minor", "medium", "serious", "fatal"};

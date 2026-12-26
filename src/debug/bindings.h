@@ -5,7 +5,7 @@
 #include <entt/entity/fwd.hpp>
 
 namespace audio { class Mixer; class Soundscape; }
-namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; struct MapView; }
+namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; struct MapView; struct PlayerInput; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
 namespace world { struct HubManifest; }
@@ -68,6 +68,9 @@ struct DebugHost
     double*                         hub_clock   = nullptr;
     double*                         craft_clock = nullptr;
 
+    bool*                           water     = nullptr;   // drawn near by as water one sees into
+    bool*                           mirrors   = nullptr;   // ... that reflects its banks
+    game::PlayerInput*              held      = nullptr;   // movement keys held by the console (Player.hold)
     // The sounds (Audio), if there is an output to play them on.
     audio::Soundscape*              sound = nullptr;
     const audio::Mixer*             mixer = nullptr;

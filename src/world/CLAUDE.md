@@ -38,6 +38,7 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   which is what the footsteps go by: earth sounds as grass, paving as concrete. A pass that tints park or water vertices must mark them, or they
   lose their texture. Bank vertices carry a slab pattern in rgb, so `lerp_at_x` interpolates
   it across the cuts.
+- **Water** (`water.*`, `WaterGrid`): `water.bin`'s tiles, bilinear between nodes 4 m apart; `at` is false where there is none. Shared by the collision and the renderer.
 - **Bridges, maglev lines, stations and props** (`load_modules`, `bridge_models.cpp`): optional,
   like the trees. They share a record, a manifest block type and a loader; `WorldData::maglev` and
   `Manifest::maglev` are the lines', `platforms` the stations', `props` the parks' benches

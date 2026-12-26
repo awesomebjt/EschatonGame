@@ -111,6 +111,9 @@ FEATURE_KINDS = {
     "zoo": dict(c0=1, c1=2, rows=6, avenue=False),
 }
 FEATURE_SITES = 6           # every kind once, and two more drawn by the seed
+FEATURES = pc.setting("features.kinds", [])     # or exactly these, a kind as often as it is named
+SKYLINE = pc.setting("skyline.height", 1.0, 0.3, 1.25)      # how high the towers aim, of the first cylinder's
+RUGGED = pc.setting("skyline.rugged", 1.0, 0.0, 2.5)        # how much neighbours differ, likewise
 
 Road = namedtuple("Road", "a b kind side")      # kind: boulevard, edge, avenue, or works (round the factories and forests)
 
@@ -229,7 +232,7 @@ def plan_features(zones, river):
                 cands.append((float(np.mean(hs)), z.index, k, sg))
     cands.sort()
     rng = pc.sub_rng("features")
-    kinds = list(FEATURE_KINDS) + [rng.choice(list(FEATURE_KINDS)) for _ in range(FEATURE_SITES - len(FEATURE_KINDS))]
+    kinds = list(FEATURES) if FEATURES else list(FEATURE_KINDS) + [rng.choice(list(FEATURE_KINDS)) for _ in range(FEATURE_SITES - len(FEATURE_KINDS))]
     rng.shuffle(kinds)
     taken, out = set(), []
     for score, zi, k, sg in cands:
@@ -293,6 +296,80 @@ def plan_zones(river):
         z.works, z.forests = factory_city.plan(z)
     plan_features(zones, river)
     return zones
+
+
+RIVER_TRIES = 60            # shapes drawn for a river whose place is left open
+CROSS_WELL, CROSS_LEAST = 25.0, 18.0    # degrees between the river and an avenue: as wished, and at the very least
+
+
+def river_starts(river):
+    """[(how well, start x)], best first: where a river of this shape can start (its x at y = 0) for the strips to
+    stand well clear of it. The strips stay where they are, whatever the cylinder: moving the river round it is the
+    same thing. Every 10 m is tried, over the third of the circumference after which the strips repeat. No station
+    plot may be within 110 m of the water, nor a strip's end avenue in it, and no avenue may cross it at less than
+    CROSS_LEAST. How well: 0 and up if they cross at CROSS_WELL or more."""
+    xs = [(ZONE_X0 + k * pc.MAP_W / ZONES) for k in range(ZONES)]
+    last = (STATIONS - 1) * STREETS_PER_STATION
+    ends = [street_y(-m) for m in range(1, 9)], [street_y(last + m) for m in range(1, 9)]
+    out = []
+    for s in np.arange(0.0, pc.MAP_W / ZONES, 10.0):
+        gap = 1e9
+        for x in xs:
+            for k in range(STATIONS):
+                y = STATION_Y0 + STATION_PITCH * k
+                gap = min(gap, rect_river_gap(river, x - s - PLOT_U, y - PLOT_V, x - s + PLOT_U, y + PLOT_V))
+            if gap < 110.0:
+                break
+        if gap < 110.0 or any(max(rect_river_gap(river, x - s - ZONE_WIDTH / 2, y - 15.0, x - s + ZONE_WIDTH / 2, y + 15.0)
+                                  for y in row) < 60.0 for x in xs for row in ends):
+            continue
+        least = 90.0
+        for x in xs:
+            for u in [-EDGE_U, *(-v for v in AVENUES_U), *AVENUES_U, EDGE_U]:
+                for _, sine in river.bank_crossings((x - s + u, street_y(-END_BLOCKS)), (x - s + u, street_y(last + END_BLOCKS))):
+                    least = min(least, math.degrees(math.asin(min(1.0, sine))))
+            if least < CROSS_LEAST:
+                break
+        if least >= CROSS_LEAST:
+            out.append((min((gap - 110.0) / 250.0, (least - CROSS_WELL) / 25.0), round(float(river.x[0] + s) % pc.MAP_W, 1)))
+    return sorted(out, key=lambda q: (-q[0], q[1]))
+
+
+def strips_fit(river):
+    """Whether the strips' avenues can all be bridged where the river now is."""
+    try:
+        roads = avenue_roads(river, plan_zones(river))
+        return not bridge_conflicts(plan_bridges(river, roads), roads)
+    except RuntimeError:
+        return False
+
+
+def place_river(rng):
+    """A river whose place its cylinder leaves open (river.start_x = -1): shapes are drawn, the first with the drift
+    asked for and the rest with others, until one passes the strips well."""
+    best = None
+    for n in range(RIVER_TRIES):
+        state = rng.bit_generator.state
+        drift = pc.RIVER_DRIFT if n == 0 else pc.sub_rng("drift", n).uniform(-0.5, 0.5) * pc.MAP_W
+        river = pc.River(rng, 0.0, drift)
+        starts = river_starts(river) if river.over == 0.0 else []
+        after = rng.bit_generator.state
+        for score, x in starts[:6]:
+            if best and score <= best[0]:
+                break
+            rng.bit_generator.state = state
+            river = pc.River(rng, x, drift)
+            if strips_fit(river):
+                best = score, river
+                break
+        rng.bit_generator.state = after
+        if best and best[0] >= 0.0:
+            break
+    if best is None:
+        sys.exit(f"{pc.cylinder.PATH}: no river like this passes the strips' {ZONES * STATIONS} stations and crosses their avenues "
+                 f"well; {RIVER_TRIES} were tried. Try another river.laps, or less river.meander or width")
+    print(f"  shape {n + 1}: it starts at x = {best[1].x[0]:.0f}" + ("" if best[0] >= 0.0 else ", and crosses some avenue at a slant"))
+    return best[1]
 
 
 def zone_images(zones, reg):
@@ -747,9 +824,9 @@ def skyline(zone, u, v):
     wave = 0.5 + 0.5 * math.cos(2.0 * math.pi * v / STATION_PITCH)
     across = math.cos(0.5 * math.pi * min(1.0, abs(u) / 1250.0))
     s = 0.08 + 0.74 * wave * across ** 0.9
-    s += 0.13 * _value_noise(zone, u, v, 420.0, 1) + 0.10 * _value_noise(zone, u, v, 170.0, 2)
+    s += RUGGED * (0.13 * _value_noise(zone, u, v, 420.0, 1) + 0.10 * _value_noise(zone, u, v, 170.0, 2))
     lo, hi = pc.TOWER_TYPES[0].H, pc.TOWER_TYPES[-1].H
-    return lo + (hi - lo) * min(1.0, max(0.0, s)) ** 1.15
+    return lo + (hi - lo) * min(1.0, SKYLINE * max(0.0, s) ** 1.15)
 
 
 def blocks(zone, y0, y1):

@@ -45,6 +45,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import hills  # noqa: E402
 import paris_city as pc  # noqa: E402
 import place_trees  # noqa: E402
@@ -834,7 +835,7 @@ def apply(world, report=False, seed=None):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--world", default=os.path.join(here, "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
     apply(os.path.abspath(a.world), report=a.report)

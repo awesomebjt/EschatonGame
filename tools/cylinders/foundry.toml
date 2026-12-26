@@ -1,0 +1,35 @@
+# A trial: twice the factories, a wide straight river the other way round, tall jagged towers, flat ground.
+
+[cylinder]
+title = "Foundry"
+seed = 23
+
+[river]
+laps = -4
+start_x = -1
+meander = 0.45
+width_min = 140
+width_max = 380
+
+[lakes]
+count = 3
+radius = [200, 350]
+islands = 0.0
+
+[green]
+share = 0.04
+end_ramp = 2200
+
+[hills]
+height = 8
+
+[works]
+length = 2800
+rows = 2
+
+[skyline]
+height = 1.15
+rugged = 1.6
+
+[features]
+kinds = ["stadium", "stadium", "fair", "park"]

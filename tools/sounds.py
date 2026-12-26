@@ -10,7 +10,7 @@ SHA-256, so a rebuild comes out the same; the terminal's bed and chime are laid 
 each file is for, and where it came from: assets/audio/README.md.
 
 Everything comes out as Ogg Vorbis at 48 kHz: mono for what the game will place in the world (footsteps,
-vehicles, mechanisms), stereo for ambience. Loops are made seamless (an equal-power crossfade of their
+vehicles, mechanisms, splashes), stereo for ambience. Loops are made seamless (an equal-power crossfade of their
 tail into their head); beds and one-shots are levelled by loudness so that they start out balanced against
 each other."""
 import argparse
@@ -115,6 +115,54 @@ SOURCES = {
         "636c0be67e6c7351bf825ac19a75b20d6ef8130bf47bac7fd3562a37c5883011"),
     "wind-loop-4.ogg": (LIBRARY + "sounds/plinkfx/nature/wind-loop-4.ogg",
         "134c71c60dfb03a5f7dc4992cdc8ecb5e358ca16bb4fe59eea8f7b107d99604e"),
+    "dive-splash-1.ogg": (LIBRARY + "sounds/plinkfx/nature/dive-splash-1.ogg",
+        "4eae49f0132b7f72c2092e88827cda7d53f2f586b523275a49d16e538e5661d4"),
+    "dive-splash-2.ogg": (LIBRARY + "sounds/plinkfx/nature/dive-splash-2.ogg",
+        "e13a9d53d01ee4558da1ff5d767c66c04bb63a062edae9d2a2c9f3c9340d369b"),
+    "dive-splash-3.ogg": (LIBRARY + "sounds/plinkfx/nature/dive-splash-3.ogg",
+        "e844eb53f472b8a2af4b83844366f0cb54b1423892b45a10b998029c4b9aba0d"),
+    "step-water-1.ogg": (LIBRARY + "sounds/plinkfx/footstep/step-water-1.ogg",
+        "47bd3bd40bc64d898dc77065c617932a2ca13c216630641ed389289e8e1426dd"),
+    "step-water-2.ogg": (LIBRARY + "sounds/plinkfx/footstep/step-water-2.ogg",
+        "47d5df7452ac3f724f5cf92e7ec950a48fbb545ee4d1ec31d6773f8aa5de9d73"),
+    "step-water-3.ogg": (LIBRARY + "sounds/plinkfx/footstep/step-water-3.ogg",
+        "f217114fc255b5a781ff1763ab3372bd066534ba2f81543a268ac3cd677f9780"),
+    "step-water-4.ogg": (LIBRARY + "sounds/plinkfx/footstep/step-water-4.ogg",
+        "43c5286db94fbb12b4a7317c12bd2be2ce9f0014e12c0d3adbf73f0d2480d716"),
+    "splash_01.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_01.ogg",
+        "156f4df0fa1a552d1c4e451284a55000417ea871954dc4b5e0d4302a49e228a8"),
+    "splash_02.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_02.ogg",
+        "eab0bb4bc01386528ba1e6244c6fd8940ee8d3c91ddb9e9cfea186e8560e04de"),
+    "splash_03.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_03.ogg",
+        "ae2cff9a47934ece590dda45ff18acf89c5c98cb5497ce71c50b3a315b225a94"),
+    "splash_05.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_05.ogg",
+        "7aeaf4ac236629cf71042f56592ffc50e36f552df12c8442600839ce10156ca3"),
+    "splash_07.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_07.ogg",
+        "307e6ea8d4ed122d1f54377437194daf4c2d6103d3a04dd9128c3d7a342d46b8"),
+    "splash_08.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_08.ogg",
+        "fd4c9c8fbfe4ac7348644918a73b1d004b037bac3ef24a1303549b705624828a"),
+    "splash_10.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_10.ogg",
+        "69ec352dc6c0ea4691435e692063f903c98e5292579ba71297d4fbdb51c33649"),
+    "splash_11.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_11.ogg",
+        "408bd00463f8aba63b470c424b90672c71e8b8596d2cbc23b0d467752b18199a"),
+    "splash_12.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_12.ogg",
+        "59d425f60046afd9c4ea15e85037bcc4e4a0172b5d267852ab1b0571d06d5604"),
+    "splash_13.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_13.ogg",
+        "10bf42f906ea0366c2091405b7d355e74a496b1fe1c4bd40d8965d703c0db2d7"),
+    "splash_14.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_14.ogg",
+        "018984c8e03488b65d4c2dd6e08a9c2115b395ded80cf7209f893e7e664c5d0e"),
+    "splash_15.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_15.ogg",
+        "9b0ef483f0d8939199c10ecf26d952fda92637cb7e1f323decb9388a07a79b03"),
+    "loop_water_01.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/loop_water_01.ogg",
+        "11ebdc63e0178f4de48167570e51a60a9ce968451ce60ff49a3c1faceabf1e0b"),
+    "loop_water_02.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/loop_water_02.ogg",
+        "2a39d9c6d3069e94f15b092f15bcfac7de54ca1bdc7c0b9a02b151bda6f3a29d"),
+    "loop_water_03.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/loop_water_03.ogg",
+        "39b165ed0b2eda87e8db6176d8c3f4c7eb791e009d83481a2b4d7483c725d818"),
+    "loop_bubbles_02.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/loop_bubbles_02.ogg",
+        "e1b572a7a0ed264313b1ed3e66c3ee9839bcc04fd0bea913ff68158208623166"),
+    "underwater.ogg": (LIBRARY + "sounds/lavender-cc0-sounds/warfork-cc0/sounds/world/underwater.ogg",
+        "3caf8ed7acc1c4202fa6b1954cc93c1c28c92011984318c5f085f3906f208bd4"),
     "Forest_Ambience.mp3": ("https://opengameart.org/sites/default/files/Forest_Ambience.mp3",       # TinyWorlds, CC0
         "9850aa1d0d5d66bd9c5daf8bb77c6d852e01f2f4de22f283bd5621e8bed13b75"),
 }
@@ -386,6 +434,56 @@ def body(b):
     b.write(loop(wind, 1.0), "body/glide_wind_loop.ogg", loudness=-20)
 
 
+def water(b):
+    """The river and the lakes: footfalls in the shallows, a swimmer's strokes, things going in, small and large, the
+    water going by at the bank, and what one hears under it. All but the splashes' thump are recordings."""
+    def part(name, gain=1.0, af=None, ch=1):
+        x = decode(b.src(name), ch, af=af)
+        return gain * x / (np.abs(x).max() + 1e-12)
+
+    def mix(parts, seconds):
+        out = np.zeros((int(seconds * SR), 1))
+        for x, at in parts:
+            place(out, x, at)
+        return trim_tail(fade(out, 0.002, 0.05), -50)
+
+    soft = "lowpass=f=5200"
+    for k, wash in enumerate(("splash_12.ogg", "splash_03.ogg", "splash_14.ogg", "splash_02.ogg")):
+        b.write(mix([(part(f"step-water-{k + 1}.ogg", 0.7), 0.0), (part(wash, 0.8, soft), 0.03)], 1.0),
+                f"water/step_{k + 1}.ogg", loudness=-22)
+    for k, pull in enumerate(("splash_11.ogg", "splash_08.ogg", "splash_13.ogg", "splash_15.ogg")):
+        x = part(pull, 1.0, "asetrate=40800,aresample=48000,lowpass=f=3800")       # lower and longer than a hand's slap
+        b.write(trim_tail(fade(x, 0.07, 0.15), -50), f"water/stroke_{k + 1}.ogg", loudness=-24)
+    for k, wash in enumerate(("splash_07.ogg", "splash_05.ogg", "splash_01.ogg")):
+        b.write(mix([(part(f"dive-splash-{k + 1}.ogg"), 0.0), (part(wash, 0.9, "asetrate=36000,aresample=48000,lowpass=f=6500"), 0.02),
+                     (part("splash_11.ogg", 0.35, soft), 0.35)], 2.2), f"water/splash_{k + 1}.ogg", loudness=-17)
+    for k, (name, rate) in enumerate((("splash_10.ogg", 48000), ("splash_02.ogg", 52000), ("splash_10.ogg", 38000))):
+        b.write(mix([(part(name, 1.0, f"asetrate={rate},aresample=48000,lowpass=f=6000"), 0.0)], 1.0), f"water/plop_{k + 1}.ogg", loudness=-20)
+
+    # The bank: three short loops of different lengths laid round a circle, so that they don't come together the same way
+    # twice in it.
+    n = 32 * SR
+    bank = np.zeros((n, 2))
+    for name, gain, p in (("loop_water_02.ogg", 0.8, 0.0), ("loop_water_01.ogg", 0.5, -0.6), ("loop_water_03.ogg", 0.55, 0.6)):
+        x = loop(part(name, gain, "highpass=f=90,lowpass=f=4200"), 0.4)
+        turns = max(1, round(n / len(x)))
+        whole = np.tile(x[:, 0], turns)
+        whole = np.interp(np.arange(n) * len(whole) / n, np.arange(len(whole)), whole, period=len(whole))     # a whole number of turns
+        bank += pan(whole[:, None], p)
+    b.write(bank, "water/river_loop.ogg", loudness=-22)
+
+    # Under it: a low murmur, and bubbles far off.
+    hum = loop(part("underwater.ogg", 1.0, "lowpass=f=420"), 0.6)
+    bubbles = loop(part("loop_bubbles_02.ogg", 0.16, "asetrate=33600,aresample=48000,lowpass=f=700"), 0.5)
+    n = 21 * SR
+    under = np.zeros((n, 1))
+    for x in (hum, bubbles):
+        turns = max(1, round(n / len(x)))
+        whole = np.tile(x[:, 0], turns)
+        under[:, 0] += np.interp(np.arange(n) * len(whole) / n, np.arange(len(whole)), whole, period=len(whole))
+    b.write(under, "water/under_loop.ogg", loudness=-22)
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -400,6 +498,7 @@ def main():
     vehicles(b)
     mechanisms(b)
     body(b)
+    water(b)
     # No music: music/beat_one_loop.ogg was supplied by hand (attribution required; assets/audio/README.md).
 
 

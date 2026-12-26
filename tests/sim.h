@@ -100,7 +100,7 @@ void check_signs(const world::WorldData& w);
 void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, const char* world_dir);
 
 // life_check.cpp: the people, cars and pigeons.
-void check_life(const world::Manifest& m, const physics::CollisionWorld& cw);
+void check_life(const world::Manifest& m, const physics::CollisionWorld& cw, const std::string& world_dir);
 
 // suit_check.cpp: the wingsuit, and how hard a collision hurts.
 void check_suit(const world::Manifest& m, const physics::CollisionWorld& cw);
@@ -110,6 +110,9 @@ void check_thrown(const world::Manifest& m, const physics::CollisionWorld& cw);
 
 // catch_check.cpp: catching them, and two games playing catch over a server.
 void check_catch(const world::Manifest& m, const physics::CollisionWorld& cw);
+
+// water_check.cpp: the river's and lakes' bed, swimming, and what floats.
+void check_water(const world::Manifest& m, const physics::CollisionWorld& cw);
 
 // audio_check.cpp: the sounds, mixed without a device.
 void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw);

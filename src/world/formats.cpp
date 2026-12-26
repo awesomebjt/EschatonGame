@@ -206,6 +206,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
     for (size_t k = 0; k < 3 && bank.size() == 3; ++k)
         m.bank_rgb[k] = static_cast<float>(bank[k].as_double());
     m.water_z = static_cast<float>((*doc)["river"]["water_z"].as_double(0));
+    m.water_cell = (*doc)["water"]["cell"].as_double(0);
 
     const json::Value& facades = (*doc)["facades"];
     for (size_t i = 0; i < facades.size() && i < k_max_facades; ++i) {
@@ -449,6 +450,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
         for (size_t a = 0; a < avenues.size(); ++a) g.avenues.push_back({avenues[a]["x"].as_double(), avenues[a]["name"].as_string()});
         g.street_y = across["y"].as_double();
         g.pitch    = across["pitch"].as_double();
+        g.first    = across["first"].as_int(1);
         g.streets  = across["count"].as_int(0);
         if (g.pitch != 0) m.grids.push_back(std::move(g));
     }

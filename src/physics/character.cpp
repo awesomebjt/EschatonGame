@@ -188,6 +188,23 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         for (int k = 0; k < 3; ++k) body.v[k] -= u[k] * lost;
     };
 
+    // -- The water ------------------------------------------------------------------
+    // Only the habitat has any. Deep enough, one is out of the walker's rules altogether.
+    const std::optional<Water> water = carrier ? std::nullopt : world.water(body.x, body.y);
+    const SwimParams&          sw    = params.swim;
+    const float wet_was = body.wet;
+    // Put down with the feet through the bed (a camera close over it let go, a teleport), one stands on it.
+    if (water) {
+        const double bed = water->level - water->depth;
+        if (water->depth > 0 && body.alt < bed - 0.05) body.alt = bed + 0.01;
+    }
+    body.splash   = 0;
+    body.wet      = water ? static_cast<float>(std::clamp(water->level - body.alt, 0.0, double{water->depth})) : 0.0f;
+    body.swimming = body.wet > sw.wade;
+    if (body.wet > 0 && wet_was <= 0 && !body.grounded) body.splash = -std::min(body.v[2], 0.0f);
+    if (body.wet > 0.4f) body.suit.on = false;
+    if (body.swimming) body.grounded = false;
+
     // The suit flies only off the ground; on it, it is folded away.
     if (body.grounded) body.suit.on = false;
     const bool gliding = body.suit.on;
@@ -221,7 +238,8 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         body.v[1] += static_cast<float>((pull[1] - ride.a[1]) * dt);
         drag();
     }
-    const float speed  = intent.sprint ? params.sprint_speed : params.walk_speed;
+    // Wading is slow, and the slower the deeper.
+    const float speed  = (intent.sprint ? params.sprint_speed : params.walk_speed) * (1.0f - 0.6f * std::min(1.0f, body.wet / sw.wade));
     const float want_x = intent.wish_x * speed, want_y = intent.wish_y * speed;
     float       accel  = params.ground_accel * fdt;
     if (!body.grounded) {
@@ -237,7 +255,7 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     const float gap = std::hypot(dx, dy);
     // In the air, only steering acts: braking toward a zero wish would cancel the
     // Coriolis drift that a fall or a long jump is supposed to show.
-    const bool steering = !gliding && (body.grounded || intent.wish_x != 0 || intent.wish_y != 0);
+    const bool steering = !gliding && !body.swimming && (body.grounded || intent.wish_x != 0 || intent.wish_y != 0);
     if (gap > 0 && steering) {
         const float k = std::min(1.0f, accel / gap);
         body.v[0] += dx * k;
@@ -267,8 +285,22 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
         suit_acceleration(body.suit, wing, u, world::Air::density(body.alt, frame.radius), aero);
         for (int k = 0; k < 3; ++k) a[k] += aero[k];
     }
+    if (body.wet > 0) a[2] += floor_weight * std::min(sw.lift, body.wet / sw.afloat);    // Archimedes, by how much of one is under
     for (int k = 0; k < 3; ++k) body.v[k] += static_cast<float>(a[k] * dt);
     if (!body.grounded && !gliding) drag();
+    if (body.wet > 0 && !body.grounded) {
+        // The water's drag, against the speed through it: square with the speed, and, swimming, as the strokes take hold.
+        const float share = std::min(1.0f, body.wet / shape.height);
+        const float want  = body.swimming ? (intent.sprint ? sw.sprint : sw.speed) : 0.0f;
+        float u[3] = {body.v[0] - water->flow[0], body.v[1] - water->flow[1], body.v[2]};
+        const float slow = 1.0f / (1.0f + sw.drag * share * std::hypot(u[0], u[1], u[2]) * fdt);
+        const float hold = 1.0f - std::exp(-sw.grip * share * fdt);
+        for (int k = 0; k < 3; ++k) {
+            u[k] *= slow;
+            u[k] += (intent.swim[k] * want - u[k]) * hold;
+            body.v[k] = u[k] + (k < 2 ? water->flow[k] : 0.0f);
+        }
+    }
     const float v_in[3] = {body.v[0], body.v[1], body.v[2]};
 
     const double R = frame.radius;
@@ -366,6 +398,7 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     if (mover.touched_ceiling && body.v[2] > 0) body.v[2] = 0;
     body.impact = std::hypot(v_in[0] - body.v[0], v_in[1] - body.v[1], v_in[2] - body.v[2]);
     if (body.grounded) body.suit.on = false;
+    body.impact = std::max(body.impact, sw.slap * body.splash);
 
     // -- Commit -----------------------------------------------------------------
     // Local metres to map metres: circumferential distance scales with radius.

@@ -1,0 +1,5 @@
+# The first cylinder: every setting as it is in the code (generate.py --settings lists them).
+
+[cylinder]
+title = "First Cylinder"
+seed = 7

@@ -51,6 +51,8 @@ D3 closest_on_triangle(D3 p, D3 a, D3 b, D3 c)
 }
 
 constexpr double k_touch = 5e-4;   // m: closer than this is touching
+constexpr double k_water = 1000.0; // kg/m³
+constexpr double k_wet_step = 1.0 / 120.0;     // s, the longest step in water
 
 double volume(const BallShape& s) { return 4.0 / 3.0 * std::numbers::pi * s.radius * s.radius * s.radius; }
 double section(const BallShape& s) { return std::numbers::pi * s.radius * s.radius; }
@@ -169,14 +171,37 @@ double ball_fall_speed(const BallShape& s, const RotatingFrame& frame, double al
     return std::copysign(std::sqrt(std::fabs(down) / (0.5 * rho * s.drag * section(s))), down);
 }
 
+// The share of a ball of radius r that is under, its middle `down` metres below the surface.
+static double under(double down, double r)
+{
+    const double h = std::clamp(down / r + 1.0, 0.0, 2.0);
+    return 0.25 * h * h * (3.0 - h);
+}
+
 void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& frame, const BallWorld& around,
                const MapBounds& bounds, double dt, std::vector<Tri>& scratch, const Carrier* carrier)
 {
+    body.splash = 0;
+    const std::optional<Water> water = around.world && !carrier ? around.world->water(body.x, body.y) : std::nullopt;
+    const double sink = water ? water->level - body.alt : -1e9;       // m of its middle under the surface
+    const bool   wet  = sink > -shape.radius;
+    if (dt > k_wet_step * 1.01 && water && sink > -shape.radius - std::fabs(body.v[2]) * dt - 0.1) {
+        const int n = static_cast<int>(std::ceil(dt / k_wet_step));
+        float impact = 0, splash = 0;
+        for (int k = 0; k < n; ++k) {
+            // `moving` is where it was as the first began, and near enough for a hundredth of a second.
+            step_ball(body, shape, frame, around, bounds, dt / n, scratch, carrier);
+            impact = std::max(impact, body.impact), splash = std::max(splash, body.splash);
+        }
+        body.impact = impact, body.splash = splash;
+        return;
+    }
     const Carrier ride = carrier ? *carrier : Carrier{};
     const double  R    = frame.radius;
     const double  rho  = ride.air > 0 ? ride.air : world::Air::density(body.alt, R);
     const double  mf   = rho * volume(shape);          // the air it takes the place of
-    const double  inertia = shape.mass + 0.5 * mf;     // a sphere drags half of that along as it speeds up
+    const double  displaced = wet ? k_water * volume(shape) * under(sink, shape.radius) : 0.0;     // ... and the water
+    const double  inertia = shape.mass + 0.5 * (mf + displaced);       // a sphere drags half of that along as it speeds up
     const D3      w0   = load(body.spin);
 
     // The wind aloft: drag and lift are against the velocity through it.
@@ -209,12 +234,25 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
         const double cl = s / (2.32 * s + 0.4);
         return side * (0.5 * rho * section(shape) * cl * speed * speed / across);
     };
+    // The water bears it up by what is under as the step goes on, or a light ball would trample itself out of it.
+    const D3 borne = wet ? frame_pull({0, 0, 0}, {0, 0, 0}) * -(k_water * volume(shape)) : D3{0, 0, 0};
     const auto accel = [&](D3 v, D3 o) -> D3 {
-        return (frame_pull(v, o) * shape.mass + buoyancy + lift(v - blow)) * (1.0 / inertia);
+        D3 f = frame_pull(v, o) * shape.mass + buoyancy + lift(v - blow) * (wet ? 1.0 - under(sink, shape.radius) : 1.0);
+        if (wet) f = f + borne * under(sink - o.z, shape.radius);
+        return f * (1.0 / inertia);
     };
     // Drag alone has an exact answer, dv/dt = −k|v|v, whatever the step; half of it before the rest and half after.
-    const double k = 0.5 * rho * shape.drag * section(shape) / inertia;
-    const auto drag = [&](D3 v) -> D3 { return v * (1.0 / (1.0 + k * length(v) * 0.5 * dt)); };
+    // Water's is against the current, and takes away a little of a slow bobbing too, which goes off as waves.
+    const double k   = 0.5 * rho * shape.drag * section(shape) / inertia;
+    const double kw  = wet ? 0.5 * k_water * std::max(0.47f, shape.drag) * section(shape) * under(sink, shape.radius) / inertia : 0.0;
+    const D3     run = wet ? D3{water->flow[0], water->flow[1], 0.0} : D3{0, 0, 0};
+    const double bob = wet ? std::exp(-2.0 * displaced / inertia * 0.5 * dt) : 1.0;
+    const auto drag = [&](D3 v) -> D3 {
+        v = v * (1.0 / (1.0 + k * length(v) * 0.5 * dt));
+        if (!wet) return v;
+        const D3 u = v + blow - run;
+        return u * (bob / (1.0 + kw * length(u) * 0.5 * dt)) + run - blow;
+    };
 
     const D3 v0 = load(body.v);
     const D3 v1 = drag(v0 - blow) + blow;
@@ -298,6 +336,23 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
         v = v * keep;
         w = w * keep;
     }
+    // Down to the surface: it goes in, or if it is fast and nearly level bounces off, slower each time.
+    if (water && !wet && p.z < sink + shape.radius && v.z < 0) {
+        const double fast = std::hypot(v.x - water->flow[0], v.y - water->flow[1]);
+        const double steepest = shape.skip > 0 ? double{shape.skip} : 0.314 / std::sqrt(shape.mass / (k_water * volume(shape)));
+        body.splash = static_cast<float>(-v.z);
+        if (fast > 4.0 && -v.z < fast * std::tan(std::min(1.0, steepest))) {
+            const double keep = 0.82;
+            v = {water->flow[0] + (v.x - water->flow[0]) * keep, water->flow[1] + (v.y - water->flow[1]) * keep, -v.z * 0.62 + 0.15};
+            p.z = sink + shape.radius + 1e-4;
+        }
+    }
+    if (wet) {
+        w = w * std::exp(-3.0 * displaced / inertia * dt);
+        // Rolled along by what it floats on.
+        body.touching = body.touching && sink > 0;
+    }
+    body.wet = water ? static_cast<float>(under(sink - p.z, shape.radius)) : 0.0f;
     turn_by(body.turn, w, dt);
     body.impact = static_cast<float>(impact);
 

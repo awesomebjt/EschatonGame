@@ -67,6 +67,7 @@
 #include "render/hub_renderer.h"
 #include "render/train_renderer.h"
 #include "render/tree_renderer.h"
+#include "render/water_renderer.h"
 #include "render/world_renderer.h"
 #include "world/bridge_models.h"
 #include "world/building_models.h"
@@ -127,15 +128,18 @@ static render::ScreenTint     g_tint;      // red when the player is hurt
 // Views render in id order. The clouds have a view of their own after the world's
 // because bgfx sorts a view's blended draws by program, not by submission, and they
 // must cover the monuments' lights (blended too, in the world's view).
-static constexpr bgfx::ViewId k_view_world       = 0;
-static constexpr bgfx::ViewId k_view_clouds      = 1;   // same camera and target, no clear
-static constexpr bgfx::ViewId k_view_tree_shadow = 2;   // the trees' shade window (render target)
-static constexpr bgfx::ViewId k_view_held        = 3;   // what the player holds, over the world (depth cleared)
-static constexpr bgfx::ViewId k_view_hurt        = 4;   // the red pulse of a hurt, over the world and the tablet
-static constexpr bgfx::ViewId k_view_plate       = 5;   // the plan the river reflects (render target, drawn once)
-static constexpr bgfx::ViewId k_view_ui          = 6;   // the amber title, menu and pause screen, over the world
-static constexpr bgfx::ViewId k_view_headlights = 8;  // the cars' beams from above (render target, for the next frame)
-static constexpr bgfx::ViewId k_view_console     = 7;   // over everything, the menus included
+static constexpr bgfx::ViewId k_view_mirror      = 0;   // the banks upside down, for the water (render target)
+static constexpr bgfx::ViewId k_view_world       = 1;
+static constexpr bgfx::ViewId k_view_water       = 2;   // the water's surface near by, over the world; same camera and target
+static constexpr bgfx::ViewId k_view_glow        = 3;   // the lights' halos, over the water as well
+static constexpr bgfx::ViewId k_view_clouds      = 4;   // same camera and target, no clear
+static constexpr bgfx::ViewId k_view_tree_shadow = 5;   // the trees' shade window (render target)
+static constexpr bgfx::ViewId k_view_held        = 6;   // what the player holds, over the world (depth cleared)
+static constexpr bgfx::ViewId k_view_hurt        = 7;   // the red pulse of a hurt, over the world and the tablet
+static constexpr bgfx::ViewId k_view_plate       = 8;   // the plan the river reflects (render target, drawn once)
+static constexpr bgfx::ViewId k_view_ui          = 9;   // the amber title, menu and pause screen, over the world
+static constexpr bgfx::ViewId k_view_headlights  = 11; // the cars' beams from above (render target, for the next frame)
+static constexpr bgfx::ViewId k_view_console     = 10;   // over everything, the menus included
 static std::vector<world::Manifest::Site> g_sites;      // the strips' parks, fairs and the like, for the tablet's map
 static game::SignSystem       g_signs;                  // the boards at the stations and the hubs
 static render::SignRenderer   g_sign_faces;             // ... and what is written on them
@@ -271,6 +275,9 @@ static void under_canopy(render::Avatar& a, float yaw, const float v[3], float b
 
 // Thrown things (game/thrown.h): the kind in hand, and how long the button has been down.
 static render::BallRenderer g_balls;
+static render::WaterRenderer g_water;
+static game::PlayerInput     g_held_keys;    // the console's (Player.hold)
+static double g_scene_time = 0;     // s the picture has run: what sways and flows goes by it
 static game::ThrownLink     g_thrown_link;            // in a session
 static std::vector<game::OtherPlayer> g_others;       // its other players, as drawn
 static bool                 g_holding = false;        // a caught one is in hand
@@ -525,6 +532,7 @@ static bool load_scene()
         fprintf(stderr, "load_scene: failed to create world GPU resources\n");
         return false;
     }
+    g_water.create(*world);     // none in a world older than its water.bin: its water is the ground's
 
     const world::Manifest& m = world->manifest;
     g_cylinder_radius = m.radius;
@@ -1030,7 +1038,7 @@ static void update_camera(double dt)
     const double R = g_cylinder_radius;
     g_cam.x   = world::wrap_x(g_cam.x + mx * speed * R / (R - g_cam.alt));
     g_cam.y   = bx::clamp(g_cam.y + mz * speed, -R, g_map_h + R);
-    g_cam.alt = bx::clamp(g_cam.alt + my * speed, 1.5, world::flight_ceiling(g_cam.y, R, g_map_h, g_column_gap));
+    g_cam.alt = bx::clamp(g_cam.alt + my * speed, physics::flight_floor(g_collision, g_cam.x, g_cam.y), world::flight_ceiling(g_cam.y, R, g_map_h, g_column_gap));
     // Free-fly may go out over the mountains into the caps' bowls, not through them.
     world::clamp_to_hull(g_cam.y, g_cam.alt, R, g_map_h, 5.0);
 }
@@ -1094,10 +1102,15 @@ static void update_player(double dt, bool take_input)
         in.forward = g_input.held(Action::Forward) - g_input.held(Action::Back);
         in.right   = g_input.held(Action::Right) - g_input.held(Action::Left);
         in.sprint  = g_input.held(Action::Sprint) > 0.5f;
-        // The wingsuit's: S pulls up, W dives; D banks right.
-        in.pitch   = -in.forward;
-        in.bank    = in.right;
+        in.rise    = g_input.held(Action::Jump) - g_input.held(Action::Down);
     }
+    in.forward = bx::clamp(in.forward + g_held_keys.forward, -1.0f, 1.0f);
+    in.right   = bx::clamp(in.right + g_held_keys.right, -1.0f, 1.0f);
+    in.rise    = bx::clamp(in.rise + g_held_keys.rise, -1.0f, 1.0f);
+    in.sprint |= g_held_keys.sprint;
+    // The wingsuit's: S pulls up, W dives; D banks right.
+    in.pitch   = -in.forward;
+    in.bank    = in.right;
     const int aboard = game::player_craft(g_registry, g_player).craft;
     game::update_player(g_registry, g_player, in, g_collision, g_frame, g_map_h, dt, &g_trains, &g_hub_walk,
                         &g_craft, g_column_gap, &g_life);
@@ -1208,6 +1221,68 @@ static void update_thrown(double dt)
     const bool holding = game::held_thrown(g_registry) != entt::null;
     if (holding && !g_holding) g_throw_notice = 2.0;
     g_holding = holding;
+}
+
+// What is in the water stirs it: the player, the others, whatever was thrown.
+static void update_water(double dt)
+{
+    g_scene_time += dt;
+    if (!g_water.ready()) return;
+    const auto splash = [&](double x, double y, float speed, float wide, float radius) {
+        g_water.splash(x, y, speed, wide);
+        g_sound.splash(speed, radius, x, y, g_water.level(), g_trains.clock);
+    };
+    // How deep something sits whose top is `top` m over the feet, at feet `wet` m under: nothing once the water has
+    // closed over it by half a metre.
+    const auto stir = [&](uint32_t id, double x, double y, float wet, float top, float radius, float draft, const float v[3]) {
+        const float over = std::max(wet - top, 0.0f);
+        const float felt = draft * std::min(wet / 0.4f, 1.0f) * std::exp(-4.0f * over);
+        if (felt < 0.004f) return;
+        g_water.wake.body(id, x, y, radius, felt);
+        const float speed = std::hypot(v[0], v[1]);
+        if (speed > 1.2f && over < 0.2f)
+            g_water.wake.foam(x - 0.25 * v[0], y - 0.25 * v[1], 0.8f * radius, std::min(0.22f * (speed - 0.9f), 0.7f));
+    };
+    if (!g_noclip && g_player != entt::null) {
+        const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
+        if (pv.splash > 0) splash(pv.x, pv.y, pv.splash, 0.45f, 0.45f);
+        if (pv.wet > 0) {
+            stir(1, pv.x, pv.y, pv.wet, 1.8f, pv.swimming ? 0.42f : 0.28f, pv.swimming ? 0.62f : 0.40f, pv.v);
+            // Hands and feet at the surface throw up a little.
+            static double stroke = 0;
+            const float speed = std::hypot(pv.v[0], pv.v[1]);
+            stroke += dt * speed;
+            if (stroke > (pv.swimming ? 1.5 : 0.7) && speed > 1.0f && pv.wet > 0.15f && pv.wet < 1.75f) {
+                stroke = 0;
+                const float up[3] = {0.6f * pv.v[0], 0.6f * pv.v[1], 0.6f + 0.35f * speed};
+                const double side = static_cast<int>(g_scene_time * 2.0) % 2 ? 0.35 : -0.35;
+                const double c = std::cos(g_cam_yaw), s = std::sin(g_cam_yaw), on = pv.swimming ? 0.55 : 0.15;
+                g_water.spray(pv.x + side * c + on * s, pv.y - side * s + on * c, up, pv.swimming ? 9 : 5, 0.045f);
+            }
+        }
+    }
+    for (size_t k = 0; k < g_others.size(); ++k) {
+        const game::OtherPlayer& o = g_others[k];
+        if (o.feet.pax.train >= 0 || o.feet.hub.hub >= 0 || o.feet.aboard.craft >= 0) continue;
+        const double x = o.feet.pos.theta * g_cylinder_radius, y = o.feet.pos.z, alt = g_cylinder_radius - o.feet.pos.r;
+        const physics::Water here = g_collision.water(x, y).value_or(physics::Water{});
+        const float wet = here.depth > 0 ? static_cast<float>(here.level - alt) : 0.0f;
+        // How fast from where they were: what is sent of it isn't kept here.
+        static std::array<std::array<double, 3>, net::k_max_players> was{};
+        auto& w = was[static_cast<size_t>(o.color)];
+        const float d = static_cast<float>(std::max(dt, 1e-3));
+        const float v[3] = {static_cast<float>(world::wrap_dx(x - w[0])) / d, static_cast<float>(y - w[1]) / d, 0};
+        if (w[2] <= 0 && wet > 0.3f && std::fabs(v[0]) < 60 && std::fabs(v[1]) < 60) splash(x, y, 4.0f, 0.45f, 0.45f);
+        if (wet > 0) stir(2 + static_cast<uint32_t>(o.color), x, y, wet, 1.8f, 0.42f, 0.62f, v);
+        w = {x, y, wet};
+    }
+    static std::vector<game::ThrownView> views;
+    game::thrown_views(g_registry, g_cylinder_radius, views);
+    for (const game::ThrownView& v : views) {
+        if (v.splash > 0) splash(v.x, v.y, v.splash, 1.5f * v.radius, v.radius);
+        if (v.wet > 0) stir(100 + static_cast<uint32_t>(entt::to_entity(v.entity)), v.x, v.y, v.wet, 2.0f * v.radius, 1.4f * v.radius, 1.6f * v.radius, v.v);
+    }
+    g_water.update(dt, g_cam);
 }
 
 static void submit_balls(bool reversed_z)
@@ -1438,18 +1513,32 @@ static void render_scene()
     // projection with a pushed-out near plane instead.
     const bool  reversed_z = !bgfx::getCaps()->homogeneousDepth;
     const float aspect = static_cast<float>(g_width) / static_cast<float>(g_height);
+    // Under water everything sways a little, as it always has in games.
+    const float under = g_water.under(g_cam);
+    const float fov   = under > 0 ? g_fov * (0.97f + 0.012f * static_cast<float>(std::sin(g_scene_time * 1.7))) : g_fov;
+    if (under > 0) {
+        const float a = 0.012f * static_cast<float>(std::sin(g_scene_time * 1.1));
+        up = bx::add(bx::mul(up, std::cos(a)), bx::mul(bx::cross(at, up), std::sin(a)));
+        bx::mtxLookAt(view, eye, at, up);
+    }
+    const render::FogParams   air   = g_world.fog;       // put back at the end
+    const render::LightParams light = g_world.light;
+    if (under > 0) g_water.immerse(g_world.fog, g_world.light, under);
+    else if (g_water.ready() && g_cam.alt < 500.0) g_world.fog.water = g_water.level();
     if (reversed_z)
-        bx::mtxProjInf(proj, g_fov, aspect, k_near, false, bx::Handedness::Left, bx::NearFar::Reverse);
+        bx::mtxProjInf(proj, fov, aspect, k_near, false, bx::Handedness::Left, bx::NearFar::Reverse);
     else
-        bx::mtxProj(proj, g_fov, aspect, k_near_gl, 40000.0f, true);
+        bx::mtxProj(proj, fov, aspect, k_near_gl, 40000.0f, true);
 
     bgfx::setViewClear(k_view_world, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
                        render::haze_rgba(g_world.fog, g_world.light), reversed_z ? 0.0f : 1.0f, 0);
     // setViewTransform is per-view and persists for all draws to the view this frame.
     bgfx::setViewTransform(k_view_world, view, proj);
-    bgfx::setViewClear(k_view_clouds, BGFX_CLEAR_NONE);
-    bgfx::setViewRect(k_view_clouds, 0, 0, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height));
-    bgfx::setViewTransform(k_view_clouds, view, proj);
+    for (const bgfx::ViewId over : {k_view_water, k_view_glow, k_view_clouds}) {
+        bgfx::setViewClear(over, BGFX_CLEAR_NONE);
+        bgfx::setViewRect(over, 0, 0, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height));
+        bgfx::setViewTransform(over, view, proj);
+    }
     g_world.cloud_shadow.texture  = g_clouds.enabled ? g_clouds.shadow_texture()
                                                      : bgfx::TextureHandle BGFX_INVALID_HANDLE;
     g_world.cloud_shadow.offset_x = g_clouds.offset_x();
@@ -1463,11 +1552,24 @@ static void render_scene()
     g_world.tree_shadow.lamps = g_world.light.lamps;
     g_world.tree_shadow.spots = g_craft_lights.spots(g_cam, g_world.light, g_craft);
     g_head_lights.bind(g_world.tree_shadow);
-    g_world.time = SDL_GetTicksNS() * 1e-9;
+    g_world.time = g_scene_time;
     g_world.update_plate(k_view_plate);
     float view_proj[16];
     bx::mtxMul(view_proj, view, proj);
+    g_water.begin(g_world, g_cam, view_proj);
+    if (under <= 0 && g_water.begin_mirror(k_view_mirror, g_world, view, proj, static_cast<uint16_t>(g_width),
+                                           static_cast<uint16_t>(g_height), reversed_z)) {
+        const render::Mirrored& m = g_water.mirrored();
+        g_world.submit_mirror(k_view_mirror, g_cam, view_proj, reversed_z, m.level, m.reach);
+        const render::Mirrored trees{m.level, 0.5f * m.reach};     // a wood farther off is a dark line in the water
+        g_trees.submit(k_view_mirror, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow, &trees);
+        for (render::BridgeRenderer* r : {&g_bridges, &g_maglev, &g_stations, &g_landmarks, &g_features, &g_cathedrals})
+            r->submit(k_view_mirror, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                      g_world.tree_shadow, g_world.walls(), &m);
+    }
     g_world.submit(k_view_world, g_cam, view_proj, reversed_z);
+    g_water.submit_bed(k_view_world, g_world, g_cam, reversed_z);
+    g_water.submit(k_view_water, g_world, g_cam, reversed_z);
     g_spans.lap(core::Spans::World);
     g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
     g_spans.lap(core::Spans::Trees);
@@ -1516,9 +1618,9 @@ static void render_scene()
     // Blended, so bgfx sorts it after the opaque world within the view.
     g_markings.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                       g_world.tree_shadow);
-    g_beacons.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
-    g_craft_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_craft);
-    g_lamp_lights.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light);
+    g_beacons.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
+    g_craft_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_craft);
+    g_lamp_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
     g_spans.lap(core::Spans::Lights);
     g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
     g_spans.lap(core::Spans::Clouds);
@@ -1528,6 +1630,8 @@ static void render_scene()
     if (g_tablet_raise > 0.0f) fill_tablet_map(at);
     g_tablet.submit(k_view_held, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height),
                     !reversed_z, g_tablet_raise, up3, g_world.light, g_tablet_map, g_crt, g_shot_path || g_film_path);
+    g_world.fog   = air;
+    g_world.light = light;
     g_spans.lap(core::Spans::Rest);
 }
 
@@ -1551,6 +1655,7 @@ static void update_sound(double dt, bool active)
         s.cam_y    = g_cam.y;
         s.cam_alt  = g_cam.alt;
         s.daylight = std::max({g_world.light.rgb[0], g_world.light.rgb[1], g_world.light.rgb[2]});
+        s.under    = g_water.under(g_cam) > 0;
         if (!g_noclip && g_player != entt::null) {
             const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
             s.walking  = true;
@@ -1564,6 +1669,8 @@ static void update_sound(double dt, bool active)
             s.train    = game::player_ride(g_registry, g_player).train;
             s.airspeed = std::hypot(pv.v[0], pv.v[1], pv.v[2]);
             s.suit     = pv.suit;
+            s.wet      = pv.wet;
+            s.swimming = pv.swimming;
         }
         s.trains    = g_trains.count() ? &g_trains : nullptr;
         s.crafts    = g_craft.enabled() ? &g_craft : nullptr;
@@ -1693,6 +1800,28 @@ static void update_net(bool world_ready)
                 st->x   -= about * a.up[0];
                 st->y   -= about * a.up[1];
                 st->alt += about * (1.0 - a.up[2]);
+            }
+            if (st->train < 0 && st->hub < 0 && st->craft < 0 && !(st->flags & (net::k_flag_floating | net::k_flag_suit | net::k_flag_canopy))) {
+                // In deep water, stretched out along the way they swim; upright, treading it, at rest. About the eyes.
+                const physics::Water here = g_collision.water(st->x, st->y).value_or(physics::Water{});
+                if (here.depth > 1.2 && here.level - st->alt > 1.2) {
+                    const float speed = std::hypot(st->vel[0], st->vel[1], st->vel[2]);
+                    const float lean  = 1.4f * bx::clamp((speed - 0.3f) / 1.2f, 0.0f, 1.0f), c = std::cos(lean), s = std::sin(lean);
+                    float along[3] = {a.fwd[0], a.fwd[1], 0};
+                    if (speed > 0.3f)
+                        for (int k = 0; k < 3; ++k) along[k] = st->vel[k] / speed;
+                    float up[3] = {s * along[0], s * along[1], s * along[2] + c}, f[3] = {c * along[0], c * along[1], c * along[2] - s};
+                    const float n = std::max(std::hypot(up[0], up[1], up[2]), 1e-3f);
+                    for (float& u : up) u /= n;
+                    const float d = f[0] * up[0] + f[1] * up[1] + f[2] * up[2];
+                    for (int k = 0; k < 3; ++k) f[k] -= d * up[k];
+                    if (const float m = std::hypot(f[0], f[1], f[2]); m > 0.05f) {
+                        for (int k = 0; k < 3; ++k) a.fwd[k] = f[k] / m, a.up[k] = up[k];
+                        st->x   -= game::k_eye_height * a.up[0];
+                        st->y   -= game::k_eye_height * a.up[1];
+                        st->alt += game::k_eye_height * (1.0 - a.up[2]);
+                    }
+                }
             }
             if (st->train >= 0) g_trains.rider_to_map(st->train, {st->x, st->y, st->alt}, st->x, st->y, st->alt);
             if (st->hub >= 0) g_hub_walk.to_map({st->hub, st->x, st->y, st->alt}, st->x, st->y, st->alt);
@@ -1896,6 +2025,7 @@ static void free_scene()
     g_lamps.destroy();
     g_street_signs.destroy();
     g_lamp_lights.destroy();
+    g_water.destroy();
     g_markings.destroy();
     g_landmarks.destroy();
     g_features.destroy();
@@ -1935,6 +2065,8 @@ static constexpr BenchLeg k_bench_legs[] = {
     {"strip at night, 40 m",  7110,  12000,  40,   0,  60,   0, -4, 1},
     {"old city, 30 m",        3000,  16000,  30,  80,  40,  60, -5, 0},
     {"high, 300 m",          15000,  14000, 300,   0, 250,   0, -8, 0},
+    {"river, 1 m over it",    7392,  13330,  -2,  -8,   0, 200, -4, 0},
+    {"river at night",        7392,  13330,   3,  -8,   0, 200, -8, 1},
 };
 static constexpr double k_bench_secs = 7.0, k_bench_skip = 0.5;
 
@@ -2215,6 +2347,9 @@ int main(int argc, char* argv[])
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
                         &g_net, &g_net_time, &g_trees, &g_light, &g_figures, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
                         &g_telemetry, &g_tablet_up, &g_map_across, &g_map_north, &g_map_view, &g_fov};
+        g_debug_host.held = &g_held_keys;
+        g_debug_host.water = &g_water.enabled;
+        g_debug_host.mirrors = &g_water.mirrors;
         debug::install_bindings(g_console, g_debug_host);
     }
 
@@ -2371,14 +2506,14 @@ int main(int argc, char* argv[])
 
         // -- Render -------------------------------------------------
         // Black behind the title, the menu and the loading card; the world sets its own clear.
-        bgfx::setViewClear(0,
+        bgfx::setViewClear(k_view_world,
             BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
             0x000000ff,
             1.0f, 0);
-        bgfx::setViewRect(0, 0, 0,
+        bgfx::setViewRect(k_view_world, 0, 0,
             static_cast<uint16_t>(g_width),
             static_cast<uint16_t>(g_height));
-        bgfx::touch(0);
+        bgfx::touch(k_view_world);
         bgfx::dbgTextClear();
         float menu_dim = 0.0f;   // how far the pause screen darkens the world behind it
 
@@ -2497,6 +2632,7 @@ int main(int argc, char* argv[])
                     }
                     update_net(true);
                     update_thrown(dt);
+                    update_water(dt);
                     find_target();
                     g_spans.lap(core::Spans::Moving);
                     render_scene();
@@ -2513,6 +2649,12 @@ int main(int argc, char* argv[])
                             const int bars = static_cast<int>(std::ceil(inj.health / 10.0f));
                             bgfx::dbgTextPrintf(2, g_rows - 3, inj.health > 50 ? 0x8F : inj.health > 25 ? 0x8E : 0x8C, " HEALTH [%.*s%.*s] ",
                                                 bars, "==========", 10 - bars, "          ");
+                        }
+                        const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
+                        if (pv.breath < 0.995f && !g_noclip) {
+                            const int bars = static_cast<int>(std::ceil(pv.breath * 10.0f));
+                            bgfx::dbgTextPrintf(2, g_rows - 4, pv.breath > 0.35f ? 0x8B : pv.breath > 0 ? 0x8E : 0x8C, " BREATH [%.*s%.*s] ",
+                                                bars, "oooooooooo", 10 - bars, "          ");
                         }
                     }
                     draw_prompt();
@@ -2546,6 +2688,10 @@ int main(int argc, char* argv[])
                                                     "aoa %5.1f  bank %4.0f  W dive, S pull up, A/D bank, Space parachute, Q off",
                                                     std::hypot(fwd, sink), fwd, sink, sink > 0.5f ? fwd / sink : 99.0f,
                                                     bx::toDeg(pv.alpha), bx::toDeg(pv.bank));
+                            } else if (pv.swimming) {
+                                bgfx::dbgTextPrintf(1, 2, 0x0B, "SWIM %4.1f m/s  WASD swim the way you look, Space up, C or Down dive, Shift faster, "
+                                                    "1-6 and left button throw, Tab tablet, F noclip, F3 hide, Esc menu",
+                                                    std::hypot(pv.v[0], pv.v[1], pv.v[2]));
                             } else if (pv.floating) {
                                 bgfx::dbgTextPrintf(1, 2, 0x07, "FLOAT %4.1f m/s  mouse turns, hold R to roll, E or Space push off what is in reach, "
                                                     "WASD paddle, 1-6 and left button throw, Tab tablet, F noclip, F3 hide, Esc menu",

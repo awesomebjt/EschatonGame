@@ -49,10 +49,15 @@ struct FogParams
     // 440 nm: the usual stand-ins for red, green and blue.
     static constexpr float k_rayleigh[3] = {5.802e-6f, 13.558e-6f, 33.1e-6f};
 
+    // And of something else than air, per colour: the water the eye is in (WaterRenderer::immerse).
+    float extra[3] = {0, 0, 0};
+    // The altitude of the water's surface while things under it are seen from over it (water_murk in fog.sh); 0: none.
+    float water = 0;
+
     // Clear-air extinction per metre at the floor (r, g, b).
     void extinction(float out[3]) const
     {
-        for (int k = 0; k < 3; ++k) out[k] = pressure * k_rayleigh[k] + aerosol;
+        for (int k = 0; k < 3; ++k) out[k] = pressure * k_rayleigh[k] + aerosol + extra[k];
     }
 
     // R / 2H: how fast the air thins toward the axis (shaders/fog.sh).
@@ -132,7 +137,8 @@ inline void haze_uniform(const FogParams& fog, const LightParams& light, double 
     fog.extinction(out);
     out[3] = fog.falloff(radius);
     out[4] = light.mist;
-    out[5] = out[6] = out[7] = 0.0f;
+    out[5] = fog.water;
+    out[6] = out[7] = 0.0f;
 }
 
 // The same as 0xRRGGBBAA, for bgfx::setViewClear.
@@ -202,6 +208,20 @@ public:
     // eye at the origin, and passes view × projection; `reversed_z` selects the depth test.
     void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z);
 
+    // The ground and the buildings within `reach` metres, plainly, as water at altitude `level` mirrors them.
+    void submit_mirror(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z, float level,
+                       float reach);
+
+    // For whoever draws something with the ground's shaders' includes (WaterRenderer): sets, for the next draw, every
+    // uniform and texture that the ground's have, as of the camera given.
+    void bind_ground(const CameraPos& cam);
+
+    // Chunks (row * columns + col) whose water someone else draws; it is left out of the ground's.
+    std::vector<uint8_t> water_elsewhere;
+    // The nearby bank as the water mirrors it (WaterRenderer), for water.sh: u_mirrorMap, and the picture.
+    float               mirror_map[4] = {0, 0, 0, 0};
+    bgfx::TextureHandle mirror        = BGFX_INVALID_HANDLE;
+
     const WorldStats& stats() const { return m_stats; }
 
     // Read every submit, so they can be tuned live (the debug console does).
@@ -220,7 +240,8 @@ private:
         double                  centre_x = 0, centre_y = 0;
         bgfx::VertexBufferHandle vb = BGFX_INVALID_HANDLE;
         bgfx::IndexBufferHandle  ib = BGFX_INVALID_HANDLE;
-        struct Run { uint32_t first, count; CylSphere bounds; };   // a chunk's indices
+        // A chunk's indices, its water's last: `dry` of them come before. `chunk`: row * columns + col, -1 beyond the ends.
+        struct Run { uint32_t first, count, dry; int32_t chunk; CylSphere bounds; };
         std::vector<Run>         runs;
     };
     struct Mesh
@@ -245,8 +266,22 @@ private:
 
     void submit_buildings(bgfx::ViewId view, const Mesh& mesh, const bgfx::InstanceDataBuffer* near,
                           bgfx::VertexBufferHandle far, uint32_t far_first, uint32_t far_count,
-                          float mode, uint64_t state) const;
+                          float mode, uint64_t state, bool mirrored = false) const;
 
+    // What every draw of a frame shares, worked out once for its camera.
+    struct Frame
+    {
+        CameraPos cam;
+        float cylinder[4], fog[8], fog_color[4], shadow_uv[4], shadow_k[4], light_color[4];
+        float ground[2][4], water[4][4], paving[4][4];
+        bgfx::TextureHandle shadow;
+    };
+    void prepare(const CameraPos& cam);
+    void bind_light() const;       // the cylinder, the haze, the light and the shade
+    void bind_surfaces() const;    // and what the ground's patterns need
+
+    Frame                     m_frame{};
+    bool                      m_mirroring = false;   // in submit_mirror
     std::vector<Group>        m_groups;
     std::vector<BuildingType> m_types;
 
@@ -310,6 +345,11 @@ private:
     bgfx::UniformHandle s_plate         = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_terrain_prog  = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_building_prog = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_terrain_mirror_prog  = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_building_mirror_prog = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_mirror_map    = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle s_mirror        = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle u_mirror        = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_cap_prog      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_light_color   = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_column        = BGFX_INVALID_HANDLE;

@@ -36,15 +36,15 @@ import paris_city as pc  # noqa: E402
 # --------------------------------------------------------------------------- #
 # CONFIG
 # --------------------------------------------------------------------------- #
-LENGTH = 2000.0             # out from the strip's edge
-ROWS = 1                    # of sheds, either side of the line: one block each side
+LENGTH = pc.setting("works.length", 2000.0, 700.0, 2850.0)   # out from the strip's edge
+ROWS = pc.setting("works.rows", 1, 1, 4)    # of sheds, either side of the line
 SHED_MAX = 300.0            # a row's depth: the longest shed
 ROAD, WALK = gc.STREET_ROAD, gc.STREET_WALK
 OUTLINE_ROAD, OUTLINE_WALK = pc.MAJOR_WIDTH, gc.AVENUE_WALK
 ROW_PITCH = SHED_MAX + ROAD + 2.0 * WALK
 FREIGHT_V = gc.MALL_LAWN + gc.MALL_ROAD / 2.0           # the freight roads, as the mall's
 FIRST_V = gc.MALL_HALF                                  # the first row's building line
-BLOCKS = 7                  # along the line, a street between each two
+BLOCKS = max(2, round(LENGTH / 2000.0 * 7))     # along the line, a street between each two
 YARD = 14.0                 # least gap between two sheds side by side
 END_YARD = 18.0             # ... and end to end, where the river cuts a row in two
 

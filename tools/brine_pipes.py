@@ -29,6 +29,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import hub_shapes as hs  # noqa: E402
 import paris_city as pc  # noqa: E402
 
@@ -440,7 +441,7 @@ def report(ends):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--world", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--report", action="store_true", help="only say what would be laid")
     a = ap.parse_args()
     path = os.path.join(a.world, "manifest.json")

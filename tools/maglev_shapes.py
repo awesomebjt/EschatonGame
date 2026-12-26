@@ -37,7 +37,7 @@ ARCH_T = 0.9
 SHAFT_X, SHAFT_Y = 0.95, 1.55       # half a pillar's shaft, along and across
 HEADS = [(1.05, 2.0, -5.6, -4.8), (1.15, 2.6, -4.8, -4.0), (1.25, 3.2, -4.0, GIRDER_END + 0.04)]
 SHAFT_TOP = -5.5
-FOOT = 4.0                          # pillars go this far into the ground: 3 m down is the river
+FOOT = 8.6                          # pillars go this far into the ground: the river's bed is 8.5 m down at the deepest
 PLINTH = [(1.55, 2.15, 0.9), (1.25, 1.85, 1.6)]     # half sizes, height over the ground
 
 # The strips' guideways: one track each.

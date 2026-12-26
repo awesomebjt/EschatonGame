@@ -150,6 +150,11 @@ section's own number, for the slabs' tones; `b` is 0. Faces with no sections (wa
 have (32, 0, 0), the middle of a slab, so no joint crosses them. The manifest's `river` block
 gives `drop`, `bank_run`, `coping`, `water_z` and `laps`.
 
+**Lakes.** A lake's water is the river's material at the river's level; its beach is material 11 with alpha 250, wet sand at the
+water and dry above, which the loader draws as earth (`k_surface_dirt`). The manifest's `lakes` lists each one's middle, mean
+`radius`, `area` in m², whether it has an `island`, and a `shore` of points about 56 m apart, relative to the middle. The first
+cylinder's list is empty. The manifest's first key, `cylinder`, says which cylinder it is and its settings.
+
 **Hills.** `tools/hills.py` raises the large green expanses after the export (and
 `export_chunks.py` runs it after `--all` and `--ends`): 0–20 m of smooth noise, only
 where the green is broad (a ~100 m blur of it near 1), and exactly 0 within 50 m of
@@ -537,6 +542,24 @@ faces along x are the avenue's); `post`, a post alone, for the old city, its hea
 `boulevard`, `road`, a blade alone, at its post's x and y, z its foot (3.42 m the broader way's, 2.70 the other's), its heading the way's. A
 blade's owner number is an index into the block's `names` (UTF-8). Shapes `tools/sign_shapes.py`; models `assets/models/street_signs/`
 (`tools/forma_signs.py`). Why: `docs/decisions/0037-street-names.md`.
+
+## Water
+
+`water.bin` (`tools/water.py`, the manifest's `water`: `file`, `cell`, `tile`, `tiles`, `level`, `deepest`, `area`) is the bed under the river
+and the lakes, and the current. The chunks hold only the surface and the banks.
+
+```
+char magic[4] = "WATR"
+u32  version = 1, tile = 25, tiles_x = 251, tiles_y = 321, count
+u32  index[tiles_y][tiles_x]          which tile, 0xFFFFFFFF for none
+count x tile x tile x {
+    i16 depth                         cm from the surface (level, -3 m) down to the bed; below 0 on the bank; -32768: no water near
+    i8  u, v                          the current along x and y, 1/50 m/s
+}
+```
+
+Nodes are `cell` (4) m apart, node (i, j) at map (4i, 4j), wrapping in x; between them everything is bilinear. Nodes are given to 10 m past
+the water's edge, so that every cell with water in it has four.
 
 ## Road Markings
 

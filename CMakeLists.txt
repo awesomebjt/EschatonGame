@@ -294,6 +294,10 @@ bgfx_compile_shaders(
     TYPE        VERTEX
     SHADERS     ${SHADER_SRC_DIR}/vs_terrain.sc
                 ${SHADER_SRC_DIR}/vs_building.sc
+                ${SHADER_SRC_DIR}/vs_terrain_mirror.sc
+                ${SHADER_SRC_DIR}/vs_building_mirror.sc
+                ${SHADER_SRC_DIR}/vs_bridge_mirror.sc
+                ${SHADER_SRC_DIR}/vs_tree_mirror.sc
                 ${SHADER_SRC_DIR}/vs_overlay.sc
                 ${SHADER_SRC_DIR}/vs_cloud.sc
                 ${SHADER_SRC_DIR}/vs_avatar.sc
@@ -322,6 +326,8 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_crt_text.sc
                 ${SHADER_SRC_DIR}/vs_sign.sc
                 ${SHADER_SRC_DIR}/vs_tint.sc
+                ${SHADER_SRC_DIR}/vs_water.sc
+                ${SHADER_SRC_DIR}/vs_spray.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -358,6 +364,9 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_crt_text.sc
                 ${SHADER_SRC_DIR}/fs_sign.sc
                 ${SHADER_SRC_DIR}/fs_tint.sc
+                ${SHADER_SRC_DIR}/fs_water.sc
+                ${SHADER_SRC_DIR}/fs_bed.sc
+                ${SHADER_SRC_DIR}/fs_spray.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
     OUTPUT_DIR  ${SHADER_OUTPUT_DIR}
@@ -369,12 +378,14 @@ bgfx_compile_shaders(
 # includes rebuild their users too (fog.sh includes cylinder.sh, and vs_cloud
 # includes fog.sh, so both stages depend on both).
 foreach(out ${VS_OUTPUT_FILES})
-    add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh)
+    add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh
+                                                    ${SHADER_SRC_DIR}/body_terrain.sh ${SHADER_SRC_DIR}/body_building.sh
+                                                    ${SHADER_SRC_DIR}/body_bridge.sh ${SHADER_SRC_DIR}/body_tree.sh)
 endforeach()
 foreach(out ${FS_OUTPUT_FILES})
     add_custom_command(OUTPUT ${out} APPEND DEPENDS ${SHADER_SRC_DIR}/cylinder.sh ${SHADER_SRC_DIR}/fog.sh
                                                     ${SHADER_SRC_DIR}/lighting.sh ${SHADER_SRC_DIR}/tree_shadow.sh
-                                                    ${SHADER_SRC_DIR}/grass.sh ${SHADER_SRC_DIR}/water.sh
+                                                    ${SHADER_SRC_DIR}/grass.sh ${SHADER_SRC_DIR}/water.sh ${SHADER_SRC_DIR}/pool.sh
                                                     ${SHADER_SRC_DIR}/bank.sh ${SHADER_SRC_DIR}/surroundings.sh ${SHADER_SRC_DIR}/paving.sh ${SHADER_SRC_DIR}/walls.sh)
 endforeach()
 
@@ -439,6 +450,8 @@ add_executable(eschaton
     src/render/sky_window.cpp
     src/render/tree_renderer.cpp
     src/render/figure_renderer.cpp
+    src/render/wake.cpp
+    src/render/water_renderer.cpp
     src/render/tree_shadow.cpp
     src/render/world_renderer.cpp
     src/world/bridge_models.cpp
@@ -456,6 +469,7 @@ add_executable(eschaton
     src/world/train_shape.cpp
     src/world/tree_models.cpp
     src/world/figure_models.cpp
+    src/world/water.cpp
     src/world/world_loader.cpp
 )
 
@@ -510,6 +524,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/life_check.cpp
     tests/suit_check.cpp
     tests/thrown_check.cpp
+    tests/water_check.cpp
     tests/catch_check.cpp
     tests/audio_check.cpp
     src/audio/mixer.cpp
@@ -543,6 +558,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/world/hub_models.cpp
     src/world/pipes.cpp
     src/world/train_shape.cpp
+    src/world/water.cpp
     src/world/world_loader.cpp
 )
 target_compile_definitions(physics_check PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/world"
@@ -564,6 +580,7 @@ if(ZLIB_FOUND)
         src/core/json.cpp
         src/world/facades.cpp
         src/world/formats.cpp
+        src/world/water.cpp
         src/world/world_loader.cpp
     )
     target_compile_definitions(minimap_bake PRIVATE WORLD_DIR="${CMAKE_SOURCE_DIR}/world")

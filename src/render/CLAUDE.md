@@ -285,6 +285,16 @@ lifetime/threading rules.
     no trees, and buildings on the near bank aren't in reflections.
   - A depth attachment can't use `BGFX_ATTACHMENT_AUTO_GEN_MIPS`, `init`'s default: pass
     `BGFX_ATTACHMENT_NONE` or bgfx asserts.
+- **Water near by** (`water_renderer.*`, `wake.*`; `docs/decisions/0042-water.md`): a mesh per chunk from the grid, 48 kept, 2 built a frame;
+  `begin` picks them and `WorldRenderer::water_elsewhere` leaves those chunks' far water out, so the two never overlap.
+  - Order: `k_view_mirror` first (`submit_mirror`, and the bridges' and trees' `submit` with a `Mirrored`), then the world with the bed in it,
+    then `k_view_water` (surface, premultiplied, then spray), then the glows. The mirror is skipped with no water in view, or above it all.
+  - The mirror's vertex shaders are the ordinary ones with `MIRROR` defined: the bodies are in `body_*.sh`, and `cyl_seen` turns a point over
+    about the water's level. It is turned about the cylinder's surface, not a plane, so far banks still meet their reflections.
+  - `Wake` is a CPU grid (256², 0.2 m, 60 Hz), uploaded only while something stirs. Who is in the water calls `body` each frame with a number
+    of their own; `strike` and `foam` are for once.
+  - `water_murk` (`fog.sh`) fades anything the eye sees under the surface by its own depth; the surface knows only the bed's.
+  - With the eye under, `immerse` swaps the fog and light for the frame; `main.cpp` puts them back after `render_scene`.
 - **Bridges** (`bridge_renderer.*`, `vs_bridge` with `fs_building`): ~7,150 stone modules, the
   roadways being terrain. A second `BridgeRenderer` (`g_maglev`) draws the maglev lines' ~13,000. Every module has its own LOD wherever it is (the buildings' bands
   and hysteresis), so there is no far draw or ring: the CPU culls and buckets all of them each

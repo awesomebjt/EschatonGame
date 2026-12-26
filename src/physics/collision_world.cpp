@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "world/water.h"
 #include "world/world_loader.h"
 #include "world/wrap.h"
 
@@ -37,6 +38,7 @@ bool CollisionWorld::build(const world::WorldData& w)
     m_cells_y = std::max(1, static_cast<int>(std::ceil((m_map_h + 2 * beyond) / k_cell_target)));
     m_cell_w  = m_map_w / m_cells_x;   // exact division keeps the x wrap seamless
     m_cell_h  = (m_map_h + 2 * beyond) / m_cells_y;
+    m_water   = w.water;
 
     // -- Gather items ---------------------------------------------------------
     size_t tri_total = 0;
@@ -49,10 +51,13 @@ bool CollisionWorld::build(const world::WorldData& w)
     m_terrain_surface.reserve(tri_total);
     for (const world::CollisionChunk& c : w.collision) {
         const size_t n = c.triangles.size() / 9;
-        m_terrain.insert(m_terrain.end(), c.triangles.begin(), c.triangles.end());
-        m_terrain_chunk.insert(m_terrain_chunk.end(), n, pack_chunk(c.i, c.j));
-        if (c.surfaces.size() == n) m_terrain_surface.insert(m_terrain_surface.end(), c.surfaces.begin(), c.surfaces.end());
-        else m_terrain_surface.insert(m_terrain_surface.end(), n, uint8_t{0});
+        for (size_t t = 0; t < n; ++t) {
+            const uint8_t surface = c.surfaces.size() == n ? c.surfaces[t] : uint8_t{0};
+            if (m_water && surface == world::k_surface_water) continue;     // one goes in at it
+            m_terrain.insert(m_terrain.end(), c.triangles.begin() + 9 * t, c.triangles.begin() + 9 * (t + 1));
+            m_terrain_chunk.push_back(pack_chunk(c.i, c.j));
+            m_terrain_surface.push_back(surface);
+        }
     }
 
     m_proto.assign(w.prototypes.size(), {});
@@ -279,6 +284,26 @@ void CollisionWorld::for_each_in_box(double x, double y, double half_x, double h
     }
 }
 
+std::optional<Water> CollisionWorld::water(double x, double y) const
+{
+    world::WaterGrid::Here h;
+    if (!m_water || !m_water->at(x, y, h)) return std::nullopt;
+    return Water{m_water->level, h.depth, {h.u, h.v}};
+}
+
+// The bed's two triangles in cell (i, j) of the water's grid, relative to (ox, oy, oz), given to fn.
+template <typename Fn>
+static void bed_triangles(const world::WaterGrid& g, int i, int j, double ox, double oy, double oz, Fn&& fn)
+{
+    const world::WaterGrid::Node* n[4];
+    if (!g.corners(i, j, n)) return;
+    const float c = static_cast<float>(g.cell);
+    const float x = static_cast<float>(world::wrap_dx(i * g.cell - ox)), y = static_cast<float>(j * g.cell - oy);
+    const auto  z = [&](int k) { return static_cast<float>(g.level - n[k]->depth * 0.01 - oz); };
+    fn(Tri{{x, y, z(0)}, {x + c, y, z(1)}, {x + c, y + c, z(3)}});
+    fn(Tri{{x, y, z(0)}, {x + c, y + c, z(3)}, {x, y + c, z(2)}});
+}
+
 void CollisionWorld::gather(double ox, double oy, double oz, float half_m, std::vector<Tri>& out) const
 {
     if (empty()) return;
@@ -349,6 +374,13 @@ void CollisionWorld::gather(double ox, double oy, double oz, float half_m, std::
             out.push_back(t);
         }
     });
+    // The bed: at most as far down as it goes anywhere.
+    if (m_water && oz - half_m < m_water->level) {
+        const int i0 = static_cast<int>(std::floor((ox - half) / m_water->cell)), i1 = static_cast<int>(std::floor((ox + half) / m_water->cell));
+        const int j0 = static_cast<int>(std::floor((oy - half_m) / m_water->cell)), j1 = static_cast<int>(std::floor((oy + half_m) / m_water->cell));
+        for (int j = j0; j <= j1; ++j)
+            for (int i = i0; i <= i1; ++i) bed_triangles(*m_water, i, j, ox, oy, oz, [&](const Tri& t) { out.push_back(t); });
+    }
     const float k = static_cast<float>(narrow);
     for (size_t n = first; n < out.size(); ++n) {
         out[n].a[0] *= k;
@@ -405,6 +437,9 @@ std::optional<RayHit> CollisionWorld::raycast_down(double x, double y, double fr
             test(t, bd.type < m_building_types, 0);
         }
     });
+    if (m_water)
+        bed_triangles(*m_water, static_cast<int>(std::floor(x / m_water->cell)), static_cast<int>(std::floor(y / m_water->cell)),
+                      x, y, 0.0, [&](const Tri& t) { test(t, false, world::k_surface_water); });
     return best;
 }
 
@@ -420,6 +455,12 @@ int CollisionWorld::trees_near(double x, double y, double radius) const
         n += dx * dx + dy * dy <= radius * radius;
     });
     return n;
+}
+
+double flight_floor(const StaticWorld& world, double x, double y)
+{
+    const auto here = world.water(x, y);
+    return here ? here->level - std::max(static_cast<double>(here->depth) - 0.4, -0.5) : 1.5;
 }
 
 } // namespace physics

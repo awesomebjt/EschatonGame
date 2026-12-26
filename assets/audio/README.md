@@ -19,6 +19,7 @@ Levels are set so the files start out balanced against each other:
 | Trap doors | −18 LUFS (louder; their peaks stop them short of −16) |
 | Hurts | −22 / −19 / −18 / −19 LUFS by level (asked −22 / −19 / −16 / −14; the peaks stop the worse two short) |
 | Glide wind | −20 LUFS |
+| Water | steps and strokes −22 to −27, plops −24, splashes −22, the loops −22 LUFS |
 | Music | −13 LUFS (as supplied, not levelled) |
 | Footsteps | −3 dBFS peak |
 
@@ -45,6 +46,12 @@ Every `_loop` file repeats without a seam.
 | `body/hurt_serious` | A serious hurt (17–24 m/s) | 0.9 s | A heavy hit with a crack (a crate's break, pitched down 30%), a scream of pain |
 | `body/hurt_fatal` | A fatal hurt (24 m/s and over) | 1.2 s | A heavy hit, a body falling, a crack pitched down 40%, a death cry |
 | `body/glide_wind_loop` | The air rushing past at speed, loudest in the wingsuit | 11 s | Four 3 s gusts end to end; raised from 8 m/s and pitched up with speed |
+| `water/step_1..4` | Footfalls wading | 0.5–0.6 s | A step under a splash of the hand |
+| `water/stroke_1..4` | A swimmer's strokes, one every 1.6 m | 0.5–1.3 s | Recorded splashes, lowered 15% and faded in; quieter and lower again under water |
+| `water/splash_1..3` | Something large going in: a player, a beach ball | 1.4–1.7 s | A dive's thump under recorded splashes |
+| `water/plop_1..3` | Something small going in | 0.2–0.6 s | |
+| `water/river_loop` | Within 22 m of the water | 32 s | Three recorded loops of different lengths laid round a circle |
+| `water/under_loop` | With the ears under | 21 s | A low murmur and bubbles. The game puts everything else through a 495 Hz low-pass |
 | `music/beat_one_loop` | Background music | 57.3 s | Eric Matyas's "Mystical Ocean Puzzle Game", as supplied (44.1 kHz stereo). Not checked for a seamless loop |
 
 ## Gaps
@@ -76,6 +83,7 @@ own notice); the paths below are within it.
 | `mechanisms/trapdoor_hydraulic` | `…/warfork-cc0/sounds/movers/door_start2.ogg` and `door_stop.ogg`; `…/MMRetroArcadeSoundsPack1_0_5/Misc/ogg/Hydraulic2.ogg` and `Hiss1.ogg`; `…/30-cc0-sfx-loops/pump_01.ogg` (an octave down) | Team Forbidden (Warfork); The Motion Monkey; 30 CC0 SFX Loops |
 | `body/hurt_*` | `…/warfork-cc0/sounds/players/male/pain25.ogg`, `pain50.ogg`, `pain100.ogg`, `death.ogg`; `sounds/plinkfx/hit/body-fall-{1,4}.ogg` and `hit-heavy-{1,2,3}.ogg`; `sounds/plinkfx/world/crate-break-1.ogg` (lowered) | Team Forbidden (Warfork); Maximilian Feix (plinkfx) |
 | `body/glide_wind_loop` | `sounds/plinkfx/nature/wind-loop-{1..4}.ogg` | Maximilian Feix (plinkfx) |
+| `water/*` | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/` (`splash_*`, `loop_water_*`, `loop_bubbles_02`); `sounds/plinkfx/nature/dive-splash-{1..3}.ogg`, `sounds/plinkfx/footstep/step-water-{1..4}.ogg`; `…/warfork-cc0/sounds/world/underwater.ogg` | rubberduck (40 CC0 water / splash / slime SFX); Maximilian Feix (plinkfx); Team Forbidden (Warfork) |
 
 ## Music
 

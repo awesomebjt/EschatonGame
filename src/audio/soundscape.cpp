@@ -49,11 +49,11 @@ bool Soundscape::open(Mixer& mixer, const std::string& dir)
     m_mixer = &mixer;
     auto clip = [&](const std::string& name, bool stream) { return mixer.load(dir + "/" + name, stream); };
 
-    const char* surfaces[k_surfaces] = {"concrete", "grass", "metal"};
-    const int   counts[k_surfaces]   = {5, 5, 4};
+    const char* surfaces[k_surfaces] = {"footsteps/concrete", "footsteps/grass", "footsteps/metal", "water/step"};
+    const int   counts[k_surfaces]   = {5, 5, 4, 4};
     for (int s = 0; s < k_surfaces; ++s)
         for (int k = 1; k <= counts[s]; ++k)
-            if (const int c = clip("footsteps/" + std::string(surfaces[s]) + "_" + std::to_string(k) + ".ogg", false); c >= 0)
+            if (const int c = clip(std::string(surfaces[s]) + "_" + std::to_string(k) + ".ogg", false); c >= 0)
                 m_steps[s].push_back(c);
     for (int k = 1; k <= 4; ++k)
         if (const int c = clip("mechanisms/door_slide_" + std::to_string(k) + ".ogg", false); c >= 0) m_doors.push_back(c);
@@ -63,6 +63,15 @@ bool Soundscape::open(Mixer& mixer, const std::string& dir)
     m_hum   = clip("vehicles/train_hum_loop.ogg", false);
     m_chime = clip("ambience/terminal_chime.ogg", false);
     m_wind  = clip("body/glide_wind_loop.ogg", false);
+    const auto some = [&](std::vector<int>& into, const std::string& name, int n) {
+        for (int k = 1; k <= n; ++k)
+            if (const int c = clip(name + std::to_string(k) + ".ogg", false); c >= 0) into.push_back(c);
+    };
+    some(m_strokes, "water/stroke_", 4);
+    some(m_splashes, "water/splash_", 3);
+    some(m_plops, "water/plop_", 3);
+    m_river = clip("water/river_loop.ogg", true);
+    m_under = clip("water/under_loop.ogg", false);
     const char* hurts[4] = {"minor", "medium", "serious", "fatal"};
     for (int k = 0; k < 4; ++k) m_hurt[k] = clip("body/hurt_" + std::string(hurts[k]) + ".ogg", false);
     // Long: streamed rather than held decoded (the music alone would be 55 MB).
@@ -74,6 +83,8 @@ bool Soundscape::open(Mixer& mixer, const std::string& dir)
     for (int b = 0; b < k_beds; ++b) m_bed[b] = mixer.start(m_bed_clip[b], Bus::World, true, 0.0f, 1.0f, std::nullopt);
     m_music_voice = mixer.start(m_music, Bus::Music, true, settings.music, 1.0f, std::nullopt);
     m_wind_voice  = mixer.start(m_wind, Bus::World, true, 0.0f, 1.0f, std::nullopt);
+    m_river_voice = mixer.start(m_river, Bus::World, true, 0.0f, 1.0f, std::nullopt);
+    m_under_voice = mixer.start(m_under, Bus::World, true, 0.0f, 1.0f, std::nullopt);
     return true;
 }
 
@@ -96,6 +107,8 @@ void Soundscape::close()
 {
     if (!m_mixer) return;
     for (Voice v : m_bed) m_mixer->stop(v);
+    m_mixer->stop(m_river_voice);
+    m_mixer->stop(m_under_voice);
     m_mixer->stop(m_music_voice);
     for (const TrainVoice& t : m_train) m_mixer->stop(t.hum);
     for (const CraftVoice& c : m_craft) m_mixer->stop(c.fans);
@@ -153,9 +166,74 @@ void Soundscape::update(const Scene& s, double dt)
         trains(s, dt, flowing);
         crafts(s, dt, flowing);
         tails(s);
+        water(s, dt);
     }
     wind(s, dt);
     m_mixer->collect();
+}
+
+void Soundscape::water(const Scene& s, double dt)
+{
+    // The river goes by, louder the more of it there is within a stone's throw.
+    const bool inside = s.hub >= 0 || s.craft >= 0 || s.train >= 0;
+    m_river_wait -= dt;
+    if (m_river_wait <= 0) {
+        m_river_wait = 0.2;
+        m_river_near = 0;
+        if (s.collision && !inside && s.cam_alt < 40)
+            for (const float r : {0.0f, 3.0f, 7.0f, 13.0f, 22.0f}) {
+                float most = 0;
+                for (int k = 0; k < 8 && most == 0; ++k)
+                    if (s.collision->water(s.cam_x + r * std::cos(0.7854 * k), s.cam_y + r * std::sin(0.7854 * k))) most = 1;
+                if (most > 0) {
+                    m_river_near = (1.0f - r / 34.0f) * (1.0f - step01(4, 34, s.cam_alt));
+                    break;
+                }
+            }
+    }
+    const float ease = static_cast<float>(1.0 - std::exp(-dt / 0.7));
+    m_river_gain += (m_river_near * (s.under ? 0.3f : 1.0f) - m_river_gain) * ease;
+    m_mixer->set(m_river_voice, 0.55f * m_river_gain, 1.0f);
+
+    // With the ears under, only the low of the world above comes through, and the water's own murmur is near.
+    m_under_gain += ((s.under ? 1.0f : 0.0f) - m_under_gain) * static_cast<float>(1.0 - std::exp(-dt / 0.12));
+    if (m_under_gain < 0.01f) m_under_gain = 0;
+    m_mixer->set(m_under_voice, 0.8f * m_under_gain, 1.0f);
+    m_mixer->muffle(m_under_gain > 0 ? 9000.0f * std::pow(0.055f, m_under_gain) : 0.0f);
+
+    // A stroke every metre and a half, none too quick.
+    if (!s.walking || !s.active || !s.swimming) {
+        m_stroke_left = 0.4;
+        return;
+    }
+    const double speed = std::hypot(s.v[0], s.v[1], s.v[2]);
+    if (speed < 0.4) return;
+    m_stroke_left -= std::min(speed, 2.4) * dt;
+    if (m_stroke_left <= 0 && !m_strokes.empty()) {
+        m_stroke_left = 1.6;
+        m_mixer->start(m_strokes[m_rng() % m_strokes.size()], Bus::World, false, s.under ? 0.5f : 0.8f,
+                       (s.under ? 0.7f : 1.0f) * uniform(0.9f, 1.08f), std::nullopt);
+        cue(Cue::Stroke, s.under ? 1 : 0, s.clock, true);
+    }
+}
+
+void Soundscape::splash(float speed, float radius, double x, double y, double alt, double clock)
+{
+    if (!m_mixer || m_radius <= 0 || !m_world_on) return;
+    const float loud = step01(0.3f, 7.0f, speed) * std::min(1.0f, 0.35f + 2.0f * radius);
+    if (loud < 0.04f || (clock >= m_splash_at && clock - m_splash_at < 0.03)) return;
+    const bool  large = radius > 0.16f && speed > 2.0f;
+    const auto& clips = large ? m_splashes : m_plops;
+    if (clips.empty()) return;
+    m_splash_at = clock;
+    Scene at;
+    at.cam_x = m_eye[0], at.cam_y = m_eye[1], at.cam_alt = m_eye[2];
+    const Vec3 p = at_map(at, x, y, alt);
+    if (length(p) > 250.0f) return;
+    // Larger, lower.
+    const float pitch = std::clamp(1.25f - (large ? 0.5f : 2.2f) * radius, 0.75f, 1.25f) * uniform(0.94f, 1.06f);
+    m_mixer->start(clips[m_rng() % clips.size()], Bus::World, false, loud, pitch, Falloff{large ? 6.0f : 3.0f, 250.0f}, p);
+    cue(Cue::Splash, large ? 1 : 0, clock, true);
 }
 
 void Soundscape::wind(const Scene& s, double dt)
@@ -199,7 +277,7 @@ void Soundscape::knock(int kind, float speed, bool caught, double x, double y, d
 
 void Soundscape::footsteps(const Scene& s, double dt)
 {
-    if (!s.walking || !s.active) {
+    if (!s.walking || !s.active || s.swimming) {
         m_stride_left  = 0;
         m_air          = 0;
         m_was_grounded = true;
@@ -213,6 +291,8 @@ void Soundscape::footsteps(const Scene& s, double dt)
         int surface = k_concrete;
         if (s.hub >= 0 || s.craft >= 0 || s.train >= 0) {
             surface = k_metal;
+        } else if (s.wet > 0.06f) {
+            surface = k_water;
         } else if (s.collision) {
             const auto hit = s.collision->raycast_down(s.feet_x, s.feet_y, s.feet_alt + 0.3);
             // The forests' earth paths are soft underfoot too.
@@ -227,7 +307,7 @@ void Soundscape::footsteps(const Scene& s, double dt)
         if (clips.size() > 1 && clips[static_cast<size_t>(k)] == m_last_step) k = (k + 1) % static_cast<int>(clips.size());
         m_last_step = clips[static_cast<size_t>(k)];
         // The files are levelled by peak, and grass is the softest of them.
-        constexpr float k_gain[k_surfaces] = {0.55f, 0.95f, 0.5f};
+        constexpr float k_gain[k_surfaces] = {0.55f, 0.95f, 0.5f, 0.7f};
         const float g = k_gain[surface] * loud * (0.75f + 0.25f * static_cast<float>(std::min(1.0, speed / 8.0)));
         m_mixer->start(m_last_step, Bus::World, false, g, uniform(0.94f, 1.06f), std::nullopt);
         cue(c, surface, s.clock, true);
@@ -257,8 +337,8 @@ void Soundscape::footsteps(const Scene& s, double dt)
 
 void Soundscape::beds(const Scene& s, double dt)
 {
-    // Inside, the habitat's sounds are dulled: none reach the drum, some a craft's cabin or a train.
-    const float indoor = s.hub >= 0 ? 0.0f : s.craft >= 0 ? 0.35f : s.train >= 0 ? 0.5f : 1.0f;
+    // Inside or under water, the habitat's sounds are dulled: none reach the drum, some a craft's cabin or a train.
+    const float indoor = s.under ? 0.3f : s.hub >= 0 ? 0.0f : s.craft >= 0 ? 0.35f : s.train >= 0 ? 0.5f : 1.0f;
 
     // The city: within a skyscraper strip, fading over 400 m outside it, and with height.
     float city = 0;
@@ -489,6 +569,8 @@ Soundscape::Levels Soundscape::levels() const
     l.forest   = m_bed_gain[k_forest];
     l.terminal = m_bed_gain[k_terminal];
     l.wind     = m_wind_gain;
+    l.river    = m_river_gain;
+    l.under    = m_under_gain;
     for (const TrainVoice& t : m_train) l.trains += t.hum != 0;
     for (const CraftVoice& c : m_craft) l.crafts += c.fans != 0;
     l.voices = m_mixer ? m_mixer->voices() : 0;

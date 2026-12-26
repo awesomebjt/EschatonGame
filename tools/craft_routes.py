@@ -46,6 +46,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import hub_shapes as hs  # noqa: E402
 
 G = 9.81
@@ -465,7 +466,7 @@ def describe(hubs, pads, radius, map_h):
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description="tools/craft_routes.py")
-    ap.add_argument("--world", default=os.path.join(here, "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     a = ap.parse_args()
     m = json.load(open(os.path.join(a.world, "manifest.json")))
     describe(hs.block(), m["maglev"]["pads"], hs.R, m["map"]["height"])

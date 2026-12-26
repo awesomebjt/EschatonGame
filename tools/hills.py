@@ -53,12 +53,14 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import paris_city as pc  # noqa: E402
 import place_trees  # noqa: E402
 
 CELL = 5.0                  # raster cell, m
-HEIGHT = 20.0               # m: the highest a hill rises above the city's level
-WAVELENGTHS = (1000.0, 470.0, 220.0)   # noise octaves, m
+HEIGHT = pc.setting("hills.height", 20.0, 0.0, 45.0)               # m: the highest a hill rises above the city's level
+BREADTH = pc.setting("hills.breadth", 1.0, 0.6, 2.5)      # how much broader (and so gentler) than the first cylinder's
+WAVELENGTHS = tuple(BREADTH * v for v in (1000.0, 470.0, 220.0))    # noise octaves, m
 AMPLITUDES = (1.0, 0.5, 0.22)
 NOISE_LO, NOISE_HI = -0.42, 0.42       # noise mapped onto 0 .. HEIGHT between these
 BLUR_SIGMA = 100.0          # m, how far the green is blurred to judge an expanse's size
@@ -199,7 +201,7 @@ class HillField:
         dn = np.vstack([h[:1], h[:-1]])
         lap = ((np.roll(h, -1, axis=1) + np.roll(h, 1, axis=1) - 2 * h) / (STRIP * STRIP)
                + (up + dn - 2 * h) / (ROW * ROW))
-        s = np.clip(-lap * CURVATURE_GAIN + HEIGHT_TINT * h / HEIGHT, -1.0, 1.0)
+        s = np.clip(-lap * CURVATURE_GAIN + HEIGHT_TINT * h / max(HEIGHT, 1e-6), -1.0, 1.0)
         return (s * smoothstep(0.0, 3.0, h)).astype(np.float32)
 
     def node(self, l, k):
@@ -517,7 +519,7 @@ def apply(world, report=False, jobs=None, seed=None):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--world", default=os.path.join(here, "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--jobs", type=int, default=default_jobs(),
                     help="worker processes (default: a quarter of the logical CPUs; more "

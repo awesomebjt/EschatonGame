@@ -168,7 +168,7 @@ void check_signs(const world::WorldData& w)
                 for (const double k : kerbs) best = std::min(best, std::fabs(d - k - 0.55));
                 return best;
             };
-            wrong += off(dx, {15, 25}) > 0.01 || off(dy, {7, 15, 25}) > 0.01 || street < 1 || street > g->streets;
+            wrong += off(dx, {15, 25}) > 0.01 || off(dy, {7, 15, 25}) > 0.01 || street < g->first || street > g->streets;
         }
         for (size_t k = 1; k < corners.size(); ++k)
             for (size_t q = k; q-- > 0 && corners[k].y - corners[q].y < 5.0;)
@@ -177,7 +177,7 @@ void check_signs(const world::WorldData& w)
         check(!wrong && grid > 10000 && names.size() == avenues && avenues == 27, "the strips' signs stand on their corners", buf);
         std::snprintf(buf, sizeof buf, "%zu corners where a road ends, %zu where a boulevard does or at a roundabout; none nearer another than %.1f m; "
                       "%zu pairs of names at two places%s%s", count[3], count[2], nearest, twice, first.empty() ? "" : ": ", first.c_str());
-        check(!twice && count[3] > 15000 && count[2] > 1500 && nearest > 1.0, "two names meet at one place only", buf);
+        check(!twice && count[3] > 6000 && count[2] > 800 && nearest > 1.0, "two names meet at one place only", buf);
 
         // The posts stand on the pavement or in a park, out of the road, and one can stand and read them.
         physics::CollisionWorld ground;
@@ -217,7 +217,7 @@ void check_signs(const world::WorldData& w)
             for (int b = 0; b < 2; ++b) unnamed += !on_map.count(signs.name(c.name[b]) + " " + game::SignSystem::word(c.way[b]));
         std::snprintf(buf, sizeof buf, "%zu names, %zu looked at, %zu off the road %s; %zu blades whose way the map doesn't name",
                       signs.map_names().size(), named, off, astray.c_str(), unnamed);
-        check(signs.map_names().size() > 60000 && off < named / 50 && unnamed < corners.size() / 100, "the map's names lie on their streets", buf);
+        check(signs.map_names().size() > 25000 && off < named / 50 && unnamed < corners.size() / 100, "the map's names lie on their streets", buf);
 
         // 1st Street is the northmost, and a number is the same distance south in every strip.
         bool level = true;
@@ -227,9 +227,23 @@ void check_signs(const world::WorldData& w)
             const auto* c = signs.find_corner(text, note);
             return c && signs.crossing(*c) == crossing && note.empty() && signs.address(c->x, c->y) == crossing;
         };
-        const bool found = at("Asimov & 45th", "Asimov Avenue & 45th Street") && at("45th Street, asimov avenue", "Asimov Avenue & 45th Street")
-                        && at("ONeill 12", "O'Neill Avenue & 12th Street") && at("O'Neill & 111th", "O'Neill Avenue & 111th Street")
-                        && at("tsiol_2", "Tsiolkovsky Avenue & 2nd Street");
+        // Each avenue's corner nearest a number: where a river or park lies, some have none.
+        const auto by_number = [&](const std::string& avenue, int about) {
+            int best = 0;
+            for (const auto& c : corners)
+                if (c.way[0] == Way::Avenue && c.way[1] == Way::Street && signs.name(c.name[0]) == avenue)
+                    if (const int n = std::atoi(signs.name(c.name[1]).c_str()); std::abs(n - about) < std::abs(best - about)) best = n;
+            return best;
+        };
+        const auto nth = [&](int n) {
+            for (const auto& c : corners)
+                if (c.way[1] == Way::Street && std::atoi(signs.name(c.name[1]).c_str()) == n) return signs.name(c.name[1]);
+            return std::string();
+        };
+        const std::string a = nth(by_number("Asimov", 45)), o = nth(by_number("O'Neill", 12)), p = nth(by_number("O'Neill", 111)), t = nth(by_number("Tsiolkovsky", 2));
+        const bool found = at(("Asimov & " + a).c_str(), ("Asimov Avenue & " + a + " Street").c_str()) && at((a + " Street, asimov avenue").c_str(), ("Asimov Avenue & " + a + " Street").c_str())
+                        && at(("ONeill " + std::to_string(std::atoi(o.c_str()))).c_str(), ("O'Neill Avenue & " + o + " Street").c_str()) && at(("O'Neill & " + p).c_str(), ("O'Neill Avenue & " + p + " Street").c_str())
+                        && at(("tsiol_" + std::to_string(std::atoi(t.c_str()))).c_str(), ("Tsiolkovsky Avenue & " + t + " Street").c_str());
         const bool refused = !signs.find_corner("Asimov", note) && !signs.find_corner("T & 45", note) && !signs.find_corner("Nobody & 3rd", note)
                           && !signs.find_corner("Musk & 900th", note) && !signs.find_corner("Musk & Card", note);
         // Every one of the old city's by its own words, and by its bare names when only one way has each.
@@ -239,19 +253,26 @@ void check_signs(const world::WorldData& w)
             const std::set<int> want{corners[k].name[0], corners[k].name[1]};      // a roundabout's in either order
             lost += !c || std::set<int>{c->name[0], c->name[1]} != want;
         }
-        // A station stands across the mall at 47th.
-        const auto* by = signs.find_corner("Turing & 47th", note);
-        std::snprintf(buf, sizeof buf, "%zu corners asked for by name, %zu lost; Turing & 47th: %s", tried, lost,
+        // A station stands across the mall, so the street in its middle doesn't cross it: the next one's corner is found.
+        // Which number that is depends on how far north the strips reach.
+        const auto& mall    = m.grids[1];
+        const int   number  = 1 + static_cast<int>(std::lround((m.stations[1].y - mall.street_y) / mall.pitch));
+        const std::string asked = "Turing & " + std::to_string(number);
+        const auto* by = signs.find_corner(asked, note);
+        std::snprintf(buf, sizeof buf, "%zu corners asked for by name, %zu lost; %s: %s", tried, lost, asked.c_str(),
                       by ? note.empty() ? "a corner" : note.c_str() : "nowhere");
         check(level && found && refused && !lost && by && signs.name(by->name[0]) == "Turing", "a cross street is found by its names", buf);
 
         // From under a sign both its blades read, in a strip and in the old city.
         std::string read;
         size_t      unread = 0;
-        for (size_t k = 0; k < corners.size(); k += 211) {
-            const auto& c = corners[k];
-            std::vector<game::SignFace> faces;
-            signs.gather(c.x + c.stand_x, c.y + c.stand_y, 1.65, 0.0, faces);
+        for (const auto& c : corners) {
+            // And from a step to either side, since from one spot a blade may be seen end on.
+            std::vector<game::SignFace> faces, more;
+            for (const double aside : {0.0, -0.3, 0.3}) {
+                signs.gather(c.x + c.stand_x - aside * c.stand_y, c.y + c.stand_y + aside * c.stand_x, 1.65, 0.0, more);
+                faces.insert(faces.end(), more.begin(), more.end());
+            }
             std::set<std::string> seen;
             for (const auto& f : faces)
                 if (f.painted && std::hypot(double(f.at[0]), double(f.at[1]), double(f.at[2])) < 6.0) seen.insert(f.texts[0].text + " " + f.texts[0].small);

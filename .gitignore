@@ -11,3 +11,9 @@ __pycache__/
 
 # Downloads kept beside the assets
 *.torrent
+
+# Worlds generated from tools/cylinders/*.toml, until one is wanted in the repository (~900 MB each)
+worlds/
+
+# tools/preview.py's plans
+tools/plan_*.png

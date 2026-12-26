@@ -448,7 +448,8 @@ struct ChunkEntry
 };
 
 // A strip's streets (tools/street_signs.py): named avenues along it, from its west edge (-x) to its east, and
-// numbered streets across it, 1st Street at street_y and each next one `pitch` on (southward, so negative).
+// numbered streets across it, 1st Street at street_y and each next one `pitch` on (southward, so negative). A strip that
+// ends south of where another does starts at a higher number, so that a number is level in all of them.
 struct StreetGrid
 {
     struct Avenue
@@ -460,6 +461,7 @@ struct StreetGrid
     std::string         theme;
     std::vector<Avenue> avenues;
     double              street_y = 0, pitch = 0;
+    int                 first    = 1;       // the numbers of its northmost street and its southmost
     int                 streets  = 0;
 };
 
@@ -481,6 +483,7 @@ struct Manifest
     uint8_t                   park_rgb[3] = {0, 0, 0}, water_rgb[3] = {0, 0, 0};
     float                     bank_rgb[3] = {1, 1, 1};   // the river channel's concrete (its vertices carry data)
     float                     water_z = 0;               // the river's level, metres from the ground
+    double                    water_cell = 0;            // between the nodes of water.bin (world/water.h); 0: there is none
     std::vector<ChunkEntry>   chunks;
     std::optional<TreeManifest> trees;   // absent in worlds planted before trees
     std::optional<BridgeManifest> bridges;   // absent in worlds from before the stone bridges

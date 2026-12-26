@@ -4,7 +4,9 @@ street_names.py  --  which name every way of a map gets, from the list in street
 Used by street_signs.py. Everything is computed from the generator's network (paris_city.generate_network), so
 a map always gets the same names, and another map its own.
 
-    avenues      a strip's nine, as the list gives them; its two end avenues are 1st Street and the last
+    avenues      a strip's nine, as the list gives them; its two end avenues are its first and last streets
+    streets      numbered southward from the north end of the strip that reaches furthest north, so that a number is
+                 level in all three and a station's is the same: a strip that ends short starts at a higher one
     boulevards   the generator's boulevards joined through the roundabouts into long ones wherever one goes
                  more or less straight on (STRAIGHT_ON). Each has a name of its own, from its district's theme, the
                  longest the theme's first. Those round the factory belts run round the cylinder, a name each
@@ -28,11 +30,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import grid_city as gc  # noqa: E402
 import paris_city as pc  # noqa: E402
 
-LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "street_names.toml")
+LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), pc.setting("names.list", "street_names.toml"))
+STRIPS = pc.setting("names.strips", [])         # the strips' own names, in place of the list's
+SHUFFLE = pc.setting("names.shuffle", False)    # deal the themes to the districts by the seed, not as the list has them
 LETTERS = "ØáâèéîöČčő"      # beyond ASCII, what the signs' font has (k_letters in src/render/crt_text.h)
 AVENUES = [-gc.EDGE_U, *(-u for u in reversed(gc.AVENUES_U)), 0.0, *gc.AVENUES_U, gc.EDGE_U]
 STRAIGHT_ON = 40.0          # degrees a boulevard may turn at a roundabout and still be the same one
-LOOP = 120.0                # m between a road's two ends on one quay for it to change its name on the way
+LOOP = 120.0                # m between a road's two ends on one quay for it to change its name on the way,
+CHORD = 250.0               # ... and for one that runs straight across a bend of the river
 QUAY_REACH = 30.0           # m past a road's end at the river that its quay may be
 AVENUE, STREET, BOULEVARD, ROAD = "avenue", "street", "boulevard", "road"
 
@@ -50,6 +55,14 @@ def load(path=LIST):
     used = [t for row in n["districts"] for t in row] + [n["belts"], n["quays"]]
     wrong += [f"theme {t} is used {used.count(t)} times" for t in n["themes"] if used.count(t) != 1]
     wrong += [f"no theme {t}" for t in used if t not in n["themes"]]
+    if STRIPS:
+        wrong += [] if len(STRIPS) == len(n["strips"]) else [f"{pc.cylinder.PATH}: names.strips has {len(STRIPS)} names, not {len(n['strips'])}"]
+        for s, name in zip(n["strips"], STRIPS):
+            s["name"] = name
+    if SHUFFLE:
+        dealt = [t for row in n["districts"] for t in row]
+        pc.sub_rng("districts").shuffle(dealt)
+        n["districts"] = [[dealt.pop() for _ in row] for row in n["districts"]]
     if wrong:
         sys.exit("street_names.toml: " + "; ".join(wrong))
     return n
@@ -127,7 +140,7 @@ class Names:
             if not along_x and abs(abs(u) - gc.EDGE_U) < 1.0:
                 key = (AVENUE, self.list["strips"][zi]["avenues"][0 if u < 0 else -1])
             elif along_x and abs(u) < gc.EDGE_U and min(abs(y - z.y0), abs(y - z.y1)) < 1.0:
-                key = (STREET, ordinal(1 if abs(y - z.y1) < 1.0 else z.last - z.first + 1))
+                key = (STREET, ordinal(1 + max(q.last for q in self.zones) - (z.last if abs(y - z.y1) < 1.0 else z.first)))
             elif along_x:
                 key = (BOULEVARD, belt.setdefault(round(y), None) or round(y))
             else:
@@ -265,11 +278,14 @@ class Names:
                 ends[m.way, m.other].append(k)
         for (w, _), ks in sorted(ends.items()):
             line = self.ways[w].lines[0]
-            if len(ks) < 2 or len(line) < 3:
+            if len(ks) < 2:
                 continue
-            p, q = (self.meets[k].at for k in ks)
-            if math.hypot(pc.wrapdx(p[0] - q[0]), p[1] - q[1]) < LOOP:
+            p, q = self.meets[ks[0]].at, self.meets[ks[-1]].at
+            straight = len(line) < 3
+            if math.hypot(pc.wrapdx(p[0] - q[0]), p[1] - q[1]) < (CHORD if straight else LOOP):
                 continue
+            if straight:
+                line = [line[0], ((line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2), line[1]]
             mid = max(range(1, len(line) - 1), key=lambda i: min(i, len(line) - 1 - i))
             self.ways[w].lines = [line[:mid + 1]]
             other = self._add(ROAD, None, self.ways[w].half, [line[mid:]])
@@ -281,8 +297,9 @@ class Names:
                     self.meets[k] = m._replace(way=other)
                 elif m.other == w and far(m.at) < near(m.at):
                     self.meets[k] = m._replace(other=other)
-            self.meets.append(Meet(other, w, line[mid], pc.unit(pc.sub(line[mid], line[mid - 1])),
-                                   pc.unit(pc.sub(line[mid + 1], line[mid]))))
+            if not straight:                            # in line there is no corner between the two
+                self.meets.append(Meet(other, w, line[mid], pc.unit(pc.sub(line[mid], line[mid - 1])),
+                                       pc.unit(pc.sub(line[mid + 1], line[mid]))))
         return new
 
     def _quays(self, half):
@@ -308,8 +325,14 @@ class Names:
                 t = (ux[i + 1] - ux[i], ry[i + 1] - ry[i])
                 side = pc.cross(t, (pc.wrapdx(m[0] - rx[i]), m[1] - ry[i])) > 0
                 runs.setdefault((int(leg[i]), side), []).append([tuple(pts[k]), tuple(pts[k + 1])])
-        if len(runs) > len(names):
-            sys.exit(f"street_names.toml: {self.list['quays']} needs {len(runs)} names")
+        # A river of many laps has more of them than there are names: a bank's then lasts for two strips, or more.
+        legs = sorted({n for n, _ in runs})
+        lasts = math.ceil(2 * len(legs) / len(names))
+        if lasts > 1:
+            joined = {}
+            for (n, side), lines in sorted(runs.items()):
+                joined.setdefault((legs.index(n) // lasts, side), []).extend(lines)
+            runs = joined
         for (_, lines), name in zip(sorted(runs.items()), names):
             self._add(ROAD, name, half, lines)
 

@@ -64,14 +64,17 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tree_species import SPECIES  # noqa: E402
 
 CELL = 2.5                  # raster cell, m (the generator's PARK_CELL)
-PARK_SPACING = 50.0         # mean spacing in ordinary green: one tree per 2,500 m^2
+PARK_SPACING = cylinder.setting("green.park_spacing", 50.0, 12.0, 200.0)         # mean spacing in ordinary green: one tree per 2,500 m^2
 FOREST_SPACING = 5.0 / math.sqrt(0.64 * 0.9)  # mean spacing in the forests: 6.59 m, one tree per
                                               # 43 m^2, thinned twice by a fifth and once by a tenth
                                               # from the one per 25 m^2 they were first planted at
-FORESTS = 4                 # the largest green expanses become forest (with the end strips')
+FORESTS = cylinder.setting("green.forests", 4, 0, 40)                 # the largest green expanses become forest (with the end strips')
 EDGE_CELLS = 1              # trunks stand at least this many cells inside the green
 DIST_CAP = 6                # edge distance is measured out to this many cells (15 m)
 CROWN_OVERHANG = 2.0        # m a crown may reach past the edge of its green
@@ -646,7 +649,7 @@ def place(world, report=False, seed=None):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--world", default=os.path.join(here, "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
     place(os.path.abspath(a.world), report=a.report)

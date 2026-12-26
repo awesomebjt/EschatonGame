@@ -3,15 +3,15 @@
  "generator": "tools/forma_bridges.py",
  "note": "Bridge stonework modelled in Forma. Placement is world/bridges.bin (paris_city.Bridge); modules are matched by name.",
  "axes": "glTF Y-up; module-local (x along the road, y across, z up from the roadway) = (x, -z, y) of glTF",
- "lod_bands": [
-  120.0,
-  400.0,
-  1200.0
- ],
  "color": [
   0.98,
   0.91,
   0.76
+ ],
+ "lod_bands": [
+  120.0,
+  400.0,
+  1200.0
  ],
  "modules": [
   {
@@ -91,7 +91,7 @@
      "min": [
       -1.75,
       -16.15,
-      -11.0
+      -15.0
      ],
      "max": [
       1.75,
@@ -106,7 +106,7 @@
      "min": [
       -1.75,
       -16.15,
-      -11.0
+      -15.0
      ],
      "max": [
       1.75,
@@ -121,7 +121,7 @@
      "min": [
       -1.75,
       -16.15,
-      -11.0
+      -15.0
      ],
      "max": [
       1.75,
@@ -136,7 +136,7 @@
      "min": [
       -1.2,
       -15.6,
-      -11.0
+      -15.0
      ],
      "max": [
       1.2,

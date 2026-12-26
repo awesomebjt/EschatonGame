@@ -33,6 +33,9 @@ struct Scene
     int    hub = -1, craft = -1, train = -1;
     float  airspeed = 0;                       // through the air, which turns with the habitat: the wind one hears
     bool   suit = false;                       // in the wingsuit
+    float  wet = 0;                            // m of water over their feet
+    bool   swimming = false;
+    bool   under = false;                      // the ears are under water, walking or not
 
     const game::TrainSystem*       trains    = nullptr;   // any may be null: not loaded
     const game::CraftSystem*       crafts    = nullptr;
@@ -50,7 +53,7 @@ struct Settings
 
 // A sound the soundscape set off, for the checks: which kind, of which train, craft or bay, at what clock,
 // and whether it was near enough to play.
-enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt, Knock };
+enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt, Knock, Splash, Stroke };
 struct CueEvent
 {
     Cue    cue;
@@ -81,20 +84,23 @@ public:
     // Something thrown (game::ThrownKind) has hit something at so many m/s, or been caught, at a map point.
     void knock(int kind, float speed, bool caught, double x, double y, double alt, double clock);
 
+    // Something has gone into the water at so many m/s, there: the player themselves (radius 0.45) or a thrown thing.
+    void splash(float speed, float radius, double x, double y, double alt, double clock);
+
     Settings               settings;
     std::vector<CueEvent>* log = nullptr;   // when set, every cue is appended to it
 
     // For the console's Audio.status.
     struct Levels
     {
-        float  city = 0, forest = 0, terminal = 0, wind = 0;
+        float  city = 0, forest = 0, terminal = 0, wind = 0, river = 0, under = 0;
         int    trains = 0, crafts = 0;   // humming, whining
         size_t voices = 0;
     };
     Levels levels() const;
 
 private:
-    enum Surface { k_concrete, k_grass, k_metal, k_surfaces };
+    enum Surface { k_concrete, k_grass, k_metal, k_water, k_surfaces };
     enum Bed { k_city, k_forest, k_terminal, k_beds };
     enum class Follow : uint8_t { Map, Trap, Gate, Ramp };
 
@@ -130,6 +136,7 @@ private:
     void   crafts(const Scene& s, double dt, bool fresh);
     void   tails(const Scene& s);
     void   wind(const Scene& s, double dt);
+    void   water(const Scene& s, double dt);
     float  uniform(float a, float b);
 
     Mixer* m_mixer = nullptr;
@@ -145,6 +152,11 @@ private:
     int m_hurt[4] = {-1, -1, -1, -1};
     Voice m_wind_voice = 0;
     float m_wind_gain = 0;
+    std::vector<int> m_strokes, m_splashes, m_plops;
+    int    m_river = -1, m_under = -1;
+    Voice  m_river_voice = 0, m_under_voice = 0;
+    float  m_river_gain = 0, m_under_gain = 0, m_river_near = 0;
+    double m_river_wait = 0, m_stroke_left = 0, m_splash_at = -1;
 
     Voice m_bed[k_beds] = {0, 0, 0};
     float m_bed_gain[k_beds] = {0, 0, 0};

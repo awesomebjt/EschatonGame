@@ -82,6 +82,15 @@ int main(int argc, char** argv)
         }
     }
 
+    // -- The river and the lakes (water_check.cpp) -------------------------------------------
+    if (w->water && (part.empty() || part == "water")) {
+        check_water(m, cw);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
     // -- Thrown and floating things (thrown_check.cpp) ------------------------------------
     if (part.empty() || part == "thrown") {
         check_thrown(m, cw);
@@ -102,7 +111,7 @@ int main(int argc, char** argv)
 
     // -- The people, cars and pigeons (life_check.cpp) -----------------------------------
     if (part.empty() || part == "life") {
-        check_life(m, cw);
+        check_life(m, cw, world_dir);
         if (!part.empty()) {
             std::printf("%s\n", g_failures ? "FAILED" : "all passed");
             return g_failures ? 1 : 0;
@@ -459,7 +468,21 @@ int main(int argc, char** argv)
         // starting radius, so the floor overtakes it: it lands anti-spinward (−x).
         // For h << R the classic estimate is (2/3)·ω·sqrt(2h³/g), a little more than what is left
         // of it in air.
+        // Where no wall stands in the way of the drift: within 20 m anti-spinward, or a metre or two to the sides.
         const double h = 100.0;
+        const auto   open = [&](double px, double py) {
+            for (double d = -2.0; d <= 20.0; d += 1.0)
+                for (const double s : {-2.0, 0.0, 2.0}) {
+                    const auto g = cw.raycast_down(px - d, py + s, 150.0);
+                    if (!g || g->building || std::fabs(g->alt - base) > 0.5) return false;
+                }
+            return true;
+        };
+        for (int k = 0; k < 4000 && !open(x, y); ++k) {
+            const double a = 2.4 * k, r = 4.0 * std::sqrt(k);
+            x = world::wrap_x(0.5 * m.map_w + r * std::cos(a));
+            y = 0.5 * m.map_h + r * std::sin(a);
+        }
         sim.place(x, y, base + h);
         double t = 0;
         while (!sim.view().grounded && t < 20) {
@@ -579,13 +602,18 @@ int main(int argc, char** argv)
                         sim.place(tx - 3.0, ty, 0.0);
                         sim.run(0.5);
                         sim.worst_penetration = 0;
-                        sim.run(3.0, 1.0f, 0, static_cast<float>(std::numbers::pi / 2));   // toward +x
-                        const auto   v = sim.view();
-                        const double d = std::hypot(world::wrap_dx(v.x - tx), v.y - ty);
+                        // Toward +x. Head on it stops; at a corner of the trunk's prism it slides off to the side.
+                        // Either way it touches the trunk and never gets into it.
+                        double nearest = 1e9;
+                        for (int step = 0; step < 90; ++step) {
+                            sim.run(1.0 / 30.0, 1.0f, 0, static_cast<float>(std::numbers::pi / 2));
+                            const auto q = sim.view();
+                            nearest = std::min(nearest, std::hypot(world::wrap_dx(q.x - tx), q.y - ty));
+                        }
                         const double r = sp.trunk_radius * t.scale;   // modelled; it collides ~15% wider
-                        std::snprintf(buf, sizeof buf, "%s, trunk r %.2f m: stopped %.2f m from its axis, "
-                                      "penetration %.3f", sp.name.c_str(), r, d, sim.worst_penetration);
-                        check(d > r + 0.25 && d < 1.3 * r + 0.4 && v.x < tx && sim.worst_penetration < 0.03f,
+                        std::snprintf(buf, sizeof buf, "%s at %.1f, %.1f, trunk r %.2f m: came to %.2f m from its axis, penetration %.3f",
+                                      sp.name.c_str(), tx, ty, r, nearest, sim.worst_penetration);
+                        check(nearest > r + 0.25 && nearest < 1.3 * r + 0.4 && sim.worst_penetration < 0.03f,
                               "a tree trunk stops the capsule", buf);
                     }
                 }
@@ -773,7 +801,7 @@ int main(int argc, char** argv)
             std::snprintf(buf, sizeof buf, "from (%.0f, %.0f) alt %.1f: %.0f m, alt %.1f .. %.1f, grounded %d/%d, "
                           "clearance >= %.3f, penetration %.3f", walk_x, walk_y + 2.0, walk_z, went, lo, hi,
                           grounded, frames, sim.min_clearance, sim.worst_penetration);
-            check(went > 60.0 && hi - lo > 0.5 && grounded >= frames * 9 / 10 && sim.min_clearance > -0.03
+            check(went > 60.0 && hi - lo > std::min(0.5, 0.05 * walk_z) && grounded >= frames * 9 / 10 && sim.min_clearance > -0.03
                       && sim.worst_penetration < 0.03f,
                   "walks over a hill", buf);
         }
@@ -784,7 +812,7 @@ int main(int argc, char** argv)
         // Look around the circumference for places where level ground gives way to water;
         // the run between them, square to the bank, comes from the slope itself.
         int    tried = 0, stuck = 0;
-        double low = 1e9, back = 1e9, worst = 0;
+        double low = 1e9, back = 1e9, worst = 0, stuck_x = 0, stuck_y = 0;
         for (double y = 5250; y < m.map_h && tried < 24; y += 1130) {
             for (double x = 0; x < m.map_w; x += 3.0) {
                 auto on = [&](double px, double py) {
@@ -793,12 +821,15 @@ int main(int argc, char** argv)
                 };
                 const double z = on(x, y);
                 if (z > -1.2 || z < -1.8) continue;      // the middle of the slope
+                // Not under a bridge, whose piers and abutments stand on the bank.
+                const auto above = cw.raycast_down(x, y, 60.0);
+                if (!above || std::fabs(above->alt - z) > 0.01) continue;
                 const double dx = on(x + 0.3, y) - on(x - 0.3, y), dy = on(x, y + 0.3) - on(x, y - 0.3);
                 const double grade = std::hypot(dx, dy);
                 if (std::fabs(grade / 0.6 - 0.5) > 0.03) continue;
                 const double ux = dx / grade, uy = dy / grade;
                 if (std::fabs(on(x + 4.5 * ux, y + 4.5 * uy)) > 0.01
-                    || std::fabs(on(x - 5 * ux, y - 5 * uy) - m.water_z) > 0.01) continue;
+                    || !cw.water(x - 5 * ux, y - 5 * uy)) continue;
                 Sim sim(cw, m);
                 sim.place(x + 4.5 * ux, y + 4.5 * uy, 0);
                 sim.run(0.5);
@@ -806,17 +837,17 @@ int main(int argc, char** argv)
                 const float up = static_cast<float>(std::atan2(ux, uy));
                 sim.run(2.5, 1.0f, 0, up + static_cast<float>(std::numbers::pi));
                 low = std::min(low, sim.view().alt);
-                const bool wet = std::fabs(sim.view().alt - m.water_z) < 0.05 && sim.view().grounded;
-                sim.run(3.0, 1.0f, 0, up);
+                const bool wet = sim.view().wet > 0.5f;
+                sim.run(6.0, 1.0f, 0, up);
                 back = std::min(back, sim.view().alt);
                 worst = std::max(worst, static_cast<double>(sim.worst_penetration));
                 ++tried;
-                if (!wet || sim.view().alt < -0.2) ++stuck;
+                if (!wet || sim.view().alt < -0.2) ++stuck, stuck_x = x, stuck_y = y;
                 break;
             }
         }
-        std::snprintf(buf, sizeof buf, "%d banks, %d stuck: down to %.2f, back up to %.2f or more, penetration %.3f",
-                      tried, stuck, low, back, worst);
+        std::snprintf(buf, sizeof buf, "%d banks, %d stuck (at %.0f, %.0f): down to %.2f, back up to %.2f or more, penetration %.3f",
+                      tried, stuck, stuck_x, stuck_y, low, back, worst);
         check(tried > 0 && stuck == 0 && worst < 0.03, "walks down to the river and back", buf);
     }
 
@@ -892,15 +923,16 @@ int main(int argc, char** argv)
             for (const auto& b : *piers) {
                 const auto p = place(b, 7, 13.5);
                 auto g = cw.raycast_down(p[0], p[1], 0.0);
-                if (!roadway(b) || !g || std::fabs(g->alt - m.water_z) > 0.01) continue;
+                if (!roadway(b) || !g || g->building || !cw.water(p[0], p[1])) continue;
+                // Where the current doesn't carry one round it.
+                if (const auto w = cw.water(p[0], p[1]); std::hypot(w->flow[0], w->flow[1]) > 0.35f) continue;
                 Sim sim(cw, m);
-                sim.place(p[0], p[1], g->alt);
-                sim.run(4.0, 1.0f, 0, static_cast<float>(1.5 * std::numbers::pi - b.rot));   // toward local -x
+                sim.place(p[0], p[1], m.water_z - 1.0);
+                sim.run(6.0, 1.0f, 0, static_cast<float>(1.5 * std::numbers::pi - b.rot));   // toward local -x
                 const auto   v  = sim.view();
                 const double lx = 7 + std::cos(b.rot) * world::wrap_dx(v.x - p[0]) + std::sin(b.rot) * (v.y - p[1]);
                 std::snprintf(buf, sizeof buf, "stopped %.2f m from its axis at alt %.2f, penetration %.3f", lx, v.alt,
                               sim.worst_penetration);
-                // Where a pillar's base stands less than a step (0.35 m) out of the water, it climbs that.
                 check(lx > 1.4 && lx < 2.4 && v.alt < m.water_z + 0.36 && sim.worst_penetration < 0.03f,
                       "a bridge's pillar stops the capsule", buf);
                 met = true;

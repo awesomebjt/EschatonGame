@@ -50,6 +50,7 @@ import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import street_life as sl  # noqa: E402
 
 VERSION = 1
@@ -570,7 +571,7 @@ def apply(world, jobs=None):
 
 def main():
     ap = argparse.ArgumentParser(description="tools/road_markings.py")
-    ap.add_argument("--world", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--jobs", type=int, default=None)
     a = ap.parse_args()
     apply(a.world, a.jobs)

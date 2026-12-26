@@ -19,6 +19,7 @@ struct BallShape
     float friction    = 0.5f;    // Coulomb's, on what it touches
     float rolling     = 0.02f;   // the share of its weight that holds it back as it rolls
     float spin_loss   = 0.05f;   // per second: how the air slows its spin
+    float skip        = 0.0f;    // the steepest it may meet water and bounce off it, radians; 0: a ball's of its density
 };
 
 struct BallBody
@@ -29,6 +30,8 @@ struct BallBody
     float  turn[4] = {0, 0, 0, 1};     // which way round it is, a quaternion in the same axes
     bool   touching = false;           // the last step ended or passed against something that holds it up
     float  impact   = 0;               // the hardest it hit anything in the last step, m/s into the surface
+    float  wet      = 0;               // the share of it under water as the step ended
+    float  splash   = 0;               // the speed, m/s, at which it went in at the surface, or skipped off it, in the step
 };
 
 // The triangles from the last range's `end` (or 0) up to this one's move at v. For `moving` below: a ball is far
@@ -53,6 +56,10 @@ struct BallWorld
 //
 // The motion is right to second order in dt and the drag never overshoots, so `dt` may be a hundredth of a second
 // near the player and a tenth far off. The path is swept against every triangle, so no speed tunnels.
+//
+// In the habitat's water (StaticWorld::water) the water bears it up by what of it is under, drags at it a thousand
+// times as hard and takes it along with the current: what is lighter than water floats. Something fast and nearly
+// level bounces off the surface: a skipping stone. Long steps are cut into short ones there, or a float would leap.
 //
 // `carrier` is as step_character's: the step is then in a vehicle's frame, whose air goes with it.
 void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& frame, const BallWorld& around,

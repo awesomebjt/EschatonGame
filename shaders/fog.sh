@@ -12,7 +12,8 @@
 #include "cylinder.sh"      // u_cylinder: x radius R, y camera altitude
 
 uniform vec4 u_fog[2];      // [0] xyz: clear-air extinction per metre at the floor (r, g, b),
-                            //     w: R / 2H; [1] x: night mist per metre at the floor
+                            //     w: R / 2H; [1] x: night mist per metre at the floor, y: the water's altitude, below 0,
+                            //     while the eye is over it and it can be seen into
 uniform vec4 u_fogColor;    // rgb: the air where it is optically thick, lit by the column;
                             // w: the light's saturation (1 = full colour)
 
@@ -66,8 +67,23 @@ vec3 haze_apply(vec3 col, vec3 t)
     return mix(dot(c, w) * tint, c, sat);
 }
 
+// What stands or floats in water, seen from over it, sinks into its murk by its own depth; the surface over it, which
+// is drawn after, knows only how deep the bed is.
+vec3 water_murk(vec3 col, vec3 p)
+{
+    if (u_fog[1].y >= 0.0)
+        return col;
+    float R    = u_cylinder.x;
+    float deep = u_fog[1].y - (R - length(vec2(p.x, R - u_cylinder.y - p.y)));
+    if (deep <= 0.0)
+        return col;
+    vec3 clear = exp(-vec3(0.95, 0.62, 0.66) * deep);
+    return col * clear + 0.45 * vec3(0.16, 0.27, 0.34) * u_fogColor.rgb * (1.0 - clear);
+}
+
 vec3 haze(vec3 col, vec3 p)
 {
+    col = water_murk(col, p);
     return haze_apply(col, haze_transmittance(p));
 }
 

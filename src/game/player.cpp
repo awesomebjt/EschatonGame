@@ -63,6 +63,7 @@ entt::entity spawn_player(entt::registry& reg, double radius, double x, double y
     reg.emplace<ecs::Floating>(e);
     reg.emplace<ecs::Wingsuit>(e);
     reg.emplace<ecs::Injury>(e);
+    reg.emplace<ecs::Swimming>(e);
     return e;
 }
 
@@ -74,6 +75,7 @@ void place_player(entt::registry& reg, entt::entity e, double radius, double x, 
     reg.get<ecs::CharacterState>(e)      = {};
     reg.get<ecs::Wingsuit>(e)            = {};
     reg.get<ecs::Floating>(e)            = {};
+    reg.get<ecs::Swimming>(e)            = {};
     if (auto& hurt = reg.get<ecs::Injury>(e); hurt.down >= 0) hurt.down = -1, hurt.health = 100;
     auto& pax = reg.get<ecs::Passenger>(e);
     pax       = {};
@@ -105,6 +107,7 @@ void place_in_hub(entt::registry& reg, entt::entity e, double radius, const HubS
     reg.get<ecs::CharacterState>(e)      = {};
     reg.get<ecs::Wingsuit>(e)            = {};
     reg.get<ecs::Floating>(e)            = {};
+    reg.get<ecs::Swimming>(e)            = {};
     reg.get<ecs::Passenger>(e)           = {};
     reg.get<ecs::InCraft>(e)             = {};
     reg.get<ecs::Seated>(e)              = {};
@@ -120,6 +123,7 @@ void board_craft(entt::registry& reg, entt::entity e, double radius, const Craft
     reg.get<ecs::CharacterState>(e)      = {};
     reg.get<ecs::Wingsuit>(e)            = {};
     reg.get<ecs::Floating>(e)            = {};
+    reg.get<ecs::Swimming>(e)            = {};
     reg.get<ecs::Passenger>(e)           = {};
     reg.get<ecs::InHub>(e)               = {};
     reg.get<ecs::InCraft>(e)             = {at.craft, at.x, at.y, at.z};
@@ -478,6 +482,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     auto& suit    = reg.get<ecs::Wingsuit>(e);
     auto& injury  = reg.get<ecs::Injury>(e);
     auto& adrift  = reg.get<ecs::Floating>(e);
+    auto& swim    = reg.get<ecs::Swimming>(e);
     const auto& capsule = reg.get<ecs::CapsuleCollider>(e);
     if (trains && !trains->enabled) trains = nullptr;
     if (!trains) pax = {};
@@ -534,6 +539,19 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         intent.wish_x /= len;
         intent.wish_y /= len;
     }
+    // Swimming one goes the way one looks. At the surface a look a little down is only a look at the water ahead: from
+    // 20° it is a dive.
+    {
+        const float level = swim.wet < k_eye_height + 0.1f && input.gaze > -0.35f ? 0.0f : 1.0f;
+        const float cp = level > 0 ? std::cos(input.gaze) : 1.0f, sp = level * std::sin(input.gaze);
+        intent.swim[0] = input.forward * sy * cp + input.right * cy;
+        intent.swim[1] = input.forward * cy * cp - input.right * sy;
+        intent.swim[2] = input.forward * sp + input.rise;
+        const float far = std::hypot(intent.swim[0], intent.swim[1], intent.swim[2]);
+        if (far > 1.0f) for (float& c : intent.swim) c /= far;
+        if (injury.health <= 0) for (float& c : intent.swim) c = 0;
+    }
+    swim.splash = 0;
     if (injury.health <= 0) intent.wish_x = intent.wish_y = 0, control.jump_queued = false;
     intent.sprint = input.sprint && injury.health > 25;     // too hurt to run
     intent.pitch  = input.pitch;
@@ -616,6 +634,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         // The suit flies only in the habitat's open air.
         if (pax.train >= 0 || hub.hub >= 0 || aboard.craft >= 0) suit.on = false;
         body.suit = {suit.on, suit.heading, suit.stick, suit.bank, suit.alpha, suit.canopy};
+        body.wet  = swim.wet;
 
         const physics::CapsuleShape shape{capsule.radius, capsule.height};
         moving.clear();
@@ -725,6 +744,10 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
         if (hub.hub < 0 && aboard.craft < 0) pos = to_cylindrical(frame.radius, body.x, body.y, body.alt);
         vel = {body.v[0], body.v[1], body.v[2]};
         impact = std::max(impact, body.impact);
+        const bool open_air = pax.train < 0 && hub.hub < 0 && aboard.craft < 0;
+        swim.wet    = open_air ? body.wet : 0.0f;
+        swim.on     = open_air && body.swimming;
+        swim.splash = std::max(swim.splash, body.splash);
         suit = {body.suit.on && pax.train < 0 && hub.hub < 0 && aboard.craft < 0, body.suit.heading,
                 body.suit.stick, body.suit.bank, body.suit.alpha, body.suit.canopy};
         state.grounded = body.grounded;
@@ -733,6 +756,16 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     // A hit hard enough to hurt. One collision can take a few steps to stop the body (a bounce, a slide
     // into a corner): within half a second of a hurt only a worse one counts.
     injury.since += dt;
+    if (swim.wet > k_eye_height) {
+        swim.breath = std::max(0.0f, swim.breath - static_cast<float>(dt) / k_breath_time);
+        if (swim.breath <= 0 && injury.down < 0) {
+            injury.health = std::max(0.0f, injury.health - k_drown_rate * static_cast<float>(dt));
+            injury.since  = std::max(0.5, std::min(injury.since, 1.0));
+            if (injury.health <= 0) injury.down = 0;
+        }
+    } else {
+        swim.breath = std::min(1.0f, swim.breath + k_breathe * static_cast<float>(dt) / k_breath_time);
+    }
     if (const Hurt h = hurt_of(impact); h != Hurt::none && (injury.since > 0.5 || int(h) > injury.level)) {
         injury.level = static_cast<int>(h);
         injury.speed = impact;
@@ -784,6 +817,12 @@ PlayerView player_view(const entt::registry& reg, entt::entity e, double radius)
     v.alpha   = suit.alpha;
     v.stick   = suit.stick;
     v.canopy  = suit.on ? suit.canopy : 0.0f;
+    const auto& swim = reg.get<ecs::Swimming>(e);
+    v.wet      = swim.wet;
+    v.swimming = swim.on;
+    v.under    = swim.wet > k_eye_height;
+    v.breath   = swim.breath;
+    v.splash   = swim.splash;
     return v;
 }
 

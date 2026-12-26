@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "world/formats.h"
+#include "world/water.h"
 
 namespace world {
 
@@ -114,6 +115,7 @@ struct WorldData
     size_t                                     monument_count = 0;
     std::vector<Monument>                      monuments;
     TreeSet                                    trees;        // empty if the world has none
+    std::shared_ptr<const WaterGrid>           water;        // the river's and lakes' bed and current; may be null
     std::vector<std::vector<BridgeInstance>>   bridges;      // by Manifest::bridges->types; may be empty
     std::vector<std::vector<BridgeInstance>>   maglev;       // by Manifest::maglev->types, likewise
     std::vector<std::vector<BridgeInstance>>   platforms;    // and so on

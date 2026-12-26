@@ -61,7 +61,8 @@ public:
 
     // `view_proj` is view × proj (bx row-vector order), for culling.
     void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
-                const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud);
+                const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
+                const Mirrored* mirrored = nullptr);   // given, in the coarser LODs as that water mirrors them
 
     // Shades the window as well; set before the first update_shadow.
     std::vector<ShadeCover> covers;
@@ -150,6 +151,8 @@ private:
     TreeShadowBinding   m_binding;
 
     bgfx::ProgramHandle m_prog         = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_mirror_prog  = BGFX_INVALID_HANDLE;   // loaded when first mirrored
+    bgfx::UniformHandle u_mirror       = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_shadow_prog  = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_cover_prog   = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_lamp_prog    = BGFX_INVALID_HANDLE;   // the lamps' pools into the window

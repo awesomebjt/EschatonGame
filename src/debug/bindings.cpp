@@ -99,7 +99,8 @@ mrb_value cam_set_alt(mrb_state* mrb, mrb_value)
     const double top = g_host->radius > 0
                      ? world::flight_ceiling(g_host->cam->y, g_host->radius, g_host->map_h, g_host->column_gap)
                      : 1e9;
-    if (v < 1.5 || v > top) mrb_raisef(mrb, E_RANGE_ERROR, "alt must be within 1.5..%f", top);
+    const double low = g_host->collision ? physics::flight_floor(*g_host->collision, g_host->cam->x, g_host->cam->y) : 1.5;
+    if (v < low || v > top) mrb_raisef(mrb, E_RANGE_ERROR, "alt must be within %f..%f", low, top);
     g_host->cam->alt = v;
     return mrb_float_value(mrb, v);
 }
@@ -457,6 +458,21 @@ mrb_value player_simulate(mrb_state* mrb, mrb_value)
                             g_host->column_gap);
     }
     if (!*g_host->noclip) follow_player();
+    return mrb_nil_value();
+}
+
+// Player.__hold(forward, right, rise, sprint): as if the keys were held from now on.
+mrb_value player_hold(mrb_state* mrb, mrb_value)
+{
+    mrb_float fwd, right, rise;
+    mrb_bool  sprint;
+    mrb_get_args(mrb, "fffb", &fwd, &right, &rise, &sprint);
+    if (!g_host->held) return mrb_nil_value();
+    *g_host->held = {};
+    g_host->held->forward = std::clamp(static_cast<float>(fwd), -1.0f, 1.0f);
+    g_host->held->right   = std::clamp(static_cast<float>(right), -1.0f, 1.0f);
+    g_host->held->rise    = std::clamp(static_cast<float>(rise), -1.0f, 1.0f);
+    g_host->held->sprint  = sprint;
     return mrb_nil_value();
 }
 
@@ -1146,6 +1162,24 @@ mrb_value audio_status(mrb_state* mrb, mrb_value)
 
 // -- Hud ----------------------------------------------------------------------
 
+// Water.near, Water.mirrors: the water near by drawn as such, and reflecting its banks; both true, false to compare.
+mrb_value water_near(mrb_state*, mrb_value) { return mrb_bool_value(*g_host->water); }
+mrb_value water_mirrors(mrb_state*, mrb_value) { return mrb_bool_value(*g_host->mirrors); }
+mrb_value water_set_near(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    *g_host->water = on;
+    return mrb_bool_value(on);
+}
+mrb_value water_set_mirrors(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    *g_host->mirrors = on;
+    return mrb_bool_value(on);
+}
+
 mrb_value hud_telemetry(mrb_state*, mrb_value) { return mrb_bool_value(*g_host->telemetry); }
 
 mrb_value hud_set_telemetry(mrb_state* mrb, mrb_value)
@@ -1471,6 +1505,12 @@ module Camera
 end
 
 module Player
+  # Holds the movement keys for one until the next call: Player.hold(forward: 1, sprint: true); Player.hold lets go.
+  # rise: 1 up, -1 down, swimming.
+  def self.hold(forward: 0, right: 0, rise: 0, sprint: false)
+    __hold(forward, right, rise, sprint)
+    self
+  end
   def self.simulate(seconds, forward: 0, right: 0, sprint: false, jump: false)
     __simulate(seconds, forward, right, sprint, jump)
     self
@@ -1881,6 +1921,7 @@ def help
     Craft.board(i = 0)          stand in a craft's aisle, wherever it is
     Craft.show(i, :pad, 10)     the clock to 10 s into craft i's stay on its pad (:drop :out :pad :back :axis :dock :bay)
     Hub.look_at(:north, x, y, z)  look at a point of a hub's frame; Hub.look_at(:north, *Craft.where(i))
+    Water.near  Water.mirrors   the water near by drawn as such, and reflecting its banks; false to compare
     Hud.telemetry  Hud.tablet   the numbers along the top (F3), the tablet in hand (TAB); both settable
     Hud.map_across  Hud.map_north    metres across its map (the wheel), north up (N); likewise
     Hud.mark(x, y)  Hud.map_look(dx, dy)   a place marked on it (M), the map moved off one (the arrows); neither with no numbers
@@ -1940,6 +1981,7 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, player, "pos", player_pos, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, player, "vel", player_vel, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, player, "floating?", player_floating, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, player, "__hold", player_hold, MRB_ARGS_REQ(4));
     mrb_define_module_function(mrb, player, "push", player_push, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, player, "roll", player_roll, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, player, "grounded?", player_grounded, MRB_ARGS_NONE());
@@ -2025,6 +2067,9 @@ void install_bindings(Console& console, DebugHost& host)
 
     RClass* hud = mrb_define_module(mrb, "Hud");
     define_accessor(mrb, hud, "telemetry", hud_telemetry, hud_set_telemetry);
+    RClass* water = mrb_define_module(mrb, "Water");
+    define_accessor(mrb, water, "near", water_near, water_set_near);
+    define_accessor(mrb, water, "mirrors", water_mirrors, water_set_mirrors);
     define_accessor(mrb, hud, "tablet", hud_tablet, hud_set_tablet);
     define_accessor(mrb, hud, "map_across", hud_map_across, hud_set_map_across);
     define_accessor(mrb, hud, "map_north", hud_map_north, hud_set_map_north);

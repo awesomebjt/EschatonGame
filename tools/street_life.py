@@ -50,6 +50,7 @@ import shapely
 from shapely.geometry import Polygon
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import place_trees  # noqa: E402
 
 VERTEX = place_trees.VERTEX
@@ -253,6 +254,37 @@ def platform_people(manifest, rng):
         for x, y, z in spots:
             out.append((STAND, x % manifest["map"]["width"], y, z, rng.uniform(0, 2 * math.pi), int(rng.integers(256))))
     return out
+
+
+RAMP_FOOT = 9.0         # m of a bridge's ramp before its stonework begins, where it is under 0.6 m high
+
+
+def under_bridge(world, manifest, pts, margin=0.35):
+    """Which of `pts` (n, 2) lie under a bridge or in the stonework of its ramps, where the ground is still the
+    street's: whatever stands there would come up through the roadway."""
+    block, pts = manifest.get("bridges"), np.asarray(pts, float).reshape(-1, 2)
+    hit = np.zeros(len(pts), bool)
+    if not block or not len(pts):
+        return hit
+    m, data = manifest["map"], open(os.path.join(world, block["file"]), "rb").read()
+    rec = np.frombuffer(data, np.dtype([("t", "<u2"), ("num", "<u2"), ("i", "<i2"), ("j", "<i2"), ("x", "<f4"), ("y", "<f4"),
+                                        ("z", "<f4"), ("h", "<f4"), ("s", "<f4"), ("sl", "<f4")]), struct.unpack_from("<4s2I", data)[2], 12)
+    # Each module's outline, from its collision boxes.
+    lo = np.array([[min(b[k] for b in t["collision"]) for k in (0, 1)] for t in block["types"]])[rec["t"]] - margin
+    hi = np.array([[max(b[k] for b in t["collision"]) for k in (3, 4)] for t in block["types"]])[rec["t"]] + margin
+    foot = np.array([RAMP_FOOT if t["name"] == "wall" else 0.0 for t in block["types"]])[rec["t"]]
+    lo[:, 0] = lo[:, 0] * rec["s"] - foot
+    hi[:, 0] = hi[:, 0] * rec["s"] + foot
+    at = np.c_[(rec["i"] + 0.5) * m["chunk_x"] + rec["x"], (rec["j"] + 0.5) * m["chunk_y"] + rec["y"]]
+    c, s = np.cos(rec["h"].astype(float)), np.sin(rec["h"].astype(float))
+    tree = shapely.STRtree(shapely.points(at))
+    reach = float(np.hypot(np.maximum(-lo, hi)[:, 0], np.maximum(-lo, hi)[:, 1]).max())
+    for shift in (-m["width"], 0.0, m["width"]):
+        who, k = tree.query(shapely.points(pts + (shift, 0.0)), "dwithin", reach)
+        d = pts[who] + (shift, 0.0) - at[k]
+        u, v = d[:, 0] * c[k] + d[:, 1] * s[k], -d[:, 0] * s[k] + d[:, 1] * c[k]
+        hit[who[(u > lo[k, 0]) & (u < hi[k, 0]) & (v > lo[k, 1]) & (v < hi[k, 1])]] = True
+    return hit
 
 
 def bench_people(world, manifest, rng):
@@ -936,7 +968,7 @@ def run(world, jobs, report=False, seed=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("--world", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 4),
                     help="worker processes (default: a quarter of the logical CPUs; more than half is clamped)")
     ap.add_argument("--report", action="store_true")

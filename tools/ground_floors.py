@@ -28,6 +28,7 @@ import shapely
 from shapely import STRtree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import ground_shapes as gs  # noqa: E402
 import paris_city as pc  # noqa: E402
 from resolve_overlaps import Chunk, placed  # noqa: E402
@@ -128,7 +129,7 @@ def apply(world, dry_run=False):
 
 def main():
     ap = argparse.ArgumentParser(description="tools/ground_floors.py")
-    ap.add_argument("--world", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--dry-run", action="store_true", help="report, write nothing")
     a = ap.parse_args()
     apply(a.world, a.dry_run)

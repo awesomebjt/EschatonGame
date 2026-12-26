@@ -5,11 +5,16 @@ Scope: centrifugal/Coriolis integration, physics LOD tiering, collision. See roo
 r = 3994.8 m, Coriolis = -2ω×v), the LOD distance table, and → "Collision" — the
 world exporter emits no collision meshes, so buildings/ground/bridges/water colliders
 are derived at load time from the exported terrain and prototype meshes (see the
-notes below; the river is a flat solid surface for now, 3 m down). This file is for
+notes below; the water is `CollisionWorld::water`, not a surface one stands on). This file is for
 implementation-level decisions: integrator choice details, numerical stability
 tricks, tuning constants that deviate from the reference formulas and why.
 
 ## Decisions & Notes
+
+- **Water** (`docs/decisions/0042-water.md`): `StaticWorld::water(x, y)` gives the surface's level, the depth and the current, from `world::WaterGrid`.
+  The water's own triangles don't collide; the bed is the floor, `k_surface_water` to whoever asks what is underfoot. `step_character` wades
+  (slowed by depth), swims from `SwimParams::wade` and floats at `afloat`; `step_ball` floats, sinks and skips by density and speed. A drum,
+  cabin or train has no water: the default returns none. Without `water.bin` the surface is solid, as it was.
 
 - **Collision is flat map space, not the cylinder.** `CollisionWorld` keeps the
   exporter's terrain triangles (chunk-relative floats) and building instances, bucketed

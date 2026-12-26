@@ -84,7 +84,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
   A new board is a module or prop with a `screens` entry and a `Kind`; `physics_check world signs` holds what they say
   against where the trains and craft then are.
   - **Street signs** (`SignSystem::corners`; `docs/decisions/0037-street-names.md`) are apart from the boards, sorted by y, since there are
-    35,324: `gather` looks only at the blades within 70 m. A strip's say the nearest avenue and street, the old city's their number in the
+    35,322: `gather` looks only at the blades within 70 m. A strip's say the nearest avenue and street, the old city's their number in the
     file. `find_corner` reads "Asimov & 45th" or "Armstrong & Aldrin" (the console's `teleport`), `address` writes it; `plain` takes accents off.
     `map_names` has where the tablet's map writes them, on the streets' middles.
 - **Seats** (`seats.*`): `seat_taken` says which seats have a rider (a hash of the vehicle and seat;
@@ -118,6 +118,9 @@ AI architecture, dialogue tree format, save-game format once chosen.
   `update_thrown`, has to tell the session; whatever changes one at a stroke calls `moves_at_a_stroke` first, so it
   is seen to ease over. Only an event may create a thing here: a late correction of one just deleted would bring it
   back. `physics_check world catch` plays it out between two games and a server, on a slow link too.
+- **In the water**: `ecs::Swimming` (how wet, swimming, breath), `PlayerInput::rise` (Space and C or Down), `PlayerView::splash` the speed they went in at,
+  for the one update. Others in a session lie along the way they swim, worked out from the water where they are (`update_net`), not sent.
+  `physics_check world water`.
 - **Health** (`injury.h`, `ecs::Injury`): what hurts, what it costs, and the blackout; `docs/decisions/0020-wingsuit-and-injury.md`.
 - **Seats on the ground** (`ground_seats.*`, `game::GroundSeats`): benches, diners, restaurants, lobbies, halls, clearings' logs and the cathedrals' pews, from the
   manifest's `seats` (`tools/module_seats.py`); one with somebody in it (`street_life`) isn't offered.

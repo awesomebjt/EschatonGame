@@ -177,6 +177,11 @@ bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_
 
     m_terrain_prog  = load_program("vs_terrain.sc", "fs_world.sc");
     m_building_prog = load_program("vs_building.sc", "fs_building.sc");
+    m_terrain_mirror_prog  = load_program("vs_terrain_mirror.sc", "fs_world.sc");
+    m_building_mirror_prog = load_program("vs_building_mirror.sc", "fs_building.sc");
+    u_mirror        = bgfx::createUniform("u_mirror", bgfx::UniformType::Vec4);
+    u_mirror_map    = bgfx::createUniform("u_mirrorMap", bgfx::UniformType::Vec4);
+    s_mirror        = bgfx::createUniform("s_mirror", bgfx::UniformType::Sampler);
     m_cap_prog      = load_program("vs_endcap.sc", "fs_endcap.sc");
     m_plate_prog          = load_program("vs_plate.sc", "fs_plate.sc");
     m_plate_building_prog = load_program("vs_plate_building.sc", "fs_plate.sc");
@@ -246,7 +251,8 @@ bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_
         out.centre_x = g.centre_x;
         out.centre_y = g.centre_y;
         out.vb = bgfx::createVertexBuffer(copy_vector(g.vertices), layout);
-        out.ib = bgfx::createIndexBuffer(copy_vector(g.indices), BGFX_BUFFER_INDEX32);
+        std::vector<uint32_t> indices, wet;   // a chunk's water after the rest of it, so that it can be left out
+        indices.reserve(g.indices.size());
         uint32_t first = 0;
         for (const uint32_t end : g.chunk_ends) {
             if (end == first) continue;
@@ -258,9 +264,22 @@ bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_
                     hi[a] = std::max(hi[a], p);
                 }
             }
-            out.runs.push_back({first, end - first, cyl_box_sphere(m_radius, lo, hi)});
+            wet.clear();
+            for (uint32_t k = first; k + 2 < end; k += 3) {
+                const uint32_t* f = &g.indices[k];
+                std::vector<uint32_t>& to = g.vertices[f[0]].rgba[3] == world::k_surface_water ? wet : indices;
+                to.insert(to.end(), f, f + 3);
+            }
+            const uint32_t dry = static_cast<uint32_t>(indices.size()) - first;
+            indices.insert(indices.end(), wet.begin(), wet.end());
+            // The chunk by the middle of what is in it, which reaches past its edges by a few metres at most.
+            const int col = static_cast<int>(std::floor((g.centre_x + 0.5 * (lo[0] + hi[0])) / m_chunk_x));
+            const int row = static_cast<int>(std::floor((g.centre_y + 0.5 * (lo[1] + hi[1])) / m_chunk_y));
+            const bool inside = col >= 0 && col < m_columns && row >= 0 && row < m_rows;
+            out.runs.push_back({first, end - first, dry, inside ? row * m_columns + col : -1, cyl_box_sphere(m_radius, lo, hi)});
             first = end;
         }
+        out.ib = bgfx::createIndexBuffer(copy_vector(indices), BGFX_BUFFER_INDEX32);
         m_groups.push_back(std::move(out));
         m_stats.terrain_triangles += g.indices.size() / 3;
     }
@@ -477,6 +496,11 @@ void WorldRenderer::destroy()
     destroy_handle(m_terrain_prog);
     destroy_handle(m_building_prog);
     destroy_handle(m_cap_prog);
+    destroy_handle(m_terrain_mirror_prog);
+    destroy_handle(m_building_mirror_prog);
+    destroy_handle(u_mirror);
+    destroy_handle(u_mirror_map);
+    destroy_handle(s_mirror);
     destroy_handle(u_light_color);
     destroy_handle(u_column);
     destroy_handle(u_cap);
@@ -522,7 +546,7 @@ void WorldRenderer::destroy()
 
 void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const bgfx::InstanceDataBuffer* near,
                                      bgfx::VertexBufferHandle far, uint32_t far_first, uint32_t far_count,
-                                     float mode, uint64_t state) const
+                                     float mode, uint64_t state, bool mirrored) const
 {
     // A far draw from the static buffer has the near ring's chunks in it, and skips them in the
     // shader; the draws from a transient buffer are given only what they should draw.
@@ -541,7 +565,7 @@ void WorldRenderer::submit_buildings(bgfx::ViewId view, const Mesh& mesh, const 
     if (near) bgfx::setInstanceDataBuffer(near);
     else      bgfx::setInstanceDataBuffer(far, far_first, far_count);
     bgfx::setState(state);
-    bgfx::submit(view, m_building_prog);
+    bgfx::submit(view, mirrored ? m_building_mirror_prog : m_building_prog);
 }
 
 void WorldRenderer::update_plate(bgfx::ViewId view)
@@ -590,34 +614,20 @@ void WorldRenderer::update_plate(bgfx::ViewId view)
     }
 }
 
-void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z)
+void WorldRenderer::prepare(const CameraPos& cam_in)
 {
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
-
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
-    // Whether a sphere is in view, given its centre's offset from the camera around and along.
-    auto in_view = [&](double dx, double dy, double z, float radius) {
-        if (!culling) return true;
-        float p[3];
-        cyl_position(m_radius, cam.alt, dx, dy, z, p);
-        return sphere_visible(planes, p, radius);
-    };
-
-    const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z
-                         | BGFX_STATE_MSAA
-                         | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS);
-
+    Frame& f = m_frame;
+    f.cam = cam;
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
-    float fog_u[8];
-    haze_uniform(fog, light, m_radius, fog_u);
-    float fog_color[4];
-    haze_color(fog, light, fog_color);
+    std::copy(cylinder, cylinder + 4, f.cylinder);
+    haze_uniform(fog, light, m_radius, f.fog);
+    haze_color(fog, light, f.fog_color);
     // Shadow uv at the camera, taken modulo 1 in double so the per-vertex offset
     // added in the shader stays small.
     const bool  has_shadow = bgfx::isValid(cloud_shadow.texture) && cloud_shadow.strength > 0;
-    const bgfx::TextureHandle shadow_tex = has_shadow ? cloud_shadow.texture : m_no_shadow;
+    f.shadow = has_shadow ? cloud_shadow.texture : m_no_shadow;
     const double su = (cam.x - cloud_shadow.offset_x) / m_map_w;
     const double sv = (cam.y - cloud_shadow.offset_y) / m_map_h;
     const float shadow_uv[4] = {static_cast<float>(su - std::floor(su)), static_cast<float>(sv - std::floor(sv)),
@@ -626,24 +636,15 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
     // beyond the ends (the map repeats along the axis; the clouds don't).
     const float shadow_k[4]  = {has_shadow ? cloud_shadow.strength : 0.0f, static_cast<float>(cam.y),
                                 static_cast<float>(m_map_h), 0};
-    float light_color[4];
-    light.color(light_color);
-    auto bind_shadow = [&] {
-        bgfx::setUniform(u_shadow_uv, shadow_uv);
-        bgfx::setUniform(u_cloud_shadow, shadow_k);
-        bgfx::setTexture(0, s_cloud_shadow, shadow_tex);
-        bgfx::setUniform(u_light_color, light_color);
-        m_tree_shadow.bind(tree_shadow, cam, shadow_uv, m_map_w, m_map_h);
-    };
-
-    const float lit[4]      = {0, 0, 0, 0};
-    float glow[3];
-    light.glow(glow);
-    const float emissive[4] = {1, glow[0], glow[1], glow[2]};
+    std::copy(shadow_uv, shadow_uv + 4, f.shadow_uv);
+    std::copy(shadow_k, shadow_k + 4, f.shadow_k);
+    light.color(f.light_color);
 
     // Where the camera is on the ground's patterns, split into whole cells and the rest
     // in double, so the shaders only ever add small floats to it.
-    float ground[2][4], water[4][4], paving[4][4];
+    auto& ground = f.ground;
+    auto& water  = f.water;
+    auto& paving = f.paving;
     {
         // grass.sh's honeycomb: map metres skewed so its patches sit at whole numbers.
         const double qx = (cam.x - cam.y * 0.57735026918962576) / k_grass_cell;
@@ -677,16 +678,144 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         water[3][1] = m_plate_state == Plate::ready ? static_cast<float>(m_map_w / k_plate_w) : 0.0f;
         water[3][2] = water[3][3] = 0;
     }
-    auto bind_surfaces = [&] {
-        bgfx::setUniform(u_ground, ground, 2);
-        bgfx::setUniform(u_bank, m_bank.data());
-        bgfx::setUniform(u_water, water, 4);
-        bgfx::setTexture(3, s_grass, m_grass);
-        bgfx::setUniform(u_paving, paving, 4);
-        for (uint8_t k = 0; k < 3; ++k) bgfx::setTexture(6 + k, s_paving[k], m_paving[k]);
-        bgfx::setTexture(4, s_ripples, m_ripples);
-        bgfx::setTexture(5, s_plate, m_plate_state == Plate::ready ? bgfx::getTexture(m_plate) : m_no_shadow);
+}
+
+void WorldRenderer::bind_light() const
+{
+    const Frame& f = m_frame;
+    bgfx::setUniform(u_cylinder, f.cylinder);
+    bgfx::setUniform(u_fog, f.fog, 2);
+    bgfx::setUniform(u_fog_color, f.fog_color);
+    bgfx::setUniform(u_shadow_uv, f.shadow_uv);
+    bgfx::setUniform(u_cloud_shadow, f.shadow_k);
+    bgfx::setTexture(0, s_cloud_shadow, f.shadow);
+    bgfx::setUniform(u_light_color, f.light_color);
+    m_tree_shadow.bind(tree_shadow, f.cam, f.shadow_uv, m_map_w, m_map_h);
+}
+
+void WorldRenderer::bind_surfaces() const
+{
+    const Frame& f = m_frame;
+    bgfx::setUniform(u_ground, f.ground, 2);
+    bgfx::setUniform(u_bank, m_bank.data());
+    bgfx::setUniform(u_water, f.water, 4);
+    bgfx::setTexture(3, s_grass, m_grass);
+    bgfx::setUniform(u_paving, f.paving, 4);
+    for (uint8_t k = 0; k < 3; ++k) bgfx::setTexture(6 + k, s_paving[k], m_paving[k]);
+    bgfx::setTexture(4, s_ripples, m_ripples);
+    bgfx::setTexture(5, s_plate, m_plate_state == Plate::ready ? bgfx::getTexture(m_plate) : m_no_shadow);
+    // Not while it is being drawn.
+    const bool  mirrors = bgfx::isValid(mirror) && !m_mirroring;
+    const float none[4] = {0, 0, 0, 0};
+    bgfx::setUniform(u_mirror_map, mirrors ? mirror_map : none);
+    bgfx::setTexture(11, s_mirror, mirrors ? mirror : m_no_shadow);
+}
+
+void WorldRenderer::bind_ground(const CameraPos& cam)
+{
+    prepare(cam);
+    bind_light();
+    bind_surfaces();
+}
+
+void WorldRenderer::submit_mirror(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+                                  float level, float reach)
+{
+    prepare(cam_in);
+    const CameraPos& cam = m_frame.cam;
+    m_mirroring = true;
+    float planes[4][4];
+    frustum_planes(view_proj, planes);
+    // A sphere as it lies in the mirror: as far below the surface as it is above it.
+    auto in_view = [&](double dx, double dy, double z, float radius) {
+        float p[3];
+        cyl_position(m_radius, cam.alt, dx, dy, 2.0 * level - z, p);
+        return p[0] * p[0] + p[1] * p[1] + p[2] * p[2] < (reach + radius) * (reach + radius) && sphere_visible(planes, p, radius);
     };
+    // Mirrored, so what faced the eye is wound the other way.
+    const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_CULL_CCW
+                         | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS);
+    const float mirror[4] = {level, 0, 0, 0}, lit[4] = {0, 0, 0, 0};
+
+    for (const Group& g : m_groups) {
+        const double gx = world::wrap_dx(g.centre_x - cam.x), gy = g.centre_y - cam.y;
+        const float  offset[4] = {static_cast<float>(gx), static_cast<float>(gy), 0, 0};
+        for (const Group::Run& r : g.runs) {
+            if (!r.dry || !in_view(gx + r.bounds.x, gy + r.bounds.y, r.bounds.z, r.bounds.radius)) continue;
+            bind_light();
+            bind_surfaces();
+            bgfx::setUniform(u_mirror, mirror);
+            bgfx::setUniform(u_material, lit);
+            bgfx::setUniform(u_offset, offset);
+            bgfx::setVertexBuffer(0, g.vb);
+            bgfx::setIndexBuffer(g.ib, r.first, r.dry);
+            bgfx::setState(state);
+            bgfx::submit(view, m_terrain_mirror_prog);
+        }
+    }
+
+    float cam_chunk[4];
+    chunk_uniform(cam.x, cam.y, m_chunk_x, m_chunk_y, cam_chunk);
+    const float grid[4] = {static_cast<float>(m_chunk_x), static_cast<float>(m_chunk_y), static_cast<float>(m_columns), 0};
+    const int   col = static_cast<int>(cam_chunk[0]), row = static_cast<int>(cam_chunk[1]);
+    const int   ring = static_cast<int>(std::ceil(reach / std::min(m_chunk_x, m_chunk_y)));
+    m_far_chunks.clear();
+    for (int r = std::max(row - ring, 0); r <= std::min(row + ring, m_rows - 1); ++r)
+        for (int dc = -ring; dc <= ring; ++dc) {
+            const uint32_t   chunk = static_cast<uint32_t>(r * m_columns + ((col + dc) % m_columns + m_columns) % m_columns);
+            const CylSphere& s     = m_chunk_bounds[chunk];
+            if (s.radius >= 0 && in_view(dc * m_chunk_x - cam_chunk[2] + s.x, (r - row) * m_chunk_y - cam_chunk[3] + s.y, s.z, s.radius))
+                m_far_chunks.push_back({chunk, chunk + 1});
+        }
+    const size_t lod  = m_lod_max.size() - 1;
+    const float  mode = m_lod_openings[lod] ? k_mode_masonry : k_mode_flat;
+    for (size_t t = 0; t < m_types.size(); ++t) {
+        const std::vector<uint32_t>& start = m_chunk_start[t];
+        uint32_t n = 0;
+        for (const auto& [chunk, end] : m_far_chunks) n += start[end] - start[chunk];
+        constexpr uint16_t stride = sizeof(world::BuildingInstance);
+        if (n == 0 || bgfx::getAvailInstanceDataBuffer(n, stride) < n) continue;
+        bgfx::InstanceDataBuffer idb;
+        bgfx::allocInstanceDataBuffer(&idb, n, stride);
+        uint8_t* to = idb.data;
+        for (const auto& [chunk, end] : m_far_chunks) {
+            const size_t bytes = size_t{start[end] - start[chunk]} * stride;
+            if (bytes) std::memcpy(to, &m_instances[t][start[chunk]], bytes);
+            to += bytes;
+        }
+        bind_light();
+        bgfx::setUniform(u_mirror, mirror);
+        bgfx::setUniform(u_cam_chunk, cam_chunk);
+        bgfx::setUniform(u_grid, grid);
+        submit_buildings(view, m_types[t].lods[lod][world::k_part_exterior], &idb, BGFX_INVALID_HANDLE, 0, 0, mode, state, true);
+    }
+    m_mirroring = false;
+}
+
+void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z)
+{
+    CameraPos cam = cam_in;
+    cam.x = world::wrap_x(cam.x);
+
+    float planes[4][4];
+    frustum_planes(view_proj, planes);
+    // Whether a sphere is in view, given its centre's offset from the camera around and along.
+    auto in_view = [&](double dx, double dy, double z, float radius) {
+        if (!culling) return true;
+        float p[3];
+        cyl_position(m_radius, cam.alt, dx, dy, z, p);
+        return sphere_visible(planes, p, radius);
+    };
+
+    const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z
+                         | BGFX_STATE_MSAA
+                         | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS);
+
+    prepare(cam);
+    const float lit[4]      = {0, 0, 0, 0};
+    float glow[3];
+    light.glow(glow);
+    const float emissive[4] = {1, glow[0], glow[1], glow[2]};
 
     // -- Terrain groups ------------------------------------------------------
     m_stats.terrain_draws = 3;   // the light column and the end caps, below
@@ -694,38 +823,41 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
     for (const Group& g : m_groups) {
         const double gx = world::wrap_dx(g.centre_x - cam.x), gy = g.centre_y - cam.y;
         // One draw, from the first chunk in view to the last: the few between that aren't
-        // cost less than another draw's worth of uniforms.
-        uint32_t first = UINT32_MAX, end = 0;
-        for (const Group::Run& r : g.runs) {
-            if (!in_view(gx + r.bounds.x, gy + r.bounds.y, r.bounds.z, r.bounds.radius)) continue;
-            first = std::min(first, r.first);
-            end   = r.first + r.count;
-        }
-        if (first >= end) continue;
-        ++m_stats.terrain_draws;
-        m_stats.terrain_drawn += (end - first) / 3;
+        // cost less than another draw's worth of uniforms. Only where a chunk's water is left out is it broken off.
         const float offset[4] = {static_cast<float>(gx), static_cast<float>(gy), 0, 0};
-        bgfx::setUniform(u_cylinder, cylinder);
-        bgfx::setUniform(u_fog, fog_u, 2);
-        bgfx::setUniform(u_fog_color, fog_color);
-        bind_shadow();
-        bind_surfaces();
-        bgfx::setUniform(u_material, lit);
-        bgfx::setUniform(u_offset, offset);
-        bgfx::setVertexBuffer(0, g.vb);
-        bgfx::setIndexBuffer(g.ib, first, end - first);
-        bgfx::setState(state | BGFX_STATE_CULL_CW);
-        bgfx::submit(view, m_terrain_prog);
+        uint32_t    first = UINT32_MAX, end = 0;
+        const auto  flush = [&] {
+            if (first < end) {
+                ++m_stats.terrain_draws;
+                m_stats.terrain_drawn += (end - first) / 3;
+                bind_light();
+                bind_surfaces();
+                bgfx::setUniform(u_material, lit);
+                bgfx::setUniform(u_offset, offset);
+                bgfx::setVertexBuffer(0, g.vb);
+                bgfx::setIndexBuffer(g.ib, first, end - first);
+                bgfx::setState(state | BGFX_STATE_CULL_CW);
+                bgfx::submit(view, m_terrain_prog);
+            }
+            first = UINT32_MAX;
+        };
+        for (const Group::Run& r : g.runs) {
+            const bool elsewhere = r.dry < r.count && r.chunk >= 0 && !water_elsewhere.empty() && water_elsewhere[r.chunk];
+            const bool seen = in_view(gx + r.bounds.x, gy + r.bounds.y, r.bounds.z, r.bounds.radius);
+            if (seen) {
+                first = std::min(first, r.first);
+                end   = r.first + (elsewhere ? r.dry : r.count);
+            }
+            if (elsewhere) flush();
+        }
+        flush();
     }
 
     // -- Light column (seen from below, from inside the tube's sweep: no culling)
     {
         const float offset[4] = {static_cast<float>(world::wrap_dx(-cam.x)),
                                  static_cast<float>(-cam.y), 0, 0};
-        bgfx::setUniform(u_cylinder, cylinder);
-        bgfx::setUniform(u_fog, fog_u, 2);
-        bgfx::setUniform(u_fog_color, fog_color);
-        bind_shadow();
+        bind_light();
         bind_surfaces();
         bgfx::setUniform(u_material, emissive);
         bgfx::setUniform(u_offset, offset);
@@ -745,10 +877,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         for (int side = 0; side < 2; ++side) {
             const float offset[4] = {static_cast<float>(world::wrap_dx(-cam.x)),
                                      static_cast<float>((side == 0 ? 0.0 : m_map_h) - cam.y), 0, 0};
-            bgfx::setUniform(u_cylinder, cylinder);
-            bgfx::setUniform(u_fog, fog_u, 2);
-            bgfx::setUniform(u_fog_color, fog_color);
-            bgfx::setUniform(u_light_color, light_color);
+            bind_light();
             bgfx::setUniform(u_offset, offset);
             bgfx::setUniform(u_column, column);
             bgfx::setUniform(u_cap, cap);
@@ -770,10 +899,7 @@ void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
 
     // Uniforms every building draw shares; bgfx clears them after each submit.
     auto bind_common = [&] {
-        bgfx::setUniform(u_cylinder, cylinder);
-        bgfx::setUniform(u_fog, fog_u, 2);
-        bgfx::setUniform(u_fog_color, fog_color);
-        bind_shadow();
+        bind_light();
         bgfx::setUniform(u_cam_chunk, cam_chunk);
         bgfx::setUniform(u_grid, grid);
     };

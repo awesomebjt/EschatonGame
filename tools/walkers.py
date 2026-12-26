@@ -28,6 +28,8 @@ import shapely
 
 import street_life as sl
 
+import cylinder
+
 BACK, KEEP = 2.05, 0.30     # m behind the kerb, on a pavement 3 m wide; those going either way are KEEP off that
 STEP = 2.0                  # m between the places tried
 LEAST = 30.0                # m: a shorter piece of pavement isn't worth walking up and down
@@ -237,7 +239,7 @@ def run(world, jobs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("--world", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 4),
                     help="worker processes (default: a quarter of the logical CPUs; more than half is clamped)")
     a = ap.parse_args()

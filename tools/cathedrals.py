@@ -31,17 +31,19 @@ from shapely import STRtree, affinity
 from shapely.ops import unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import diners  # noqa: E402
 import forma_cathedrals as fc  # noqa: E402
 import ground_floors as gf  # noqa: E402
 import paris_city as pc  # noqa: E402
 from resolve_overlaps import Chunk, placed  # noqa: E402
 
-COLUMNS = 10                    # targets round the cylinder: 2,510 m apart
-ROW = 2174.0                    # and along it, so that all neighbours are as far
+COLUMNS = pc.setting("cathedrals.columns", 10, 4, 14)       # targets round the cylinder: 2,510 m apart at 10
+PITCH = pc.MAP_W / COLUMNS
+ROW = 2174.0 / 2510.0 * PITCH   # and along it, so that all neighbours are as far
 ENDS = 2600.0                   # no nearer to the map's ends (parkland, mostly)
-REACH = 700.0                   # how far from its target one may stand
-LEAST = 1900.0                  # and how near to another
+REACH = 700.0 / 2510.0 * PITCH                   # how far from its target one may stand
+LEAST = 1900.0 / 2510.0 * PITCH                  # and how near to another
 MARGIN, PARVIS = 3.0, 11.0      # clear ground beside and behind it, and before its doors
 TREE_OFF, TREE_ROW, TREE_PITCH = 6.0, 8.0, 8.5        # from the walls to the first row of trees, between rows, and along one
 TREE_ROWS = 3
@@ -282,7 +284,7 @@ def apply(world, jobs=None, dry_run=False):
 
 def main():
     ap = argparse.ArgumentParser(description="tools/cathedrals.py")
-    ap.add_argument("--world", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--jobs", type=int, default=None, help="worker processes (default: a quarter of the logical CPUs; more than half is clamped)")
     ap.add_argument("--dry-run", action="store_true", help="report, write nothing")
     ap.add_argument("--closes", action="store_true", help="only the trees and benches round those there are")

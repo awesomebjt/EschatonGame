@@ -35,4 +35,19 @@ vec3 cyl_direction(vec3 d, vec3 tangent, vec3 up)
     return d.x * tangent + d.z * up + vec3(0.0, 0.0, d.y);
 }
 
+// Where a point is drawn: where it is, or in the water's mirror as far below the surface as it is above it. The
+// surface is curved, so that is along the radius; what is under water is flattened onto the surface, out of the way.
+#ifdef MIRROR
+uniform vec4 u_mirror;      // x: the water's altitude
+vec3 cyl_seen(vec3 p)
+{
+    vec2  e    = vec2(-p.x, u_cylinder.x - u_cylinder.y - p.y);    // from it to the axis
+    float r    = length(e);
+    float rise = max(u_cylinder.x - r - u_mirror.x, 0.0);           // over the water
+    return vec3(p.xy - e * ((2.0 * rise + min(u_cylinder.x - r - u_mirror.x, 0.0)) / r), p.z);
+}
+#else
+#define cyl_seen(p) (p)
+#endif
+
 #endif // CYLINDER_SH

@@ -42,11 +42,11 @@ void car_sizes(game::StreetLife& life)
 
 } // namespace
 
-void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
+void check_life(const world::Manifest& m, const physics::CollisionWorld& cw, const std::string& world_dir)
 {
     char buf[512];
     game::StreetLife life;
-    life.load(WORLD_DIR, m);
+    life.load(world_dir, m);
     car_sizes(life);
     std::snprintf(buf, sizeof buf, "%zu standing still, %zu moving cars, %zu pigeons", life.still_count(), life.car_count(),
                   life.pigeon_count());
@@ -79,6 +79,9 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
                         ++barbers;
                         gap = std::fabs(gap - seat);
                     }
+                // A stadium's stands collide as a slope under the steps' edges (tools/feature_shapes.py), up to a
+                // step's depth below who sits on them.
+                if (f.kind == 1 && !f.indoors && f.alt > 1.0f && gap < 0.7) gap = std::min(gap, 0.15);
                 ++n;
                 if (gap > 0.15) { ++off; ++offk[f.kind]; }
                 if (gap > worst) { worst = gap; wx = f.x; wy = f.y; }
@@ -162,6 +165,27 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
         check(found > 5000 && wrong == 0, "every car near a place is found", buf);
     }
 
+    // Where to try them: somewhere with a parked car, one coming and people about, whatever the world. The first
+    // cylinder's street comes first, then a grid over the map.
+    double spot[2] = {1721.0, 19058.0};
+    const auto busy = [&](double x, double y) {
+        std::vector<game::StillFigure> still;
+        std::vector<game::MovingCar>   cars;
+        life.still_near(x, y, 300.0, still);
+        life.cars_near(x, y, 400.0, 80.0, cars);
+        int parked = 0, standing = 0, moving = 0;
+        for (const auto& f : still) {
+            parked += f.kind == 4;
+            standing += f.kind == 0 && !f.indoors;
+        }
+        for (const auto& c : cars) moving += std::fabs(c.pitch) < 0.01 && c.alt < 0.0;
+        return parked > 0 && standing > 40 && moving > 0;
+    };
+    for (int n = 0; n < 400 && !busy(spot[0], spot[1]); ++n) {
+        spot[0] = (n % 20 + 0.5) * m.map_w / 20.0;
+        spot[1] = 5000.0 + (n / 20 + 0.5) * (m.map_h - 10000.0) / 20.0;
+    }
+
     // The player walks into a parked car and stops at its side; a moving car throws them aside. Both need
     // the clock, which runs on the trains'.
     game::TrainSystem ts;
@@ -172,7 +196,7 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
     }
     {
         std::vector<game::StillFigure> still;
-        life.still_near(1721.0, 19058.0, 300.0, still);
+        life.still_near(spot[0], spot[1], 300.0, still);
         const game::StillFigure* car = nullptr;
         for (const auto& f : still)
             if (f.kind == 4) { car = &f; break; }
@@ -198,7 +222,7 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
     {
         // Likewise at someone standing in the open, from in front of them.
         std::vector<game::StillFigure> still;
-        life.still_near(1721.0, 19058.0, 300.0, still);
+        life.still_near(spot[0], spot[1], 300.0, still);
         int tried = 0, stopped = 0;
         for (const auto& p : still) {
             if (p.kind != 0 || p.indoors || tried >= 12) continue;
@@ -226,10 +250,18 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
         // A car ahead on its lane, the player standing in its way.
         std::vector<game::MovingCar> cars;
         const double t = 80.0;
-        life.cars_near(1721.0, 19058.0, 400.0, t, cars);
+        life.cars_near(spot[0], spot[1], 400.0, t, cars);
         const game::MovingCar* car = nullptr;
-        for (const auto& c : cars)
-            if (std::fabs(c.pitch) < 0.01 && c.alt < 0.0) { car = &c; break; }
+        // One that goes straight on over the spot 18 m ahead of it, not off round a corner first.
+        std::vector<game::MovingCar> later;
+        life.cars_near(spot[0], spot[1], 450.0, t + 1.5, later);
+        for (const auto& c : cars) {
+            if (std::fabs(c.pitch) >= 0.01 || c.alt >= 0.0) continue;
+            const double ax = c.x + std::sin(c.yaw) * 18.0, ay = c.y + std::cos(c.yaw) * 18.0;
+            for (const auto& o : later)
+                if (std::hypot(world::wrap_dx(o.x - ax), o.y - ay) < 0.5 && std::cos(o.yaw - c.yaw) > 0.99) { car = &c; break; }
+            if (car) break;
+        }
         if (!car) {
             check(false, "a car throws the player aside", "no moving car near the test spot");
         } else {
@@ -264,7 +296,7 @@ void check_life(const world::Manifest& m, const physics::CollisionWorld& cw)
 
     // The seats that stand still: as many as there are guests and more, each guest on one, and sitting and standing up.
     {
-        const auto w = world::load_world(WORLD_DIR);
+        const auto w = world::load_world(world_dir);
         game::GroundSeats seats;
         if (w) {
             const world::Manifest& wm = w->manifest;

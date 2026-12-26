@@ -22,8 +22,8 @@ Status: decided
   - Xanadu, spaceflight and physics: Newton, Einstein, Fermi, Feynman, **O'Neill**, Goddard, Tsiolkovsky, Korolev, Musk
   - Shakari, invention and computing: Edison, Tesla, Jobs, Wozniak, **Turing**, Thompson, Ritchie, Kernighan, Gutenberg
   - Trantor, science fiction and philosophy: Plato, Aristotle, Verne, Clarke, **Asimov**, Banks, Vinge, Stephenson, Card
-- An avenue keeps its name for all of its 22 km, across the river and past a park. The strips' north ends are level, so a number is
-  the same distance south in all three: to 225th in Xanadu and Shakari, 229th in Trantor. The stations are at 3rd, 47th, 91st, 135th,
+- An avenue keeps its name for all of its 22 km, across the river and past a park. 1st Street is the northmost of any strip, so a number is
+  the same distance south in all three, and in a cylinder where one strip ends short its first street has a higher number. In the first: to 225th in Xanadu and Shakari, 229th in Trantor. The stations are at 3rd, 47th, 91st, 135th,
   179th and 223rd.
 - **A theme to a district.** The old city falls into 21, what lies between two strips and two of the belts across the cylinder. From the
   south end to the north:
@@ -40,7 +40,7 @@ Status: decided
   boulevard has used that up. **Two names meet at one place only**: no two roads on one way share a name, nor does a road share it with
   a way it meets. So a crossing's two names are enough to find it, and `physics_check world signs` checks that. The two roads that would have met
   the same quay twice, far apart, change name where they bend. The quays are explorers', a bank keeping its name from one strip to the next.
-- **Signs** (`tools/street_signs.py`; 35,324): a post with two blades, each along the way it names, the broader way's on top. They stand 0.55 m behind
+- **Signs** (`tools/street_signs.py`; 35,322): a post with two blades, each along the way it names, the broader way's on top. They stand 0.55 m behind
   both kerbs, wherever the terrain has pavement in the corner of two roads, so the river, the stations' plots and the features need no rules
   of their own: 12,708 in the strips, on two opposite corners of a crossing and up to four where a mall makes it wide; 22,616 in the old
   city, one where each road or boulevard ends on another way, and one between each two boulevards that leave a roundabout side by side.

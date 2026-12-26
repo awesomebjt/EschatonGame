@@ -19,6 +19,9 @@ struct Mixer::Impl
 {
     ma_engine      engine{};
     ma_sound_group buses[2]{};
+    ma_lpf_node    lpf{};               // the world's bus goes through it while it is muffled
+    bool           has_lpf = false;
+    float          muffled = 0;         // Hz; 0: it goes straight to the end
     bool           ok = false;
     bool           device = false;
 
@@ -75,6 +78,10 @@ bool Mixer::init(bool device)
     }
     // Buses only sum and fade: what they carry is placed voice by voice.
     for (ma_sound_group& g : m->buses) ma_sound_group_init(&m->engine, MA_SOUND_FLAG_NO_SPATIALIZATION, nullptr, &g);
+    const ma_uint32 rate = ma_engine_get_sample_rate(&m->engine);
+    const ma_lpf_node_config lpf = ma_lpf_node_config_init(ma_engine_get_channels(&m->engine), rate, 1000.0, 2);
+    m->has_lpf = ma_lpf_node_init(ma_engine_get_node_graph(&m->engine), &lpf, nullptr, &m->lpf) == MA_SUCCESS;
+    if (m->has_lpf) ma_node_attach_output_bus(&m->lpf, 0, ma_engine_get_endpoint(&m->engine), 0);
     m->ok     = true;
     m->device = device;
     if (device) std::printf("audio: %s, %u Hz\n", device_name().c_str(), ma_engine_get_sample_rate(&m->engine));
@@ -91,6 +98,9 @@ void Mixer::shutdown()
         if (c.proto) ma_sound_uninit(c.proto.get());
     m->clips.clear();
     for (ma_sound_group& g : m->buses) ma_sound_group_uninit(&g);
+    if (m->has_lpf) ma_lpf_node_uninit(&m->lpf, nullptr);
+    m->has_lpf = false;
+    m->muffled = 0;
     ma_engine_uninit(&m->engine);
     m->ok = false;
 }
@@ -237,6 +247,18 @@ void Mixer::bus_gain(Bus bus, float gain, float fade)
 void Mixer::master(float gain)
 {
     if (m->ok) ma_engine_set_volume(&m->engine, gain);
+}
+
+void Mixer::muffle(float hz)
+{
+    if (!m->ok || !m->has_lpf || hz == m->muffled) return;
+    if (hz > 0) {
+        const ma_lpf_config c = ma_lpf_config_init(ma_format_f32, ma_engine_get_channels(&m->engine), ma_engine_get_sample_rate(&m->engine), hz, 2);
+        ma_lpf_node_reinit(&c, &m->lpf);
+    }
+    if ((hz > 0) != (m->muffled > 0))
+        ma_node_attach_output_bus(group(m->buses, Bus::World), 0, hz > 0 ? static_cast<ma_node*>(&m->lpf) : ma_engine_get_endpoint(&m->engine), 0);
+    m->muffled = hz;
 }
 
 size_t Mixer::read(float* out, size_t frames)

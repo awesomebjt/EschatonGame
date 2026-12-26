@@ -84,10 +84,11 @@ void tag_surfaces(const Manifest& m, double cx, double cy, std::vector<Vertex>& 
     constexpr uint8_t k_bank_alpha  = 253;   // BANK_ALPHA in tools/export_chunks.py
     constexpr uint8_t k_dirt_alpha  = 252;   // DIRT_ALPHA in tools/paths.py
     constexpr uint8_t k_paved_alpha = 251;   // PAVED_ALPHA
+    constexpr uint8_t k_shore_alpha = 250;   // SHORE_ALPHA in tools/export_chunks.py: the lakes' beaches
     for (Vertex& v : vertices) {
         const bool hill = v.rgba[3] == k_hill_alpha;
         v.rgba[3] = v.rgba[3] == k_bank_alpha                              ? k_surface_bank
-                  : v.rgba[3] == k_dirt_alpha                              ? k_surface_dirt
+                  : v.rgba[3] == k_dirt_alpha || v.rgba[3] == k_shore_alpha ? k_surface_dirt
                   : v.rgba[3] == k_paved_alpha                             ? k_surface_paved
                   : hill || std::equal(m.park_rgb, m.park_rgb + 3, v.rgba) ? k_surface_grass
                   : std::equal(m.water_rgb, m.water_rgb + 3, v.rgba)       ? k_surface_water
@@ -343,6 +344,8 @@ std::optional<WorldData> load_world(const std::string& dir)
         || (m.lamps && !load_modules(dir, m, *m.lamps, w.lamps))
         || (m.street_signs && !load_modules(dir, m, *m.street_signs, w.street_signs, &w.sign_names)))
         return std::nullopt;
+
+    w.water = load_water(dir, m);       // optional too
 
     // Trees: optional (worlds planted before them have no trees block).
     if (m.trees) {

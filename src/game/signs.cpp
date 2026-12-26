@@ -204,7 +204,7 @@ void SignSystem::create_corners(const world::Manifest& m, const std::vector<std:
             for (const world::StreetGrid& g : m_grids)
                 for (const auto& a : g.avenues)
                     if (const double d = std::fabs(world::wrap_dx(a.x - c.x)); d < best) best = d, grid = &g, avenue = &a;
-            const int street = std::clamp(static_cast<int>(std::lround((c.y - grid->street_y) / grid->pitch)) + 1, 1, grid->streets);
+            const int street = std::clamp(static_cast<int>(std::lround((c.y - grid->street_y) / grid->pitch)) + 1, grid->first, grid->streets);
             c.name[0] = intern(avenue->name);
             c.name[1] = intern(ordinal(street));
             constexpr float k_back = 2.9f;      // the pavements are 4 and 5 m wide
@@ -298,7 +298,7 @@ std::string SignSystem::strip_at(double x, double y) const
         const world::StreetGrid& g = m_grids[k];
         if (g.avenues.empty() || world::wrap_dx(x - g.avenues.front().x) < -20.0 || world::wrap_dx(x - g.avenues.back().x) > 20.0) continue;
         const double street = (y - g.street_y) / g.pitch + 1.0;
-        if (street > 0.8 && street < g.streets + 0.2) return strip_name(static_cast<int>(k));
+        if (street > g.first - 0.2 && street < g.streets + 0.2) return strip_name(static_cast<int>(k));
     }
     return {};
 }
@@ -326,7 +326,7 @@ std::string SignSystem::address(double x, double y) const
         const bool   inside = near && (near != &g.avenues.front() || world::wrap_dx(x - near->x) > -20.0)
                            && (near != &g.avenues.back() || world::wrap_dx(x - near->x) < 20.0);
         const double street = (y - g.street_y) / g.pitch + 1.0;
-        if (!inside || std::fabs(world::wrap_dx(near->x - x)) > 130.0 || street < 0.8 || street > g.streets + 0.2) continue;
+        if (!inside || std::fabs(world::wrap_dx(near->x - x)) > 130.0 || street < g.first - 0.2 || street > g.streets + 0.2) continue;
         return near->name + " Avenue & " + ordinal(static_cast<int>(std::lround(street))) + " Street";
     }
     constexpr double k_reach = 400.0;
@@ -428,8 +428,8 @@ const SignSystem::Corner* SignSystem::find_corner(const std::string& text, std::
             for (const world::StreetGrid& g : m_grids)
                 for (const auto& v : g.avenues) {
                     if (v.name != name(avenue[0])) continue;
-                    if (street < 1 || street > g.streets) {
-                        note = v.name + " Avenue ends at " + ordinal(g.streets) + " Street";
+                    if (street < g.first || street > g.streets) {
+                        note = v.name + (street < g.first ? " Avenue starts at " + ordinal(g.first) : " Avenue ends at " + ordinal(g.streets)) + " Street";
                         return nullptr;
                     }
                     for (const Corner& c : m_corners)

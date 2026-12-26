@@ -140,8 +140,6 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
   statue, hall or plaza under them. A building within a light's halo reach in front of it (30 m
   for a near dome, growing with distance) doesn't hide it.
 - [ ] No building shadows (box proxies are planned).
-- [ ] The river doesn't reflect the buildings, trees and bridges over it: it reads a plan view
-  of the floor (`docs/decisions/0008-surfaces-and-facades.md`).
 - [ ] Roads have no drains or arrows. The paving runs straight up to the kerb and round corners with no edging course, the
   curb faces and the paths through parks and forests are still flat colours, and none of it has
   any relief in the light (only colour is textured, `docs/decisions/0023-road-and-pavement-textures.md`).
@@ -175,8 +173,10 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
 
 ### World and physics
 
-- [ ] The river ripples and reflects the far side, but it is a flat, solid surface: one
-  walks on it. No swimming, no flow.
+- [ ] **Water** (`docs/decisions/0042-water.md`): nobody but the player goes in (no boats, no swimmers, no ducks), trains, cars and
+  craft don't meet it, and wakes stop 25 m from the camera. Its surface is flat for the physics and the drawing: waves are only shaded.
+  In the reflections of the banks there are no people, cars or signs. The current doesn't bend round a pier. Seen from the air, the bed
+  goes at 430 m.
 - [ ] Which name the old city's ways have is only known to `tools/street_names.py`, not written out (the tablet's map goes by the signs).
   1,096 corners of the old city have no sign, for want of pavement or of room by a lamp.
 - [ ] Nothing in the streets points to the stations, the trains and craft have no displays inside, and nothing is
@@ -248,20 +248,18 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **Audio** (miniaudio, `src/audio/`): the terminal's bed has no voices; it wants a real CC0 walla
   recording when one turns up. The birdsong repeats every ~3.5 s; single chirps scattered over it would
   hide that. Other players make no sound (no footsteps). No occlusion, reverb or doppler: a train's hum
-  carries through buildings, and indoors the outside beds are just turned down. Nothing for the river,
+  carries through buildings, and indoors the outside beds are just turned down. Nothing for
   the weather's wind, crowds in the streets or the factories (the rush of a fall or glide is there). What is thrown sounds like footsteps, for want of sounds of its own.
-- [ ] **Water flow** (thrown and floating things are done: `docs/decisions/0025-thrown-objects.md`).
 - [ ] **Thrown things have gaps.** They cast no shadow and don't hurt or
   startle anyone; they pass through people, pigeons and each other. Avatars have no hands, so what a player holds
   floats beside them.
 - [ ] **Hairline gaps in some Forma building models**: thin blue lines between stones on a wall near a corner
   diner, seen from a few metres.
-- [ ] **The second cylinder**: cylinder transitions, persistent-state snapshots, save
-  games.
+- [ ] **Travel between cylinders**: transitions, persistent-state snapshots, save games. Their worlds can be generated
+  (`docs/decisions/0041-many-cylinders.md`) and loaded one at a time with `--world`.
 - [ ] **Interactive buildings** (an override list turning chosen instances into
   entities), NPCs and AI, and a nav mesh from the street graph.
-- [ ] **Generator passes**: lakes, science districts, agriculture and
-  forest zones, density variation. Also move the generator config into a TOML seed file.
+- [ ] **Generator passes**: science districts, agriculture and forest zones, density variation.
 - [ ] **Vegetation**: ground cover as geometry (the grass is a texture). Also choose a
   compression format for the backdrop textures.
 

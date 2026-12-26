@@ -1,0 +1,33 @@
+# A trial: high hills and forests, a thin winding river, small tarns.
+
+[cylinder]
+title = "Highland"
+seed = 42
+
+[river]
+laps = 7
+start_x = -1
+meander = 1.2
+width_min = 30
+width_max = 120
+islands = false
+
+[lakes]
+count = 12
+radius = [130, 380]
+islands = 0.3
+
+[green]
+share = 0.32
+end_ramp = 9000
+forests = 20
+
+[hills]
+height = 42
+breadth = 1.3
+
+[works]
+length = 1000
+
+[cathedrals]
+columns = 8

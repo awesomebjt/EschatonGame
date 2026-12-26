@@ -87,4 +87,13 @@ struct Injury
     double   down   = -1;             // seconds they have been; < 0: on their feet
 };
 
+// In the river or a lake (physics::SwimParams).
+struct Swimming
+{
+    float wet    = 0;                 // m of water over the feet; 0: none
+    bool  on     = false;             // out of their depth: swimming, not wading
+    float splash = 0;                 // m/s at which they went in at the surface in the last update; 0: they didn't
+    float breath = 1;                 // of a full one; at 0, under water, health goes instead
+};
+
 } // namespace ecs

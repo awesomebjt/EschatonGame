@@ -34,6 +34,7 @@ import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import grid_city as gc  # noqa: E402
 import paris_city as pc  # noqa: E402
 import sign_shapes as sg  # noqa: E402
@@ -207,12 +208,13 @@ def apply(world, jobs=None, network=None):
 
     tasks = []
     slim = {k: manifest[k] for k in ("map", "materials", "chunks")}
+    north = max(round((s["rect"][3] - gc.AVENUE_ROAD / 2 - gc.STATION_Y0) / gc.STREET_PITCH) for s in strips)     # 1st Street
     for s, who in zip(strips, names.list["strips"]):
         half = gc.AVENUE_ROAD / 2
         first, last = (round((y - gc.STATION_Y0) / gc.STREET_PITCH) for y in (s["rect"][1] + half, s["rect"][3] - half))
         s["name"], s["theme"] = who["name"], who["theme"]
         s["avenues"] = [dict(x=round((s["x"] + u) % pc.MAP_W, 3), name=n) for u, n in zip(sn.AVENUES, who["avenues"])]
-        s["streets"] = dict(y=gc.street_y(last), pitch=-gc.STREET_PITCH, count=last - first + 1)
+        s["streets"] = dict(y=gc.street_y(north), pitch=-gc.STREET_PITCH, first=north - last + 1, count=north - first + 1)
         js = list(range(first, last + 1))
         tasks += [(world, slim, s["x"], first, last, js[k:k + 20]) for k in range(0, len(js), 20)]
 
@@ -228,7 +230,9 @@ def apply(world, jobs=None, network=None):
     with Pool(jobs) as pool:
         grid = [p for part in pool.imap(strip_signs, tasks) for p in part]
         fits = [q for part in pool.imap(stand, lots) for q in part]
-    bad = blocked(world, manifest, np.array([sites[k].spots[n][:2] for k, n in fits]))
+    at = np.array([sites[k].spots[n][:2] for k, n in fits])
+    bad = blocked(world, manifest, at) | sl.under_bridge(world, manifest, at)
+    grid = [p for p, no in zip(grid, sl.under_bridge(world, manifest, grid)) if not no]
     # One to a place, clear of the others; a crossing listed from both its ways has one sign.
     chosen, stood, named = {}, collections.defaultdict(list), collections.defaultdict(list)
     far = lambda p, q: math.hypot(pc.wrapdx(p[0] - q[0]), p[1] - q[1])       # noqa: E731
@@ -267,7 +271,7 @@ def apply(world, jobs=None, network=None):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="tools/street_signs.py")
-    ap.add_argument("--world", default=os.path.join(HERE, "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--jobs", type=int, default=None)
     a = ap.parse_args()
     apply(a.world, a.jobs)

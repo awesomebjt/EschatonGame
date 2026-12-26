@@ -66,6 +66,21 @@ struct Suit
     float canopy  = 0;     // the parachute: 0 packed, 1 open; a jump in the air opens it
 };
 
+// In the water (docs/decisions/0042-water.md): wading to the chest, then swimming, the eyes just over the surface at rest.
+// What the body weighs there is how far its lungs' buoyancy falls short, and the water's grip is what the arms and legs
+// have on it: a swimmer reaches the speed they stroke for in half a second, relative to the current.
+struct SwimParams
+{
+    float wade    = 1.2f;     // m of water over the feet from which one swims rather than walks
+    float afloat  = 1.42f;    // ... at which one floats, at rest
+    float lift    = 1.05f;    // the most the water bears of one's weight: all under, one comes up slowly
+    float speed   = 2.0f;     // m/s
+    float sprint  = 3.2f;
+    float grip    = 2.4f;     // 1/s, toward the wished velocity
+    float drag    = 0.45f;    // 1/m, of a body falling in at speed: a dive from a bridge stops 3 m down
+    float slap    = 0.4f;     // the share of the speed one goes in at that is felt as a blow
+};
+
 struct CharacterParams
 {
     float step_height  = 0.35f;   // ledges climbed without jumping
@@ -79,6 +94,7 @@ struct CharacterParams
     float fall_speed   = 55.0f;   // m/s, where drag stops a fall speeding up in Earth's air at 1 g: a
                                   // skydiver lying flat. Here, at 1.5 atm, it comes to 42 at the floor
     SuitParams suit;
+    SwimParams swim;
 };
 
 // Kinematic character state in map space. Position is the bottom of the capsule;
@@ -93,6 +109,11 @@ struct CharacterBody
     // The speed the last step lost to what it ran into (m/s): the change of velocity across the
     // collision, so a landing's fall speed, or the part of a speed straight into a wall.
     float  impact = 0;
+    // In the habitat's water: how much of it stands over the feet (0: none), whether one swims, and the speed at which
+    // the last step went in at the surface.
+    float  wet      = 0;
+    bool   swimming = false;
+    float  splash   = 0;
 };
 
 struct MoveIntent
@@ -102,6 +123,7 @@ struct MoveIntent
     bool  jump   = false;
     float pitch  = 0;               // the wingsuit's stick: +1 pulls up (S), −1 dives (W)
     float bank   = 0;               // +1 banks right (D), −1 left (A)
+    float swim[3] = {0, 0, 0};      // the way one strokes in the water, length <= 1: as one looks, up and down too
 };
 
 // A vehicle the character rides in or on: the step is then taken in its frame, with the

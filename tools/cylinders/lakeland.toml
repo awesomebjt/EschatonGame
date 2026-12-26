@@ -1,0 +1,33 @@
+# A trial: water everywhere, long parks, and a low city.
+
+[cylinder]
+title = "Lakeland"
+seed = 11
+
+[river]
+laps = 3
+start_x = -1
+width_min = 40
+width_max = 180
+
+[lakes]
+count = 16
+radius = [250, 850]
+
+[green]
+share = 0.16
+end_ramp = 7000
+forests = 8
+
+[hills]
+height = 28
+
+[works]
+length = 1300
+
+[skyline]
+height = 0.75
+
+[names]
+strips = ["Avalon", "Ys", "Lyonesse"]
+shuffle = true

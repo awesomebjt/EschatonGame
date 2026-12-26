@@ -14,8 +14,8 @@ how far it reaches, for the engine's glow and pools of light (src/render/lamp_li
             kerb's own line, so a kerb cut into pieces by chunks and crossings keeps its spacing, and the
             grid's phase is a hash of the line, so the two sides of a street stagger. None within CORNER
             of a corner, nor on a bridge (those kerbs aren't found), nor where the pavement isn't
-            (material 0, or a park's grass behind it), nor in front of a door or carriage passage
-            (moved along the kerb). None in the factory belts or the forests between
+            (material 0, or a park's grass behind it), nor under a bridge, nor in front of a door or carriage
+            passage (moved along the kerb). None in the factory belts or the forests between
             them: the old city and the strips only.
     parks   a park lamp beside every other bench along the paved paths, at its end, so a path has one
             every ~60 m, alternating sides as the benches do.
@@ -34,6 +34,7 @@ import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder  # noqa: E402
 import lamp_shapes as ls  # noqa: E402
 import street_life as sl  # noqa: E402
 
@@ -200,6 +201,8 @@ def apply(world, jobs=None, report=False):
         for part in pool.imap_unordered(chunk_lamps, tasks, chunksize=8):
             street += part
     street.sort()
+    covered = sl.under_bridge(world, manifest, [p[:2] for p in street])
+    street = [p for p, no in zip(street, covered) if not no]
     park = park_lamps(world, manifest)
     rows = [("street_lamp", 0, x, y, z, h, 1.0, 0.0) for x, y, z, h in street] \
          + [("park_lamp", 0, x, y, z, h, 1.0, 0.0) for x, y, z, h in park]
@@ -224,7 +227,7 @@ def apply(world, jobs=None, report=False):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description="tools/street_lamps.py")
-    ap.add_argument("--world", default=os.path.join(here, "..", "world"))
+    ap.add_argument("--world", default=cylinder.world_dir())
     ap.add_argument("--jobs", type=int, default=None)
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()

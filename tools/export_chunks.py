@@ -4,6 +4,7 @@ export_chunks.py  --  write the generated world as engine-ready binaries.
 No Blender required: this imports paris_city directly and runs the generator in plain
 CPython (needs numpy, and shapely >= 2.1 to cut the roads into the ground).
 
+    python3 generate.py --cylinder NAME                    the whole pipeline: use this for a world
     python3 export_chunks.py --region 20080 13500 25100 18500 --out world/
     python3 export_chunks.py --all --tile 5020 4000 --out world/ [--jobs N]
     python3 export_chunks.py --all --ends --out world/
@@ -100,6 +101,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cylinder
 import paris_city as pc
 import bridge_shapes
 import factory_city
@@ -140,10 +142,12 @@ PALETTE = {
     pc.MAT_CURB: pc.COL_CURB,
     pc.MAT_MOUNTAIN: pc.COL_MOUNTAIN,
     pc.MAT_BANK: pc.COL_BANK,
+    pc.MAT_SHORE: pc.COL_SHORE,
 }
 BRIDGES_VERSION = 1
 BANK_ALPHA = 253                   # vertex alpha marking the river's concrete, whose rgb is
                                    # pc.BANK_PLAIN's pattern, not a colour (hills use 254)
+SHORE_ALPHA = 250                  # and the lakes' beaches (252 and 251 are paths.py's)
 
 
 # --------------------------------------------------------------------------- #
@@ -151,7 +155,7 @@ def _rgba(mat, c=None):
     """A vertex's four bytes: its own colour `c`, or its material's."""
     if c is None:
         c = pc.BANK_PLAIN if mat == pc.MAT_BANK else PALETTE.get(mat, (1.0, 0.0, 1.0))
-    alpha = BANK_ALPHA if mat == pc.MAT_BANK else 255
+    alpha = {pc.MAT_BANK: BANK_ALPHA, pc.MAT_SHORE: SHORE_ALPHA}.get(mat, 255)
     return bytes(int(max(0.0, min(1.0, v)) * 255 + 0.5) for v in c) + bytes([alpha])
 
 
@@ -395,6 +399,7 @@ def write_manifest(out_dir, chunk_list, network):
     if os.path.exists(manifest_path):
         manifest = json.load(open(manifest_path))
     manifest.pop("scaffold", None)          # the masts and arms, gone since the hubs
+    manifest = dict(cylinder=cylinder.block(), **{k: v for k, v in manifest.items() if k != "cylinder"})    # first: cylinder.of_world
     manifest.update(dict(
         version=VERSION,
         map=dict(width=pc.MAP_W, height=pc.MAP_H, wrap_x=True,
@@ -433,6 +438,7 @@ def write_manifest(out_dir, chunk_list, network):
                               dome_radius=pc.MONUMENT_L[0])),
         river=dict(drop=pc.RIVER_DROP, bank_run=pc.RIVER_BANK_RUN, coping=pc.RIVER_COPING,
                    water_z=pc.Z_WATER, laps=pc.RIVER_LAPS),
+        lakes=[lake.as_dict() for lake in network["river"].lakes],
         bridges=bridge_block,
         maglev=maglev_block,
         stations=station_block,
@@ -507,7 +513,11 @@ def max_jobs():
     return max(1, (os.cpu_count() or 2) // 2)
 
 
-def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
+TILE = (5020.0, 4000.0)
+
+
+def export_tiles(out_dir, jobs, network, tile=TILE, ends_only=False):
+    """Every chunk, the prototypes and the manifest. The first of generate.py's steps."""
     tw, th = tile
     cols, rows = int(round(pc.MAP_W / tw)), int(round(pc.MAP_H / th))
     if jobs > max_jobs():
@@ -522,14 +532,11 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
         return False
     os.makedirs(out_dir, exist_ok=True)
     t0 = time.time()
-    network = pc.generate_network()
-
     tile_rows = sorted({0, rows - 1}) if ends_only else range(rows)
     tasks = [((rr, cc), (cc * tw, rr * th, (cc + 1) * tw, (rr + 1) * th), out_dir)
              for rr in tile_rows for cc in range(cols)]
     jobs = min(jobs, len(tasks))
-    print(f"network ready in {time.time() - t0:.1f} s; "
-          f"{len(tasks)} tiles on {jobs} processes")
+    print(f"{len(tasks)} tiles on {jobs} processes")
     chunk_list, failed = [], []
     # Spawned workers inherit this before importing numpy; without it every worker
     # starts its own BLAS pool sized to the whole machine and oversubscribes it.
@@ -556,29 +563,23 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
         return False
     if not ends_only:                    # the prototypes don't depend on the ends
         prototypes.build_all(out_dir)
+        # A new world, whatever was here: nothing of the old one's manifest, nor the buildings its cathedrals
+        # stood in the place of, which cathedrals.py would put back.
+        for old in ("manifest.json", "cathedrals.json"):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(os.path.join(out_dir, old))
     write_manifest(out_dir, chunk_list, network)
-    resolve_overlaps.resolve(out_dir)    # buildings two tiles both placed at their seam
-    cathedrals.apply(out_dir, jobs=jobs)     # clears the blocks it takes, so before all that fills buildings
-    diners.apply(out_dir, jobs=jobs)     # the Court65s on major corners get theirs
-    ground_floors.apply(out_dir)         # and the skyscrapers their shops, restaurants and lobbies
-    fronts.apply(out_dir, jobs=jobs)     # and the old city its own
-    # The hills read the whole map's green (an expanse's size decides its relief) and
-    # the trees stand on them, so this goes after the overlaps and before the planting.
-    hills.apply(out_dir, jobs=jobs)
-    # The paths lie on the hills, and the trees keep off them.
-    paths.apply(out_dir)
-    # Lamps along the kerbs, and by the benches the paths placed.
-    street_lamps.apply(out_dir, jobs=jobs)
-    # Every street gets its name, and the corners signs that say so.
-    street_signs.apply(out_dir, jobs=jobs, network=network)
-    # The paint on the roads; street_life.py, run by hand after this, parks its cars off the crossings.
-    road_markings.apply(out_dir, jobs=jobs)
-    if trees:
-        # Plants from the chunks just written (every chunk, since the four largest
-        # green expanses decide where the forests go), so it runs after the manifest.
-        place_trees.place(out_dir)
-    print(f"done: {len(chunk_list)} chunks, "
-          f"{time.time() - t0:.0f} s total")
+    print(f"{len(chunk_list)} chunks, {time.time() - t0:.0f} s")
+    return True
+
+
+def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
+    """The chunks, and then every step that follows them (generate.py)."""
+    import generate
+    network = pc.generate_network()
+    if not export_tiles(out_dir, jobs, network, tile, ends_only):
+        return False
+    generate.run(out_dir, jobs, [n for n in generate.NAMES if n != "chunks" and (trees or n != "trees")], network)
     return True
 
 
@@ -587,8 +588,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--region", nargs=4, type=float)
     ap.add_argument("--all", action="store_true")
-    ap.add_argument("--tile", nargs=2, type=float, default=[5020.0, 4000.0])
-    ap.add_argument("--out", default="world")
+    ap.add_argument("--tile", nargs=2, type=float, default=list(TILE))
+    ap.add_argument("--out", default=cylinder.world_dir())
     ap.add_argument("--jobs", type=int, default=default_jobs(),
                     help="worker processes for --all (default: a quarter of the logical "
                          "CPUs; more than half is clamped)")

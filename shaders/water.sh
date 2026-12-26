@@ -1,4 +1,4 @@
-// The river's surface (fs_world, surface 2): gentle ripples, and what they reflect.
+// The water's surface, far off (fs_world, surface 2) and near (fs_water): gentle ripples, and what they reflect.
 //
 // Ripples are four layers of one wave texture, 2.5 to 63 m across, each sliding its own
 // way, so the sum never repeats or marches in step. Slopes too fine for a pixel don't
@@ -8,7 +8,8 @@
 // The reflection is of the habitat itself. The mirrored ray is followed to where it
 // meets the hull, and the colour there read from a plan of the whole floor (the plate,
 // WorldRenderer::update_plate), so the far side's rivers and parks lie in the water
-// where they should; past an end it meets the cap. What stands on the bank isn't in it.
+// where they should; past an end it meets the cap. What stands on the bank isn't in it, except near the camera, where
+// the water is drawn on its own (fs_water) with a picture of the bank mirrored in it.
 // The column is a line light 73 times brighter than a white floor under it, so even the
 // 2% that water reflects straight down makes the glitter path seen looking along the axis.
 
@@ -26,42 +27,34 @@ vec3 ripple_layer(vec2 uv, vec2 dx, vec2 dy)
     return vec3(s, max(0.5 * (m - dot(s, s)), 0.0));
 }
 
-// base: the water's own colour; rel: map metres from the camera (dx, dy: its screen
-// derivatives); p: render position; up: toward the axis; at: map uv (x / width,
-// y / length); light: the column's light on it; open: how much of the column it sees.
-// shade_uv: the shade maps' (tree_shadow.sh), which carry the street lamps' light.
-vec3 water(vec3 base, vec2 rel, vec2 dx, vec2 dy, vec3 p, vec3 up, vec2 at, float light, float open, vec4 shade_uv)
+// The four layers together: slope (xy), and the variance of the slope within the pixel, what the filtering lost.
+// rel: map metres from the camera; dx, dy: its screen derivatives.
+vec3 water_ripples(vec2 rel, vec2 dx, vec2 dy)
 {
-    vec3 amp0 = vec3(0.034, 0.034, 0.0012);     // slope, slope, slope²
-    vec3 amp1 = vec3(0.032, 0.032, 0.0010);
-    vec3 amp2 = vec3(0.024, 0.024, 0.0006);
-    vec3 amp3 = vec3(0.014, 0.014, 0.0002);
     vec4 k = u_water[2];
-    vec3 r = amp0 * ripple_layer(u_water[0].xy + rel * k.x, dx * k.x, dy * k.x)
-           + amp1 * ripple_layer(u_water[0].zw + rel * k.y, dx * k.y, dy * k.y)
-           + amp2 * ripple_layer(u_water[1].xy + rel * k.z, dx * k.z, dy * k.z)
-           + amp3 * ripple_layer(u_water[1].zw + rel * k.w, dx * k.w, dy * k.w);
-    // Variance of the slope within the pixel: what the filtering lost, plus the
-    // capillary ripples finer than the texture holds.
-    float rough2 = r.z + 0.00035;
+    return vec3(0.034, 0.034, 0.0012) * ripple_layer(u_water[0].xy + rel * k.x, dx * k.x, dy * k.x)    // slope, slope, slope²
+         + vec3(0.032, 0.032, 0.0010) * ripple_layer(u_water[0].zw + rel * k.y, dx * k.y, dy * k.y)
+         + vec3(0.024, 0.024, 0.0006) * ripple_layer(u_water[1].xy + rel * k.z, dx * k.z, dy * k.z)
+         + vec3(0.014, 0.014, 0.0002) * ripple_layer(u_water[1].zw + rel * k.w, dx * k.w, dy * k.w);
+}
 
-    vec3  axis    = vec3(0.0, 0.0, 1.0);
+vec3 water_normal(vec2 slope, vec3 up)
+{
+    return normalize(up - slope.x * vec3(up.y, -up.x, 0.0) - slope.y * vec3(0.0, 0.0, 1.0));
+}
+
+// Schlick, with the grazing rise softened by roughness (Bruneton et al. 2010). nv: cosine to the normal.
+float water_fresnel(float nv, float rough)
+{
+    return 0.02 + 0.98 * pow(1.0 - nv, 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
+}
+
+// The habitat seen along m, upward from the water at map uv `at`: rgb through the air between, a how much of the
+// column shows, as a multiple of a white floor. rough: the spread of slopes that m stands for; spread: how far
+// apart neighbouring pixels' rays go.
+vec4 water_far(vec3 m, vec3 up, vec2 at, float rough, float spread)
+{
     vec3  tangent = vec3(up.y, -up.x, 0.0);
-    vec3  n    = normalize(up - r.x * tangent - r.y * axis);
-    vec3  view = normalize(p);
-    float nv   = clamp(-dot(n, view), 0.0, 1.0);
-    // Schlick, with the grazing rise softened by roughness (Bruneton et al. 2010).
-    float rough   = sqrt(rough2);
-    float fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
-
-    vec3 m = reflect(view, n);
-    // How far apart neighbouring pixels' rays go, before anything folds them.
-    float spread = max(length(dFdx(m)), length(dFdy(m)));
-    // A ray mirrored into the water would bounce again; send it back up.
-    float rise = dot(m, up);
-    m += up * (max(abs(rise), 0.01) - rise);
-    m = normalize(m);
-
     // Follow it across the hull: in the cross-section it leaves the floor at (0, -R).
     float R  = u_cylinder.x;
     float a  = dot(m, tangent);
@@ -90,20 +83,69 @@ vec3 water(vec3 base, vec2 rel, vec2 dx, vec2 dy, vec3 p, vec3 up, vec2 at, floa
     // The column: how far the ray passes from the axis, as an angle, against the
     // column's own half-width and the spread the roughness gives the reflected ray.
     float width2 = u_water[3].x * u_water[3].x / (R * R);
-    float lobe2  = width2 + 4.0 * rough2;
+    float lobe2  = width2 + 4.0 * rough * rough;
     float glint  = 73.0 * sqrt(width2 / lobe2) * exp(-0.5 * a * a / (k2 * lobe2));
+    return vec4(far, glint);
+}
 
-    vec3 body = base * (light * u_lightColor.rgb + lamp_light(shade_uv, -3.0));
-    // The quays' lamps: each hangs some 8 m over the water, so the mirrored ray meets it where it has risen that far. What
-    // lies there in the shade window is its pool on the ground, brighter the nearer under it; the ripples draw it out.
+// The quays' lamps mirrored along m: each hangs some 8 m over the water, so the ray meets it where it has risen that
+// far. What lies there in the shade window is its pool on the ground, brighter the nearer under it; the ripples draw
+// it out.
+vec3 water_lamps(vec3 m, vec3 up, vec4 shade_uv)
+{
+    vec3 lamps = vec3(0.0, 0.0, 0.0);
     if (u_treeShadowMap.w > 0.0) {
-        vec2 go = vec2(a, c) / max(b, 0.06);
-        vec3 lamps = vec3(0.0, 0.0, 0.0);
+        vec2 go = vec2(dot(m, vec3(up.y, -up.x, 0.0)), m.z) / max(dot(m, up), 0.06);
         for (int k = 0; k < 4; ++k) {
             vec2 to = go * (5.0 + 2.2 * float(k));
             lamps += lamp_light(vec4(shade_uv.xy, shade_uv.zw + to * u_treeShadow.z), 0.0);
         }
-        far += lamps * 1.1;
     }
-    return mix(body, far, fresnel) + fresnel * glint * open * u_lightColor.rgb;
+    return lamps * 1.1;
+}
+
+// The bank near the camera as flat water would mirror it, drawn into a picture of its own as large as the view
+// (render::WaterRenderer), laid over `sky`, what m finds farther off (rgb, and the column's share in a).
+SAMPLER2D(s_mirror, 11);        // a: 0 where nothing stands
+uniform vec4 u_mirrorMap;       // x: 1 if there is one, y: -1 where pictures start at the top, z: its height, pixels
+vec4 water_bank(vec4 sky, vec3 view, vec3 m, vec3 up, float rough)
+{
+    if (u_mirrorMap.x <= 0.0)
+        return sky;
+    // This spot shows what flat water shows along the way that would be mirrored into m: only part of the way there,
+    // or the feet of the quays come loose from the water's edge.
+    vec3 flat_ = m - 2.0 * dot(m, up) * up;
+    vec4 clip  = mul(u_viewProj, vec4(normalize(mix(view, flat_, 0.6)), 0.0));
+    vec2 uv    = clip.xy / max(clip.w, 1e-4) * 0.5;
+    uv = vec2(uv.x, uv.y * u_mirrorMap.y) + 0.5;
+    vec4 near = texture2DLod(s_mirror, clamp(uv, 0.002, 0.998), clamp(log2(rough * u_mirrorMap.z * 0.45), 0.6, 4.0));
+    return vec4(sky.rgb * (1.0 - near.a) + near.rgb, sky.a * (1.0 - near.a));
+}
+
+// The mirrored view ray; one mirrored into the water would bounce again: it is sent back up.
+vec3 water_mirror_ray(vec3 view, vec3 n, vec3 up)
+{
+    vec3  m    = reflect(view, n);
+    float rise = dot(m, up);
+    return normalize(m + up * (max(abs(rise), 0.01) - rise));
+}
+
+// Water too far off to see into. base: its own colour; p: render position; up: toward the axis; at: map uv (x / width,
+// y / length); light: the column's light on it; open: how much of the column it sees.
+// shade_uv: the shade maps' (tree_shadow.sh), which carry the street lamps' light.
+vec3 water(vec3 base, vec2 rel, vec2 dx, vec2 dy, vec3 p, vec3 up, vec2 at, float light, float open, vec4 shade_uv)
+{
+    vec3  r       = water_ripples(rel, dx, dy);
+    float rough   = sqrt(r.z + 0.00035);     // with the capillary ripples finer than the texture holds
+    vec3  n       = water_normal(r.xy, up);
+    vec3  view    = normalize(p);
+    float fresnel = water_fresnel(clamp(-dot(n, view), 0.0, 1.0), rough);
+    vec3  bounce  = reflect(view, n);
+    float spread  = max(length(dFdx(bounce)), length(dFdy(bounce)));     // before anything folds them
+    vec3  m       = water_mirror_ray(view, n, up);
+    vec4  far     = water_far(m, up, at, rough, spread);
+    far.rgb += water_lamps(m, up, shade_uv);
+    far = water_bank(far, view, m, up, rough);
+    vec3  body    = base * (light * u_lightColor.rgb + lamp_light(shade_uv, -3.0));
+    return mix(body, far.rgb, fresnel) + fresnel * far.a * open * u_lightColor.rgb;
 }

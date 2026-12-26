@@ -68,6 +68,8 @@ public:
     // A bus's volume, reached over `fade` seconds; and everything's.
     void bus_gain(Bus bus, float gain, float fade = 0);
     void master(float gain);
+    // The world heard through water: nothing above so many hertz gets through. 0: all of it does.
+    void muffle(float hz);
 
     // With no device: the next `frames` of the mix, interleaved stereo floats. The frames read.
     size_t read(float* out, size_t frames);

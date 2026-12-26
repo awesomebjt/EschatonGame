@@ -32,9 +32,10 @@ constexpr double k_wait      = 0.4;    // s for another player's game to say it 
 constexpr double k_own_time  = 0.7;    // s that one doesn't meet the other player who threw it, who is drawn late
 constexpr double k_face      = 0.26;   // cos 75°: how far aside one may look and still catch
 
-// Shapes: radius m, mass kg, C_D, bounce, friction, rolling, spin loss a second.
+// Shapes: radius m, mass kg, C_D, bounce, friction, rolling, spin loss a second; and the stone is a flat enough one
+// to skip on water at up to 23°.
 const ThrownSpec k_specs[] = {
-    {"stone",      {0.040f, 0.65f,  0.50f, 0.30f, 0.70f, 0.060f, 0.02f}, 22.0f,  10.0f, {{0.42f, 0.41f, 0.39f}, {0.34f, 0.33f, 0.32f}}, 0},
+    {"stone",      {0.040f, 0.65f,  0.50f, 0.30f, 0.70f, 0.060f, 0.02f, 0.40f}, 22.0f,  10.0f, {{0.42f, 0.41f, 0.39f}, {0.34f, 0.33f, 0.32f}}, 0},
     {"ball",       {0.037f, 0.145f, 0.38f, 0.50f, 0.50f, 0.030f, 0.05f}, 33.0f, 120.0f, {{0.92f, 0.91f, 0.87f}, {0.75f, 0.13f, 0.11f}}, 1},
     {"bouncy",     {0.030f, 0.055f, 0.47f, 0.86f, 0.80f, 0.015f, 0.05f}, 26.0f,  20.0f, {{0.95f, 0.22f, 0.45f}, {0.98f, 0.80f, 0.15f}}, 3},
     {"beach ball", {0.200f, 0.150f, 0.47f, 0.65f, 0.50f, 0.020f, 0.50f}, 11.0f,   6.0f, {{0.95f, 0.95f, 0.93f}, {0.10f, 0.42f, 0.85f}}, 2},
@@ -414,6 +415,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
         thrown.age   += dt;
         thrown.since += dt;
         thrown.hit    = 0;
+        thrown.splash = 0;
         if (thrown.holder != k_nobody) thrown.age = 0;
         if (thrown.age > k_thrown_life) {
             gone.push_back(e);
@@ -698,6 +700,8 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
             std::copy(b.spin, b.spin + 3, &spin.x);
             std::copy(b.turn, b.turn + 4, turn.q);
             thrown.hit = std::max(thrown.hit, b.impact);
+            thrown.splash = std::max(thrown.splash, b.splash);
+            thrown.wet    = b.wet;
             const bool slow = b.touching && std::hypot(b.v[0], b.v[1], b.v[2]) < 0.05f;
             const double was = thrown.still;
             thrown.still = slow ? thrown.still + h : 0.0;
@@ -784,6 +788,8 @@ void thrown_views(const entt::registry& reg, double radius, std::vector<ThrownVi
         v.v[0] = vel.x, v.v[1] = vel.y, v.v[2] = vel.z;
         v.radius = thrown_spec(thrown.kind).shape.radius;
         v.hit    = thrown.hit;
+        v.splash = thrown.splash;
+        v.wet    = thrown.wet;
         v.kind   = thrown.kind;
         v.entity = e;
         out.push_back(v);

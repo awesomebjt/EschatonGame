@@ -17,6 +17,12 @@ inline void cyl_position(double R, double cam_alt, double dx, double dy, double 
     out[2] = static_cast<float>(dy);
 }
 
+// For drawing things as water mirrors them: the water's altitude, and how far from the camera anything is mirrored.
+struct Mirrored
+{
+    float level = 0, reach = 0;
+};
+
 // The four side planes of a view-projection matrix (bx: row vectors, clip = v · M),
 // as (a, b, c, d) with a unit normal pointing into the frustum. Near and far are
 // left out: the projection is infinite, and nothing in the habitat is more than

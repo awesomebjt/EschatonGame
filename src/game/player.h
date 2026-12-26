@@ -26,7 +26,8 @@ struct PlayerInput
     bool  sprint  = false;
     float pitch   = 0;              // the wingsuit's: +1 pulls up, −1 dives
     float bank    = 0;              // +1 right
-    float gaze    = 0;              // the look's pitch, radians: how one is turned who starts to float
+    float gaze    = 0;              // the look's pitch, radians: how one is turned who starts to float, and swims
+    float rise    = 0;              // swimming: +1 up, −1 down, whatever way one looks
 };
 
 // Map-space snapshot of the player, feet position. Aboard a train the velocity is relative
@@ -40,6 +41,11 @@ struct PlayerView
     float  canopy = 0;              // ... and its parachute, 0 packed to 1 open
     bool   floating = false;        // next to weightless; x, y and alt are then k_eye_height outward from the eyes
     float  heading = 0, bank = 0, alpha = 0, stick = 0;
+    float  wet = 0;                 // m of water over the feet
+    bool   swimming = false;
+    bool   under = false;           // ... with their eyes under it too
+    float  breath = 1;              // 1 full to 0 none
+    float  splash = 0;              // m/s at which they went in, in the last update
 };
 
 entt::entity spawn_player(entt::registry& reg, double radius, double x, double y, double feet_alt);

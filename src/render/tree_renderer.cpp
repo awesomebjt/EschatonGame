@@ -317,6 +317,8 @@ void TreeRenderer::destroy()
     destroy_handle(m_far_shadow);
     destroy_handle(m_prog);
     destroy_handle(m_shadow_prog);
+    destroy_handle(m_mirror_prog);
+    destroy_handle(u_mirror);
     destroy_handle(m_cover_prog);
     destroy_handle(m_lamp_prog);
     for (bgfx::UniformHandle* h : {&u_cylinder, &u_cam_chunk, &u_grid, &u_fog, &u_fog_color, &u_shadow_uv,
@@ -504,8 +506,16 @@ void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
 }
 
 void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
-                          const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud)
+                          const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
+                          const Mirrored* mirrored)
 {
+    if (mirrored && ready() && !bgfx::isValid(m_mirror_prog)) {
+        m_mirror_prog = load_program("vs_tree_mirror.sc", "fs_tree.sc");
+        u_mirror      = bgfx::createUniform("u_mirror", bgfx::UniformType::Vec4);
+        if (!bgfx::isValid(m_mirror_prog)) return;
+    }
+    // Where something at altitude z is seen.
+    const auto seen = [&](double z) { return mirrored ? 2.0 * mirrored->level - z : z; };
     m_stats.chunks_drawn = 0;
     m_stats.drawn        = {};
     m_stats.triangles    = 0;
@@ -526,9 +536,10 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
     for (const Chunk& c : m_chunks) {
         const double dx = world::wrap_dx(c.cx - cam.x), dy = c.cy - cam.y;
         float centre[3];
-        cyl_position(m_radius, cam.alt, dx, dy, k_chunk_mid, centre);
+        cyl_position(m_radius, cam.alt, dx, dy, seen(k_chunk_mid), centre);
         const float dist = std::sqrt(centre[0] * centre[0] + centre[1] * centre[1] + centre[2] * centre[2]);
         if (!sphere_visible(planes, centre, k_chunk_radius)) continue;
+        if (mirrored && dist > mirrored->reach + k_chunk_radius) continue;
         ++m_stats.chunks_drawn;
         const float dmin = std::max(dist - k_chunk_radius, 0.0f);
 
@@ -539,14 +550,14 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
                 for (uint32_t k = m_trees.first(c.i, c.j, s); k < m_trees.end(c.i, c.j, s); ++k) {
                     const world::TreeInstance& t = m_trees.instances[k];
                     float p[3];
-                    cyl_position(m_radius, cam.alt, dx + t.x, dy + t.y, t.z + sp.mid * t.scale, p);
+                    cyl_position(m_radius, cam.alt, dx + t.x, dy + t.y, seen(t.z + sp.mid * t.scale), p);
                     if (!sphere_visible(planes, p, sp.radius * t.scale)) continue;
                     // Each at a distance of its own, up to an eighth nearer or farther, or a whole ring of them would
                     // change at once as one walks.
                     const uint32_t h   = k * 0x9E3779B1u;
                     const float    own = 0.875f + 0.25f * static_cast<float>(h >> 16) / 65535.0f;
                     const float    d2  = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) * own * own;
-                    const int   lod = d2 < band2[0] ? 0 : d2 < band2[1] ? 1 : d2 < band2[2] ? 2 : 3;
+                    const int   lod = mirrored ? (d2 < band2[2] ? 2 : 3) : d2 < band2[0] ? 0 : d2 < band2[1] ? 1 : d2 < band2[2] ? 2 : 3;
                     m_bucket[s][static_cast<size_t>(lod)].push_back(t);
                 }
             }
@@ -588,7 +599,7 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
     const float grid[4] = {static_cast<float>(m_chunk_x), static_cast<float>(m_chunk_y),
                            static_cast<float>(m_columns), 0};
     const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_MSAA
-                         | BGFX_STATE_CULL_CW
+                         | (mirrored ? BGFX_STATE_CULL_CCW : BGFX_STATE_CULL_CW)
                          | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS);
 
     for (size_t s = 0; s < m_species.size(); ++s) {
@@ -607,7 +618,11 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
             bgfx::setUniform(u_cam_chunk, cam_chunk);
             bgfx::setUniform(u_grid, grid);
             bgfx::setUniform(u_tree, tree);
-            const uint32_t drawn = draw(view, m_prog, m_species[s].lods[l], list, 0, list.size(), state);
+            if (mirrored) {
+                const float mirror[4] = {mirrored->level, 0, 0, 0};
+                bgfx::setUniform(u_mirror, mirror);
+            }
+            const uint32_t drawn = draw(view, mirrored ? m_mirror_prog : m_prog, m_species[s].lods[l], list, 0, list.size(), state);
             m_stats.drawn[l]  += drawn;
             m_stats.dropped   += static_cast<uint32_t>(list.size()) - drawn;
             m_stats.triangles += static_cast<uint64_t>(m_species[s].lods[l].triangles) * drawn;

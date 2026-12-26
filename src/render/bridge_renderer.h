@@ -35,7 +35,8 @@ public:
 
     void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
-                const TreeShadowBinding& shade, bgfx::TextureHandle walls);   // WorldRenderer::walls()
+                const TreeShadowBinding& shade, bgfx::TextureHandle walls,    // WorldRenderer::walls()
+                const Mirrored* mirrored = nullptr);   // given, in the coarser LODs as that water mirrors them
 
     // Appends what the modules keep the light off (BridgeType::shade) to `out`
     // (TreeRenderer::covers). The bridges' types don't say: theirs are the decks between the pillars,
@@ -101,6 +102,8 @@ private:
 
     TreeShadowUniforms  m_shade;
     bgfx::ProgramHandle m_prog         = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_mirror_prog  = BGFX_INVALID_HANDLE;   // loaded when first mirrored
+    bgfx::UniformHandle u_mirror       = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_glass        = BGFX_INVALID_HANDLE;   // only for a set with glass in it
     bgfx::UniformHandle u_cylinder     = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle u_cam_chunk    = BGFX_INVALID_HANDLE;
