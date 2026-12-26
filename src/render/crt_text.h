@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,7 +38,11 @@ public:
         float x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // quad from the pen, in atlas pixels, y down
         float advance = 0;                      // in atlas pixels
     };
-    const Glyph*        glyph(char c) const { return c >= 32 && c < 127 ? &m_glyphs[c - 32] : nullptr; }
+    // Beyond ASCII, the letters the streets' names need (LETTERS in tools/street_names.py).
+    static constexpr char32_t k_letters[] = U"ØáâèéîöČčő";
+    static constexpr int      k_glyphs    = 95 + static_cast<int>(std::size(k_letters)) - 1;
+    const Glyph*              glyph(char32_t c) const;      // null if the atlas hasn't got it
+    static char32_t           next(std::string_view& utf8); // takes a character off the front
     float               cap() const { return m_cap; }       // capital height, in atlas pixels
     bgfx::TextureHandle atlas() const { return m_atlas; }
 
@@ -48,7 +53,7 @@ private:
         uint32_t abgr;
     };
 
-    Glyph                    m_glyphs[95];       // ' ' .. '~'
+    Glyph                    m_glyphs[k_glyphs]; // ' ' .. '~', then k_letters
     float                    m_base_px  = 0;     // the size the atlas was made at
     float                    m_cap      = 0;
     float                    m_spread   = 0;     // distance field's reach past an edge, atlas pixels

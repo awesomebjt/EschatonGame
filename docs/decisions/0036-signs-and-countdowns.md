@@ -5,14 +5,14 @@ Status: decided
 
 ## Decision
 
-- **Names.** The skyscraper strips are **A, B and C** round the cylinder (the manifest's `strips` in order), a strip's stations 1 to 6
-  from the south (A1 … C6), the north hub's hangar bays **pads 1 to 6** round the drum, the gallery's berths 1 to 4.
+- **Names.** The skyscraper strips are **Xanadu, Shakari and Trantor** round the cylinder (0037; the manifest's `strips`), a strip's stations 1 to 6
+  from the south (Xanadu 1 … Trantor 6), the north hub's hangar bays **pads 1 to 6** round the drum, the gallery's berths 1 to 4.
 - **What a board says is worked out when it is looked at**, from the timetables, which are functions of the clock. Nothing is kept or sent, so
   boards are right after the console sets the clock and the same for everyone in a session. `TrainSystem::halts` and `call` say what
   stands at a stop or comes next; `CraftSystem::at_bay`, `at_pad` and `at_berth` likewise. A time is until what is there leaves, or, with
   nothing there, until the next arrives; the smaller one after it is until the next arrival after that.
 - **In the north hub** (`tools/hub_interior.py`): a big departures board (4.4 × 2.1 m) beside the doorway in both lounges, and the smaller one
-  between every two gates, list all six pads: where the craft goes (STRIP A, B or C and its station, or the HEAT WORKS), whether it departs or
+  between every two gates, list all six pads: where the craft goes (the strip and its station, or the HEAT WORKS), whether it departs or
   arrives, and when. Over each doorway and each gate a sign says the same of its own pad, with its number large; the number is on the
   gate's bay side too, and painted on the deck either side of the trap door. DOORS SHUT, in red, once the gate has shut.
 - **At the 18 stations** (`tools/station_shapes.py`): boards hung across every platform name its train (LATERAL, LOCAL or EXPRESS), where it

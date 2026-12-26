@@ -258,8 +258,11 @@ std::optional<Manifest> load_manifest(const std::string& path)
         || !parse_modules((*doc)["lobbies"], "lobbies", m.lobbies)
         || !parse_modules((*doc)["landmarks"], "landmarks", m.landmarks)
         || !parse_modules((*doc)["features"], "features", m.features)
-        || !parse_modules((*doc)["lamps"], "lamps", m.lamps))
+        || !parse_modules((*doc)["lamps"], "lamps", m.lamps)
+        || !parse_modules((*doc)["street_signs"], "street_signs", m.street_signs))
         return std::nullopt;
+    const json::Value& sign_names = (*doc)["street_signs"]["names"];
+    for (size_t k = 0; k < sign_names.size(); ++k) m.sign_names.push_back(sign_names[k].as_string());
     const json::Value& lines = (*doc)["maglev"]["lines"];
     for (size_t k = 0; k < lines.size(); ++k) {
         const json::Value& a = lines[k]["start"];
@@ -424,6 +427,17 @@ std::optional<Manifest> load_manifest(const std::string& path)
     for (size_t k = 0; k < strips.size(); ++k) {
         const json::Value& r = strips[k]["rect"];
         if (r.size() == 4) m.strips.push_back({r[0].as_double(), r[1].as_double(), r[2].as_double(), r[3].as_double()});
+        const json::Value& avenues = strips[k]["avenues"];
+        const json::Value& across  = strips[k]["streets"];
+        if (avenues.size() == 0 || !across.is_object()) continue;
+        StreetGrid g;
+        g.name  = strips[k]["name"].as_string();
+        g.theme = strips[k]["theme"].as_string();
+        for (size_t a = 0; a < avenues.size(); ++a) g.avenues.push_back({avenues[a]["x"].as_double(), avenues[a]["name"].as_string()});
+        g.street_y = across["y"].as_double();
+        g.pitch    = across["pitch"].as_double();
+        g.streets  = across["count"].as_int(0);
+        if (g.pitch != 0) m.grids.push_back(std::move(g));
     }
     const json::Value& works = (*doc)["works"];
     for (size_t k = 0; k < works.size(); ++k) {

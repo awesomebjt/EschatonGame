@@ -93,6 +93,7 @@ lifetime/threading rules.
   `game::SignSystem::gather` gives the faces that can be read from the camera, already in render space, with their bars
   and lines of text; they are one blended draw from a transient buffer, the glyphs from `CrtText`'s atlas, without the
   glow. The boards behind them are models like any other and write the depth. A face stands ~1 cm off its board.
+  A street sign's face is `painted` (a normal in the vertex): lit as `fs_building` lights its blade, lamps and headlights too.
 - **`BGFX_CAPS_INSTANCING` no longer exists.** bgfx raised its renderer baseline
   (upstream 8c8b6b569) and removed caps every backend supports; no fallback needed.
 - **`--shot file.png [--pos x y alt] [--view yaw pitch] [--noclip] [--console ruby]... [--exec ruby]...`** renders one frame and exits,

@@ -25,6 +25,7 @@ assets/world/
 ├── shops.bin, eateries.bin, lobbies.bin   the skyscrapers' ground floors (tools/ground_floors.py), likewise
 ├── landmarks.bin            the roundabouts' statues and domed halls, in the same format
 ├── features.bin             the strips' stadium, fairs and zoo, in the same format
+├── street_signs.bin         the signs on the streets' corners (tools/street_signs.py), in the same format
 ├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
 ├── traffic.bin              the traffic's lanes and cars (tools/street_life.py)
 ├── walks.bin                the ways of those who walk (tools/walkers.py)
@@ -516,6 +517,20 @@ of every second bench along the parks' paved paths. The manifest's `lamps` block
 `glow` (the lantern's middle, module-local metres), `reach` (the pool's radius, m) and `power` (its
 brightness at the middle, 0..1). Shapes `tools/lamp_shapes.py`; models `assets/models/lamps/`
 (`tools/forma_lamps.py`, four LODs; `iron` and the lanterns' glass `p0`).
+
+## Street Names and Signs
+
+`tools/street_signs.py` (`export_chunks.py` runs it after the street lamps; ~47 s) names every street from `tools/street_names.toml`, as
+`tools/street_names.py` shares the names out. The skyscraper strips' go into the manifest's `strips`: `name`; `theme`; `avenues`, `[{x, name}]`
+from the strip's west edge to its east, x the middle in map metres; and `streets`, `{y, pitch, count}`: street n is at `y + (n - 1) * pitch`,
+1st Street the northmost, so `pitch` is negative.
+
+**`street_signs.bin`** has the signs, in `bridges.bin`'s format, and the manifest's `street_signs` block their collision and `screens`, the faces
+the engine writes on. The types: `corner`, a post with both its blades, for the strips (heading 0, says the avenue and street nearest to it; its
+faces along x are the avenue's); `post`, a post alone, for the old city, its heading away from both roads; and `avenue`, `street`,
+`boulevard`, `road`, a blade alone, at its post's x and y, z its foot (3.42 m the broader way's, 2.70 the other's), its heading the way's. A
+blade's owner number is an index into the block's `names` (UTF-8). Shapes `tools/sign_shapes.py`; models `assets/models/street_signs/`
+(`tools/forma_signs.py`). Why: `docs/decisions/0037-street-names.md`.
 
 ## Road Markings
 

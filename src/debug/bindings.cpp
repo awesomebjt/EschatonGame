@@ -24,6 +24,7 @@
 #include "game/craft.h"
 #include "game/hubs.h"
 #include "game/player.h"
+#include "game/signs.h"
 #include "game/thrown.h"
 #include "game/trains.h"
 #include "net/client.h"
@@ -262,6 +263,56 @@ mrb_value player_drop(mrb_state* mrb, mrb_value)
     *g_host->noclip = false;
     follow_player();
     return vec3_value(mrb, px, py, alt);
+}
+
+// __street_go(text): stand at the street sign of the crossing `text` means, on the pavement, reading it.
+// → [the crossing, note]
+mrb_value street_go(mrb_state* mrb, mrb_value)
+{
+    const char* text;
+    mrb_get_args(mrb, "z", &text);
+    require_player(mrb);
+    if (!g_host->signs) mrb_raise(mrb, E_RUNTIME_ERROR, "this world's streets have no names");
+    // No C++ object with a destructor may be alive when mruby raises.
+    static std::string note;
+    const game::SignSystem::Corner* c = g_host->signs->find_corner(text, note);
+    if (!c) mrb_raise(mrb, E_ARGUMENT_ERROR, note.c_str());
+    const double x = world::wrap_x(c->x + c->stand_x), y = c->y + c->stand_y;
+    *g_host->yaw   = std::atan2(-c->stand_x, -c->stand_y);
+    *g_host->pitch = 0.40f;
+    if (*g_host->noclip) {
+        *g_host->cam = {x, y, c->z + game::k_eye_height};
+    } else {
+        game::place_player(*g_host->registry, *g_host->player, g_host->radius, x, y, c->z + 0.01);
+        follow_player();
+    }
+    static std::string crossing;
+    crossing = game::SignSystem::plain(g_host->signs->crossing(*c));     // the console's font has no accents
+    const mrb_value v[2] = {mrb_str_new_cstr(mrb, crossing.c_str()), mrb_str_new_cstr(mrb, note.c_str())};
+    return mrb_ary_new_from_values(mrb, 2, v);
+}
+
+// Streets.here: the crossing nearest the camera, "" outside the strips.
+mrb_value streets_here(mrb_state* mrb, mrb_value)
+{
+    static std::string at;
+    at = g_host->signs ? game::SignSystem::plain(g_host->signs->address(g_host->cam->x, g_host->cam->y)) : std::string();
+    return mrb_str_new_cstr(mrb, at.c_str());
+}
+
+// Streets.__strips → [[theme, last street, avenue, ...], ...]
+mrb_value streets_strips(mrb_state* mrb, mrb_value)
+{
+    const mrb_value out = mrb_ary_new(mrb);
+    if (!g_host->signs) return out;
+    for (const world::StreetGrid& g : g_host->signs->grids()) {
+        const mrb_value row = mrb_ary_new(mrb);
+        mrb_ary_push(mrb, out, row);
+        mrb_ary_push(mrb, row, mrb_str_new_cstr(mrb, (g.name + ", " + g.theme).c_str()));
+        mrb_ary_push(mrb, row, mrb_int_value(mrb, g.streets));
+        for (const auto& a : g.avenues) mrb_ary_push(mrb, row, mrb_str_new_cstr(mrb, a.name.c_str()));
+    }
+    return out;
 }
 
 // Player.suit: the wingsuit is on. Setting it true is Q: only in the air.
@@ -1700,6 +1751,16 @@ module Players
   end
 end
 
+module Streets
+  def self.avenues() __strips.map { |s| s[2..-1] } end
+  def self.ordinal(n)
+    "#{n}#{(11..13).include?(n % 100) ? "th" : {1 => "st", 2 => "nd", 3 => "rd"}[n % 10] || "th"}"
+  end
+  def self.inspect
+    __strips.map { |s| "#{s[0]}: #{s[2..-1].join(", ")}; to #{ordinal(s[1])} Street" }.join("\n")
+  end
+end
+
 def teleport(*args)
   args = [args[0].who, args[0].target] if args.size == 1 && args[0].is_a?(Teleport)
   if args.any? { |a| a.is_a?(PlayerRef) }
@@ -1712,6 +1773,12 @@ def teleport(*args)
     raise ArgumentError, "#{target.color} is not in the game" unless target.online?
     __teleport_near(target.index)
     return me
+  end
+  # A crossing: teleport(:Asimov, 45), teleport "Hadfield Road & Armstrong Boulevard". (:45th isn't Ruby: a symbol can't start with a digit.)
+  if args.any? { |a| a.is_a?(String) || a.is_a?(Symbol) }
+    crossing, note = __street_go(args.join(args.size == 2 ? " & " : " "))
+    puts note unless note.empty?
+    return crossing
   end
   raise ArgumentError, "usage: teleport(x, y, alt = Camera.alt)" unless args.size == 2 || args.size == 3
   x, y, alt = args
@@ -1732,6 +1799,8 @@ def help
     Camera                      position/orientation; Camera.x .y .alt .yaw .pitch .speed (all settable)
     Camera.pos                  [x, y, alt] in map metres (x wraps at the circumference)
     teleport(x, y, alt = cur)   move the camera (the player too, falling from there, unless noclip)
+    teleport(:Asimov, 45)       stand at a street corner, under its sign (also: teleport "Hadfield & Armstrong")
+    Streets                     the strips' avenues by name; Streets.here is the nearest crossing, anywhere
     teleport me, Players.RED    snap next to another player (also: teleport Players.RED)
     Players                     the session: Players.BLUE .GREEN .RED .YELLOW, .all, .status
     me                          you: me.color .pos .vel .yaw; Players.RED.pos etc. for others
@@ -1912,6 +1981,10 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, hud, "telemetry", hud_telemetry, hud_set_telemetry);
     define_accessor(mrb, hud, "tablet", hud_tablet, hud_set_tablet);
 
+    RClass* streets = mrb_define_module(mrb, "Streets");
+    mrb_define_module_function(mrb, streets, "here", streets_here, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, streets, "__strips", streets_strips, MRB_ARGS_NONE());
+    mrb_define_method(mrb, mrb->kernel_module, "__street_go", street_go, MRB_ARGS_REQ(1));
     mrb_define_method(mrb, mrb->kernel_module, "__net_status", net_status, MRB_ARGS_NONE());
     mrb_define_method(mrb, mrb->kernel_module, "__net_me_color", net_me_color, MRB_ARGS_NONE());
     mrb_define_method(mrb, mrb->kernel_module, "__net_state", net_state, MRB_ARGS_REQ(1));

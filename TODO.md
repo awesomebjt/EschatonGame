@@ -230,6 +230,8 @@ what the frame took before.
 - [ ] The river ripples and reflects the far side, but it is a flat, solid surface: one
   walks on it. No swimming, no flow.
 - [ ] The stations have no lamps: at night only their boards are lit. The ground under them is bare lawn.
+- [ ] The tablet's map shows no street names (`docs/decisions/0037-street-names.md`); which name the old city's ways have is only known to
+  `tools/street_names.py`, not written out. 1,096 corners of the old city have no sign, for want of pavement or of room by a lamp.
 - [ ] Nothing in the streets points to the stations, the trains and craft have no displays inside, and nothing is
   announced (`docs/decisions/0036-signs-and-countdowns.md`).
 - [ ] The hubs' docking bays are empty and can't be entered: no containers, harnesses or arms, and the

@@ -1,7 +1,10 @@
 // physics_check's signs: what the boards say of the trains and craft is what those then do.
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdlib>
+#include <initializer_list>
 #include <map>
 #include <set>
 #include <string>
@@ -54,7 +57,7 @@ void check_signs(const world::WorldData& w)
         return;
     }
     game::SignSystem signs;
-    signs.create(m, w.platforms, &*interior, trains, craft, hubs);
+    signs.create(m, w.platforms, w.street_signs, w.sign_names, &*interior, trains, craft, hubs);
 
     // -- The trains' calls, against where the trains are ----------------------------------------
     {
@@ -130,6 +133,114 @@ void check_signs(const world::WorldData& w)
         check(!wrong && count[Kind::Departures] == 16 && count[Kind::Door] == 12 && count[Kind::Floor] == 12 && count[Kind::Berth] == 4
                   && count[Kind::Platform] > 300 && count[Kind::Station] == 18 * 8 + 12, "every board has what it should", buf);
     }
+    // -- The street signs: every corner names the ways that meet there --------------------------------
+    {
+        using Way = game::SignSystem::Way;
+        const auto& corners = signs.corners();
+        size_t      wrong = 0, avenues = 0, grid = 0;
+        std::set<std::string> names;
+        std::map<std::string, std::pair<double, double>> where;     // a crossing's names, and one of its corners
+        size_t twice = 0, count[4] = {};
+        std::string first;
+        for (const auto& g : m.grids) avenues += g.avenues.size();
+        double nearest = 1e9;
+        for (const auto& c : corners) {
+            ++count[static_cast<size_t>(c.way[1])];
+            // Two names meet at one place in the habitat: a crossing's corners, or a roundabout's.
+            const std::string both = signs.crossing(c);
+            const auto [at, fresh] = where.try_emplace(both, c.x, c.y);
+            if (!fresh && std::hypot(world::wrap_dx(at->second.first - c.x), at->second.second - c.y) > 250.0) {
+                ++twice;
+                if (first.empty()) first = both;
+            }
+            if (c.way[0] != Way::Avenue || c.way[1] != Way::Street) continue;
+            ++grid;
+            names.insert(signs.name(c.name[0]));
+            const world::StreetGrid* g = nullptr;
+            double ax = 0;
+            for (const auto& q : m.grids)
+                for (const auto& a : q.avenues) if (a.name == signs.name(c.name[0])) ax = a.x, g = &q;
+            const int street = std::atoi(signs.name(c.name[1]).c_str());
+            // On a corner: just past the kerbs of an avenue (15 m from its middle; the malls 25) and of a street (7, 15 or 25).
+            const double dx = std::fabs(world::wrap_dx(c.x - ax)), dy = std::fabs(c.y - (g->street_y + (street - 1) * g->pitch));
+            const auto off = [](double d, std::initializer_list<double> kerbs) {
+                double best = 1e9;
+                for (const double k : kerbs) best = std::min(best, std::fabs(d - k - 0.55));
+                return best;
+            };
+            wrong += off(dx, {15, 25}) > 0.01 || off(dy, {7, 15, 25}) > 0.01 || street < 1 || street > g->streets;
+        }
+        for (size_t k = 1; k < corners.size(); ++k)
+            for (size_t q = k; q-- > 0 && corners[k].y - corners[q].y < 5.0;)
+                nearest = std::min(nearest, std::hypot(world::wrap_dx(corners[k].x - corners[q].x), corners[k].y - corners[q].y));
+        std::snprintf(buf, sizeof buf, "%zu corners on %zu avenues of %zu strips; %zu wrong", grid, names.size(), m.grids.size(), wrong);
+        check(!wrong && grid > 10000 && names.size() == avenues && avenues == 27, "the strips' signs stand on their corners", buf);
+        std::snprintf(buf, sizeof buf, "%zu corners where a road ends, %zu where a boulevard does or at a roundabout; none nearer another than %.1f m; "
+                      "%zu pairs of names at two places%s%s", count[3], count[2], nearest, twice, first.empty() ? "" : ": ", first.c_str());
+        check(!twice && count[3] > 15000 && count[2] > 1500 && nearest > 1.0, "two names meet at one place only", buf);
+
+        // The posts stand on the pavement or in a park, out of the road, and one can stand and read them.
+        physics::CollisionWorld ground;
+        ground.build(w);
+        size_t sunk = 0, walled = 0, looked = 0;
+        for (size_t k = 0; k < corners.size(); k += 7, ++looked) {
+            const auto& c = corners[k];
+            const auto  under = [&](double x, double y) -> std::optional<double> {
+                const auto hit = ground.raycast_down(world::wrap_x(x), y, 2.0);
+                return hit ? std::optional<double>(hit->alt) : std::nullopt;
+            };
+            const auto  a = under(c.x + 0.1 * c.stand_x, c.y + 0.1 * c.stand_y), b = under(c.x + c.stand_x, c.y + c.stand_y);
+            sunk += !a || std::fabs(*a) > 0.06;
+            walled += !b || std::fabs(*b) > 0.06;
+        }
+        std::snprintf(buf, sizeof buf, "%zu looked at: %zu not on the pavement, %zu with no room to stand before them", looked, sunk, walled);
+        check(!sunk && walled < looked / 100, "the signs stand on the pavement", buf);
+
+        // 1st Street is the northmost, and a number is the same distance south in every strip.
+        bool level = true;
+        for (const auto& g : m.grids) level = level && g.pitch < 0 && g.street_y == m.grids[0].street_y;
+        std::string note;
+        const auto at = [&](const char* text, const char* crossing) {
+            const auto* c = signs.find_corner(text, note);
+            return c && signs.crossing(*c) == crossing && note.empty() && signs.address(c->x, c->y) == crossing;
+        };
+        const bool found = at("Asimov & 45th", "Asimov Avenue & 45th Street") && at("45th Street, asimov avenue", "Asimov Avenue & 45th Street")
+                        && at("ONeill 12", "O'Neill Avenue & 12th Street") && at("O'Neill & 111th", "O'Neill Avenue & 111th Street")
+                        && at("tsiol_2", "Tsiolkovsky Avenue & 2nd Street");
+        const bool refused = !signs.find_corner("Asimov", note) && !signs.find_corner("T & 45", note) && !signs.find_corner("Nobody & 3rd", note)
+                          && !signs.find_corner("Musk & 900th", note) && !signs.find_corner("Musk & Card", note);
+        // Every one of the old city's by its own words, and by its bare names when only one way has each.
+        size_t lost = 0, tried = 0;
+        for (size_t k = 0; k < corners.size(); k += 97, ++tried) {
+            const auto* c = signs.find_corner(game::SignSystem::plain(signs.crossing(corners[k])), note);
+            const std::set<int> want{corners[k].name[0], corners[k].name[1]};      // a roundabout's in either order
+            lost += !c || std::set<int>{c->name[0], c->name[1]} != want;
+        }
+        // A station stands across the mall at 47th.
+        const auto* by = signs.find_corner("Turing & 47th", note);
+        std::snprintf(buf, sizeof buf, "%zu corners asked for by name, %zu lost; Turing & 47th: %s", tried, lost,
+                      by ? note.empty() ? "a corner" : note.c_str() : "nowhere");
+        check(level && found && refused && !lost && by && signs.name(by->name[0]) == "Turing", "a cross street is found by its names", buf);
+
+        // From under a sign both its blades read, in a strip and in the old city.
+        std::string read;
+        size_t      unread = 0;
+        for (size_t k = 0; k < corners.size(); k += 211) {
+            const auto& c = corners[k];
+            std::vector<game::SignFace> faces;
+            signs.gather(c.x + c.stand_x, c.y + c.stand_y, 1.65, 0.0, faces);
+            std::set<std::string> seen;
+            for (const auto& f : faces)
+                if (f.painted && std::hypot(double(f.at[0]), double(f.at[1]), double(f.at[2])) < 6.0) seen.insert(f.texts[0].text + " " + f.texts[0].small);
+            for (int b = 0; b < 2; ++b)
+                if (!seen.count(signs.name(c.name[b]) + " " + game::SignSystem::word(c.way[b]))) {
+                    ++unread;
+                    read = signs.crossing(c);
+                }
+        }
+        std::snprintf(buf, sizeof buf, "%zu not seen %s", unread, read.c_str());
+        check(!unread, "both blades read from the pavement", buf);
+    }
     // -- Where the hub's pads go: the board's strip against where the craft comes down -----------------
     {
         std::string all;
@@ -150,8 +261,10 @@ void check_signs(const world::WorldData& w)
                         double x = 0, y = 0, alt = 0;
                         craft.rider_to_map({c, 0, 0, 1}, land, x, y, alt);
                         for (const auto& p : m.stations)
-                            if (std::hypot(world::wrap_dx(p.x - x), p.y - y) < 100.0)
-                                want = std::string("STRIP ") + static_cast<char>('A' + p.zone);
+                            if (std::hypot(world::wrap_dx(p.x - x), p.y - y) < 100.0) {
+                                want.clear();
+                                for (const char ch : m.grids[static_cast<size_t>(p.zone)].name) want += static_cast<char>(std::toupper(ch));
+                            }
                     }
                     ok = ok && r.to == want && r.line == std::to_string(k + 1);
                     strips.insert(r.to);

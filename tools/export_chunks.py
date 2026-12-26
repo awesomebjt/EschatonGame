@@ -50,6 +50,7 @@ world/hills.npz             the rolling hills on the large green expanses, via h
 world/props.bin, paths.npz  the footpaths through the green (laid into the chunks), the forests'
                             clearings and the parks' benches, via paths.py, after the hills
 world/lamps.bin             the street lamps along the kerbs and by the benches, via street_lamps.py
+world/street_signs.bin      the signs on the streets' corners, via street_signs.py
                             and before the trees (after --all and --ends; --region doesn't)
 world/markings.bin          the lines, crossings and manhole covers on the roads, via road_markings.py,
                             likewise; rerun street_life.py after it
@@ -111,6 +112,7 @@ import diners
 import ground_floors
 import road_markings
 import street_lamps
+import street_signs
 import place_trees
 import resolve_overlaps
 import prototypes
@@ -559,6 +561,8 @@ def export_all(tile, out_dir, jobs, ends_only=False, trees=True):
     paths.apply(out_dir)
     # Lamps along the kerbs, and by the benches the paths placed.
     street_lamps.apply(out_dir, jobs=jobs)
+    # Every street gets its name, and the corners signs that say so.
+    street_signs.apply(out_dir, jobs=jobs, network=network)
     # The paint on the roads; street_life.py, run by hand after this, parks its cars off the crossings.
     road_markings.apply(out_dir, jobs=jobs)
     if trees:

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "game/craft.h"
@@ -24,7 +25,9 @@ struct SignText
     Align       align = Left;
     SignColor   rgb{1, 1, 1};
     std::string text;
+    std::string small{};    // after it, a gap on and k_small its size, on the same line (squeezed with it)
 };
+constexpr float k_small = 0.58f;
 
 struct SignBar
 {
@@ -37,6 +40,7 @@ struct SignFace
 {
     float                 at[3]{}, right[3]{}, up[3]{};
     float                 fade = 1;     // near the distance it is drawn to
+    bool                  painted = false;  // lit by what falls on it; the others are screens, lit from within
     std::vector<SignBar>  bars;
     std::vector<SignText> texts;
 };
@@ -60,7 +64,7 @@ struct SignLine
 // platform of the maglev; on the end stations' concourses; and over the gallery's berths. What a board says is
 // worked out from the timetables, which are functions of the clock, whenever it is looked at: nothing is kept.
 //
-// The strips are A, B and C round the cylinder, a strip's stations 1 to 6 from the south, and the hangar's bays
+// The strips have their names from the manifest (Xanadu, Shakari, Trantor), a strip's stations 1 to 6 from the south, and the hangar's bays
 // pads 1 to 6 round the drum.
 class SignSystem
 {
@@ -89,19 +93,51 @@ public:
         std::vector<size_t> halts;      // of the trains' halts, those it is about
     };
 
+    // The kinds of way, the broadest first; each has a word, and a colour of its own on the signs.
+    enum class Way : uint8_t { Avenue, Street, Boulevard, Road };
+
+    // A street sign (docs/decisions/0037-street-names.md): a post at a corner with two blades painted with the names
+    // of the ways that meet there.
+    struct Corner
+    {
+        double x = 0, y = 0;
+        float  z = 0;
+        float  stand_x = 0, stand_y = 0;    // from the post to where one stands on the pavement and reads both
+        Way    way[2]  = {Way::Avenue, Way::Street};    // the upper blade's, and the lower's
+        int    name[2] = {0, 0};            // of names()
+    };
+
     // `interior` may be null; the trains, craft and hubs must have been created, and outlive this.
     void create(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& platforms,
+                const std::vector<std::vector<world::BridgeInstance>>& street_signs,
+                const std::vector<std::vector<uint16_t>>& sign_names,
                 const world::HubInterior* interior, const TrainSystem& trains, const CraftSystem& craft,
                 const HubSystem& hubs);
 
     const std::vector<Sign>& signs() const { return m_signs; }
+    const std::vector<Corner>& corners() const { return m_corners; }     // from south to north
 
     // What sign s says at time t, a line for each place it is about.
     std::vector<SignLine> lines(const Sign& s, double t) const;
     // Every sign that can be read from the camera, as it reads at time t.
     void gather(double cam_x, double cam_y, double cam_alt, double t, std::vector<SignFace>& out) const;
 
-    std::string station_name(int station) const;            // "A1"
+    // The corner that a cross street means: "Asimov & 45th", "Hadfield Road & Armstrong Boulevard", "asimov_45"; any
+    // case, accents or none, and as much of a name as tells it from the rest. Where an avenue and a street have no
+    // corner (the river, a park or a station is there), the nearest on the avenue that has one; `note` says so, or
+    // what is wrong if there is none.
+    const Corner* find_corner(const std::string& text, std::string& note) const;
+    // Where a place is: in the strips the crossing of the nearest avenue and street, elsewhere the nearest corner
+    // with a sign, or "" if that is far off.
+    std::string address(double x, double y) const;
+    std::string crossing(const Corner& c) const;            // "Asimov Avenue & 45th Street"
+    const std::string& name(int k) const { return m_names[static_cast<size_t>(k)]; }
+    static const char* word(Way way);                       // "Avenue"
+    static std::string plain(const std::string& utf8);      // without its accents, for the console
+    const std::vector<world::StreetGrid>& grids() const { return m_grids; }
+
+    std::string station_name(int station) const;            // "XANADU 1"
+    static std::string ordinal(int n);                      // "1st"
     static std::string clock_text(double seconds);          // "1:05"; what is left, so rounded up
 
 private:
@@ -123,9 +159,28 @@ private:
     void     compose(const Sign& s, double t, SignFace& out) const;
     void     table(const Sign& s, const std::vector<SignLine>& rows, const std::string& title, const std::string& corner,
                    const char* const heads[5], const float cols[5], int room, SignFace& out) const;
-    bool     place(const Sign& s, double cam_x, double cam_y, double cam_alt, double t, SignFace& out) const;
+    // `far`: the distance it is written to.
+    bool     place(const Sign& s, double far, double cam_x, double cam_y, double cam_alt, double t, SignFace& out) const;
+    void     create_corners(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& street_signs,
+                            const std::vector<std::vector<uint16_t>>& sign_names);
+    int      intern(const std::string& name);
+    std::string strip_name(int zone) const;                 // "XANADU"
+    void     gather_corners(double cam_x, double cam_y, double cam_alt, std::vector<SignFace>& out) const;
 
     std::vector<Sign>    m_signs;
+    std::vector<Corner>  m_corners;     // by y, so that those near the camera are a run of them
+    std::vector<world::StreetGrid> m_grids;
+    struct Blade
+    {
+        double x = 0, y = 0;
+        float  z = 0, heading = 0;          // the way it lies, from +x toward +y
+        Way    way  = Way::Road;
+        int    name = 0;
+    };
+    std::vector<Blade>         m_blades;                    // by y too
+    std::array<std::vector<world::Screen>, 4> m_faces;      // a blade's, by its way
+    std::vector<std::string>   m_names, m_folded;           // the second for find_corner: "O'Neill", "oneill"
+    std::unordered_map<std::string, int> m_name_of;
     std::vector<Station> m_stations;
     std::array<world::HubFrame, 2> m_frames{};      // of the hub's end, and of the gallery's
     const TrainSystem*   m_trains = nullptr;

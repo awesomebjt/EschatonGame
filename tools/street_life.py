@@ -60,6 +60,7 @@ STAND, SIT, CAR, VAN = 0, 1, 4, 5
 INDOORS = 0x80                    # added to the kind of whoever is in a lit room
 
 # The pavements
+POST_CLEAR = 0.4                # m from a street sign's post that nobody stands
 PERSON_PITCH = 16.0             # m of curb per person standing behind it, on average
 PAVEMENT = (0.55, 1.20)         # m behind the curb they stand: the old city's pavement is 3 m, and the rest is
                                 # for those who walk (walkers.py)
@@ -382,6 +383,20 @@ def off_crossings(world, manifest, rows):
         on = (np.abs(u) < z[which, 3] / 2 + 0.5) & (np.abs(v) < z[which, 4] / 2 + CAR_REACH)
         gone.update(cars[k] for k in who[on])
     print(f"  {len(gone)} parked cars moved off the crossings")
+    return [r for k, r in enumerate(rows) if k not in gone]
+
+
+def off_signs(world, manifest, rows):
+    """`rows` without whoever would stand with a street sign's post through them (street_signs.py)."""
+    import street_signs
+    at = street_signs.posts(world, manifest)
+    if not len(at):
+        return rows
+    W = manifest["map"]["width"]
+    who = [k for k, r in enumerate(rows) if r[0] == STAND]
+    tree = shapely.STRtree(shapely.points(at))
+    gone = {who[k] for k in tree.query(shapely.points([(rows[k][1] % W, rows[k][2]) for k in who]), "dwithin", POST_CLEAR)[0]}
+    print(f"  {len(gone)} people fewer, for the street signs' posts")
     return [r for k, r in enumerate(rows) if k not in gone]
 
 
@@ -783,6 +798,7 @@ def run(world, jobs, report=False, seed=None):
     rows, guests = ground_people(world, manifest, rows, np.random.default_rng([seed, SEED_SALT, 0x10B]))
     rows += guests
     rows = off_crossings(world, manifest, rows)
+    rows = off_signs(world, manifest, rows)
     counts = write_people(world, manifest, rows)
     lanes_n, cars_n, km = traffic(world, manifest, rng)
     t2 = time.time()

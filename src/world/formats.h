@@ -446,6 +446,22 @@ struct ChunkEntry
     std::string file;
 };
 
+// A strip's streets (tools/street_signs.py): named avenues along it, from its west edge (-x) to its east, and
+// numbered streets across it, 1st Street at street_y and each next one `pitch` on (southward, so negative).
+struct StreetGrid
+{
+    struct Avenue
+    {
+        double      x = 0;      // its middle; 0 <= x < the map's width
+        std::string name;       // "Turing"
+    };
+    std::string         name;       // the strip's own: "Xanadu"
+    std::string         theme;
+    std::vector<Avenue> avenues;
+    double              street_y = 0, pitch = 0;
+    int                 streets  = 0;
+};
+
 struct Manifest
 {
     double map_w = 0, map_h = 0;
@@ -479,12 +495,15 @@ struct Manifest
     std::optional<BridgeManifest> landmarks;     // the roundabouts' statues and domed halls; likewise
     std::optional<BridgeManifest> features;      // the strips' stadiums, park, fairs and zoos; likewise
     std::optional<BridgeManifest> lamps;         // the street and park lamps (tools/street_lamps.py); likewise
+    std::optional<BridgeManifest> street_signs;  // on the streets' corners (tools/street_signs.py); likewise
+    std::vector<std::string>      sign_names;    // what their blades say, UTF-8
     std::optional<HubManifest>    hubs;          // absent in worlds from before them
     std::vector<LandingPad>       pads;          // the strips' north ends, then their south
     std::vector<TransferTable>    tables;        // two to a strip; none in worlds from before them
     // The skyscraper strips, as map rectangles (x0, y0, x1, y1; x within the map, not wrapping). Empty in
     // worlds from before them.
     std::vector<std::array<double, 4>> strips;
+    std::vector<StreetGrid>            grids;    // the same strips' streets; none in worlds from before their names
     // The factories' belts, likewise, but these may reach past the map's width.
     std::vector<std::array<double, 4>> works;
     // The light column: its radius, and how far short of each apex it stops (0 in worlds from before

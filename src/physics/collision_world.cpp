@@ -88,7 +88,7 @@ bool CollisionWorld::build(const world::WorldData& w)
                                          std::pair{&m.landmarks, &w.landmarks}, std::pair{&m.features, &w.features},
                                          std::pair{&m.lamps, &w.lamps}, std::pair{&m.diners, &w.diners},
                                          std::pair{&m.shops, &w.shops}, std::pair{&m.eateries, &w.eateries},
-                                         std::pair{&m.lobbies, &w.lobbies}}) {
+                                         std::pair{&m.lobbies, &w.lobbies}, std::pair{&m.street_signs, &w.street_signs}}) {
         if (!*block) continue;
         const size_t first = m_proto.size();
         for (const world::BridgeType& t : (*block)->types) {

@@ -5,7 +5,7 @@
 #include <entt/entity/fwd.hpp>
 
 namespace audio { class Mixer; class Soundscape; }
-namespace game { class TrainSystem; class HubSystem; class CraftSystem; }
+namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
 namespace world { struct HubManifest; }
@@ -59,6 +59,7 @@ struct DebugHost
     const world::HubManifest*       hubs      = nullptr;   // the hubs at the apexes, if the world has them
     const game::HubSystem*          hub_walk  = nullptr;   // their drums, if their interiors loaded
     const game::CraftSystem*        craft     = nullptr;   // the passenger craft, if they loaded
+    const game::SignSystem*  signs     = nullptr;   // for the streets' names
     // The drums' and the craft's copies of the trains' clock, which main.cpp refreshes once a frame:
     // set with it, so that what is asked or placed after a change of clock in the same frame agrees.
     double*                         hub_clock   = nullptr;

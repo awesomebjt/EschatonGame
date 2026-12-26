@@ -1,8 +1,10 @@
 #include "game/signs.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <numbers>
 
 #include "world/wrap.h"
@@ -16,6 +18,7 @@ constexpr double k_pi = std::numbers::pi;
 constexpr SignColor k_ground{0.012f, 0.014f, 0.020f};
 constexpr SignColor k_band{0.045f, 0.052f, 0.070f};     // every other row
 constexpr SignColor k_white{0.95f, 0.95f, 0.92f};
+constexpr SignColor k_dark{0.07f, 0.06f, 0.04f};        // on a road's pale blade
 constexpr SignColor k_grey{0.46f, 0.49f, 0.54f};
 constexpr SignColor k_amber{1.00f, 0.66f, 0.10f};       // coming
 constexpr SignColor k_green{0.30f, 0.92f, 0.42f};       // here
@@ -28,9 +31,16 @@ constexpr SignColor k_air{0.30f, 0.34f, 0.40f};
 // How far off a sign is still written, in its heights: there a row is down to two or three pixels.
 constexpr double k_far = 85.0;
 
+// ... and a street sign, m: its letters are most of its height.
+constexpr double k_far_corner = 70.0;
+
 SignColor lit(SignColor c, float k) { return {std::min(1.0f, c[0] * k), std::min(1.0f, c[1] * k), std::min(1.0f, c[2] * k)}; }
 
-std::string letter(int zone) { return std::string(1, static_cast<char>('A' + zone)); }
+std::string upper(std::string s)
+{
+    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
 
 const char* status(const SignLine& l) { return l.here ? l.shut ? "DOORS SHUT" : "DEPARTS" : "ARRIVES"; }
 SignColor   status_color(const SignLine& l) { return l.here ? l.shut ? k_red : k_green : k_amber; }
@@ -43,6 +53,13 @@ std::string SignSystem::clock_text(double seconds)
     char buf[24];
     std::snprintf(buf, sizeof buf, "%d:%02d", s / 60, s % 60);
     return buf;
+}
+
+std::string SignSystem::ordinal(int n)
+{
+    const int  ten = n % 100, one = n % 10;
+    const char* end = ten >= 11 && ten <= 13 ? "th" : one == 1 ? "st" : one == 2 ? "nd" : one == 3 ? "rd" : "th";
+    return std::to_string(n) + end;
 }
 
 // -- Where they are -------------------------------------------------------------------
@@ -66,11 +83,325 @@ int SignSystem::zone_at(double x) const
 std::string SignSystem::station_name(int station) const
 {
     const Station& s = m_stations[static_cast<size_t>(station)];
-    return letter(s.zone) + std::to_string(s.index + 1);
+    return strip_name(s.zone) + " " + std::to_string(s.index + 1);
+}
+
+std::string SignSystem::strip_name(int zone) const
+{
+    const size_t k = static_cast<size_t>(zone);
+    if (k < m_grids.size() && !m_grids[k].name.empty()) return upper(m_grids[k].name);
+    return "STRIP " + std::string(1, static_cast<char>('A' + zone));     // a world from before their names
+}
+
+// -- The streets' names and signs ----------------------------------------------------------
+
+const char* SignSystem::word(Way way)
+{
+    static const char* const k_words[] = {"Avenue", "Street", "Boulevard", "Road"};
+    return k_words[static_cast<size_t>(way)];
+}
+
+std::string SignSystem::plain(const std::string& utf8)
+{
+    std::string out;
+    for (size_t k = 0; k < utf8.size(); ++k) {
+        const auto b = static_cast<unsigned char>(utf8[k]);
+        if (b < 0x80) {
+            out += utf8[k];
+            continue;
+        }
+        if (b < 0xC0 || k + 1 >= utf8.size()) continue;
+        // Two bytes reach all of Latin: its first block by rows of letters, then the few others in the names.
+        const unsigned c = (b & 0x1Fu) << 6 | (static_cast<unsigned char>(utf8[++k]) & 0x3Fu), low = c | 0x20u;
+        char l = '?';
+        if (c < 0x100) {
+            if (low <= 0xE6) l = 'a';
+            else if (low == 0xE7) l = 'c';
+            else if (low <= 0xEB) l = 'e';
+            else if (low <= 0xEF) l = 'i';
+            else if (low == 0xF1) l = 'n';
+            else if (low <= 0xF8) l = 'o';
+            else if (low <= 0xFC) l = 'u';
+            else l = 'y';
+            if (c < 0xDF) l = static_cast<char>(l - 32);
+        } else if (c == 0x10C || c == 0x10D) l = c & 1 ? 'c' : 'C';
+        else if (c == 0x150 || c == 0x151) l = c & 1 ? 'o' : 'O';
+        out += l;
+    }
+    return out;
+}
+
+namespace {
+
+// A name down to its letters and digits, for finding it however it is written.
+std::string fold(const std::string& s)
+{
+    std::string out;
+    for (const char c : SignSystem::plain(s))
+        if (std::isalnum(static_cast<unsigned char>(c))) out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+} // namespace
+
+int SignSystem::intern(const std::string& name)
+{
+    const auto [at, fresh] = m_name_of.try_emplace(name, static_cast<int>(m_names.size()));
+    if (fresh) {
+        m_names.push_back(name);
+        m_folded.push_back(fold(name));
+    }
+    return at->second;
+}
+
+void SignSystem::create_corners(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& street_signs,
+                                const std::vector<std::vector<uint16_t>>& sign_names)
+{
+    m_corners.clear();
+    m_blades.clear();
+    m_names.clear();
+    m_folded.clear();
+    m_name_of.clear();
+    for (auto& f : m_faces) f.clear();
+    m_grids = m.grids;
+    if (!m.street_signs || m.grids.empty()) return;
+    const auto& types   = m.street_signs->types;
+    const auto  type_of = [&](const char* name) {
+        for (size_t k = 0; k < types.size() && k < street_signs.size(); ++k)
+            if (types[k].name == name) return static_cast<int>(k);
+        return -1;
+    };
+    const int corner = type_of("corner"), post = type_of("post");
+    int       blade[4];
+    static const char* const k_types[] = {"avenue", "street", "boulevard", "road"};
+    for (int w = 0; w < 4; ++w) {
+        blade[w] = type_of(k_types[w]);
+        if (blade[w] < 0 || types[static_cast<size_t>(blade[w])].screens.empty()) return;
+        m_faces[static_cast<size_t>(w)] = types[static_cast<size_t>(blade[w])].screens;
+    }
+    const auto place = [&](const world::BridgeInstance& b, double& x, double& y) {
+        x = world::wrap_x((b.col + 0.5) * m.chunk_x + b.x);
+        y = (b.row + 0.5) * m.chunk_y + b.y;
+    };
+
+    // The strips' corners, square to the map, name the avenue and the street whose middles are nearest.
+    if (corner >= 0 && types[static_cast<size_t>(corner)].screens.size() == 4) {
+        const auto& on = types[static_cast<size_t>(corner)].screens;     // the avenue's two, then the street's
+        for (const world::BridgeInstance& b : street_signs[static_cast<size_t>(corner)]) {
+            Corner c;
+            place(b, c.x, c.y);
+            c.z = b.z;
+            double                    best = 1e18;
+            const world::StreetGrid*  grid = nullptr;
+            const world::StreetGrid::Avenue* avenue = nullptr;
+            for (const world::StreetGrid& g : m_grids)
+                for (const auto& a : g.avenues)
+                    if (const double d = std::fabs(world::wrap_dx(a.x - c.x)); d < best) best = d, grid = &g, avenue = &a;
+            const int street = std::clamp(static_cast<int>(std::lround((c.y - grid->street_y) / grid->pitch)) + 1, 1, grid->streets);
+            c.name[0] = intern(avenue->name);
+            c.name[1] = intern(ordinal(street));
+            constexpr float k_back = 2.9f;      // the pavements are 4 and 5 m wide
+            c.stand_x = world::wrap_dx(c.x - avenue->x) > 0 ? k_back : -k_back;
+            c.stand_y = c.y > grid->street_y + (street - 1) * grid->pitch ? k_back : -k_back;
+            m_corners.push_back(c);
+            m_blades.push_back({c.x, c.y, c.z + on[0].z - m_faces[0][0].z, static_cast<float>(0.5 * k_pi), Way::Avenue, c.name[0]});
+            m_blades.push_back({c.x, c.y, c.z + on[2].z - m_faces[1][0].z, 0.0f, Way::Street, c.name[1]});
+        }
+    }
+    // The old city's: posts and blades, each its own module, a blade's number its name. A post's stand in the same spot.
+    std::unordered_map<uint64_t, size_t> post_at;
+    const auto spot = [](const world::BridgeInstance& b) {
+        return static_cast<uint64_t>(static_cast<uint16_t>(b.col)) << 48 | static_cast<uint64_t>(static_cast<uint16_t>(b.row)) << 32
+             | static_cast<uint64_t>(static_cast<uint16_t>(std::lround((b.x + 300.0f) * 100.0f))) << 16
+             | static_cast<uint64_t>(static_cast<uint16_t>(std::lround((b.y + 300.0f) * 100.0f)));
+    };
+    if (post >= 0)
+        for (const world::BridgeInstance& b : street_signs[static_cast<size_t>(post)]) {
+            Corner c;
+            place(b, c.x, c.y);
+            c.z = b.z;
+            constexpr float k_back = 2.8f;      // the old city's pavement is 3 m wide; its heading is away from both roads
+            c.stand_x = k_back * std::cos(b.rot);
+            c.stand_y = k_back * std::sin(b.rot);
+            c.name[0] = c.name[1] = -1;
+            post_at.emplace(spot(b), m_corners.size());
+            m_corners.push_back(c);
+        }
+    for (int w = 0; w < 4; ++w) {
+        const size_t t = static_cast<size_t>(blade[w]);
+        for (size_t k = 0; k < street_signs[t].size(); ++k) {
+            const world::BridgeInstance& b = street_signs[t][k];
+            const size_t n = t < sign_names.size() && k < sign_names[t].size() ? sign_names[t][k] : m.sign_names.size();
+            const auto   p = post_at.find(spot(b));
+            if (n >= m.sign_names.size() || p == post_at.end()) continue;
+            Blade q{0, 0, b.z, b.rot, static_cast<Way>(w), intern(m.sign_names[n])};
+            place(b, q.x, q.y);
+            m_blades.push_back(q);
+            // The upper blade first.
+            Corner&   c  = m_corners[p->second];
+            const int at = b.z > c.z + 3.0f ? 0 : 1;
+            c.way[at]    = q.way;
+            c.name[at]   = q.name;
+        }
+    }
+    std::erase_if(m_corners, [](const Corner& c) { return c.name[0] < 0 || c.name[1] < 0; });
+    std::sort(m_corners.begin(), m_corners.end(), [](const Corner& p, const Corner& q) { return p.y < q.y; });
+    std::sort(m_blades.begin(), m_blades.end(), [](const Blade& p, const Blade& q) { return p.y < q.y; });
+}
+
+std::string SignSystem::crossing(const Corner& c) const
+{
+    return name(c.name[0]) + " " + word(c.way[0]) + " & " + name(c.name[1]) + " " + word(c.way[1]);
+}
+
+std::string SignSystem::address(double x, double y) const
+{
+    for (const world::StreetGrid& g : m_grids) {
+        const world::StreetGrid::Avenue* near = nullptr;
+        for (const auto& a : g.avenues)
+            if (!near || std::fabs(world::wrap_dx(a.x - x)) < std::fabs(world::wrap_dx(near->x - x))) near = &a;
+        // The strips' middle blocks are 255 m across; past the outermost avenues' middles is the old city.
+        const bool   inside = near && (near != &g.avenues.front() || world::wrap_dx(x - near->x) > -20.0)
+                           && (near != &g.avenues.back() || world::wrap_dx(x - near->x) < 20.0);
+        const double street = (y - g.street_y) / g.pitch + 1.0;
+        if (!inside || std::fabs(world::wrap_dx(near->x - x)) > 130.0 || street < 0.8 || street > g.streets + 0.2) continue;
+        return near->name + " Avenue & " + ordinal(static_cast<int>(std::lround(street))) + " Street";
+    }
+    constexpr double k_reach = 400.0;
+    const Corner*    best    = nullptr;
+    double           nearest = k_reach;
+    auto c = std::lower_bound(m_corners.begin(), m_corners.end(), y - k_reach, [](const Corner& p, double v) { return p.y < v; });
+    for (; c != m_corners.end() && c->y < y + k_reach; ++c)
+        if (const double d = std::hypot(world::wrap_dx(c->x - x), c->y - y); d < nearest) nearest = d, best = &*c;
+    return best ? crossing(*best) : std::string();
+}
+
+const SignSystem::Corner* SignSystem::find_corner(const std::string& text, std::string& note) const
+{
+    note.clear();
+    // Two parts, each a name and perhaps the word for its kind. "&", a comma or "and" parts them; without one, the
+    // words are tried at every place they could be parted.
+    struct Part
+    {
+        std::string name;
+        int         way = -1;
+    };
+    std::vector<std::string> words;
+    size_t                   parted = 0;
+    std::string              word_now;
+    for (const char c : plain(text) + " ") {
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '\'' || c == '-') {
+            word_now += c;
+            continue;
+        }
+        const std::string w = fold(word_now);
+        word_now.clear();
+        if (w == "and" || w == "at") parted = words.size();
+        else if (!w.empty()) words.push_back(w);
+        if (c == '&' || c == ',') parted = words.size();
+    }
+    const auto part = [&](size_t from, size_t to) {
+        Part p;
+        for (size_t k = from; k < to; ++k) {
+            const std::string& w = words[k];
+            if (w == "avenue" || w == "ave") p.way = static_cast<int>(Way::Avenue);
+            else if (w == "street" || w == "st") p.way = static_cast<int>(Way::Street);
+            else if (w == "boulevard" || w == "blvd") p.way = static_cast<int>(Way::Boulevard);
+            else if (w == "road" || w == "rd") p.way = static_cast<int>(Way::Road);
+            else p.name += w;
+        }
+        // A number is a street's, "45" or "45th".
+        if (!p.name.empty() && std::isdigit(static_cast<unsigned char>(p.name[0]))) p.name = ordinal(std::atoi(p.name.substr(0, 6).c_str()));
+        return p;
+    };
+    // The names a part may be: the one it is, or all that start so.
+    const auto names_like = [&](const Part& p) {
+        std::vector<int> out;
+        for (size_t k = 0; k < m_folded.size(); ++k)
+            if (m_folded[k] == p.name) return std::vector<int>{static_cast<int>(k)};
+        if (!std::isdigit(static_cast<unsigned char>(p.name[0])))
+            for (size_t k = 0; k < m_folded.size(); ++k)
+                if (m_folded[k].compare(0, p.name.size(), p.name) == 0) out.push_back(static_cast<int>(k));
+        return out;
+    };
+    const auto is = [](const Corner& c, int blade, const Part& p, int name) {
+        return c.name[blade] == name && (p.way < 0 || static_cast<int>(c.way[blade]) == p.way);
+    };
+
+    if (words.size() < 2) {
+        note = "a crossing is two ways, as in \"Asimov & 45th\"";
+        return nullptr;
+    }
+    const size_t from = parted > 0 && parted < words.size() ? parted : 1, to = parted > 0 && parted < words.size() ? parted : words.size() - 1;
+    std::string  why = "no way of that name";
+    for (size_t split = from; split <= to; ++split) {
+        const Part p = part(0, split), q = part(split, words.size());
+        if (p.name.empty() || q.name.empty()) continue;
+        const std::vector<int> a = names_like(p), b = names_like(q);
+        if (a.empty() || b.empty()) {
+            // A number past every street's end is a street too, for the avenue's sake below.
+            const std::string& number = a.empty() ? p.name : q.name;
+            const auto&        other  = a.empty() ? b : a;
+            if (!std::isdigit(static_cast<unsigned char>(number[0])) || other.size() != 1) continue;
+        }
+        if (a.size() > 1 || b.size() > 1) {
+            why = "more than one name starts with \"" + (a.size() > 1 ? p.name : q.name) + "\"";
+            continue;
+        }
+        // The corner itself, that of the broadest ways if roads elsewhere have the same names.
+        const Corner* best = nullptr;
+        const auto    rank = [](const Corner& c) { return static_cast<int>(c.way[0]) + static_cast<int>(c.way[1]); };
+        if (!a.empty() && !b.empty()) {
+            for (const Corner& c : m_corners)
+                if (((is(c, 0, p, a[0]) && is(c, 1, q, b[0])) || (is(c, 1, p, a[0]) && is(c, 0, q, b[0]))) && (!best || rank(c) < rank(*best)))
+                    best = &c;
+            if (best) return best;
+        }
+        // An avenue and a street that have none: the nearest along the avenue.
+        const bool  p_number = std::isdigit(static_cast<unsigned char>(p.name[0])) != 0;
+        const Part& number   = p_number ? p : q;
+        const auto& avenue   = p_number ? b : a;
+        if (std::isdigit(static_cast<unsigned char>(number.name[0])) && !avenue.empty()) {
+            const int street = std::atoi(number.name.c_str());
+            for (const world::StreetGrid& g : m_grids)
+                for (const auto& v : g.avenues) {
+                    if (v.name != name(avenue[0])) continue;
+                    if (street < 1 || street > g.streets) {
+                        note = v.name + " Avenue ends at " + ordinal(g.streets) + " Street";
+                        return nullptr;
+                    }
+                    for (const Corner& c : m_corners)
+                        if (c.way[0] == Way::Avenue && c.way[1] == Way::Street && c.name[0] == avenue[0]
+                            && (!best || std::abs(std::atoi(name(c.name[1]).c_str()) - street) < std::abs(std::atoi(name(best->name[1]).c_str()) - street)))
+                            best = &c;
+                    if (best) note = "no corner at " + ordinal(street) + " Street; the nearest is " + name(best->name[1]);
+                    return best;
+                }
+        }
+        // Two boulevards that meet at a roundabout, with others between them there: a corner of the one by a corner of
+        // the other.
+        for (size_t k = 0; k < m_corners.size() && !a.empty() && !b.empty(); ++k) {
+            const Corner& c = m_corners[k];
+            if (!is(c, 0, p, a[0]) && !is(c, 1, p, a[0])) continue;
+            const auto by = [&](const Corner& d) {
+                return (is(d, 0, q, b[0]) || is(d, 1, q, b[0])) && std::hypot(world::wrap_dx(c.x - d.x), c.y - d.y) < 250.0;
+            };
+            for (size_t n = k; n-- > 0 && c.y - m_corners[n].y < 250.0;) if (by(m_corners[n])) best = &c;
+            for (size_t n = k + 1; n < m_corners.size() && m_corners[n].y - c.y < 250.0; ++n) if (by(m_corners[n])) best = &c;
+            if (best) {
+                note = "they meet nearby";
+                return best;
+            }
+        }
+        why = plain(name(a.empty() ? b[0] : a[0])) + " and " + (b.empty() || a.empty() ? number.name : plain(name(b[0]))) + " don't meet at a sign";
+    }
+    note = why;
+    return nullptr;
 }
 
 void SignSystem::create(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& platforms,
-                        const world::HubInterior* interior, const TrainSystem& trains, const CraftSystem& craft,
+                        const std::vector<std::vector<world::BridgeInstance>>& street_signs,
+                        const std::vector<std::vector<uint16_t>>& sign_names, const world::HubInterior* interior, const TrainSystem& trains, const CraftSystem& craft,
                         const HubSystem& hubs)
 {
     m_signs.clear();
@@ -79,6 +410,7 @@ void SignSystem::create(const world::Manifest& m, const std::vector<std::vector<
     m_craft  = &craft;
     m_hubs   = &hubs;
     m_radius = m.radius;
+    create_corners(m, street_signs, sign_names);
 
     for (const world::StationPlot& p : m.stations) {
         Station s{world::wrap_x(p.x), p.y, p.zone, p.index, true, -1};
@@ -224,9 +556,9 @@ SignLine SignSystem::pad_line(int bay, double t) const
     const CraftSystem::Visit v = m_craft->at_bay(bay, t);
     if ((l.called = v.craft >= 0)) {
         const int pad = m_craft->pad(v.craft);
-        l.to   = pad >= 0 ? "STRIP " + letter(zone_at(m_craft->pads()[static_cast<size_t>(pad)].x)) : "HEAT WORKS";
-        l.from = pad >= 0 ? "STATION " + station_name(station_at(m_craft->pads()[static_cast<size_t>(pad)].x,
-                                                                m_craft->pads()[static_cast<size_t>(pad)].y, 150.0))
+        l.to   = pad >= 0 ? strip_name(zone_at(m_craft->pads()[static_cast<size_t>(pad)].x)) : "HEAT WORKS";
+        l.from = pad >= 0 ? "STATION " + std::to_string(m_stations[static_cast<size_t>(station_at(m_craft->pads()[static_cast<size_t>(pad)].x,
+                                                                m_craft->pads()[static_cast<size_t>(pad)].y, 150.0))].index + 1)
                           : "GALLERY";
         l.rgb  = strip_color(m_craft->livery(v.craft));
         l.here = v.here;
@@ -262,9 +594,9 @@ SignLine SignSystem::berth_line(int berth, double t) const
     const CraftSystem::Visit v = m_craft->at_berth(berth, t);
     if ((l.called = v.craft >= 0)) {
         const int pad = m_craft->pad(v.craft);
-        l.to   = pad >= 0 ? "STRIP " + letter(zone_at(m_craft->pads()[static_cast<size_t>(pad)].x)) : "NORTH HUB";
-        l.from = pad >= 0 ? "STATION " + station_name(station_at(m_craft->pads()[static_cast<size_t>(pad)].x,
-                                                                m_craft->pads()[static_cast<size_t>(pad)].y, 150.0))
+        l.to   = pad >= 0 ? strip_name(zone_at(m_craft->pads()[static_cast<size_t>(pad)].x)) : "NORTH HUB";
+        l.from = pad >= 0 ? "STATION " + std::to_string(m_stations[static_cast<size_t>(station_at(m_craft->pads()[static_cast<size_t>(pad)].x,
+                                                                m_craft->pads()[static_cast<size_t>(pad)].y, 150.0))].index + 1)
                           : "PAD " + std::to_string(m_craft->bay_of(v.craft) + 1);
         l.rgb  = strip_color(pad >= 0 ? zone_at(m_craft->pads()[static_cast<size_t>(pad)].x) : m_craft->livery(v.craft));
         l.here = v.here;
@@ -285,12 +617,12 @@ SignLine SignSystem::train_line(const TrainSystem::Halt& h, double t) const
         l.from = "UPPER LEVEL";
         const int end = station_at(h.x, h.to, 20.0);
         l.to = h.turns ? "TURNS BACK HERE"
-                       : (h.way > 0 ? "NORTH TO " : "SOUTH TO ") + (end >= 0 ? station_name(end) : std::string("END"));
+                       : "TO " + (end >= 0 ? station_name(end) : std::string("THE END"));
     } else {
         l.line = "LATERAL";
         l.rgb  = k_loop;
         l.from = "LOWER LEVEL";
-        l.to   = "TO STRIP " + letter(zone_at(h.to));
+        l.to   = "TO " + strip_name(zone_at(h.to));
     }
     const TrainSystem::Call c = m_trains->call(h, t);
     l.here = c.here;
@@ -330,8 +662,8 @@ void SignSystem::table(const Sign& s, const std::vector<SignLine>& rows, const s
     const float w = s.width, h = s.height, x0 = -0.5f * w, m = 0.018f * w;
     const float unit = h / (static_cast<float>(room) + 2.15f);      // the title is 1.4 of a row, the headings 0.75
     float y = 0.5f * h;
-    out.texts.push_back({x0 + m, y - 0.72f * unit, 0.62f * unit, 0.70f * w, SignText::Left, k_white, title});
-    out.texts.push_back({-x0 - m, y - 0.72f * unit, 0.62f * unit, 0.26f * w, SignText::Right, k_white, corner});
+    out.texts.push_back({x0 + m, y - 0.72f * unit, 0.62f * unit, 0.52f * w, SignText::Left, k_white, title});
+    out.texts.push_back({-x0 - m, y - 0.72f * unit, 0.45f * unit, 0.42f * w, SignText::Right, k_white, corner});
     y -= 1.4f * unit;
     const auto col = [&](int k) { return x0 + cols[k] * w; };
     const auto wide = [&](int k) { return ((k < 4 ? cols[k + 1] : 1.0f) - cols[k]) * w - m; };
@@ -378,8 +710,10 @@ void SignSystem::compose(const Sign& s, double t, SignFace& out) const
     case Kind::Station: {
         static const char* const heads[] = {"LINE", "TO", "FROM", "STATUS", "TIME   THEN"};
         static const float       cols[]  = {0.0f, 0.18f, 0.44f, 0.60f, 0.765f};
-        table(s, rows, "STATION " + station_name(s.index), "STRIP " + letter(m_stations[static_cast<size_t>(s.index)].zone),
-              heads, cols, static_cast<int>(rows.size()), out);
+        // Where it is in the city, in the corner.
+        const Station&    at    = m_stations[static_cast<size_t>(s.index)];
+        const std::string where = upper(plain(address(at.x, at.y)));
+        table(s, rows, strip_name(at.zone) + ", STATION " + std::to_string(at.index + 1), where, heads, cols, static_cast<int>(rows.size()), out);
         break;
     }
     case Kind::Platform: {
@@ -397,7 +731,7 @@ void SignSystem::compose(const Sign& s, double t, SignFace& out) const
         }
         if (rows.size() == 1) {
             const float mid = -0.5f * h + 0.17f * h, cap = 0.17f * h;
-            out.texts.push_back({x0 + 0.5f * m, mid, cap, 0.4f * w, SignText::Left, k_white, "STATION " + station_name(s.index)});
+            out.texts.push_back({x0 + 0.5f * m, mid, cap, 0.4f * w, SignText::Left, k_white, station_name(s.index)});
             out.texts.push_back({-x0 - 0.5f * m, mid, cap, 0.5f * w, SignText::Right, k_grey, "NEXT AFTER " + clock_text(l.next)});
         }
         break;
@@ -430,7 +764,7 @@ void SignSystem::compose(const Sign& s, double t, SignFace& out) const
 
 // -- To render space ------------------------------------------------------------------------
 
-bool SignSystem::place(const Sign& s, double cam_x, double cam_y, double cam_alt, double t, SignFace& out) const
+bool SignSystem::place(const Sign& s, double far, double cam_x, double cam_y, double cam_alt, double t, SignFace& out) const
 {
     double at[3], n[3], u[3];
     if (s.where == Where::Map) {
@@ -472,7 +806,7 @@ bool SignSystem::place(const Sign& s, double cam_x, double cam_y, double cam_alt
         for (int k = 0; k < 3; ++k) at[k] += b.origin[k];
     }
     // Seen from in front, and near enough to read.
-    const double dist = std::hypot(at[0], at[1], at[2]), far = k_far * s.height;
+    const double dist = std::hypot(at[0], at[1], at[2]);
     if (dist > far || n[0] * at[0] + n[1] * at[1] + n[2] * at[2] > -0.02 * dist) return false;
     // The reader looks along −n; render space is left-handed, so their right is up × look.
     const double right[3] = {n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]};
@@ -485,6 +819,28 @@ bool SignSystem::place(const Sign& s, double cam_x, double cam_y, double cam_alt
     return true;
 }
 
+void SignSystem::gather_corners(double cam_x, double cam_y, double cam_alt, std::vector<SignFace>& out) const
+{
+    if (cam_alt > 2.0 * k_far_corner) return;
+    auto b = std::lower_bound(m_blades.begin(), m_blades.end(), cam_y - k_far_corner, [](const Blade& p, double y) { return p.y < y; });
+    for (; b != m_blades.end() && b->y < cam_y + k_far_corner; ++b) {
+        if (std::fabs(world::wrap_dx(b->x - cam_x)) > k_far_corner) continue;
+        const double c = std::cos(b->heading), sn = std::sin(b->heading);
+        for (const world::Screen& q : m_faces[static_cast<size_t>(b->way)]) {
+            const double a = b->heading + q.facing * k_pi / 180.0;
+            Sign s;
+            s.x = b->x + c * q.x - sn * q.y, s.y = b->y + sn * q.x + c * q.y, s.z = b->z + q.z;
+            s.n[0] = std::cos(a), s.n[1] = std::sin(a);
+            SignFace f;
+            if (!place(s, k_far_corner, cam_x, cam_y, cam_alt, 0, f)) continue;
+            f.painted = true;
+            f.texts.push_back({0, 0, 0.72f * q.height, 0.94f * q.width, SignText::Middle, b->way == Way::Road ? k_dark : k_white,
+                               name(b->name), word(b->way)});
+            out.push_back(std::move(f));
+        }
+    }
+}
+
 void SignSystem::gather(double cam_x, double cam_y, double cam_alt, double t, std::vector<SignFace>& out) const
 {
     // Which are worth placing at all: the hubs' only from inside or beside them, the stations' by the map.
@@ -492,12 +848,13 @@ void SignSystem::gather(double cam_x, double cam_y, double cam_alt, double t, st
         return f.radius > 0 && std::fabs(cam_y - f.apex_y) < 700.0 && m_radius - cam_alt < 400.0;
     };
     const bool hub = near_end(m_frames[0]), south = near_end(m_frames[1]);
+    gather_corners(cam_x, cam_y, cam_alt, out);
     for (const Sign& s : m_signs) {
         if (s.where == Where::Map ? std::fabs(s.y - cam_y) > 400.0 || std::fabs(world::wrap_dx(s.x - cam_x)) > 400.0
                                   : !(s.where == Where::Drum ? hub : south))
             continue;
         SignFace f;
-        if (!place(s, cam_x, cam_y, cam_alt, t, f)) continue;
+        if (!place(s, k_far * s.height, cam_x, cam_y, cam_alt, t, f)) continue;
         compose(s, t, f);
         out.push_back(std::move(f));
     }

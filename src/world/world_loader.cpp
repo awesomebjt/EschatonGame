@@ -168,11 +168,12 @@ void cut_circumferential(const ChunkData& chunk, double cut_origin, double step,
 
 // bridges.bin or one of its like, as instances by module type.
 static bool load_modules(const std::string& dir, const Manifest& m, const BridgeManifest& block,
-                         std::vector<std::vector<BridgeInstance>>& out)
+                         std::vector<std::vector<BridgeInstance>>& out, std::vector<std::vector<uint16_t>>* numbers = nullptr)
 {
     const auto file = load_bridge_file(dir + "/" + block.file);
     if (!file) return false;
     out.resize(block.types.size());
+    if (numbers) numbers->resize(block.types.size());
     for (const BridgeRecord& b : *file) {
         if (b.type >= out.size() || b.i < 0 || b.i >= m.columns || b.j < -m.end_rows || b.j >= m.rows + m.end_rows) {
             std::fprintf(stderr, "world: %s has a malformed module\n", block.file.c_str());
@@ -180,6 +181,7 @@ static bool load_modules(const std::string& dir, const Manifest& m, const Bridge
         }
         out[b.type].push_back({b.x, b.y, b.z, b.rot, static_cast<float>(b.i), static_cast<float>(b.j),
                                b.stretch, b.slope});
+        if (numbers) (*numbers)[b.type].push_back(b.bridge);
     }
     return true;
 }
@@ -336,7 +338,8 @@ std::optional<WorldData> load_world(const std::string& dir)
         || (m.lobbies && !load_modules(dir, m, *m.lobbies, w.lobbies))
         || (m.landmarks && !load_modules(dir, m, *m.landmarks, w.landmarks))
         || (m.features && !load_modules(dir, m, *m.features, w.features))
-        || (m.lamps && !load_modules(dir, m, *m.lamps, w.lamps)))
+        || (m.lamps && !load_modules(dir, m, *m.lamps, w.lamps))
+        || (m.street_signs && !load_modules(dir, m, *m.street_signs, w.street_signs, &w.sign_names)))
         return std::nullopt;
 
     // Trees: optional (worlds planted before them have no trees block).

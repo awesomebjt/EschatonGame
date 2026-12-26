@@ -107,6 +107,7 @@ static std::vector<TableDeck> g_table_decks;
 static render::BridgeRenderer g_props;     // the parks' benches
 static render::BridgeRenderer g_shops, g_eateries, g_lobbies;   // the skyscrapers' ground floors
 static render::BridgeRenderer g_diners;    // the corner diners: rooms, fronts and terraces
+static render::BridgeRenderer g_street_signs;  // the posts and blades on the streets' corners
 static render::BridgeRenderer g_lamps;     // the street and park lamps' posts
 static render::LampLights     g_lamp_lights;   // their glow at night (and their pools, via g_trees)
 static render::MarkingRenderer g_markings; // the lines, crossings and manholes on the roads
@@ -527,6 +528,10 @@ static bool load_scene()
     // The towers' shells are open below only to their LOD1's end (400 m and the hysteresis); beyond, fs_building
     // draws the shopfronts.
     for (render::BridgeRenderer* r : {&g_shops, &g_eateries, &g_lobbies}) r->far = 620.0f;
+    const auto sign_names   = world->sign_names;
+    const auto street_signs = world->street_signs;      // for their names, as the platforms
+    load_modules(m.street_signs, world->street_signs, "street_signs", g_street_signs, 0.0f);
+    g_street_signs.far = 260.0f;
     g_lamps.far = 450.0f;   // a post is a pixel wide beyond; the glow goes on
     load_modules(m.landmarks, world->landmarks, "landmarks", g_landmarks, 0.0f);
     load_modules(m.features, world->features, "features", g_features, 0.0f);
@@ -584,9 +589,10 @@ static bool load_scene()
             }
         }
     }
-    g_signs.create(m, platforms, interior ? &*interior : nullptr, g_trains, g_craft, g_hub_walk);
-    printf("signs: %zu\n", g_signs.signs().size());
+    g_signs.create(m, platforms, street_signs, sign_names, interior ? &*interior : nullptr, g_trains, g_craft, g_hub_walk);
+    printf("signs: %zu, and %zu on street corners\n", g_signs.signs().size(), g_signs.corners().size());
     g_debug_host.craft       = &g_craft;
+    g_debug_host.signs       = &g_signs;
     g_debug_host.craft_clock = &g_craft.clock;
 
     // Street life: decoration, but the cars collide.
@@ -1162,7 +1168,7 @@ static void render_scene()
     move_table_decks();
     move_rides();
     for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners,
-                                      &g_shops, &g_eateries, &g_lobbies})
+                                      &g_shops, &g_eateries, &g_lobbies, &g_street_signs})
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow, g_world.walls());
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
@@ -1172,7 +1178,8 @@ static void render_scene()
     g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
     g_sign_list.clear();
     g_signs.gather(g_cam.x, g_cam.y, g_cam.alt, g_trains.clock, g_sign_list);
-    g_sign_faces.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, world::kMapW / (2.0 * std::numbers::pi), g_crt, g_sign_list);
+    g_sign_faces.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow,
+                        world::kMapW / (2.0 * std::numbers::pi), g_map_h, g_crt, g_sign_list);
     g_sky.submit(k_view_world, g_cam, reversed_z, g_trains.clock);
     g_pipes.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
@@ -1507,6 +1514,7 @@ static void free_scene()
     g_eateries.destroy();
     g_lobbies.destroy();
     g_lamps.destroy();
+    g_street_signs.destroy();
     g_lamp_lights.destroy();
     g_markings.destroy();
     g_landmarks.destroy();

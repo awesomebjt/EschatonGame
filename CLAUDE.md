@@ -439,7 +439,7 @@ Heights come from `skyline()`: a cosine along the strip cresting at each station
 
 At a station the two lines cross 5 m apart, with platforms outside their tracks level with the trains' floors; in each corner a ramp of 1 in 13 joins the two that meet there, so one can change trains without a step. Stairs lead down to the street. At the end stations stairs go up from the islands and the outer platforms to a concourse over the tracks' ends, high enough for the trains to the tables to pass under; its far end is a landing pad, at the north end (+y) for the passenger craft from the hub, at the south end for the shuttles to the gallery (see "Passenger Craft").
 
-**Signs and countdowns** (`docs/decisions/0036-signs-and-countdowns.md`): the strips are called A, B and C, their stations 1 to 6 from the south. A board over every platform says which train it is for, where that goes and how long until it arrives or departs; larger ones on the platforms and concourses list everything that calls at the station. They are worked out from the timetable as they are looked at (`game::SignSystem`, `render::SignRenderer`); the boards themselves are station modules (`SIGN_*` in `tools/station_shapes.py`).
+**Signs and countdowns** (`docs/decisions/0036-signs-and-countdowns.md`): the strips are called Xanadu, Shakari and Trantor, their stations 1 to 6 from the south. A board over every platform says which train it is for, where that goes and how long until it arrives or departs; larger ones on the platforms and concourses list everything that calls at the station. They are worked out from the timetable as they are looked at (`game::SignSystem`, `render::SignRenderer`); the boards themselves are station modules (`SIGN_*` in `tools/station_shapes.py`).
 
 Every seat in a train or craft answers **E**: one sits, the eye 1 m over the cushion, held where the seat goes and free to look round, and E again stands up (`game::sit`, `stand`, `src/game/seats.*`). A share of seats have someone in them already (`seat_taken`: 35% in trains, 40% in craft, a pure function of the seat), which one can't take. On a craft's flight back to the hub a rider is seated and held whatever they do, since the docking turns and rolls too hard to walk through.
 
@@ -455,6 +455,10 @@ Every seat in a train or craft answers **E**: one sits, the eye 1 m over the cus
 - lit things keep their colour through the night's desaturation (`haze_apply`)
 
 They cost ~0.25–1 ms of GPU at night and nothing by day. Rationale: `docs/decisions/0019-night-lights-and-the-day.md`.
+
+### Street Names and Signs
+
+Each kind of way has a word of its own. In the strips the lengthwise ones are **Avenues**, named after people, a theme to a strip (Xanadu spaceflight and physics, Shakari invention and computing, Trantor science fiction and philosophy; the malls are O'Neill, Turing and Asimov Avenue), and the ones across **Streets**, numbered from 1st at the north end southward. The old city's broad ways are **Boulevards**, 643, each name used once in the habitat, and those between them **Roads**, 10.5k, which use the names again but so that **two names meet at one place only**. Its 21 districts (between two strips and two belts) have a theme each: astronauts, cosmonauts, astronomers, chemists and so on. `tools/street_names.toml` is the list for every map, 999 names; `tools/street_names.py` says which way has which; `tools/street_signs.py` (after the lamps; 47 s) writes the strips' into the manifest's `strips` and places 35,324 signs on the corners (`street_signs.bin`; shapes `tools/sign_shapes.py`, models `tools/forma_signs.py`), whose blades `game::SignSystem` writes, a colour to a kind of way. The console's `teleport(:Asimov, 45)` or `teleport(:Armstrong, :Aldrin)` goes to a corner, `Streets.here` says where one is. Rationale: `docs/decisions/0037-street-names.md`.
 
 ### Corner Diners
 
@@ -619,6 +623,12 @@ python3 forma_shops.py && python3 forma_eateries.py && python3 forma_lobbies.py
 python3 street_lamps.py --world ../world
 python3 forma_lamps.py
 
+# the street names and the signs on the corners alone on an existing export (~47 s; writes street_signs.bin, the
+# names in the manifest's strips and its street_signs block; rerun street_life.py after), and their models (needs
+# the `forma` CLI; under a second)
+python3 street_signs.py --world ../world
+python3 forma_signs.py
+
 # the roundabouts' statues and domed halls, and the strips' stadium, fair and zoo (needs the `forma` CLI;
 # seconds each, write assets/models/landmarks/ and assets/models/features/)
 python3 forma_landmarks.py
@@ -670,7 +680,7 @@ Run from `tools/CityGenerator/`. Tiles are generated separately and can place di
 
 ## World Data Formats
 
-Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin`, `traffic.bin` and `walks.bin` (street life); `markings.bin` (road markings and manhole covers); `pipes.bin` (the cooling's pipes at the hubs); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
+Directory layout, the binary chunk struct, the bgfx vertex layout, and the placeholder-art replacement plan are in `docs/WORLD_PIPELINE.md` — kept out of this file so it doesn't load into every session. Summary: `assets/world/cylinder_N/` holds `manifest.json` (map constants, palette, building catalogue, chunk table), `prototypes.bin` (per-type LOD0/LOD1 meshes), and one `chunk_III_JJJ.bin` per chunk (terrain mesh + building/monument instance tables, chunk-local coordinates), plus `trees.bin` (every tree, 10 bytes each, grouped by chunk) `bridges.bin` (every bridge module, 32 bytes each), and `maglev.bin`, `stations.bin`, `props.bin` (the benches), `lamps.bin` (the street lamps), `street_signs.bin` (the signs on the streets' corners), `diners.bin` (the corner diners), `shops.bin`, `eateries.bin` and `lobbies.bin` (the skyscrapers' ground floors), `landmarks.bin` (statues and domed halls) and `features.bin` (the strips' stadium, fairs and zoo) likewise; `people.bin`, `traffic.bin` and `walks.bin` (street life); `markings.bin` (road markings and manhole covers); `pipes.bin` (the cooling's pipes at the hubs); `paths.npz` (where the footpaths keep trees off); and `minimap/`, the tablet's map as PNG tiles, baked from all of that by `tools/minimap_bake.cpp`.
 
 ---
 
@@ -936,6 +946,7 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **The Moon and stars out of the Heat Works' window, and where the station is**: `docs/decisions/0034-the-window.md`
 - **The flights to the Heat Works' gallery, direct and from the south stations**: `docs/decisions/0035-flights-to-the-gallery.md`
 - **The boards at the stations and hubs, their names and countdowns**: `docs/decisions/0036-signs-and-countdowns.md`
+- **The streets' names, their signs and the list they come from**: `docs/decisions/0037-street-names.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`

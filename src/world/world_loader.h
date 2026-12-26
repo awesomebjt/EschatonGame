@@ -123,6 +123,8 @@ struct WorldData
     std::vector<std::vector<BridgeInstance>>   landmarks;    // the statues and domed halls
     std::vector<std::vector<BridgeInstance>>   features;     // the strips' stadiums, park, fairs and zoos
     std::vector<std::vector<BridgeInstance>>   lamps;        // the street and park lamps
+    std::vector<std::vector<BridgeInstance>>   street_signs; // on the streets' corners
+    std::vector<std::vector<uint16_t>>         sign_names;   // of each of those, which of Manifest::sign_names it says
     // Building colour by BuildingMaterial. load_world sets every entry to the
     // manifest's building material; load_building_models sets the detail materials.
     std::array<std::array<float, 3>, k_mat_count> material_rgb{};

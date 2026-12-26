@@ -54,14 +54,15 @@ bool CrtText::create(const std::string& font_path)
 
     // Each glyph's field, then packed in shelves. 128 is the edge; the value falls to 0 a spread outside.
     struct Bitmap { unsigned char* px = nullptr; int w = 0, h = 0, x = 0, y = 0; };
-    Bitmap bitmaps[95];
+    Bitmap bitmaps[k_glyphs];
     int    pen_x = 1, pen_y = 1, shelf = 0;
-    for (int i = 0; i < 95; ++i) {
-        Bitmap& b = bitmaps[i];
+    for (int i = 0; i < k_glyphs; ++i) {
+        Bitmap&   b    = bitmaps[i];
+        const int code = i < 95 ? 32 + i : static_cast<int>(k_letters[i - 95]);
         int     xoff = 0, yoff = 0;
-        b.px = stbtt_GetCodepointSDF(&font, scale, 32 + i, k_spread, 128, 128.0f / k_spread, &b.w, &b.h, &xoff, &yoff);
+        b.px = stbtt_GetCodepointSDF(&font, scale, code, k_spread, 128, 128.0f / k_spread, &b.w, &b.h, &xoff, &yoff);
         int advance = 0, lsb = 0;
-        stbtt_GetCodepointHMetrics(&font, 32 + i, &advance, &lsb);
+        stbtt_GetCodepointHMetrics(&font, code, &advance, &lsb);
         Glyph& g  = m_glyphs[i];
         g.advance = float(advance) * scale;
         if (!b.px) continue;   // the space has no outline
@@ -80,7 +81,7 @@ bool CrtText::create(const std::string& font_path)
 
     const bgfx::Memory* mem = bgfx::alloc(uint32_t(k_atlas_w * atlas_h));
     std::memset(mem->data, 0, mem->size);
-    for (int i = 0; i < 95; ++i) {
+    for (int i = 0; i < k_glyphs; ++i) {
         const Bitmap& b = bitmaps[i];
         if (!b.px) continue;
         for (int r = 0; r < b.h; ++r)
@@ -112,6 +113,25 @@ bool CrtText::create(const std::string& font_path)
         return false;
     }
     return true;
+}
+
+const CrtText::Glyph* CrtText::glyph(char32_t c) const
+{
+    if (c >= 32 && c < 127) return &m_glyphs[c - 32];
+    for (int i = 95; i < k_glyphs; ++i)
+        if (k_letters[i - 95] == c) return &m_glyphs[i];
+    return nullptr;
+}
+
+char32_t CrtText::next(std::string_view& utf8)
+{
+    const auto byte = [&](size_t k) { return k < utf8.size() ? static_cast<unsigned char>(utf8[k]) : 0u; };
+    const uint32_t b = byte(0);
+    const size_t   n = b < 0x80 ? 1 : b < 0xE0 ? 2 : b < 0xF0 ? 3 : 4;
+    uint32_t       c = n == 1 ? b : b & (0xFFu >> (n + 1));
+    for (size_t k = 1; k < n; ++k) c = c << 6 | (byte(k) & 0x3Fu);
+    utf8.remove_prefix(std::min(n, utf8.size()));
+    return c;
 }
 
 void CrtText::destroy()

@@ -1681,7 +1681,7 @@ def plan_streets(net, reg):
     """Everything between the network and the buildings for a box of map: boulevards and
     avenues in a window around it, superblocks, parkland and minor streets. Does not depend
     on the box beyond what it leaves out, so two boxes agree where they meet.
-    Returns dict(majors [(a, b, road index)], faces, green, streets)."""
+    Returns dict(majors [(a, b, road index)], faces, green, streets, quays: the first of them that is one)."""
     import factory_city
     import grid_city
     river, zones = net["river"], net["zones"]
@@ -1739,9 +1739,10 @@ def plan_streets(net, reg):
     for face, g in zip(faces, is_green):
         if not g:
             streets.extend(streets_for_superblock(face, river, discs))
+    quays = len(streets)                               # the streets from here on
     if QUAI_ROADS:
         streets.extend(factory_city.outside_forests(zones, build_quais(river, reg), reg))
-    return dict(majors=majors, faces=faces, green=green, streets=streets)
+    return dict(majors=majors, faces=faces, green=green, streets=streets, quays=quays)
 
 
 def generate(seed=SEED, region=REGION, network=None):
