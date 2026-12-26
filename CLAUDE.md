@@ -847,6 +847,7 @@ The snapshot format should be compact and versioned. Prefer flat binary over JSO
 - **This file** — project-wide architecture and invariants, loaded into every session. Keep it lean; move anything byte-level, tool-specific, or long-tail into a linked doc.
 - **`docs/WORLD_PIPELINE.md`** — byte-level world data reference and the placeholder-art replacement contract.
 - **`docs/CLIMATE.md`** — a design, of which only the pipes at the two ends and the Heat Works are built: how the skyscrapers, a ring of brine and radiators at the south end keep the habitat cool.
+- **`docs/STORY.md`** — the story and what one does in the game: what is decided, what is only suggested, and the first slice to build. None of it is built.
 - **`docs/CYLINDERS.md`** — the other cylinders so far: seeds, tentative names, what each is like. Nothing in it is decided.
 - **`TODO.md`** — the running list of what's broken, rough or not built yet. Add to it when you find a problem you aren't fixing on the spot; remove items when they're fixed.
 - **`docs/decisions/`** — one file per standing decision with rationale (format in `docs/decisions/README.md`), for things resolved mid-task that don't belong inlined here. Not auto-loaded; link from here when a decision should surface automatically.
@@ -946,7 +947,7 @@ eschaton/
 - [ ] Interactive-building override list format (which instances become entities)
 - [ ] NPC/AI architecture; nav mesh generation from the street graph (the generator already has it)
 - [ ] Save game format
-- [ ] Network/multiplayer (or strictly single-player?)
+- [x] Network/multiplayer: the story is single-player; sessions are a side feature for sharing the world with friends (`docs/STORY.md`)
 
 Resolved since earlier drafts: procedural vs hand-authored world layout (procedural generator, hand edits applied after), asset formats (custom binary chunks + glTF prototypes via cgltf), tile library vs generated terrain (generated, with the tile library retained for set pieces).
 

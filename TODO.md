@@ -248,6 +248,7 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **Thrown things have gaps.** They cast no shadow and don't hurt or
   startle anyone; they pass through people, pigeons and each other. Avatars have no hands, so what a player holds
   floats beside them.
+- [ ] **The story and its first slice** (`docs/STORY.md`): conversation, named people with routines, a tower's cellar, a notebook, saving, a telescope.
 - [ ] **Travel between cylinders**: transitions, persistent-state snapshots, save games. Their worlds can be generated
   (`docs/decisions/0041-many-cylinders.md`) and loaded one at a time with `--world`.
 - [ ] **Interactive buildings** (an override list turning chosen instances into
