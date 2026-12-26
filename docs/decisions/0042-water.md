@@ -45,6 +45,10 @@ drawn as froth by the shader. The current makes the same at the 7,900 piers. It 
 Cost at the river, day or night: 0.4–0.6 ms of GPU and 0.1–0.3 ms of CPU a frame more than the opaque water (3.3 and 3.1 ms in all;
 `--bench`, "river"; the console's `Water.near = false` and `Water.mirrors = false` compare).
 
+**The mirror is only drawn when water shows.** Each chunk's surface carries an occlusion query; when none has shown for 20 frames, behind
+buildings or trees, the banks aren't drawn for it, and they fade in over 8 when it does again, since the answer comes a few frames late. That had cost
+0.6 ms in the forest and the city with no water to be seen. Over 60 m up there are no waves either (`k_stir_height`).
+
 ## Alternatives considered
 
 - **Reflections in screen space**: no second drawing, but they lose the banks as soon as one looks down, which is when one sees them.

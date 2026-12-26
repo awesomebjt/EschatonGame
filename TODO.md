@@ -9,12 +9,6 @@ Last reviewed: 2026-12-26.
 
 ## Broken
 
-- [ ] **The riverwalk has holes in three places**, at bends of the river: about (14623, 19203), (15777, 20002) and (23405, 22048), up to
-  ~20 m long. The people, benches and lamps are there but the ground isn't, only water (`tools/riverwalk.py`; 10 of the 1,269 who
-  stand on the walks have nothing under them). `physics_check world life` sees one of them, but allows for a few.
-- [ ] Two of the riverwalk's trees stand 0.7 m apart at (14632, 19215), too close to walk between, so `physics_check world world` fails
-  "the capsule fits between any two trunks": where two stretches meet, `tools/riverwalk.py` doesn't keep its own trees apart, and
-  `place_trees.py` takes them as they are.
 - [ ] **Hairline gaps in some Forma building models**: thin blue lines between stones on a wall near a corner
   diner, seen from a few metres.
 
@@ -25,33 +19,22 @@ the main thread's work by part. On 2026-12-26, on an RX 7600-class GPU and a Ryz
 
 | Leg | CPU, middle / 99% / worst | GPU, middle / 99% / worst |
 |---|---|---|
-| End forest, 6 m up, 60 m/s | 3.2 / 4.3 / 7.5 | 2.9 / 3.1 / 7.9 |
-| Skyscraper strip, on foot | 4.2 / 5.1 / 5.1 | 5.9 / 5.9 / 5.9 |
-| The strip at night, 40 m up, 60 m/s | 4.7 / 5.7 / 6.4 | 5.3 / 5.4 / 6.0 |
-| Old city, 30 m up, 90 m/s | 2.8 / 3.8 / 4.3 | 2.3 / 2.4 / 2.5 |
-| 300 m up, 250 m/s | 4.4 / 6.6 / 8.2 | 4.1 / 5.0 / 5.5 |
-| River, 1 m over it | 4.0 / 6.6 / 7.1 | 3.2 / 3.3 / 3.3 |
-| River at night | 4.1 / 6.8 / 7.3 | 3.3 / 3.5 / 3.5 |
+| End forest, 6 m up, 60 m/s | 2.1 / 3.3 / 4.2 | 2.5 / 3.1 / 3.4 |
+| Skyscraper strip, on foot | 4.0 / 4.1 / 5.0 | 5.8 / 5.9 / 5.9 |
+| The strip at night, 40 m up, 60 m/s | 4.4 / 4.6 / 5.9 | 5.3 / 5.3 / 6.0 |
+| Old city, 30 m up, 90 m/s | 2.5 / 2.7 / 3.0 | 2.0 / 2.4 / 2.4 |
+| 300 m up, 250 m/s | 3.5 / 3.7 / 5.2 | 4.1 / 4.5 / 5.0 |
+| River, 1 m over it | 3.7 / 4.3 / 4.6 | 3.1 / 3.2 / 3.2 |
+| River at night | 3.9 / 4.4 / 4.6 | 3.1 / 3.3 / 3.3 |
+| The hub, as one starts | 2.1 / 2.3 / 2.6 | 2.5 / 2.5 / 2.6 |
+| The hub, looking away from its end | 0.6 / 0.6 / 0.8 | 0.4 / 0.4 / 0.4 |
 
-The first measurements, before the water and the riverwalks were in, were lower: 1.8 ms of CPU in the forest and 3.4 in the strip,
-2.3 and 5.1 of GPU. Why hasn't been looked into, and the forest's rise is the odd one.
-
-The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M triangles on 2026-12-24.
-
-### Do first
-
-- [ ] **Give the renderer a notion of where the player is (outdoors, building, hub, vehicle) before building
-  indoor scenes.** Today an interior pays for whatever habitat lies in the frustum behind its walls. The hub
-  is the clearest case: it looks down the axis at the whole cylinder, 16.1M triangles, which culling can't help,
-  though little of it shows from inside. Each kind of place should say which passes run (terrain, far
-  buildings, trees, clouds, figures, lamps, shade window), with portals or a simple visible set for doors and
-  windows. Culling alone won't do it: what is behind a wall but inside the frustum is still drawn.
+What is left over the first measurements, before the water and the riverwalks (1.95 and 2.35 in the forest, 3.7 and 5.8 in the strip), is the
+riverwalks' and marinas' modules and the reflections, where they show.
 
 ### Hitches while moving
 
-- [ ] **Loading blocks the main thread:** 3.8 s in Release, 16 s in Debug, then frames of ~200 and ~160 ms. Move file
-  reading, collision and cloud generation to a worker behind a loading screen. `build_far_shadow` (0.37 s; 1.8 s
-  Debug) depends only on the world, so bake it offline like the minimap. Cylinder transitions will need this too.
+- [ ] The first frame or two after loading take up to 87 ms, probably the first use of each shader and the tablet's plate; not looked into.
 
 ### CPU per frame
 
@@ -60,8 +43,8 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
 
 ### Before gameplay adds load
 
-- [ ] **Measure on GTX 1060-class hardware.** Up to 7.3 ms on this GPU, where the whole cylinder is in view (the hub,
-  or flying along the axis), suggests the 60 fps target is at risk there before any gameplay, shadows or indoor detail is added.
+- [ ] **Measure on GTX 1060-class hardware.** Up to 6 ms on this GPU in a strip, and 7 where the whole cylinder is in view
+  (flying along the axis), suggests the 60 fps target is at risk there before any gameplay, shadows or indoor detail is added.
 - [ ] **Budget NPCs and dynamic objects.** Physics runs up to 30 catch-up steps after a slow frame (`k_max_frame` 0.25 s),
   so anything added per step multiplies just when the game is already behind. Tick NPCs by the distance tiers
   in `CLAUDE.md`, as thrown objects are (0.34 ms a frame for 128 bouncing at once).
@@ -81,7 +64,7 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
 
 - [ ] All 1,594 are the same room with the same sign, and only the guests differ. A few layouts, colours and names
   picked by a hash of the place would do a lot; other shops need the same (`docs/decisions/0021-corner-diners.md`).
-- [ ] No sound inside, the staff don't move, the kitchen is a lit hatch, and the doors are fixed open.
+- [ ] The staff don't move, the kitchen is a lit hatch, and the doors are fixed open.
 
 ### The old city's ground floors
 
@@ -90,7 +73,7 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
 
 ### Cathedrals
 
-- [ ] No bells, organ or echo inside; no coloured light on the floor under the windows; the towers can't be climbed.
+- [ ] No organ or echo inside; no coloured light on the floor under the windows; the towers can't be climbed.
 - [ ] Stained glass is opaque, and the same few colours in panes throughout: no figures. A window's lights stand straight to the arch, without tracery between them.
 - [ ] They change LOD at 110 m at a stroke, from tracery and leaves to plain openings, which shows.
 
@@ -100,7 +83,6 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
   aisle, as the restaurants have (`docs/decisions/0022-skyscraper-ground-floors.md`).
 - [ ] The lifts' doors don't open, and there is nothing to ride to.
 - [ ] Every shop of a kind has the same room and the same name on it (BOOKS); only the sign's colour differs.
-- [ ] There is no sound in the restaurants, shops or halls.
 
 ### The wingsuit and hurts
 
@@ -136,7 +118,7 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
   crosses a road or goes through a door, they pass through each other and the player, and at the end of a broken
   pavement they turn on the spot. Pigeons don't land, and don't collide.
 - [ ] A few still figures are off the ground: in 76,133 sampled, 5 stood over 15 cm off what is under
-  them, where a curb's face misleads the placement or the riverwalk has a hole (above; `physics_check world life`).
+  them, where a curb's face misleads the placement (`physics_check world life`).
 - [ ] The figures have no shadows and no LOD hysteresis; past 450 m there are none at all, so a street seen
   from a tower is empty.
 - [ ] The headlights' light has no shadows: a beam goes through a car or a person ahead of it, and onto a wall whichever
@@ -193,7 +175,7 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
   1,096 corners of the old city have no sign, for want of pavement or of room by a lamp.
 - [ ] Nothing in the streets points to the stations, the trains and craft have no displays inside, and nothing is
   announced (`docs/decisions/0036-signs-and-countdowns.md`).
-- [ ] The boards' cards and wheels make no sound as they turn (`docs/decisions/0044-tubes-and-flaps.md`), and nothing on a monitor can be read.
+- [ ] Nothing on a monitor can be read (`docs/decisions/0044-tubes-and-flaps.md`).
 - [ ] The hubs' docking bays are empty and can't be entered: no containers, harnesses or arms, and the
   steel wall's hatch is shut. The containers' rail out of the bay isn't designed. Phase 6 of
   `docs/decisions/0015-hubs-at-the-apexes.md`.
@@ -258,11 +240,11 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **Chunk streaming and eviction**: the whole cylinder loads at once.
 - [ ] **The tablet's map** (`docs/decisions/0038-tablet-map.md`) has no directions along the streets, no time or next train, and
   nothing of a hub's inside. The hand and tablet are boxes, a placeholder.
-- [ ] **Audio** (miniaudio, `src/audio/`): the terminal's bed has no voices; it wants a real CC0 walla
-  recording when one turns up. The birdsong repeats every ~3.5 s; single chirps scattered over it would
+- [ ] **Audio** (miniaudio, `src/audio/`): people talk only as a bed, a room's or a street's, not from
+  where they stand, and the bed is the same day and night. The birdsong repeats every ~3.5 s; single chirps scattered over it would
   hide that. Other players make no sound (no footsteps). No occlusion, reverb or doppler: a train's hum
   carries through buildings, and indoors the outside beds are just turned down. Nothing for
-  the weather's wind, crowds in the streets or the factories (the rush of a fall or glide is there). What is thrown sounds like footsteps, for want of sounds of its own.
+  the weather's wind, the traffic or the factories (the rush of a fall or glide is there). What is thrown sounds like footsteps, for want of sounds of its own.
 - [ ] **Thrown things have gaps.** They cast no shadow and don't hurt or
   startle anyone; they pass through people, pigeons and each other. Avatars have no hands, so what a player holds
   floats beside them.

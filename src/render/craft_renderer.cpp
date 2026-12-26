@@ -128,7 +128,7 @@ void CraftRenderer::draw(bgfx::ViewId view, const Mesh& mesh, const float mtx[16
     }
 }
 
-void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                            const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
                            const TreeShadowBinding& shade, const game::CraftSystem& craft)
 {
@@ -136,8 +136,6 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
     if (!ready() || !craft.enabled()) return;
     m_cam   = cam_in;
     m_cam.x = world::wrap_x(m_cam.x);
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
 
     m_cylinder[0] = static_cast<float>(m_radius);
     m_cylinder[1] = static_cast<float>(m_cam.alt);
@@ -197,7 +195,7 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         uint8_t& lod = m_lod[static_cast<size_t>(c)];
         while (lod > 0 && dist < m_bands[lod - 1u] * (1 - k_lod_hysteresis)) --lod;
         while (lod < edges && dist > m_bands[lod] * (1 + k_lod_hysteresis)) ++lod;
-        if (!sphere_visible(planes, mid, m_reach)) continue;
+        if (!view_proj.sees(mid, m_reach)) continue;
 
         float mtx[16];
         for (int k = 0; k < 3; ++k) {

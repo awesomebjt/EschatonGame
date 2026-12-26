@@ -413,6 +413,7 @@ struct HubManifest
     float drum_radius = 0, floor_radius = 0;
     float spin = 0;                     // the drum's, rad/s, the same way as the habitat's
     float drum_z0 = 0, drum_z1 = 0, bulkhead = 0;
+    float bulkhead_glass = 0, door[2] = {0, 0};     // glass from the axis to here; its doorways, a bay's each: wide, high
     float opening = 0, axis_clear = 0;
     float container_radius = 0, container_length = 0;
     HubTrusses trusses;                 // count 0 in worlds from before them

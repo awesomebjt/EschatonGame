@@ -53,6 +53,7 @@ WALK_RGB = (0.60, 0.57, 0.51)
 MARINA_W, MARINA_LEAST, MARINA_NEAR, MARINA_MOST = 160.0, 200.0, 500.0, 420.0
 DOCK_PITCH = 33.0           # m along the bank between two docks
 DOCK_MOST = 6               # lengths of dock run out from the walk
+TREES_APART = 4.0           # m between two trees by the street's edge
 CHANNEL = 50.0              # m of open water left down the middle
 BERTH = 4.7                 # m along a dock for a boat
 MOORED = 0.82               # of the berths, taken
@@ -244,6 +245,7 @@ class Bank:
     def __init__(self, job, banks, side, lo, hi, marinas, number, rng):
         self.job, self.b, self.side, self.lo, self.hi, self.marinas, self.number, self.rng = job, banks, side, lo, hi, marinas, number, rng
         self.slopes = {}                    # section -> (height at its first sample, at its last)
+        self.brink = None                   # the walk's outer edge
         self.gaps = {}                      # section -> [(x0, x1) along it] where the street's edge is open or built on
         ob = job.obstacles
         self.free = {i: not ob.under(banks.quad(i, side, -5.5, banks.out[i] + 1.0), 1.0)
@@ -277,6 +279,19 @@ class Bank:
             ends.append([float((self.b.p(k, self.side, u) - o) @ x) for u in (rs.WALL, rs.WALL + deep, rs.WALL - back)])
         a, b = sorted(ends, key=lambda e: e[0])
         return max(a), min(b)
+
+    def edge(self, i, x, half=0.0):
+        """How far before the section's wall the walk ends at x along it, the least and most over `half` either way. Where the river
+        narrows on the inside of a bend the bank is askew to it, by up to 27 degrees, and that isn't the walk's width."""
+        if self.brink is None:
+            self.brink = shapely.LineString([self.b.p(k, self.side, self.b.out[k]) for k in range(self.lo, self.hi + 1)])
+        o, ax, r, _ = self.frame(i)
+        far = []
+        for s in ((-half, 0.0, half) if half else (0.0,)):
+            a = o + ax * (x + s)
+            hit = shapely.LineString([a, a + r * 3 * rs.OUT]).intersection(self.brink)
+            far.append(shapely.Point(a).distance(hit) if not hit.is_empty else 0.0)     # past the stretch's end
+        return min(far), max(far)
 
     def place(self, which, name, i, x, y=0.0, z=rs.WALK_Z, turn=0.0, stretch=1.0, slope=0.0, accent=None):
         o, ax, r, _ = self.frame(i)
@@ -406,11 +421,13 @@ class Bank:
     def landing(self, i):
         self.garden(i)
         lo, hi = self.room(i, rs.OUT)
-        a, b = self.b.out[i], self.b.out[i + 1]
         if hi - lo < rs.LANDING[0] + 0.6:
             return
         c = (lo + hi) / 2
-        y = -((a + b) / 2 - rs.WALL) - 0.05
+        near, far = self.edge(i, c, rs.LANDING[0] / 2)
+        if far - near > 0.6:                # it would leave a gap to step over
+            return
+        y = -(near + far) / 2 - 0.05
         self.place("riverwalk", "landing", i, c, y, accent=self.rng.randrange(rs.ACCENTS))
         if self.rng.random() < 0.7:
             self.place("marina", "taxi", i, c, y - rs.LANDING[1] - rs.BOATS["taxi"][1] / 2 - 0.25, pc.Z_WATER,
@@ -431,8 +448,11 @@ class Bank:
             lo, hi = self.room(i, 0.0, 5.0)
             for s in (-0.28, 0.28):
                 q = o + x * ((lo + hi) / 2 + s * (hi - lo)) - r * 3.9
-                job.trees.append((round(float(q[0] % pc.MAP_W), 2), round(float(q[1]), 2), rng.choice(("cherry", "red_maple", "birch")),
-                                  round(rng.uniform(0.80, 0.98), 2)))
+                tree = (round(float(q[0] % pc.MAP_W), 2), round(float(q[1]), 2), rng.choice(("cherry", "red_maple", "birch")),
+                        round(rng.uniform(0.80, 0.98), 2))
+                # On the inside of a bend a section may be 4 m long.
+                if all(math.hypot(wrap(tree[0] - o_[0]), tree[1] - o_[1]) >= TREES_APART for o_ in job.trees[-12:]):
+                    job.trees.append(tree)
             self.place("riverwalk", "quay_bench", i, (lo + hi) / 2, 1.7, 0.0)
         out = min(self.b.out[i], self.b.out[i + 1])
         if out < rs.OUT - 0.5:
@@ -441,15 +461,16 @@ class Bank:
             return
         for x_ in ((-half * 0.42, half * 0.42) if kind != "stair" else (0.0,)):
             if not marina or kind == "stair":
-                self.place("riverwalk", "quay_bench", i, x_, -(out - rs.WALL - 1.1))
+                self.place("riverwalk", "quay_bench", i, x_, 1.1 - self.edge(i, x_, 1.0)[0])
         if marina:
             return
         if rng.random() < 0.4:
-            q = o + x * rng.uniform(-half * 0.2, half * 0.2) + r * (out - rs.WALL - 0.85)
+            at = rng.uniform(-half * 0.2, half * 0.2)
             face = math.atan2(r[0], r[1])       # a figure's yaw is its forward's angle from y toward x
             for s in ((-0.45, 0.45) if rng.random() < 0.6 else (0.0,)):
-                w = q + x * s
-                job.stand.append((round(float(w[0] % pc.MAP_W), 2), round(float(w[1]), 2), rs.WALK_Z, round(face + rng.uniform(-0.6, 0.6), 2)))
+                turned = rng.uniform(-0.6, 0.6)
+                w = o + x * (at + s) + r * (self.edge(i, at + s)[0] - 0.85)
+                job.stand.append((round(float(w[0] % pc.MAP_W), 2), round(float(w[1]), 2), rs.WALK_Z, round(face + turned, 2)))
 
     # -- the ground ---------------------------------------------------------------------------------
     def ground(self, i):
@@ -633,6 +654,15 @@ class Job:
         h = coloured(h, accent) if accent is not None else coloured(h, 0)
         self.rows[which].append((name, number, float(x), float(y), z, h, stretch, slope))
 
+    def clear_benches(self):
+        """Nobody stands in a bench: where the sections are short, the next one's may be where this one's people are."""
+        at = np.array([(r[2] % pc.MAP_W, r[3]) for r in self.rows["riverwalk"] if r[0] == "quay_bench" and r[4] < -1.0])
+        if len(at) and self.stand:
+            tree = shapely.STRtree(shapely.points(at))
+            hit = tree.query(shapely.points([s[:2] for s in self.stand]), "dwithin", 1.5)[0]
+            near = set(hit.tolist())
+            self.stand = [s for k, s in enumerate(self.stand) if k not in near]
+
     def boats_near(self, at):
         i, j = int(at[0] // 40), int(at[1] // 40)
         return [h for a in (-1, 0, 1) for b in (-1, 0, 1) for h in self._hulls.get((i + a, j + b), [])]
@@ -663,6 +693,7 @@ def apply(world, network, report=False):
                                    length=round((b - a) * pc.RIVER_STEP)))
             if report:
                 print(f"  {strip}: y {banks.y[lo]:.0f} .. {banks.y[hi]:.0f}, {(hi - lo) * pc.RIVER_STEP / 1000:.1f} km a bank, {len(marinas)} marinas")
+    job.clear_benches()
     written, tris = job.ground.write(world, manifest)
 
     import export_chunks as ec

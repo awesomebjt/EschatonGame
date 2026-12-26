@@ -51,7 +51,8 @@ AI architecture, dialogue tree format, save-game format once chosen.
   drum's map and is the player's real state; `Velocity` is relative to the drum, and
   `CylindricalPosition` is where that is at `clock` (the trains' clock), so the camera, the hubs'
   renderer and anything else that reads the habitat's coordinates need nothing new. The network
-  sends drum coordinates with the hub's index (`PlayerState::hub`).
+  sends drum coordinates with the hub's index (`PlayerState::hub`). `ways_out` lists the openings one sees out of the drum by,
+  which is what the habitat is drawn through (`docs/decisions/0045-seen-from-indoors.md`).
 - **Craft** (`craft.*`, `game::CraftSystem`; `docs/decisions/0015-hubs-at-the-apexes.md` → "How the
   craft fly", and `0035-flights-to-the-gallery.md`): 26 in three services (`CraftService`: `Pads`, `Direct`, `Shuttle`), each with
   its day, a list of phases and their lengths (`day`, `leg(craft, phase)`, `cycle(craft)`); three to a bay, five to the direct
@@ -87,7 +88,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
     a function of the clock too, from `rows`, which finds when a row last changed. A place is only on a letter's drum if it is in `k_deck`.
   - **Street signs** (`SignSystem::corners`; `docs/decisions/0037-street-names.md`) are apart from the boards, sorted by y, since there are
     35,322: `gather` looks only at the blades within 70 m. A strip's say the nearest avenue and street, the old city's their number in the
-    file. `find_corner` reads "Asimov & 45th" or "Armstrong & Aldrin" (the console's `teleport`), `address` writes it; `plain` takes accents off.
+    file. `turned` is for the ears: which boards near by changed between two frames. `find_corner` reads "Asimov & 45th" or "Armstrong & Aldrin" (the console's `teleport`), `address` writes it; `plain` takes accents off.
     `map_names` has where the tablet's map writes them, on the streets' middles.
 - **Seats** (`seats.*`): `seat_taken` says which seats have a rider (a hash of the vehicle and seat;
   35% in trains, 40% in craft) for the renderer and for sitting; `nearest_free_seat` finds the one a

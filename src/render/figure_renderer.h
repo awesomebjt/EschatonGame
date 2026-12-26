@@ -6,6 +6,7 @@
 
 #include <bgfx/bgfx.h>
 
+#include "render/culling.h"
 #include "render/tree_shadow.h"
 #include "world/figure_models.h"
 
@@ -49,7 +50,7 @@ public:
     // glass is dark from the third LOD on (tools/figures.py's bands).
     std::array<float, world::k_figures> far{{650, 300, 85, 450, 1100, 1100, 650}};
 
-    void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z, const FogParams& fog,
+    void submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z, const FogParams& fog,
                 const LightParams& light, const TreeShadowBinding& shade, double map_w, double map_h,
                 const std::vector<FigureInstance>& figures);
 

@@ -6,6 +6,8 @@
 
 #include "game/craft.h"
 #include "game/hubs.h"
+#include "game/signs.h"
+#include "game/street_life.h"
 #include "game/trains.h"
 #include "physics/collision_world.h"
 #include "render/culling.h"
@@ -35,6 +37,13 @@ constexpr Falloff k_ramp_falloff{3, 150};
 constexpr Falloff k_trap_falloff{10, 600};
 constexpr Falloff k_gate_falloff{2, 80};
 
+constexpr Falloff k_flaps_falloff{1.5f, 40};
+constexpr Falloff k_tick_falloff{0.6f, 7};
+constexpr Falloff k_bell_falloff{45, 2600};      // over the roofs: from most places the nearest of them can just be heard
+
+constexpr double k_quarter = 300.0;   // s from noon to dusk, to midnight, to dawn (light_cycle): when the bells ring
+constexpr double k_sound   = 343.0;   // m/s
+
 constexpr double k_express = 139.0;   // m/s, the fastest train (game::TrainService::express): its hum's top pitch
 
 // A clip moves this much in a frame when it is moving at all: doors and trap doors ease in, but even their
@@ -57,6 +66,12 @@ bool Soundscape::open(Mixer& mixer, const std::string& dir)
                 m_steps[s].push_back(c);
     for (int k = 1; k <= 4; ++k)
         if (const int c = clip("mechanisms/door_slide_" + std::to_string(k) + ".ogg", false); c >= 0) m_doors.push_back(c);
+    for (int k = 1; k <= 3; ++k)
+        if (const int c = clip("mechanisms/flaps_" + std::to_string(k) + ".ogg", false); c >= 0) m_flaps.push_back(c);
+    m_tick   = clip("mechanisms/wheel_tick.ogg", false);
+    m_bell   = clip("bells/cathedral_bell.ogg", false);
+    m_room   = clip("ambience/voices_room_loop.ogg", true);
+    m_street = clip("ambience/voices_street_loop.ogg", true);
     m_ramp  = clip("mechanisms/ramp_hydraulic.ogg", false);
     m_trap  = clip("mechanisms/trapdoor_hydraulic.ogg", false);
     m_fans  = clip("vehicles/craft_fans_loop.ogg", false);
@@ -85,10 +100,12 @@ bool Soundscape::open(Mixer& mixer, const std::string& dir)
     m_wind_voice  = mixer.start(m_wind, Bus::World, true, 0.0f, 1.0f, std::nullopt);
     m_river_voice = mixer.start(m_river, Bus::World, true, 0.0f, 1.0f, std::nullopt);
     m_under_voice = mixer.start(m_under, Bus::World, true, 0.0f, 1.0f, std::nullopt);
+    m_room_voice   = mixer.start(m_room, Bus::World, true, 0.0f, 1.0f, std::nullopt);
+    m_street_voice = mixer.start(m_street, Bus::World, true, 0.0f, 1.0f, std::nullopt);
     return true;
 }
 
-void Soundscape::set_world(const world::Manifest& m)
+void Soundscape::set_world(const world::Manifest& m, std::vector<Belfry> belfries)
 {
     if (m_mixer) {
         for (const TrainVoice& t : m_train) m_mixer->stop(t.hum);
@@ -100,6 +117,8 @@ void Soundscape::set_world(const world::Manifest& m)
     m_tails.clear();
     m_radius     = m.radius;
     m_strips     = m.strips;
+    m_belfries   = std::move(belfries);
+    m_struck.assign(m_belfries.size(), 0);
     m_have_clock = false;
 }
 
@@ -156,6 +175,7 @@ void Soundscape::update(const Scene& s, double dt)
     // console set it, or the world has just loaded) everything is only noted where it is.
     const double dc      = s.clock - m_clock;
     const bool   flowing = m_have_clock && s.active && dc >= 0 && dc < 0.5;
+    const double before = m_clock;
     m_clock      = s.clock;
     m_have_clock = true;
     m_eye[0] = s.cam_x, m_eye[1] = s.cam_y, m_eye[2] = s.cam_alt;
@@ -165,6 +185,9 @@ void Soundscape::update(const Scene& s, double dt)
         beds(s, dt);
         trains(s, dt, flowing);
         crafts(s, dt, flowing);
+        boards(s, before, flowing);
+        bells(s, flowing);
+        voices(s, dt);
         tails(s);
         water(s, dt);
     }
@@ -542,6 +565,13 @@ void Soundscape::tails(const Scene& s)
         Vec3 at;
         switch (t.follow) {
         case Follow::Map: at = at_map(s, t.x, t.y, t.alt); break;
+        case Follow::Sign: {
+            if (!s.signs || static_cast<size_t>(t.which) >= s.signs->signs().size()) return true;
+            double p[3];
+            s.signs->stand(s.signs->signs()[static_cast<size_t>(t.which)], s.cam_x, s.cam_y, s.cam_alt, s.clock, p);
+            at = {static_cast<float>(p[0]), static_cast<float>(p[1]), static_cast<float>(p[2])};
+            break;
+        }
         case Follow::Trap:
         case Follow::Gate:
         case Follow::Ramp:
@@ -562,6 +592,104 @@ void Soundscape::tails(const Scene& s)
     });
 }
 
+// The travel boards are clockwork (docs/decisions/0044-tubes-and-flaps.md): a line that changes rattles its cards round,
+// louder the more of the board's lines do, and the number wheels of whichever is nearest tick over every second.
+void Soundscape::boards(const Scene& s, double before, bool flowing)
+{
+    if (!s.signs || !flowing || s.clock <= before) return;
+    std::vector<game::SignSystem::Turn> turns;
+    s.signs->turned(s.cam_x, s.cam_y, s.cam_alt, before, s.clock, k_flaps_falloff.far, turns);
+    const game::SignSystem::Turn* nearest = nullptr;
+    float least = k_tick_falloff.far;
+    for (const game::SignSystem::Turn& t : turns) {
+        const Vec3 at{t.at[0], t.at[1], t.at[2]};
+        if (t.lines > 0 && !m_flaps.empty()) {
+            const float loud = std::min(1.0f, 0.55f + 0.15f * static_cast<float>(t.lines));
+            const Voice v = m_mixer->start(m_flaps[m_rng() % m_flaps.size()], Bus::World, false, loud, uniform(0.94f, 1.06f), k_flaps_falloff, at);
+            if (v) m_tails.push_back({v, Follow::Sign, static_cast<int>(t.sign), 0, 0, 0});
+            cue(Cue::Flaps, static_cast<int>(t.sign), s.clock, true);
+        } else if (length(at) < least) {
+            nearest = &t;
+            least   = length(at);
+        }
+    }
+    if (nearest) {
+        m_mixer->start(m_tick, Bus::World, false, 0.35f, uniform(0.96f, 1.04f), k_tick_falloff, {nearest->at[0], nearest->at[1], nearest->at[2]});
+        cue(Cue::Tick, static_cast<int>(nearest->sign), s.clock, true);
+    }
+}
+
+int64_t Soundscape::strokes(size_t belfry, double clock)
+{
+    // A number of its own in [0, 1) for each, from the golden ratio's multiples: near neighbours are never alike.
+    const auto own = [&](double by) { const double v = static_cast<double>(belfry + 1) * by; return v - std::floor(v); };
+    constexpr int k_strokes[4] = {12, 6, 0, 6};           // noon, dusk, midnight, dawn
+    constexpr int k_day = 24;
+    const double  t = clock - 7.0 * own(0.6180339887), pace = 2.5 + 0.5 * own(0.7548776662);
+    const int64_t quarter = static_cast<int64_t>(std::floor(t / k_quarter)), day = quarter >= 0 ? quarter / 4 : (quarter - 3) / 4;
+    const int     q = static_cast<int>(quarter - 4 * day);
+    int64_t n = day * k_day;
+    for (int k = 0; k < q; ++k) n += k_strokes[k];
+    return n + std::min<int64_t>(k_strokes[q], static_cast<int64_t>((t - static_cast<double>(quarter) * k_quarter) / pace) + 1);
+}
+
+// The cathedrals' bells, each when its stroke has had the time to come over: a second for every 343 m.
+void Soundscape::bells(const Scene& s, bool flowing)
+{
+    static constexpr float k_pitch[] = {0.84f, 0.94f, 1.0f, 1.12f, 0.75f, 1.26f};       // of each design's, notes of one scale
+    const float dulled = s.hub >= 0 ? 0.0f : s.craft >= 0 ? 0.3f : s.train >= 0 ? 0.45f : 1.0f;
+    for (size_t k = 0; k < m_belfries.size(); ++k) {
+        const Belfry& b = m_belfries[k];
+        if (std::fabs(b.y - s.cam_y) > k_bell_falloff.far) continue;
+        const Vec3  at   = at_map(s, b.x, b.y, b.alt);
+        const float dist = length(at);
+        const int64_t struck = strokes(k, s.clock - dist / k_sound);
+        const bool    now    = flowing && struck == m_struck[k] + 1;       // more at once is one coming near at speed
+        m_struck[k] = struck;
+        if (!now || dist > k_bell_falloff.far || dulled <= 0) continue;
+        const Voice v = m_mixer->start(m_bell, Bus::World, false, dulled, k_pitch[static_cast<size_t>(b.design) % std::size(k_pitch)], k_bell_falloff, at);
+        if (v) m_tails.push_back({v, Follow::Map, static_cast<int>(k), b.x, b.y, b.alt});
+        cue(Cue::Bell, static_cast<int>(k), s.clock, true);
+    }
+}
+
+// The talk of the people about: a pavement's murmur for those outdoors, a full room's for those indoors, by how many there
+// are and how near. Somebody alone says nothing, and in a cathedral nobody does.
+void Soundscape::voices(const Scene& s, double dt)
+{
+    m_people_wait -= dt;
+    if (m_people_wait <= 0) {
+        m_people_wait = 0.3;
+        m_room_near = m_street_near = 0;
+        if (s.train >= 0) {
+            m_street_near = 0.45f;            // a car's passengers
+        } else if (s.life && s.hub < 0 && s.craft < 0 && !s.under) {
+            constexpr double k_out = 24.0, k_in = 14.0, k_storey = 4.0;
+            float in = 0, out = 0;
+            const auto near = [&](double x, double y, double alt, double half) {
+                const double d2 = std::pow(world::wrap_dx(x - s.cam_x), 2) + std::pow(y - s.cam_y, 2), up = alt + 1.6 - s.cam_alt;
+                return std::fabs(up) > k_storey ? 0.0f : static_cast<float>(1.0 / (1.0 + d2 / (half * half)));
+            };
+            std::vector<game::StillFigure> still;
+            s.life->still_near(s.cam_x, s.cam_y, k_out, still, k_in);
+            for (const game::StillFigure& f : still)
+                if (f.kind <= 1) (f.indoors ? in : out) += near(f.x, f.y, f.alt, f.indoors ? 4.0 : 6.0);
+            std::vector<game::Walker> walkers;
+            s.life->walkers_near(s.cam_x, s.cam_y, k_out, s.clock, walkers);
+            for (const game::Walker& w : walkers) out += 0.3f * near(w.x, w.y, w.alt, 6.0);       // mostly alone
+            for (const Belfry& b : m_belfries)
+                if (std::hypot(world::wrap_dx(b.x - s.cam_x), b.y - s.cam_y) < 50.0) in = 0;
+            m_room_near   = step01(1.0, 6.0, in);
+            m_street_near = step01(0.8, 5.0, out) * (1.0f - 0.7f * m_room_near);
+        }
+    }
+    const float ease = static_cast<float>(1.0 - std::exp(-dt / 0.8));
+    m_room_gain += (m_room_near - m_room_gain) * ease;
+    m_street_gain += (m_street_near - m_street_gain) * ease;
+    m_mixer->set(m_room_voice, 0.5f * m_room_gain, 1.0f);
+    m_mixer->set(m_street_voice, 0.6f * m_street_gain, 1.0f);
+}
+
 Soundscape::Levels Soundscape::levels() const
 {
     Levels l;
@@ -571,6 +699,8 @@ Soundscape::Levels Soundscape::levels() const
     l.wind     = m_wind_gain;
     l.river    = m_river_gain;
     l.under    = m_under_gain;
+    l.room     = m_room_gain;
+    l.street   = m_street_gain;
     for (const TrainVoice& t : m_train) l.trains += t.hum != 0;
     for (const CraftVoice& c : m_craft) l.crafts += c.fans != 0;
     l.voices = m_mixer ? m_mixer->voices() : 0;

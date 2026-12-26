@@ -57672,7 +57672,7 @@
  "trees": {
   "file": "trees.bin",
   "version": 2,
-  "count": 2039821,
+  "count": 2039791,
   "island_z": 0.15,
   "park_spacing": 50.0,
   "forest_spacing": 6.588078458684123,
@@ -57911,7 +57911,7 @@
     "m2_per_tree": 157.3
    },
    "closes": {
-    "trees": 8369,
+    "trees": 8339,
     "area_km2": 0.0,
     "m2_per_tree": 0.0
    }
@@ -57948,7 +57948,7 @@
     "trunk_radius": 0.16,
     "collision_height": 1.6,
     "shadow": 0.8,
-    "count": 84762
+    "count": 84751
    },
    {
     "name": "birch",
@@ -57959,7 +57959,7 @@
     "trunk_radius": 0.21,
     "collision_height": 5.0,
     "shadow": 0.62,
-    "count": 565944
+    "count": 565934
    },
    {
     "name": "cherry",
@@ -57970,7 +57970,7 @@
     "trunk_radius": 0.3,
     "collision_height": 2.3,
     "shadow": 0.75,
-    "count": 91227
+    "count": 91218
    }
   ]
  },
@@ -62416,7 +62416,12 @@
     80.0,
     180.0
    ],
-   "bulkhead": 150.0
+   "bulkhead": 150.0,
+   "bulkhead_glass": 40.0,
+   "door": [
+    3.2,
+    3.0
+   ]
   },
   "opening": 12.0,
   "axis_clear": 12.0,
@@ -65687,7 +65692,7 @@
  },
  "people": {
   "file": "people.bin",
-  "count": 3812442,
+  "count": 3812229,
   "figures": [
    "person_stand",
    "person_sit",
@@ -65697,7 +65702,7 @@
    "van"
   ],
   "kinds": {
-   "person_stand": 2133676,
+   "person_stand": 2133463,
    "person_sit": 534844,
    "car": 938838,
    "van": 205084
@@ -166855,6 +166860,14 @@
       3.6,
       1.6,
       2.95
+     ],
+     [
+      3.15,
+      -0.55,
+      0.88,
+      3.45,
+      0.55,
+      1.75
      ]
     ]
    },

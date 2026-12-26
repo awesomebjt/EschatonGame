@@ -18,6 +18,8 @@ namespace {
 constexpr double k_reach = 430.0;
 constexpr size_t k_kept  = 48;           // chunks' meshes kept
 constexpr float  k_mirror_reach = 1800.0f;
+constexpr int    k_hidden = 20;         // frames: longer than the GPU's answer takes
+constexpr double k_stir_height = 60.0;  // m over the water: no wave of `Wake`'s is seen from higher
 constexpr double k_flow_cycle   = 3.2;   // s a copy of the ripples slides before it starts again
 constexpr size_t k_max_drops    = 1500;
 
@@ -130,6 +132,7 @@ void WaterRenderer::destroy()
     for (Chunk& c : m_chunks) {
         drop(c.vb);
         drop(c.ib);
+        drop(c.shown);
     }
     m_chunks.clear();
     m_drawn.clear();
@@ -215,6 +218,7 @@ WaterRenderer::Chunk* WaterRenderer::chunk(int col, int row, int& budget)
         const auto old = std::min_element(m_chunks.begin(), m_chunks.end(), [](const Chunk& a, const Chunk& b) { return a.used < b.used; });
         drop(old->vb);
         drop(old->ib);
+        drop(old->shown);
         m_chunks.erase(old);
     }
     Chunk c;
@@ -254,7 +258,7 @@ void WaterRenderer::immerse(FogParams& fog, LightParams& light, float depth) con
     light.mist = 0;
 }
 
-void WaterRenderer::begin(WorldRenderer& world, const CameraPos& cam_in, const float view_proj[16])
+void WaterRenderer::begin(WorldRenderer& world, const CameraPos& cam_in, const Sight& view_proj)
 {
     m_drawn.clear();
     world.water_elsewhere.clear();
@@ -263,8 +267,6 @@ void WaterRenderer::begin(WorldRenderer& world, const CameraPos& cam_in, const f
     if (!ready() || !enabled || cam_in.alt > k_reach) return;
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
     world.water_elsewhere.assign(static_cast<size_t>(m_columns) * m_rows, 0);
 
     // Nearest first, a few new ones a frame: until its mesh is made, a chunk's water stays with the ground.
@@ -291,18 +293,34 @@ void WaterRenderer::begin(WorldRenderer& world, const CameraPos& cam_in, const f
         c->dy = (w.row + 0.5) * m_chunk_y - cam.y;
         float p[3];
         cyl_position(world::kMapW / 6.283185307179586, cam.alt, c->dx + c->bounds.x, c->dy + c->bounds.y, c->bounds.z, p);
-        c->seen = sphere_visible(planes, p, c->bounds.radius);
+        c->seen = view_proj.sees(p, c->bounds.radius);
     }
-    for (size_t k = 0; k < m_chunks.size(); ++k)
-        if (m_chunks[k].used == m_frame && bgfx::isValid(m_chunks[k].ib) && m_chunks[k].seen) m_drawn.push_back(k);
+    for (size_t k = 0; k < m_chunks.size(); ++k) {
+        Chunk& c = m_chunks[k];
+        if (c.used != m_frame || !bgfx::isValid(c.ib) || !c.seen) continue;
+        m_drawn.push_back(k);
+        // The answer is a few frames old, and from before it was out of view if it was.
+        if (c.drawn + 1 != m_frame) c.hidden = 0;
+        c.drawn = m_frame;
+        if (bgfx::isValid(c.shown)) {
+            const bgfx::OcclusionQueryResult::Enum r = bgfx::getResult(c.shown);
+            c.hidden = r == bgfx::OcclusionQueryResult::Invisible ? c.hidden + 1 : 0;
+        }
+    }
     chunks_drawn = static_cast<uint32_t>(m_drawn.size());
 }
 
 bool WaterRenderer::begin_mirror(bgfx::ViewId view, WorldRenderer& world, const float view_mtx[16], const float proj[16],
                                  uint16_t width, uint16_t height, bool reversed_z)
 {
-    // Nothing to see it in, or seen from below.
-    if (!mirrors || m_drawn.empty() || width < 8 || height < 8) return false;
+    // Nothing to see it in, or seen from below. A river behind a wood or a street of houses is in the view all the same,
+    // so the surface is asked whether any of it showed.
+    const bool shows = std::any_of(m_drawn.begin(), m_drawn.end(), [&](size_t k) { return m_chunks[k].hidden < k_hidden; });
+    if (!mirrors || !shows || width < 8 || height < 8) {
+        m_mirror_in = m_drawn.empty() ? 1.0f : 0.0f;    // fades in where it comes out from behind something
+        return false;
+    }
+    m_mirror_in = std::min(m_mirror_in + 0.125f, 1.0f);
     const uint16_t w = width / 2, h = height / 2;
     if (w != m_mirror_w || h != m_mirror_h) {
         drop(m_mirror);
@@ -325,7 +343,7 @@ bool WaterRenderer::begin_mirror(bgfx::ViewId view, WorldRenderer& world, const 
     bgfx::setViewTransform(view, view_mtx, proj);
     bgfx::touch(view);
     world.mirror = bgfx::getTexture(m_mirror);
-    const float map[4] = {1, bgfx::getCaps()->originBottomLeft ? 1.0f : -1.0f, static_cast<float>(h), 0};
+    const float map[4] = {m_mirror_in, bgfx::getCaps()->originBottomLeft ? 1.0f : -1.0f, static_cast<float>(h), 0};
     std::copy(map, map + 4, world.mirror_map);
     return true;
 }
@@ -390,7 +408,10 @@ void WaterRenderer::submit(bgfx::ViewId view, WorldRenderer& world, const Camera
         bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_Z | BGFX_STATE_MSAA
                        | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA)
                        | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS));
-        bgfx::submit(view, m_surface);
+        Chunk& c = m_chunks[k];
+        if (!bgfx::isValid(c.shown)) c.shown = bgfx::createOcclusionQuery();
+        if (bgfx::isValid(c.shown)) bgfx::submit(view, m_surface, c.shown);
+        else                        bgfx::submit(view, m_surface);
     }
     if (under(cam) <= 0) submit_trails(view, world, cam, reversed_z);
     submit_drops(view, world, cam, reversed_z);
@@ -479,7 +500,7 @@ void WaterRenderer::update(double dt, const CameraPos& cam)
     // The current piles up against the piers near by and leaves a trail of foam behind them.
     m_ran += dt;
     constexpr double k_near = 24.0;
-    if (cam.alt < 60)
+    if (cam.alt < k_stir_height)
         for (auto p = std::lower_bound(m_piers.begin(), m_piers.end(), cam.y - k_near, [](const Pier& a, double y) { return a.y < y; });
              p != m_piers.end() && p->y < cam.y + k_near; ++p) {
             if (std::fabs(world::wrap_dx(p->x - cam.x)) > k_near) continue;
@@ -491,7 +512,8 @@ void WaterRenderer::update(double dt, const CameraPos& cam)
                 wake.foam(p->x + ux * 0.9f * r - uy * side * side_r, p->y + uy * 0.9f * r + ux * side * side_r, 0.35f,
                           std::min(1.25f * p->speed, 0.75f) * static_cast<float>(0.75 + 0.25 * std::sin(m_ran * 1.3 + id + side)));
         }
-    wake.step(dt, cam.x, cam.y, *m_grid);
+    if (cam.alt < k_stir_height) wake.step(dt, cam.x, cam.y, *m_grid);
+    else                         wake.reset();
     const float t = static_cast<float>(std::min(dt, 0.1));
     for (size_t k = 0; k < m_drops.size();) {
         Drop& d = m_drops[k];

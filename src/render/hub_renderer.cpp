@@ -160,15 +160,13 @@ void HubRenderer::draw(bgfx::ViewId view, const Mesh& mesh, const float mtx[16],
     }
 }
 
-void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                          const FogParams& fog, const LightParams& light, double clock, const game::CraftSystem* craft)
 {
     m_stats = {};
     if (!ready()) return;
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
 
     m_cylinder[0] = static_cast<float>(m_radius);
     m_cylinder[1] = static_cast<float>(cam.alt);
@@ -229,13 +227,13 @@ void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float
         float mid[3];
         on_axis(0.5 * (m_spar_z[0] + m_spar_z[1]), mid);
         if (m_spar_z[1] > m_spar_z[0]
-            && sphere_visible(planes, mid, std::hypot(m_spar_r, 0.5f * (m_spar_z[1] - m_spar_z[0])) + 1.0f)) {
+            && view_proj.sees(mid, std::hypot(m_spar_r, 0.5f * (m_spar_z[1] - m_spar_z[0])) + 1.0f)) {
             m_stats.spar[e] = end.spar_lod;
             draw(view, m_spar[end.spar_lod], fixed, colors.data(), end_u, solid, glass);
         }
 
         on_axis(0.5 * m_length, mid);
-        if (!sphere_visible(planes, mid, std::hypot(m_shell_r, 0.5f * m_length) + 1.0f)) continue;
+        if (!view_proj.sees(mid, std::hypot(m_shell_r, 0.5f * m_length) + 1.0f)) continue;
         m_stats.lod[e] = end.lod;
         if (end.works) {
             draw(view, m_works[end.lod], fixed, colors.data(), end_u, solid, glass);

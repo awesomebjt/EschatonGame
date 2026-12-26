@@ -107,7 +107,7 @@ vec3 water_lamps(vec3 m, vec3 up, vec4 shade_uv)
 // The bank near the camera as flat water would mirror it, drawn into a picture of its own as large as the view
 // (render::WaterRenderer), laid over `sky`, what m finds farther off (rgb, and the column's share in a).
 SAMPLER2D(s_mirror, 11);        // a: 0 where nothing stands
-uniform vec4 u_mirrorMap;       // x: 1 if there is one, y: -1 where pictures start at the top, z: its height, pixels
+uniform vec4 u_mirrorMap;       // x: how much of it to show, 0 if there is none, y: -1 where pictures start at the top, z: its height, pixels
 vec4 water_bank(vec4 sky, vec3 view, vec3 m, vec3 up, float rough)
 {
     if (u_mirrorMap.x <= 0.0)
@@ -118,7 +118,7 @@ vec4 water_bank(vec4 sky, vec3 view, vec3 m, vec3 up, float rough)
     vec4 clip  = mul(u_viewProj, vec4(normalize(mix(view, flat_, 0.6)), 0.0));
     vec2 uv    = clip.xy / max(clip.w, 1e-4) * 0.5;
     uv = vec2(uv.x, uv.y * u_mirrorMap.y) + 0.5;
-    vec4 near = texture2DLod(s_mirror, clamp(uv, 0.002, 0.998), clamp(log2(rough * u_mirrorMap.z * 0.45), 0.6, 4.0));
+    vec4 near = texture2DLod(s_mirror, clamp(uv, 0.002, 0.998), clamp(log2(rough * u_mirrorMap.z * 0.45), 0.6, 4.0)) * u_mirrorMap.x;
     return vec4(sky.rgb * (1.0 - near.a) + near.rgb, sky.a * (1.0 - near.a));
 }
 

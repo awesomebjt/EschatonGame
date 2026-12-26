@@ -104,7 +104,7 @@ void TrainRenderer::destroy()
     m_shade.destroy();
 }
 
-void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                            const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
                            const TreeShadowBinding& shade, const game::TrainSystem& trains)
 {
@@ -113,8 +113,6 @@ void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
 
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
     for (Car& c : m_cars)
         for (Mesh& mesh : c.lods) mesh.bucket.clear();
 
@@ -138,7 +136,7 @@ void TrainRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const flo
         const float  dist   = static_cast<float>(direct > 400.0 ? direct : d);
         while (lod > 0 && dist < kind.bands[lod - 1u] * (1 - k_lod_hysteresis)) --lod;
         while (lod < edges && dist > kind.bands[lod] * (1 + k_lod_hysteresis)) ++lod;
-        if (!sphere_visible(planes, p, car.half + 3.0f)) return;
+        if (!view_proj.sees(p, car.half + 3.0f)) return;
 
         const int   turn   = (s.axial ? 1 : 0) + (turned ? 2 : 0);
         const int   left   = turned ? 1 : 0;

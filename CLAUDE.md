@@ -230,6 +230,8 @@ Standard rendering assumes a flat ground plane. In an O'Neill cylinder the groun
 
 **Solution: draw it, in clear air.** The renderer draws everything in the camera's frustum, however far: terrain, every building (LOD3 beyond a near ring), and the trees (thinned with distance). The air is a thin, colour-dependent haze (`FogParams` in `src/render/world_renderer.h`, integrated per fragment in `shaders/fog.sh`): Earth air at 1.5 atm with humidity held down and coarse particles filtered, ~130 km visibility, density falling 21% toward the axis. It hides nothing. The far side overhead keeps a faint sky-blue cast, the end mountains turn blue at 16 km, and dark distant ground reads bluer than bright. An earlier 4–7 km fog wall hid the far side but saved no work, because everything behind it was drawn anyway; see `docs/decisions/0005-clear-air-haze.md`. Distant detail has to hold up without haze: anything procedural fades its pattern to its average before the pattern nears pixel size (the end caps' plating and weathering, building masonry), and distant clouds get softer rims.
 
+**From indoors** only what shows through the openings is drawn (`docs/decisions/0045-seen-from-indoors.md`): all culling goes through `render::Sight`, one frustum or several; in the Control Can those are the doorways, the glass and any open trap door.
+
 ### The Backdrop Shell
 
 Not built, and not needed while the whole-cylinder draw fits the budget. If it stops fitting, a cylinder mesh carrying a baked plan view of the habitat can stand in for distant geometry. This replaces the old "regenerate a cylindrical skybox every 30–60 s" plan for static content, though the runtime re-render is still the right mechanism for **lighting changes** (day/night, city lights) — render into a bgfx render target with the same orthographic framing and swap the texture.
@@ -329,7 +331,7 @@ Unchanged in principle — flat-authored geometry is projected onto the cylinder
 
 ### Chunk Streaming
 
-Not built: the whole cylinder loads at once. With clear air everything stays in view, so streaming can't simply drop distant chunks; it would stream detail within a few km and keep a coarse representation of the rest (LOD3 instances, or the backdrop shell). Column identity wraps `mod 50`. Chunk work splits cleanly: file read and parse on a worker thread, `bgfx::create*Buffer` on the render thread (or a thread owning an `Encoder`).
+Not built: the whole cylinder loads at once, on a thread of its own behind the title and the loading card (`docs/decisions/0046-loading-in-the-background.md`). With clear air everything stays in view, so streaming can't simply drop distant chunks; it would stream detail within a few km and keep a coarse representation of the rest (LOD3 instances, or the backdrop shell). Column identity wraps `mod 50`. Chunk work splits cleanly: file read and parse on a worker thread, `bgfx::create*Buffer` on the render thread (or a thread owning an `Encoder`).
 
 **Pad chunk bounding volumes by 110 m horizontally** and by the tallest object vertically (40 m buildings, ~106 m monuments). Buildings are assigned to the chunk containing their centroid and are allowed to overhang; tight bounds pop geometry at chunk edges.
 
@@ -985,6 +987,8 @@ Resolved since earlier drafts: procedural vs hand-authored world layout (procedu
 - **The streets' names, their signs and the list they come from**: `docs/decisions/0037-street-names.md`
 - **The footpaths, clearings and benches, the thinner forests and the concrete pavements**: `docs/decisions/0016-footpaths-clearings-benches.md`
 - **How the water looks, bears, runs and is swum in**: `docs/decisions/0042-water.md`
+- **What is drawn from indoors, through which openings**: `docs/decisions/0045-seen-from-indoors.md`
+- **How the world loads without freezing the window, and what bgfx locks**: `docs/decisions/0046-loading-in-the-background.md`
 - **How the river's channel is cut and the bridges are built**: `docs/decisions/0009-river-channel-and-bridges.md`
 - **How the skyscraper strips, their stations and the maglev lines are laid out**: `docs/decisions/0010-skyscraper-strips-and-maglev.md`
 - **How the factories and forests between the strips are laid out, and what limits the trains' speed**: `docs/decisions/0011-factories-and-trains.md`

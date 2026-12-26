@@ -150,6 +150,12 @@ public:
     // Its face at time t, before it is placed.
     void compose(const Sign& s, double t, SignFace& out) const;
     static constexpr double k_settle = 2.4;                 // s from a change until everything on a board is still
+    // What is heard of the boards: those within `reach` of the camera on which a line changed between the times t0 and t1,
+    // a frame apart, so that its cards rattle round (`lines` of them), or a wheel went to its next figure (`lines` 0).
+    struct Turn { size_t sign; int lines; float at[3]; };
+    void turned(double cam_x, double cam_y, double cam_alt, double t0, double t1, double reach, std::vector<Turn>& out) const;
+    // Where a sign's middle is in render space at time t, and if asked for, the way it faces and its up.
+    void stand(const Sign& s, double cam_x, double cam_y, double cam_alt, double t, double at[3], double n[3] = nullptr, double u[3] = nullptr) const;
     // Every sign that can be read from the camera, as it reads at time t.
     void gather(double cam_x, double cam_y, double cam_alt, double t, std::vector<SignFace>& out) const;
 
@@ -207,6 +213,7 @@ private:
     SignLine berth_line(int berth, double t) const;
     SignColor strip_color(int zone) const;
     int      zone_at(double x) const;
+    bool     worth(const Sign& s, double cam_x, double cam_y, double cam_alt, double reach) const;
     int      station_at(double x, double y, double within) const;
     // A row as it is, as it was before its last change, and how long ago that was (k_settle or more: it is still).
     struct Row

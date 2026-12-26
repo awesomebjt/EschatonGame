@@ -6,6 +6,7 @@
 
 #include <bgfx/bgfx.h>
 
+#include "render/culling.h"
 #include "render/tree_shadow.h"
 #include "render/world_renderer.h"
 #include "world/train_models.h"
@@ -32,7 +33,7 @@ public:
     void destroy();
     bool ready() const { return !m_cars.empty(); }
 
-    void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
+    void submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z,
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
                 const TreeShadowBinding& shade, const game::TrainSystem& trains);
 

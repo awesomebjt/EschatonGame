@@ -7,6 +7,7 @@
 #include "physics/axis_world.h"
 #include "physics/drum_collision.h"
 #include "physics/rotating_frame.h"
+#include "world/formats.h"
 #include "world/hub.h"
 
 namespace world { struct Manifest; struct HubInterior; struct HubModels; struct PipeBundle; }
@@ -52,6 +53,15 @@ public:
     // `clock`, and where in it; none if no drum does.
     std::optional<DrumPlace> find(double x, double y, double alt) const;
 
+    // The ways one sees out of a drum's walkable space, each flat and convex, in the frame of its hub (`habitat_frame`)
+    // at `clock`: through one of `first`, the bulkhead's glass and doorways, unless one is past it and there are none;
+    // then through one of `last`, the glass at the hangar's end and the bays' trap doors, those whose bit of `open_bays`
+    // is set. The rest is steel, or glass that looks into the drum or the shut shell
+    // (docs/decisions/0045-seen-from-indoors.md).
+    struct WaysOut { std::vector<std::vector<world::HubPoint>> first, last; };
+    void ways_out(const DrumPlace& from, uint32_t open_bays, WaysOut& out) const;
+    const world::HubFrame& habitat_frame(int hub) const { return m_hubs[static_cast<size_t>(hub)].frame_in_habitat; }
+
     // Whether y, in a drum's map, is between its steel wall and its glass end.
     bool within(int hub, double y) const;
 
@@ -87,6 +97,9 @@ private:
         double                 spin = 0, omega = 0;
         double                 depth[2] = {0, 0};   // walkable, in from the apex
         double                 ceiling = 0;
+        double                 end = 0, radius = 0;     // the hangar's glass, and the drum's outside
+        double                 bulkhead = 0, bulkhead_glass = 0, door[2] = {0, 0};
+        world::HubHangar       hangar;
         bool                   lit = false, has_spawn = false;
         double                 spawn[3] = {0, 0, 0};
     };

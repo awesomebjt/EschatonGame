@@ -95,7 +95,7 @@ void MarkingRenderer::destroy()
     m_count = 0;
 }
 
-void MarkingRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+void MarkingRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                              const FogParams& fog, const LightParams& light, const CloudShadowBinding& clouds,
                              const TreeShadowBinding& shade)
 {
@@ -103,8 +103,6 @@ void MarkingRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const f
     if (!enabled || !ready() || cam_in.alt > far) return;
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
 
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0, 0};
     float fog_u[8], fog_color[4], light_color[4];
@@ -132,7 +130,7 @@ void MarkingRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const f
             float p[3];
             cyl_position(m_radius, cam.alt, dx + m_bounds.x, dy + m_bounds.y, m_bounds.z, p);
             if (std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) > far + m_bounds.radius) continue;
-            if (!sphere_visible(planes, p, m_bounds.radius)) continue;
+            if (!view_proj.sees(p, m_bounds.radius)) continue;
             const float offset[4] = {static_cast<float>(dx), static_cast<float>(dy), 0, 0};
             bgfx::setUniform(u_cylinder, cylinder);
             bgfx::setUniform(u_offset, offset);

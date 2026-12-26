@@ -188,15 +188,13 @@ void PipeRenderer::destroy()
         destroy_handle(*h);
 }
 
-void PipeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+void PipeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                           const FogParams& fog, const LightParams& light)
 {
     m_stats = {};
     if (!ready()) return;
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
 
     const float cylinder[4] = {static_cast<float>(m_radius), static_cast<float>(cam.alt), 0.0f, 0.0f};
     float fog_u[8], fog_color[4], light_color[4];
@@ -250,7 +248,7 @@ void PipeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
             for (const Section& s : end.sections) {
                 float c[3];
                 for (int k = 0; k < 3; ++k) c[k] = mtx[k] * s.c[0] + mtx[4 + k] * s.c[1] + mtx[8 + k] * s.c[2] + mtx[12 + k];
-                if (s.radius <= 0 || !sphere_visible(planes, c, s.radius + 1.0f)) {
+                if (s.radius <= 0 || !view_proj.sees(c, s.radius + 1.0f)) {
                     flush();
                     continue;
                 }

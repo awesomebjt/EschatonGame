@@ -211,7 +211,7 @@ void BridgeRenderer::destroy()
     m_shade.destroy();
 }
 
-void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                             const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
                             const TreeShadowBinding& shade, bgfx::TextureHandle walls, const Mirrored* mirrored)
 {
@@ -228,8 +228,6 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
 
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
     std::array<float, world::k_bridge_lods - 1> finer, coarser;   // squared distances to step at
     for (size_t e = 0; e < m_bands.size(); ++e) {
         finer[e]   = m_bands[e] * (1 - k_lod_hysteresis);
@@ -262,7 +260,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             cyl_position(m_radius, cam.alt, dx, dy, seen(0.0), p);
             const float reach = far + size;
             if (far > 0 && p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > reach * reach) continue;
-            if (sphere_visible(planes, p, size)) m_near.push_back(at);
+            if (view_proj.sees(p, size)) m_near.push_back(at);
         }
     for (Type& t : m_types) {
         for (auto& b : t.bucket) b.clear();
@@ -275,13 +273,13 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
             const float d2  = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
             if (far > 0 && d2 > far * far) return;
             if (mirrored) {
-                if (sphere_visible(planes, p, t.radius)) t.bucket[d2 < m_bands[2] * m_bands[2] ? 2 : 3].push_back(b);
+                if (view_proj.sees(p, t.radius)) t.bucket[d2 < m_bands[2] * m_bands[2] ? 2 : 3].push_back(b);
                 return;
             }
             uint8_t&    lod = t.lod[k];
             while (lod > 0 && d2 < finer[lod - 1u]) --lod;
             while (lod < m_bands.size() && d2 > coarser[lod]) ++lod;
-            if (sphere_visible(planes, p, t.radius)) t.bucket[lod].push_back(b);
+            if (view_proj.sees(p, t.radius)) t.bucket[lod].push_back(b);
         };
         if (t.moves) {
             for (size_t k = 0; k < t.instances.size(); ++k) visit(k);

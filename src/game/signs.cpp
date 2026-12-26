@@ -817,15 +817,19 @@ struct Maker
         return x + gap;
     }
 };
+
 constexpr float k_time_wide = 4 * 0.60f + 2 * 0.04f + 0.24f;       // of Maker::time, in its heights
+
+// Whether two lines have the same cards showing: all of it but the time.
+bool same(const SignLine& a, const SignLine& b)
+{
+    return a.line == b.line && a.to == b.to && a.from == b.from && a.here == b.here && a.shut == b.shut && a.called == b.called;
+}
 
 } // namespace
 
 std::vector<SignSystem::Row> SignSystem::rows(const Sign& s, double t) const
 {
-    const auto same = [](const SignLine& a, const SignLine& b) {
-        return a.line == b.line && a.to == b.to && a.from == b.from && a.here == b.here && a.shut == b.shut && a.called == b.called;
-    };
     std::vector<SignLine> now = lines(s, t), old = lines(s, t - k_settle);
     std::vector<Row>      out;
     for (size_t k = 0; k < now.size(); ++k) out.push_back({now[k], now[k], k_settle});
@@ -960,9 +964,9 @@ void SignSystem::compose(const Sign& s, double t, SignFace& out) const
 
 // -- To render space ------------------------------------------------------------------------
 
-bool SignSystem::place(const Sign& s, double far, double cam_x, double cam_y, double cam_alt, double t, SignFace& out) const
+void SignSystem::stand(const Sign& s, double cam_x, double cam_y, double cam_alt, double t, double at[3], double n_out[3], double u_out[3]) const
 {
-    double at[3], n[3], u[3];
+    double n[3], u[3];
     if (s.where == Where::Map) {
         const double theta = world::wrap_dx(s.x - cam_x) / m_radius, c = std::cos(theta), sn = std::sin(theta), r = m_radius - s.z;
         const double half  = std::sin(0.5 * theta);
@@ -1001,6 +1005,14 @@ bool SignSystem::place(const Sign& s, double far, double cam_x, double cam_y, do
         vec(pu, u);
         for (int k = 0; k < 3; ++k) at[k] += b.origin[k];
     }
+    if (n_out) std::copy(n, n + 3, n_out);
+    if (u_out) std::copy(u, u + 3, u_out);
+}
+
+bool SignSystem::place(const Sign& s, double far, double cam_x, double cam_y, double cam_alt, double t, SignFace& out) const
+{
+    double at[3], n[3], u[3];
+    stand(s, cam_x, cam_y, cam_alt, t, at, n, u);
     // Seen from in front, and near enough to read.
     const double dist = std::hypot(at[0], at[1], at[2]);
     if (dist > far || n[0] * at[0] + n[1] * at[1] + n[2] * at[2] > -0.02 * dist) return false;
@@ -1037,18 +1049,38 @@ void SignSystem::gather_corners(double cam_x, double cam_y, double cam_alt, std:
     }
 }
 
+// Whether a sign is worth placing at all: the hubs' only from inside or beside them, the stations' by the map.
+bool SignSystem::worth(const Sign& s, double cam_x, double cam_y, double cam_alt, double reach) const
+{
+    if (s.where == Where::Map) return std::fabs(s.y - cam_y) <= reach && std::fabs(world::wrap_dx(s.x - cam_x)) <= reach;
+    const world::HubFrame& f = m_frames[s.where == Where::South ? 1 : 0];
+    return f.radius > 0 && std::fabs(cam_y - f.apex_y) < 700.0 && m_radius - cam_alt < 400.0;
+}
+
+void SignSystem::turned(double cam_x, double cam_y, double cam_alt, double t0, double t1, double reach, std::vector<Turn>& out) const
+{
+    for (size_t k = 0; k < m_signs.size(); ++k) {
+        const Sign& s = m_signs[k];
+        if (s.kind == Kind::Number || s.kind == Kind::Floor || !worth(s, cam_x, cam_y, cam_alt, reach)) continue;
+        double at[3];
+        stand(s, cam_x, cam_y, cam_alt, t1, at);
+        if (std::hypot(at[0], at[1], at[2]) > reach) continue;
+        const std::vector<SignLine> was = lines(s, t0), now = lines(s, t1);
+        int  changed = 0;
+        bool wheel   = false;
+        for (size_t i = 0; i < std::min(was.size(), now.size()); ++i) {
+            if (!same(was[i], now[i])) ++changed;
+            else if (now[i].called && std::ceil(now[i].left) != std::ceil(was[i].left)) wheel = true;
+        }
+        if (changed || wheel) out.push_back({k, changed, {static_cast<float>(at[0]), static_cast<float>(at[1]), static_cast<float>(at[2])}});
+    }
+}
+
 void SignSystem::gather(double cam_x, double cam_y, double cam_alt, double t, std::vector<SignFace>& out) const
 {
-    // Which are worth placing at all: the hubs' only from inside or beside them, the stations' by the map.
-    const auto near_end = [&](const world::HubFrame& f) {
-        return f.radius > 0 && std::fabs(cam_y - f.apex_y) < 700.0 && m_radius - cam_alt < 400.0;
-    };
-    const bool hub = near_end(m_frames[0]), south = near_end(m_frames[1]);
     gather_corners(cam_x, cam_y, cam_alt, out);
     for (const Sign& s : m_signs) {
-        if (s.where == Where::Map ? std::fabs(s.y - cam_y) > 400.0 || std::fabs(world::wrap_dx(s.x - cam_x)) > 400.0
-                                  : !(s.where == Where::Drum ? hub : south))
-            continue;
+        if (!worth(s, cam_x, cam_y, cam_alt, 400.0)) continue;
         SignFace f;
         if (!place(s, k_far * s.height, cam_x, cam_y, cam_alt, t, f)) continue;
         compose(s, t, f);

@@ -35,6 +35,8 @@ lifetime/threading rules.
   - **Culling is drawing only.** Nothing in the simulation may read it, or anything else of the
     renderer's: physics out of sight has to go on. `CollisionWorld` has its own copy of the whole
     cylinder, and trains, craft and traffic are functions of the clock.
+  - Every `submit` takes a `Sight`, one frustum or several: indoors, one for each way out (`openings.h`,
+    `docs/decisions/0045-seen-from-indoors.md`). Ask `view_proj.sees(centre, radius)`; don't pull planes out of a matrix.
 - **Don't set a uniform before you know the draw will happen.** One left over is set again by the next
   draw, and in Debug bgfx's check for that takes ~0.6 s to report: the forests froze every 256 m because
   `draw_covers` returned with `u_tree_window` set.
@@ -290,11 +292,12 @@ lifetime/threading rules.
   `begin` picks them and `WorldRenderer::water_elsewhere` leaves those chunks' far water out, so the two never overlap. The exported water reaches up to 138 m over a chunk's border, so
   `WorldRenderer::add_water` cuts it there at load and gives each piece a run of its own under the chunk it lies in. The boats' wash (`trails`) is drawn after the surface: `k_view_water` is Sequential.
   - Order: `k_view_mirror` first (`submit_mirror`, and the bridges' and trees' `submit` with a `Mirrored`), then the world with the bed in it,
-    then `k_view_water` (surface, premultiplied, then spray), then the glows. The mirror is skipped with no water in view, or above it all.
+    then `k_view_water` (surface, premultiplied, then spray), then the glows. The mirror is skipped with no water in view, above it all, or when the
+    chunks' occlusion queries say that none has shown for 20 frames; `u_mirrorMap.x` fades it in again.
   - The mirror's vertex shaders are the ordinary ones with `MIRROR` defined: the bodies are in `body_*.sh`, and `cyl_seen` turns a point over
     about the water's level. It is turned about the cylinder's surface, not a plane, so far banks still meet their reflections.
   - `Wake` is a CPU grid (256², 0.2 m, 60 Hz), uploaded only while something stirs. Who is in the water calls `body` each frame with a number
-    of their own; `strike` and `foam` are for once.
+    of their own; `strike` and `foam` are for once. When it moves on, only the strips it uncovers are looked up in the world (`shore`).
   - `water_murk` (`fog.sh`) fades anything the eye sees under the surface by its own depth; the surface knows only the bed's.
   - With the eye under, `immerse` swaps the fog and light for the frame; `main.cpp` puts them back after `render_scene`.
 - **Bridges** (`bridge_renderer.*`, `vs_bridge` with `fs_building`): ~7,150 stone modules, the

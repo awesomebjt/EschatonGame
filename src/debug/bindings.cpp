@@ -1155,8 +1155,8 @@ mrb_value audio_status(mrb_state* mrb, mrb_value)
     std::snprintf(device, sizeof device, "%s", g_host->mixer->device_name().c_str());
     char buf[320];
     std::snprintf(buf, sizeof buf, "%s; beds: city %.2f, forest %.2f, terminal %.2f; wind %.2f; %d trains humming, "
-                  "%d craft whining; %zu voices", device, l.city, l.forest, l.terminal, l.wind, l.trains, l.crafts,
-                  l.voices);
+                  "%d craft whining; people talking: a room %.2f, a street %.2f; %zu voices", device, l.city, l.forest, l.terminal, l.wind,
+                  l.trains, l.crafts, l.room, l.street, l.voices);
     return mrb_str_new_cstr(mrb, buf);
 }
 

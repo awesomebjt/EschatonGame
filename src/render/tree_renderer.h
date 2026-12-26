@@ -6,6 +6,7 @@
 
 #include <bgfx/bgfx.h>
 
+#include "render/culling.h"
 #include "render/tree_shadow.h"
 #include "render/world_renderer.h"   // CameraPos, FogParams, LightParams, CloudShadowBinding
 #include "world/tree_models.h"
@@ -59,8 +60,11 @@ public:
     // The window around the camera is drawn and in use (for --shot).
     bool shadow_settled() const { return !ready() || !enabled || (m_have_window && !m_pending && !m_swap_next); }
 
+    // Once `lamps` and `covers` are set: the whole floor's shade map, which else the first frame waits for.
+    void finish() { if (ready() && !bgfx::isValid(m_far_shadow)) build_far_shadow(); }
+
     // `view_proj` is view × proj (bx row-vector order), for culling.
-    void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
+    void submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z,
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
                 const Mirrored* mirrored = nullptr);   // given, in the coarser LODs as that water mirrors them
 

@@ -118,4 +118,4 @@ void check_catch(const world::Manifest& m, const physics::CollisionWorld& cw);
 void check_water(const world::Manifest& m, const physics::CollisionWorld& cw);
 
 // audio_check.cpp: the sounds, mixed without a device.
-void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw);
+void check_audio(const world::WorldData& w, const physics::CollisionWorld& cw, const std::string& world_dir);

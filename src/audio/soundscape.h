@@ -8,7 +8,7 @@
 
 #include "audio/mixer.h"
 
-namespace game { class TrainSystem; class CraftSystem; class HubSystem; }
+namespace game { class TrainSystem; class CraftSystem; class HubSystem; class SignSystem; class StreetLife; }
 namespace physics { class CollisionWorld; }
 namespace world { struct Manifest; struct HubPoint; }
 
@@ -41,6 +41,15 @@ struct Scene
     const game::CraftSystem*       crafts    = nullptr;
     const game::HubSystem*         hubs      = nullptr;
     const physics::CollisionWorld* collision = nullptr;
+    const game::SignSystem*        signs     = nullptr;
+    const game::StreetLife*        life      = nullptr;
+};
+
+// A cathedral, for its bell: the middle of its nave on the map, how high its bell hangs, and which of the designs it is.
+struct Belfry
+{
+    double x = 0, y = 0, alt = 0;
+    int    design = 0;
 };
 
 // What the console sets (Audio.volume, Audio.music, Audio.mute).
@@ -53,7 +62,7 @@ struct Settings
 
 // A sound the soundscape set off, for the checks: which kind, of which train, craft or bay, at what clock,
 // and whether it was near enough to play.
-enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt, Knock, Splash, Stroke };
+enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt, Knock, Splash, Stroke, Flaps, Tick, Bell };
 struct CueEvent
 {
     Cue    cue;
@@ -65,7 +74,8 @@ struct CueEvent
 // The game's sounds (assets/audio/README.md says what each is): the player's footsteps by what they walk
 // on; a bed for where they are (the skyscraper strips, among trees, the passenger terminal); a hum on every
 // train and a whine on every craft while they move; a slide when train doors or a bay's gate move, hydraulics
-// when a craft's ramp or a bay's trap door does; and the music. Doors, ramps and trap doors are pure functions
+// when a craft's ramp or a bay's trap door does; a clatter when a line on a travel board changes and a tick from the
+// nearest one's number wheels; the cathedrals' bells; the talk of whoever is about; and the music. Doors, ramps and trap doors are pure functions
 // of the clock, so the soundscape sets their sounds off when it sees them start to move, and every player in a
 // session hears them at the same moment.
 class Soundscape
@@ -75,7 +85,10 @@ public:
     // mixer has no output or the clips can't be read.
     bool open(Mixer& mixer, const std::string& audio_dir);
     // The world: its radius, and where the skyscraper strips are.
-    void set_world(const world::Manifest& m);
+    void set_world(const world::Manifest& m, std::vector<Belfry> belfries = {});
+    // How often the bell of a cathedral has struck by a time on the clock: twelve at noon, six at dusk and at dawn, none
+    // at midnight, each cathedral a little out of step with the rest and at its own pace.
+    static int64_t strokes(size_t belfry, double clock);
     void close();
 
     void update(const Scene& s, double dt);
@@ -94,6 +107,7 @@ public:
     struct Levels
     {
         float  city = 0, forest = 0, terminal = 0, wind = 0, river = 0, under = 0;
+        float  room = 0, street = 0;     // people talking, round one indoors and out
         int    trains = 0, crafts = 0;   // humming, whining
         size_t voices = 0;
     };
@@ -102,7 +116,7 @@ public:
 private:
     enum Surface { k_concrete, k_grass, k_metal, k_water, k_surfaces };
     enum Bed { k_city, k_forest, k_terminal, k_beds };
-    enum class Follow : uint8_t { Map, Trap, Gate, Ramp };
+    enum class Follow : uint8_t { Map, Trap, Gate, Ramp, Sign };
 
     struct TrainVoice
     {
@@ -137,6 +151,9 @@ private:
     void   tails(const Scene& s);
     void   wind(const Scene& s, double dt);
     void   water(const Scene& s, double dt);
+    void   boards(const Scene& s, double before, bool flowing);
+    void   bells(const Scene& s, bool flowing);
+    void   voices(const Scene& s, double dt);
     float  uniform(float a, float b);
 
     Mixer* m_mixer = nullptr;
@@ -157,6 +174,14 @@ private:
     Voice  m_river_voice = 0, m_under_voice = 0;
     float  m_river_gain = 0, m_under_gain = 0, m_river_near = 0;
     double m_river_wait = 0, m_stroke_left = 0, m_splash_at = -1;
+
+    std::vector<int>     m_flaps;
+    int                  m_tick = -1, m_bell = -1, m_room = -1, m_street = -1;
+    std::vector<Belfry>  m_belfries;
+    std::vector<int64_t> m_struck;       // how often each one's stroke has reached the ears
+    Voice  m_room_voice = 0, m_street_voice = 0;
+    float  m_room_gain = 0, m_street_gain = 0, m_room_near = 0, m_street_near = 0;
+    double m_people_wait = 0;
 
     Voice m_bed[k_beds] = {0, 0, 0};
     float m_bed_gain[k_beds] = {0, 0, 0};

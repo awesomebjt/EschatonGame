@@ -208,7 +208,8 @@ def block():
         hatch_radius=HATCH_R,
         shell=dict(radius=SHELL_R, length=SHELL_L, thickness=SHELL_T),
         bay=BAY_L, wall=WALL_T,
-        drum=dict(radius=DRUM_R, floor=FLOOR_R, spin=round(SPIN, 6), z=list(DRUM_Z), bulkhead=BULKHEAD_Z),
+        drum=dict(radius=DRUM_R, floor=FLOOR_R, spin=round(SPIN, 6), z=list(DRUM_Z), bulkhead=BULKHEAD_Z,
+                  bulkhead_glass=BULKHEAD_SOLID, door=[DOOR_W, DOOR_H]),       # what one sees out by
         opening=OPENING_R, axis_clear=AXIS_CLEAR,
         container=dict(radius=CONTAINER_R, length=CONTAINER_L),
         trusses=dict(count=TRUSSES, at=TRUSS_AT, foot=list(TRUSS_FOOT), head=list(TRUSS_HEAD),

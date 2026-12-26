@@ -6,6 +6,7 @@
 
 #include <bgfx/bgfx.h>
 
+#include "render/culling.h"
 #include "render/world_renderer.h"
 #include "world/hub.h"
 #include "world/pipes.h"
@@ -31,7 +32,7 @@ public:
     void destroy();
     bool ready() const { return bgfx::isValid(m_prog) && !m_ends.empty(); }
 
-    void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z, const FogParams& fog,
+    void submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z, const FogParams& fog,
                 const LightParams& light);
 
     const PipeStats& stats() const { return m_stats; }

@@ -1,9 +1,11 @@
 // physics_check's audio part: the sounds as the game plays them, mixed without a device. That every clip
 // decodes; that a sound to the right of the view comes out on the right and fades with distance as it
 // should; that footsteps keep pace and know grass from paving and metal; and that over a craft's day, and a
-// train's stop, every door, ramp and trap door is heard when it starts to move, and nothing else is.
+// train's stop, every door, ramp and trap door is heard when it starts to move, and nothing else is; and
+// the cathedrals' bells, the travel boards' clatter and the people's talk.
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -14,11 +16,14 @@
 #include "audio/soundscape.h"
 #include "game/craft.h"
 #include "game/hubs.h"
+#include "game/signs.h"
+#include "game/street_life.h"
 #include "game/trains.h"
 #include "sim.h"
 #include "world/craft_shape.h"
 #include "world/formats.h"
 #include "world/hub_interior.h"
+#include "world/world_loader.h"
 #include "world/train_shape.h"
 #include "world/wrap.h"
 
@@ -61,7 +66,9 @@ struct Run
     audio::Soundscape            sound;
     std::vector<audio::CueEvent> log;
     double                       peak = 0, sum2 = 0;
-    size_t                       samples = 0;
+    size_t                       samples = 0, steps = 0;
+    double                       busy = 0;      // us in the soundscape, all told
+    double each() const { return busy / static_cast<double>(std::max<size_t>(steps, 1)); }
     bool                         nan = false;
 
     bool open(const world::Manifest& m)
@@ -74,7 +81,10 @@ struct Run
 
     void step(const audio::Scene& s, double dt)
     {
+        const auto from = std::chrono::steady_clock::now();
         sound.update(s, dt);
+        busy += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - from).count();
+        ++steps;
         std::vector<float> buf(2 * static_cast<size_t>(dt * mixer.sample_rate() + 1));
         const size_t n = mixer.read(buf.data(), buf.size() / 2);
         for (size_t k = 0; k < 2 * n; ++k) {
@@ -97,8 +107,9 @@ struct Run
 
 } // namespace
 
-void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
+void check_audio(const world::WorldData& w, const physics::CollisionWorld& cw, const std::string& world_dir)
 {
+    const world::Manifest& m = w.manifest;
     char buf[512];
 
     // -- Every clip decodes ------------------------------------------------------------------------------
@@ -539,6 +550,163 @@ void check_audio(const world::Manifest& m, const physics::CollisionWorld& cw)
             check(t_open >= 0 && doors >= 2 && doors <= 4 && humming >= 1, "a train is heard stopping", buf);
         } else {
             check(m.lines.empty(), "a train is heard stopping", "no trains or no mixer");
+        }
+    }
+
+    // -- The bells: noon from a street 400 m from a cathedral, and midnight ---------------------------
+    std::vector<audio::Belfry> belfries;
+    for (size_t k = 0; k < w.cathedrals.size(); ++k)
+        for (const world::BridgeInstance& b : w.cathedrals[k])
+            belfries.push_back({(b.col + 0.5) * m.chunk_x + b.x - 40.0 * std::sin(b.rot), (b.row + 0.5) * m.chunk_y + b.y + 40.0 * std::cos(b.rot),
+                                50.0, static_cast<int>(k)});
+    if (!belfries.empty()) {
+        Run  run;
+        bool ok = run.open(m);
+        run.sound.set_world(m, belfries);
+        const size_t which = belfries.size() / 2;
+        audio::Scene s;
+        s.cam_x = world::wrap_x(belfries[which].x + 400.0), s.cam_y = belfries[which].y, s.cam_alt = 1.65;
+        double first = -1, rms = 0;
+        const auto ring = [&](double from) {
+            run.log.clear();
+            run.sum2 = 0, run.samples = 0;
+            for (double t = from - 2; t < from + 55; t += 1.0 / 20) {
+                s.clock = t;
+                run.step(s, 1.0 / 20);
+            }
+            rms = std::sqrt(run.sum2 / static_cast<double>(std::max<size_t>(run.samples, 1)));
+            return run.count(audio::Cue::Bell, static_cast<int>(which), true);
+        };
+        run.sound.settings.music = 0;
+        const int noon = ok ? ring(4800.0) : 0;
+        for (const audio::CueEvent& e : run.log)
+            if (first < 0 && e.cue == audio::Cue::Bell && e.which == static_cast<int>(which)) first = e.clock;
+        double struck = 4800.0 - 1;
+        while (audio::Soundscape::strokes(which, struck) == audio::Soundscape::strokes(which, 4800.0 - 1)) struck += 0.01;
+        const double loud = 20 * std::log10(rms + 1e-9);
+        const int dusk = ok ? ring(5100.0) : 0, midnight = ok ? ring(5400.0) : 0;
+        const double quiet = 20 * std::log10(rms + 1e-9);
+        int64_t a_day = 0;
+        bool    even = true;
+        for (size_t k = 0; k < belfries.size(); ++k) {
+            a_day = audio::Soundscape::strokes(k, 1200.0 * 5 + 100) - audio::Soundscape::strokes(k, 1200.0 * 4 + 100);
+            even &= a_day == 24;
+        }
+        std::snprintf(buf, sizeof buf, "of %zu, one 400 m off: %d strokes at noon, the first %.2f s after it was struck (%.1f dB), %d at dusk, "
+                      "%d at midnight (%.0f dB)", belfries.size(), noon, first - struck, loud, dusk, midnight, quiet);
+        check(ok && noon == 12 && dusk == 6 && midnight == 0 && even && std::fabs(first - struck - 1.18) < 0.12 && loud > -50 && quiet < loud - 20 && !run.nan,
+              "the cathedrals' bells ring", buf);
+    }
+
+    // -- The people's talk: in a restaurant, on a pavement, in a wood, and in a cathedral ------------
+    {
+        game::StreetLife life;
+        life.load(world_dir, m);
+        Run  run;
+        bool ok = !life.empty() && run.open(m);
+        run.sound.set_world(m, belfries);
+        std::vector<game::StillFigure> some;
+        const auto round = [&](double x, double y, bool indoors, double reach) {
+            some.clear();
+            life.still_near(x, y, reach, some);
+            return std::count_if(some.begin(), some.end(), [&](const game::StillFigure& f) { return f.kind <= 1 && f.indoors == indoors; });
+        };
+        audio::Scene s;
+        s.life = &life;
+        const auto stand = [&](double x, double y, double alt) {
+            s.cam_x = x, s.cam_y = y, s.cam_alt = alt + 1.65;
+            for (double t = 0; t < 5; t += 1.0 / 20) {
+                s.clock += 1.0 / 20;
+                run.step(s, 1.0 / 20);
+            }
+            return run.sound.levels();
+        };
+        // Among the guests of the first restaurant that is well filled; with most people about of any place on some
+        // blocks of pavement; under trees; and in the nave with a congregation.
+        audio::Soundscape::Levels in{}, out{}, wood{}, nave{};
+        bool room = false;
+        for (const auto& type : w.eateries)
+            for (const world::BridgeInstance& b : type) {
+                if (room || !ok) break;
+                const double x = (b.col + 0.5) * m.chunk_x + b.x, y = (b.row + 0.5) * m.chunk_y + b.y;
+                if (round(x, y, true, 9.0) < 10) continue;
+                double mx = 0, my = 0, n = 0, alt = 0;
+                for (const auto& f : some)
+                    if (f.indoors) mx += world::wrap_dx(f.x - x), my += f.y - y, alt = f.alt, ++n;
+                in   = stand(world::wrap_x(x + mx / n), y + my / n, alt);
+                room = true;
+            }
+        double best = 0, at[3]{};
+        some.clear();
+        if (ok) life.still_near(0.5 * m.map_w, 0.5 * m.map_h, 500.0, some);
+        const auto pavement = some;
+        for (size_t k = 0; k < pavement.size(); k += 7) {
+            const auto& f = pavement[k];
+            if (f.indoors || f.kind > 1) continue;
+            const auto near = static_cast<double>(round(f.x, f.y, false, 8.0));
+            if (near > best) best = near, at[0] = f.x, at[1] = f.y, at[2] = f.alt;
+        }
+        if (ok) out = stand(at[0], at[1], at[2]);
+        for (double x = 0; ok && x < m.map_w; x += 251)
+            if (cw.trees_near(x, 750, 40) >= 100) { wood = stand(x, 750, 0); break; }
+        int pews = 0;
+        for (const audio::Belfry& b : belfries) {
+            const int n = ok ? static_cast<int>(round(b.x, b.y, true, 10.0)) : 0;
+            if (n <= pews) continue;
+            pews = n;
+            at[0] = b.x, at[1] = b.y;
+        }
+        if (pews) nave = stand(at[0], at[1], 0.6);
+        std::snprintf(buf, sizeof buf, "room / street: in a restaurant %.2f / %.2f, on the pavement (%.0f about) %.2f / %.2f, in a wood %.2f / %.2f, "
+                      "in a nave (%d about) %.2f; %.0f us a frame", in.room, in.street, best, out.room, out.street, wood.room, wood.street, pews, nave.room, run.each());
+        check(ok && room && in.room > 0.6f && out.street > 0.4f && out.room < 0.3f && wood.room < 0.02f && wood.street < 0.05f && nave.room < 0.02f,
+              "people are heard talking", buf);
+    }
+
+    // -- The boards: a platform's over two trains, against what it says ------------------------------
+    if (m.hubs && m.maglev) {
+        const std::string dir = std::string(ASSETS_DIR) + "/models/";
+        auto trains_shape = world::load_train_shape(dir + "trains");
+        const auto cabin = world::load_craft_shape(dir + "craft");
+        std::vector<std::string> names;
+        for (const world::HubEnd& e : m.hubs->ends) names.push_back(e.name);
+        const auto interior = world::load_hub_interior(dir + "hub", names);
+        game::TrainSystem trains;
+        game::HubSystem   hubs;
+        game::CraftSystem craft;
+        game::SignSystem  signs;
+        Run run;
+        const bool ok = trains_shape && cabin && interior && trains.create(m, std::move(*trains_shape)) && hubs.create(m, *interior)
+                     && craft.create(m, *cabin, hubs) && run.open(m);
+        const game::SignSystem::Sign* board = nullptr;
+        size_t which = 0;
+        if (ok) {
+            signs.create(m, w.platforms, w.street_signs, w.sign_names, w.landmarks, &*interior, trains, craft, hubs);
+            for (size_t k = 0; k < signs.signs().size() && !board; ++k)
+                if (signs.signs()[k].kind == game::SignSystem::Kind::Platform) board = &signs.signs()[k], which = k;
+        }
+        if (board) {
+            audio::Scene s;
+            s.signs = &signs;
+            s.cam_x = world::wrap_x(board->x + 2.0 * board->n[0]), s.cam_y = board->y + 2.0 * board->n[1], s.cam_alt = board->z - 1.0;
+            const auto cards = [&](double t) {
+                std::string all;
+                for (const game::SignLine& l : signs.lines(*board, t)) all += l.line + l.to + l.from + (l.here ? "H" : "-") + (l.shut ? "S" : "-") + "|";
+                return all;
+            };
+            int changes = 0;
+            constexpr double k_from = 1000.0, k_long = 640.0, k_step = 1.0 / 20;
+            for (double t = k_from; t < k_from + k_long; t += k_step) {
+                s.clock = t;
+                changes += t > k_from && cards(t) != cards(t - k_step);
+                run.step(s, k_step);
+            }
+            const int flaps = run.count(audio::Cue::Flaps, static_cast<int>(which), true), ticks = run.count(audio::Cue::Tick);
+            std::snprintf(buf, sizeof buf, "a platform's board over %.0f s: its cards changed %d times and rattled %d; its wheels ticked %d times; %.0f us a frame",
+                          k_long, changes, flaps, ticks, run.each());
+            check(changes >= 4 && flaps == changes && ticks > 0.9 * k_long - 10 && ticks <= k_long + 10 && !run.nan, "the travel boards clatter", buf);
+        } else {
+            check(false, "the travel boards clatter", "no board, or no mixer");
         }
     }
 }

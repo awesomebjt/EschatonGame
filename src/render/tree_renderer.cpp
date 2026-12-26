@@ -505,7 +505,7 @@ void TreeRenderer::update_shadow(bgfx::ViewId view, const CameraPos& cam_in)
     }
 }
 
-void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                           const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
                           const Mirrored* mirrored)
 {
@@ -525,8 +525,6 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
 
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
 
     for (auto& per : m_bucket)
         for (Bucket& b : per) b.clear();
@@ -538,7 +536,7 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
         float centre[3];
         cyl_position(m_radius, cam.alt, dx, dy, seen(k_chunk_mid), centre);
         const float dist = std::sqrt(centre[0] * centre[0] + centre[1] * centre[1] + centre[2] * centre[2]);
-        if (!sphere_visible(planes, centre, k_chunk_radius)) continue;
+        if (!view_proj.sees(centre, k_chunk_radius)) continue;
         if (mirrored && dist > mirrored->reach + k_chunk_radius) continue;
         ++m_stats.chunks_drawn;
         const float dmin = std::max(dist - k_chunk_radius, 0.0f);
@@ -551,7 +549,7 @@ void TreeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const floa
                     const world::TreeInstance& t = m_trees.instances[k];
                     float p[3];
                     cyl_position(m_radius, cam.alt, dx + t.x, dy + t.y, seen(t.z + sp.mid * t.scale), p);
-                    if (!sphere_visible(planes, p, sp.radius * t.scale)) continue;
+                    if (!view_proj.sees(p, sp.radius * t.scale)) continue;
                     // Each at a distance of its own, up to an eighth nearer or farther, or a whole ring of them would
                     // change at once as one walks.
                     const uint32_t h   = k * 0x9E3779B1u;

@@ -165,6 +165,19 @@ SOURCES = {
         "3caf8ed7acc1c4202fa6b1954cc93c1c28c92011984318c5f085f3906f208bd4"),
     "Forest_Ambience.mp3": ("https://opengameart.org/sites/default/files/Forest_Ambience.mp3",       # TinyWorlds, CC0
         "9850aa1d0d5d66bd9c5daf8bb77c6d852e01f2f4de22f283bd5621e8bed13b75"),
+    "card-flip-1.ogg": (LIBRARY + "sounds/plinkfx/card/card-flip-1.ogg",
+        "4136e6f0e53549f95949cf3669121f224e311fc1a0fb954d4207e94a95233efa"),
+    "card-flip-2.ogg": (LIBRARY + "sounds/plinkfx/card/card-flip-2.ogg",
+        "a82b6ce0c688e5a6b18b2ffebe500e60da9782a98d4b4afbc32aa46eae2a2aae"),
+    "card-flip-3.ogg": (LIBRARY + "sounds/plinkfx/card/card-flip-3.ogg",
+        "0c1bee3e2ace601fd89944a42b903465909fea4c78ff2dafa5cf9fdfb4f19a86"),
+    "card-flip-4.ogg": (LIBRARY + "sounds/plinkfx/card/card-flip-4.ogg",
+        "ec55ec3e0a35e5014e8e6bc3d44970cdb57a1e6dca8a3ff8ed6b8b9b749c40a8"),
+    # Freesound's full-length previews (the originals need an account); each sound's page gives it as CC0.
+    "coffeehouse.mp3": ("https://cdn.freesound.org/previews/46/46310_43834-hq.mp3",         # moxobna, freesound.org/s/46310
+        "0d6bf9a77fe0da6bb9622be89a847964ca7765dde7b1d423c4e2415083c212a9"),
+    "busy_restaurant.mp3": ("https://cdn.freesound.org/previews/424/424974_8224400-hq.mp3", # dersinnsspace, freesound.org/s/424974
+        "6b94f932c2eb29d4c53538d449d49fda746762e0fa4f31375eb6ce4d46df5d7a"),
 }
 
 
@@ -325,8 +338,8 @@ def ambience(b):
 def terminal(b):
     """The passenger terminal. The library has no recording of a crowd or a concourse, so this one is built: a
     big building's air handling, and people walking across a hard-floored hall at a distance, heard mostly
-    through its reverberation, with a sliding door now and then. No voices; a real walla recording would
-    replace it. Laid out on a circle, the reverberation wrapped round, so it loops without a seam."""
+    through its reverberation, with a sliding door now and then, and under them a coffeehouse's murmur, through the
+    same hall. Laid out on a circle, the reverberation wrapped round, so it loops without a seam."""
     rng = np.random.default_rng(2026)
     bed = loop(decode(b.src("Air Vent.wav"), 2), 3.0)
     L = len(bed)
@@ -351,9 +364,15 @@ def terminal(b):
     for _ in range(3):                                    # distant doors
         place(send, doors[rng.integers(4)] * 0.25, rng.uniform(0, L / SR), wrap=True)
     people = dry + reverb(send, ir, circular=True)
+    talk = np.zeros((L, 1))
+    for start in (20, 140, 260):
+        x = decode(b.src("coffeehouse.mp3"), 1, af="highpass=f=180,lowpass=f=5000,alimiter=limit=0.08:level=0", ss=start, t=L / SR + 2)
+        talk += loop(x, 2.0)[:L]
+    talk = 0.35 * np.repeat(talk, 2, axis=1) + reverb(talk, ir, circular=True)
     bed = bed / np.sqrt(np.mean(bed ** 2))
     people = people / np.sqrt(np.mean(people ** 2))
-    b.write(bed * 0.6 + people * 0.8, "ambience/terminal_loop.ogg", loudness=-22)
+    talk = talk / np.sqrt(np.mean(talk ** 2))
+    b.write(bed * 0.6 + people * 0.7 + talk * 0.55, "ambience/terminal_loop.ogg", loudness=-22)
 
     # A three-note chime for the announcements, for the engine to play now and then: vibraphone-like bars
     # (partials at 1, 4 and 10 times the note, the higher dying faster) rising through a major triad, in the hall.
@@ -399,6 +418,68 @@ def mechanisms(b):
     place(trap, 0.4 * decode(b.src("Hiss1.ogg"), 1), 6.6)
     place(trap, decode(b.src("door_stop.ogg"), 1), 7.0)
     b.write(fade(trap, 0.0, 0.05), "mechanisms/trapdoor_hydraulic.ogg", loudness=-16)
+
+
+def boards(b):
+    """The travel boards' works (docs/decisions/0044-tubes-and-flaps.md), at the pace that game::SignSystem turns them: a
+    drum of 40 cards to a letter, 24 cards a second, each letter 30 ms after the one before, all running until their own
+    letter comes up, so that a line changing starts as a rattle and thins out to its last few cards. And a number wheel
+    going to its next figure."""
+    rng = np.random.default_rng(44)
+    flips = [trim_tail(decode(b.src(f"card-flip-{k + 1}.ogg"), 1, af="asetrate=40800,aresample=48000,highpass=f=250")) for k in range(4)]
+    flips = [x / np.abs(x).max() for x in flips]
+    for take in range(3):
+        out = np.zeros((int(2.3 * SR), 1))
+        for letter in range(13):
+            far = rng.integers(3, 40)
+            tone, level = rng.integers(4), rng.uniform(0.6, 1.0)          # each drum has a voice of its own
+            for card in range(far):
+                g = level * rng.uniform(0.7, 1.0) * (1.5 if card == far - 1 else 1.0)      # the last falls home
+                place(out, flips[tone if rng.random() < 0.7 else rng.integers(4)] * g, 0.03 * letter + card / 24 + rng.normal(0, 0.002) + 0.01)
+        b.write(trim_tail(fade(out, 0.0, 0.03)), f"mechanisms/flaps_{take + 1}.ogg", loudness=-22)
+    tick = decode(b.src("card-flip-2.ogg"), 1, af="asetrate=30000,aresample=48000,lowpass=f=3500")
+    b.write(trim_tail(tick), "mechanisms/wheel_tick.ogg", peak=-6)
+
+
+def bells(b):
+    """A cathedral's bell, struck once: built from its partials, so ours outright. A big bell tuned in the English way
+    rings its hum an octave under the prime, a minor third (the tierce) over it, a fifth, the nominal an octave up and a
+    row above that, the low ones for longest; each is a pair a fraction of a hertz apart, since no bell is quite round,
+    and that is its slow beat. The game plays it at a pitch of its own for each cathedral."""
+    rng = np.random.default_rng(128)
+    t = np.arange(int(11 * SR)) / SR
+    out = np.zeros(len(t))
+    #           times the prime, level, s to 1/e, Hz between the pair
+    partials = [(0.500, 0.55, 5.0, 0.21), (1.000, 0.80, 3.0, 0.43), (1.183, 0.75, 2.6, 0.61), (1.506, 0.30, 1.6, 0.52),
+                (2.000, 1.00, 1.9, 0.77), (2.514, 0.40, 1.0, 1.1), (2.662, 0.35, 0.95, 0.9), (3.011, 0.45, 0.85, 1.3),
+                (4.166, 0.35, 0.55, 1.7), (5.433, 0.24, 0.36, 2.1), (6.796, 0.15, 0.24, 2.4), (8.215, 0.09, 0.16, 2.9)]
+    for ratio, level, decay, apart in partials:
+        f = 196.0 * ratio                                                   # G3: a bell of about two tonnes
+        a, c = rng.uniform(0, 2 * np.pi, 2)
+        out += level * np.exp(-t / decay) * (np.sin(2 * np.pi * f * t + a) + 0.6 * np.sin(2 * np.pi * (f + apart) * t + c)) / 1.6
+    out *= np.minimum(1, t / 0.003)
+    clapper = rng.standard_normal(len(t)) * np.exp(-t / 0.012)              # iron on bronze
+    spec = np.fft.rfft(clapper)
+    f = np.fft.rfftfreq(len(t), 1 / SR)
+    clapper = np.fft.irfft(spec * np.exp(-((np.log(np.maximum(f, 1) / 1800) / 0.8) ** 2)), len(t))
+    out += 0.5 * clapper / np.abs(clapper).max()
+    b.write(fade(out[:, None], 0.0, 1.5), "bells/cathedral_bell.ogg", loudness=-18)
+
+
+def voices(b):
+    """People talking, as beds: a full room, and a pavement with a few about. The recordings are laid over themselves
+    from other places in them, so that there is a murmur and nobody's words."""
+    def layers(name, starts, seconds, ch, af):
+        out = np.zeros((int((seconds + 3) * SR), 2))
+        for start, p in starts:
+            x = decode(b.src(name), ch, af=af, ss=start, t=seconds + 3)
+            x = pan(x, p) if ch == 1 else (x if p >= 0 else x[:, ::-1])
+            out[: len(x)] += x[: len(out)]
+        return loop(out, 3.0)
+
+    b.write(layers("busy_restaurant.mp3", ((8, 1), (118, -1)), 45, 2, "highpass=f=110,lowpass=f=9000"), "ambience/voices_room_loop.ogg", loudness=-22)
+    street = layers("coffeehouse.mp3", ((5, -0.7), (95, 0.7), (190, 0.0), (285, -0.2)), 50, 1, "highpass=f=180,lowpass=f=6500,alimiter=limit=0.08:level=0")
+    b.write(street, "ambience/voices_street_loop.ogg", loudness=-24)
 
 
 def body(b):
@@ -489,16 +570,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default=os.path.join(here, "..", "assets", "audio"))
     ap.add_argument("--sources", default=os.path.join(os.path.expanduser("~"), ".cache", "eschaton-sounds"))
+    ap.add_argument("--only", nargs="+", metavar="PART", help="build only these parts (the functions below: bells, boards, ...)")
     args = ap.parse_args()
     b = Builder(os.path.normpath(args.out), args.sources)
-    for name in SOURCES:
-        b.src(name)
-    footsteps(b)
-    ambience(b)
-    vehicles(b)
-    mechanisms(b)
-    body(b)
-    water(b)
+    parts = (footsteps, ambience, vehicles, mechanisms, boards, bells, voices, body, water)
+    if args.only and set(args.only) - {p.__name__ for p in parts}:
+        sys.exit("--only: one or more of " + ", ".join(p.__name__ for p in parts))
+    for part in parts:
+        if not args.only or part.__name__ in args.only:
+            part(b)
     # No music: music/beat_one_loop.ogg was supplied by hand (attribution required; assets/audio/README.md).
 
 

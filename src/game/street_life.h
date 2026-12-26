@@ -101,6 +101,7 @@ public:
     const std::vector<BoatType>& boat_types() const { return m_boat_types; }
     size_t boat_count() const { return m_boats.size(); }
     MovingBoat boat(uint32_t id, double t) const;
+    uint8_t    boat_type(uint32_t id) const { return m_boats[id].second.kind; }
     // Where that boat was `back` m of its lane ago.
     void boat_was(uint32_t id, double t, double back, double p[2]) const;
     void boats_near(double x, double y, double reach, double t, std::vector<MovingBoat>& out) const;

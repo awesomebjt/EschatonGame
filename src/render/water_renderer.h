@@ -36,7 +36,7 @@ public:
     void update(double dt, const CameraPos& cam);
 
     // Which chunks' water is drawn here this frame; tells `world` to leave it out of the ground.
-    void begin(WorldRenderer& world, const CameraPos& cam, const float view_proj[16]);
+    void begin(WorldRenderer& world, const CameraPos& cam, const Sight& view_proj);
     // The picture of the banks, drawn into `view`, which must come before the world's, by the caller: if true, submit
     // to it what stands by the water, mirrored as `mirrored()` says.
     bool begin_mirror(bgfx::ViewId view, WorldRenderer& world, const float view_mtx[16], const float proj[16],
@@ -76,6 +76,9 @@ private:
         uint32_t  used = 0;       // the frame it was last wanted
         bool      seen = false;
         double    dx = 0, dy = 0; // its centre from the camera
+        bgfx::OcclusionQueryHandle shown = BGFX_INVALID_HANDLE;   // whether any of its surface was, some frames ago
+        uint32_t  drawn = 0;      // the last frame it was
+        int       hidden = 0;     // frames in a row that something has stood before all of it
     };
     // A pier with the current running past it.
     struct Pier
@@ -126,6 +129,7 @@ private:
     bgfx::UniformHandle u_water_body  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle s_wake        = BGFX_INVALID_HANDLE;
     float    m_wake_map[4] = {0, 0, 0, 0};
+    float    m_mirror_in = 1;       // 0 .. 1: how far the banks' picture has come in
 };
 
 } // namespace render

@@ -42,4 +42,4 @@ its place. Give a new one with `Kit.tube(...)` or `Props.tube(...)`.
 
 ## Not in it
 
-There are no sounds: a board that changes ought to clatter. The text on the tubes can't be read.
+The text on the tubes can't be read. (The boards clatter and tick since: `src/audio/CLAUDE.md`.)

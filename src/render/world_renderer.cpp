@@ -789,19 +789,17 @@ void WorldRenderer::bind_ground(const CameraPos& cam)
     bind_surfaces();
 }
 
-void WorldRenderer::submit_mirror(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z,
+void WorldRenderer::submit_mirror(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                                   float level, float reach)
 {
     prepare(cam_in);
     const CameraPos& cam = m_frame.cam;
     m_mirroring = true;
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
     // A sphere as it lies in the mirror: as far below the surface as it is above it.
     auto in_view = [&](double dx, double dy, double z, float radius) {
         float p[3];
         cyl_position(m_radius, cam.alt, dx, dy, 2.0 * level - z, p);
-        return p[0] * p[0] + p[1] * p[1] + p[2] * p[2] < (reach + radius) * (reach + radius) && sphere_visible(planes, p, radius);
+        return p[0] * p[0] + p[1] * p[1] + p[2] * p[2] < (reach + radius) * (reach + radius) && view_proj.sees(p, radius);
     };
     // Mirrored, so what faced the eye is wound the other way.
     const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_CULL_CCW
@@ -863,19 +861,17 @@ void WorldRenderer::submit_mirror(bgfx::ViewId view, const CameraPos& cam_in, co
     m_mirroring = false;
 }
 
-void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float view_proj[16], bool reversed_z)
+void WorldRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z)
 {
     CameraPos cam = cam_in;
     cam.x = world::wrap_x(cam.x);
 
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
     // Whether a sphere is in view, given its centre's offset from the camera around and along.
     auto in_view = [&](double dx, double dy, double z, float radius) {
         if (!culling) return true;
         float p[3];
         cyl_position(m_radius, cam.alt, dx, dy, z, p);
-        return sphere_visible(planes, p, radius);
+        return view_proj.sees(p, radius);
     };
 
     const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z

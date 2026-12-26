@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <fstream>
@@ -8,6 +9,8 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <thread>
+#include <future>
 #include <optional>
 #include <string>
 #include <vector>
@@ -54,6 +57,7 @@
 #include "render/boat_lights.h"
 #include "render/craft_lights.h"
 #include "render/monument_lights.h"
+#include "render/openings.h"
 #include "render/lamp_lights.h"
 #include "render/marking_renderer.h"
 #include "render/pipe_renderer.h"
@@ -149,7 +153,6 @@ static std::vector<game::SignFace> g_sign_list;
 static render::CrtText        g_crt;                    // their text
 static bool                  g_scene_loaded = false;
 static bool                  g_load_failed  = false;
-static int                   g_load_wait    = 0;   // frames the LOADING card has been up
 
 // Camera position in map space. Walking, it sits at the player's eyes; in noclip
 // it flies free. --pos sets it (the player then falls from there).
@@ -292,6 +295,7 @@ static constexpr double     k_throw_windup = 0.8;    // s to the hardest throw
 // People on the pavements, platforms, benches and in the seats of trains, craft and cars; the cars, parked
 // and moving; the pigeons (game/street_life.h, render/figure_renderer.h).
 static game::StreetLife                    g_life;
+static std::vector<audio::Belfry>          g_belfries;     // from the load to start_scene, which hands them to the soundscape
 static world::FigureModels                 g_figure_models;
 static render::FigureRenderer              g_figures;
 static std::vector<render::FigureInstance> g_figure_list;
@@ -490,11 +494,13 @@ static void move_rides()
 
 // The boats under way are more of the marina's models, moved with the clock: each one's index among its type's.
 static std::vector<size_t> g_boat_modules;
+static std::vector<uint8_t> g_boat_out;     // 1: among what is drawn; the rest lie out of the world
 static double              g_boat_chunk[2] = {502, 500};
 
 static void find_boats(const world::Manifest& m)
 {
     g_boat_modules.clear();
+    g_boat_out.assign(g_life.boat_count(), 1);
     g_boat_chunk[0] = m.chunk_x, g_boat_chunk[1] = m.chunk_y;
     if (!g_marina.ready() || !g_boat_lights.create(m.radius)) return;
     for (uint32_t k = 0; k < g_life.boat_count(); ++k)
@@ -504,11 +510,29 @@ static void find_boats(const world::Manifest& m)
 static void move_boats()
 {
     constexpr double k_turn = 2.0 * std::numbers::pi, k_reach = 1800.0;
+    constexpr float  k_nowhere = -4000.0f;      // chunks along the axis: farther than any are drawn
     g_water.trails.clear();
-    for (uint32_t k = 0; k < g_boat_modules.size(); ++k) {
-        const game::MovingBoat b    = g_life.boat(k, g_trains.clock);
+    if (g_boat_modules.empty()) return;
+    const auto instance = [](uint32_t k) -> world::BridgeInstance& {
+        return g_marina.instances(static_cast<size_t>(g_life.boat_types()[g_life.boat_type(k)].module))[g_boat_modules[k]];
+    };
+    // Those too far to be drawn stay out of the way, unmoved: from most of the habitat that is all of them.
+    static std::vector<game::MovingBoat> near;
+    static std::vector<uint8_t>          out;
+    near.clear();
+    // How far round the floor `far` reaches: farther the higher one is, all the way from the axis.
+    const double floor = g_cylinder_radius, eye = std::max(floor - g_cam.alt, 1.0), far = g_marina.far;
+    const double round = floor * std::acos(std::clamp((floor * floor + eye * eye - far * far) / (2.0 * floor * eye), -1.0, 1.0));
+    g_life.boats_near(g_cam.x, g_cam.y, std::max(far, round) + 50.0, g_trains.clock, near);
+    out.assign(g_boat_modules.size(), 0);
+    for (const game::MovingBoat& b : near) out[b.id] = 1;
+    for (uint32_t k = 0; k < out.size(); ++k)
+        if (g_boat_out[k] && !out[k]) instance(k).row = k_nowhere;
+    g_boat_out.swap(out);
+    for (const game::MovingBoat& b : near) {
+        const uint32_t         k    = b.id;
         const game::BoatType&  type = g_life.boat_types()[b.type];
-        world::BridgeInstance& in   = g_marina.instances(static_cast<size_t>(type.module))[g_boat_modules[k]];
+        world::BridgeInstance& in   = instance(k);
         in.col = static_cast<float>(std::floor(b.x / g_boat_chunk[0]));
         in.row = static_cast<float>(std::floor(b.y / g_boat_chunk[1]));
         in.x   = static_cast<float>(b.x - (in.col + 0.5) * g_boat_chunk[0]);
@@ -558,9 +582,37 @@ static void shade_ground_floors(const world::WorldData& w)
     }
 }
 
+// The world loads on a thread of its own from the moment the game starts, behind the title and the menu
+// (docs/decisions/0046-loading-in-the-background.md). Until it is done, that thread alone touches the scene's globals.
+static std::thread                    g_loader;
+static std::atomic<int>               g_load_percent{0};
+enum class Load : int { Running, Done, Failed };
+static std::atomic<Load>              g_load{Load::Running};
+static std::optional<world::Manifest> g_loaded;            // what start_scene needs of it
+
+// How far the load is, for the loading card, and what each part of it took.
+class LoadClock
+{
+public:
+    void done(const char* what, int percent)
+    {
+        const uint64_t now = SDL_GetTicksNS();
+        char part[48];
+        std::snprintf(part, sizeof part, "%s%s %.2f", m_parts.empty() ? "" : ", ", what, (now - m_last) * 1e-9);
+        m_parts += part;
+        m_last = now;
+        g_load_percent = percent;
+    }
+    void report() const { printf("load: %.2f s (%s)\n", (m_last - m_start) * 1e-9, m_parts.c_str()); }
+
+private:
+    uint64_t    m_start = SDL_GetTicksNS(), m_last = m_start;
+    std::string m_parts;
+};
+
 static bool load_scene()
 {
-    const uint64_t t0 = SDL_GetTicksNS();
+    LoadClock clock;
     auto world = world::load_world(g_world_dir);
     if (!world) {
         fprintf(stderr, "load_scene: failed to load world from %s\n", g_world_dir.c_str());
@@ -573,7 +625,13 @@ static bool load_scene()
                world->prototypes.size(), models.triangles / 1e6);
     if (const size_t blocks = world::assign_facades(*world))
         printf("facades: %zu blocks in %zu finishes\n", blocks, world->manifest.facades.size());
-    const uint64_t t1 = SDL_GetTicksNS();
+    clock.done("files", 28);
+
+    // Side by side with the rest, which none of them needs: they only read the world, before anything is taken out of it.
+    const world::Manifest& m = world->manifest;
+    std::future<bool> collision = std::async(std::launch::async, [&] { return g_collision.build(*world); });
+    std::future<bool> clouds    = std::async(std::launch::async, [&] { return g_clouds.create(m.radius, m.map_w, m.map_h); });
+    std::future<void> life      = std::async(std::launch::async, [&] { g_life.load(g_world_dir, m); });
 
     if (!g_world.create(*world, g_assets_dir)) {
         fprintf(stderr, "load_scene: failed to create world GPU resources\n");
@@ -581,25 +639,23 @@ static bool load_scene()
     }
     g_water.create(*world);     // none in a world older than its water.bin: its water is the ground's
 
-    const world::Manifest& m = world->manifest;
     g_cylinder_radius = m.radius;
     g_map_h           = m.map_h;
     g_column_gap      = m.column_gap;
     g_column_radius   = m.column_radius;
-    g_sound.set_world(m);
     g_debug_host.radius     = m.radius;
     g_debug_host.map_h      = m.map_h;
     g_debug_host.column_gap = m.column_gap;
     g_hub_shape             = m.hubs;
     g_debug_host.hubs       = g_hub_shape ? &*g_hub_shape : nullptr;
 
-    const uint64_t t2 = SDL_GetTicksNS();
-    if (!g_collision.build(*world)) {
+    clock.done("ground and buildings", 50);
+    if (!collision.get()) {
         fprintf(stderr, "load_scene: failed to build collision\n");
         return false;
     }
     g_frame = physics::RotatingFrame::for_radius(m.radius);
-    const uint64_t t3 = SDL_GetTicksNS();
+    clock.done("the rest of the collision", 55);
 
     // Trees: drawn if their models are there (they collide either way). The renderer
     // takes the tree list, the largest part of the world in memory.
@@ -673,11 +729,19 @@ static bool load_scene()
     g_riverwalk.far = 4000.0f;  // a pavilion there is a few pixels, its lit windows among them
     load_modules(m.marina, world->marina, "marina", g_marina, 0.0f);
     g_marina.far = 4000.0f;
+    clock.done("trees and modules", 75);
     g_map_view.places.clear();
     for (const world::Manifest::Marina& at : m.marinas) g_map_view.places.push_back({"MARINA", at.x, at.y});
-    for (const auto& type : world->cathedrals)
-        for (const world::BridgeInstance& b : type)     // its front is the middle of the west end: 40 m on is over the nave
-            g_map_view.places.push_back({"CATHEDRAL", (b.col + 0.5) * m.chunk_x + b.x - 40.0 * std::sin(b.rot), (b.row + 0.5) * m.chunk_y + b.y + 40.0 * std::cos(b.rot)});
+    g_belfries.clear();
+    for (size_t k = 0; k < world->cathedrals.size(); ++k) {
+        float top = 0;
+        for (const auto& box : m.cathedrals->types[k].boxes) top = std::max(top, box[5]);
+        for (const world::BridgeInstance& b : world->cathedrals[k]) {   // its front is the middle of the west end: 40 m on is over the nave
+            const double x = (b.col + 0.5) * m.chunk_x + b.x - 40.0 * std::sin(b.rot), y = (b.row + 0.5) * m.chunk_y + b.y + 40.0 * std::cos(b.rot);
+            g_map_view.places.push_back({"CATHEDRAL", x, y});
+            g_belfries.push_back({x, y, 0.7 * top, static_cast<int>(k)});
+        }
+    }
     if (const auto markings = world::load_markings(g_world_dir, m); markings && g_markings.create(m, *markings))
         printf("road markings: %u\n", g_markings.count());
     find_rides(m);
@@ -740,7 +804,8 @@ static bool load_scene()
     g_debug_host.craft_clock = &g_craft.clock;
 
     // Street life: decoration, but the cars collide.
-    g_life.load(g_world_dir, m);
+    clock.done("trains, hubs and signs", 85);
+    life.get();
     find_boats(m);
     if (auto figures = world::load_figure_models(g_assets_dir + "/models/figures")) {
         g_figure_models = std::move(*figures);
@@ -753,14 +818,14 @@ static bool load_scene()
     }
 
     // Clouds are decoration: without them the world still runs.
-    if (!g_clouds.create(m.radius, m.map_w, m.map_h))
+    clock.done("street life", 90);
+    if (!clouds.get())
         fprintf(stderr, "load_scene: cloud shaders missing; no clouds\n");
     if (!g_beacons.create(*world))
         fprintf(stderr, "load_scene: beacon shaders missing; no monument lights\n");
     // The day: noon when the clock starts, then dusk, night, dawn and noon again, fading for 300 s
     // into each (Light.cycle; a mode set from the console stops it).
     g_light.cycle(k_day_length);
-    const uint64_t t4 = SDL_GetTicksNS();
     const ecs::CapsuleCollider capsule;   // other players are drawn as the same capsule
     if (!g_avatars.create(m.radius, capsule.radius, capsule.height))
         fprintf(stderr, "load_scene: avatar shaders missing; other players are invisible\n");
@@ -769,6 +834,25 @@ static bool load_scene()
     if (!g_tablet.create(g_world_dir + "/minimap"))
         fprintf(stderr, "load_scene: held-object shaders missing; no tablet\n");
     g_tint.init();
+    clock.done("clouds", 95);
+    g_trees.finish();
+    clock.done("the trees' shade", 100);
+
+    const render::WorldStats& st = g_world.stats();
+    printf("world: %zu chunks, %llu terrain tris, %llu buildings, %zu monuments\nclouds: %zu clouds, %zu puffs\n",
+           m.chunks.size(), static_cast<unsigned long long>(st.terrain_triangles),
+           static_cast<unsigned long long>(st.building_instances), world->monument_count,
+           g_clouds.cloud_count(), g_clouds.puff_count());
+    clock.report();
+    g_loaded = std::move(world->manifest);
+    return true;
+}
+
+// Once load_scene is done, on the main thread: what it shares with the rest of the game, the player foremost.
+static void start_scene()
+{
+    const world::Manifest& m = *g_loaded;
+    g_sound.set_world(m, std::move(g_belfries));
 
     // Start in the north hub's reception, waiting for a craft down; or, in a world without hubs, on a
     // street near the middle of the map; or wherever --pos says.
@@ -801,15 +885,6 @@ static bool load_scene()
     }
     if (!g_noclip) g_cam = g_cam_written = game::player_eye(g_registry, g_player, m.radius);
 
-    const render::WorldStats& st = g_world.stats();
-    printf("world: %zu chunks, %llu terrain tris in %u draws, %llu buildings in %u draws, "
-           "%zu monuments; loaded in %.2f s, uploaded in %.2f s, collision in %.2f s\n"
-           "clouds: %zu clouds, %zu puffs, generated in %.2f s\n",
-           m.chunks.size(), static_cast<unsigned long long>(st.terrain_triangles), st.terrain_draws,
-           static_cast<unsigned long long>(st.building_instances), st.building_draws,
-           world->monument_count, (t1 - t0) * 1e-9, (t2 - t1) * 1e-9, (t3 - t2) * 1e-9,
-           g_clouds.cloud_count(), g_clouds.puff_count(), (t4 - t3) * 1e-9);
-
     // Join after the load, not before: the load blocks for seconds, long enough
     // for the server to start counting a silent client as gone.
     if (!g_connect_host.empty()) {
@@ -818,7 +893,7 @@ static bool load_scene()
         else
             fprintf(stderr, "net: cannot resolve %s\n", g_connect_host.c_str());
     }
-    return true;
+    g_loaded.reset();
 }
 
 // -----------------------------------------------------------------------
@@ -841,7 +916,7 @@ static void seat_in_car(const render::FigureInstance& car, const world::Seat& q,
 }
 
 // `view_proj`: those out of view aren't gathered (their cars' beams are: they light what is in it).
-static void gather_figures(const float view_proj[16])
+static void gather_figures(const render::Sight& view_proj)
 {
     g_figure_list.clear();
     g_beams.clear();
@@ -860,12 +935,10 @@ static void gather_figures(const float view_proj[16])
     // As far as a car can be seen (FigureRenderer::far): from a tower's roof or a craft coming in, the
     // streets below are full.
     constexpr double k_reach = 1100.0;
-    float planes[4][4];
-    render::frustum_planes(view_proj, planes);
     const auto seen = [&](double x, double y, double alt, float r) {
         float p[3];
         render::cyl_position(g_cylinder_radius, g_cam.alt, world::wrap_dx(x - g_cam.x), y - g_cam.y, alt, p);
-        return render::sphere_visible(planes, p, r);
+        return view_proj.sees(p, r);
     };
     if (g_cam.alt < k_reach) {
         static std::vector<game::StillFigure> still;
@@ -1576,6 +1649,39 @@ static void fill_tablet_map(const bx::Vec3& look)
 }
 
 static core::Spans g_spans;    // --bench
+static bool        g_shade_settled = false;    // --shot: the shade maps are done, or not wanted
+
+// What of the habitat shows from where the camera is, to cull it with: the camera's view outdoors, nothing if there is
+// no way to see out. What is in the hub with one is culled with the camera's.
+static render::Sight look_out(const float view_proj[16])
+{
+    const auto in = g_world.culling ? g_hub_walk.find(g_cam.x, g_cam.y, g_cam.alt) : std::nullopt;
+    if (!in) return view_proj;
+    uint32_t open = 0;
+    for (int bay = 0; bay < g_craft.bays(); ++bay)
+        if (g_craft.bay(bay, g_craft.clock).leaves > 0) open |= 1u << bay;
+    static game::HubSystem::WaysOut ways;
+    g_hub_walk.ways_out(*in, open, ways);
+    const world::HubBasis b = world::hub_basis(g_hub_walk.habitat_frame(in->hub), g_cam.x, g_cam.y, g_cam.alt);
+    using Corners = render::Openings::Corners;
+    const auto rendered = [&](const std::vector<std::vector<world::HubPoint>>& from) {
+        std::vector<Corners> to(from.size());
+        for (size_t k = 0; k < from.size(); ++k)
+            for (const world::HubPoint& p : from[k]) {
+                std::array<double, 3> c;
+                for (int i = 0; i < 3; ++i) c[i] = b.origin[i] + p.x * b.x[i] + p.y * b.y[i] + p.z * b.z[i];
+                to[k].push_back(c);
+            }
+        return to;
+    };
+    const std::vector<Corners> first = rendered(ways.first), last = rendered(ways.last);
+    render::Openings seen(view_proj);
+    for (const Corners& l : last) {
+        if (first.empty()) seen.add({&l});
+        for (const Corners& f : first) seen.add({&f, &l});
+    }
+    return seen.sight();
+}
 
 static void render_scene()
 {
@@ -1631,8 +1737,13 @@ static void render_scene()
                                                      : bgfx::TextureHandle BGFX_INVALID_HANDLE;
     g_world.cloud_shadow.offset_x = g_clouds.offset_x();
     g_world.cloud_shadow.offset_y = g_clouds.offset_y();
+    float view_proj[16];
+    bx::mtxMul(view_proj, view, proj);
+    const render::Sight cull = look_out(view_proj);
+    const bool          out  = !cull.none();
     g_spans.lap(core::Spans::Rest);
-    g_trees.update_shadow(k_view_tree_shadow, g_cam);
+    if (out) g_trees.update_shadow(k_view_tree_shadow, g_cam);
+    g_shade_settled = !out || g_trees.shadow_settled();
     g_spans.lap(core::Spans::Shade);
     // The maps carry the lamps' pools as well as the crowns' shade, so with the trees off they stay.
     g_world.tree_shadow = g_trees.shadow();
@@ -1641,41 +1752,46 @@ static void render_scene()
     g_world.tree_shadow.spots = g_craft_lights.spots(g_cam, g_world.light, g_craft);
     g_head_lights.bind(g_world.tree_shadow);
     g_world.time = g_scene_time;
-    g_world.update_plate(k_view_plate);
-    float view_proj[16];
-    bx::mtxMul(view_proj, view, proj);
-    move_boats();
-    g_water.begin(g_world, g_cam, view_proj);
-    if (under <= 0 && g_water.begin_mirror(k_view_mirror, g_world, view, proj, static_cast<uint16_t>(g_width),
-                                           static_cast<uint16_t>(g_height), reversed_z)) {
-        const render::Mirrored& m = g_water.mirrored();
-        g_world.submit_mirror(k_view_mirror, g_cam, view_proj, reversed_z, m.level, m.reach);
-        const render::Mirrored trees{m.level, 0.5f * m.reach};     // a wood farther off is a dark line in the water
-        g_trees.submit(k_view_mirror, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow, &trees);
-        for (render::BridgeRenderer* r : {&g_bridges, &g_maglev, &g_stations, &g_landmarks, &g_features, &g_cathedrals,
-                                          &g_riverwalk, &g_marina})
-            r->submit(k_view_mirror, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
-                      g_world.tree_shadow, g_world.walls(), &m);
+    if (out) {
+        g_world.update_plate(k_view_plate);
+        g_spans.lap(core::Spans::World);
+        move_boats();
+        g_spans.lap(core::Spans::Boats);
+        g_water.begin(g_world, g_cam, cull);
+        g_spans.lap(core::Spans::Water);
+        if (under <= 0 && g_water.begin_mirror(k_view_mirror, g_world, view, proj, static_cast<uint16_t>(g_width),
+                                               static_cast<uint16_t>(g_height), reversed_z)) {
+            const render::Mirrored& m = g_water.mirrored();
+            g_world.submit_mirror(k_view_mirror, g_cam, cull, reversed_z, m.level, m.reach);
+            const render::Mirrored trees{m.level, 0.5f * m.reach};     // a wood farther off is a dark line in the water
+            g_trees.submit(k_view_mirror, g_cam, cull, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow, &trees);
+            for (render::BridgeRenderer* r : {&g_bridges, &g_maglev, &g_stations, &g_landmarks, &g_features, &g_cathedrals,
+                                              &g_riverwalk, &g_marina})
+                r->submit(k_view_mirror, g_cam, cull, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                          g_world.tree_shadow, g_world.walls(), &m);
+        }
+        g_spans.lap(core::Spans::Mirror);
+        g_world.submit(k_view_world, g_cam, cull, reversed_z);
+        g_spans.lap(core::Spans::World);
+        g_water.submit_bed(k_view_world, g_world, g_cam, reversed_z);
+        g_water.submit(k_view_water, g_world, g_cam, reversed_z);
+        g_spans.lap(core::Spans::Water);
+        g_trees.submit(k_view_world, g_cam, cull, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
+        g_spans.lap(core::Spans::Trees);
+        g_bridges.submit(k_view_world, g_cam, cull, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                         g_world.tree_shadow, g_world.walls());
+        move_table_decks();
+        move_rides();
+        for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners,
+                                          &g_shops, &g_eateries, &g_lobbies, &g_fronts, &g_cathedrals, &g_street_signs, &g_riverwalk, &g_marina}) {
+            r->time = g_trains.clock;
+            r->submit(k_view_world, g_cam, cull, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                      g_world.tree_shadow, g_world.walls());
+        }
+        g_spans.lap(core::Spans::Modules);
+        g_train_models.submit(k_view_world, g_cam, cull, reversed_z, g_world.fog, g_world.light,
+                              g_world.cloud_shadow, g_world.tree_shadow, g_trains);
     }
-    g_world.submit(k_view_world, g_cam, view_proj, reversed_z);
-    g_water.submit_bed(k_view_world, g_world, g_cam, reversed_z);
-    g_water.submit(k_view_water, g_world, g_cam, reversed_z);
-    g_spans.lap(core::Spans::World);
-    g_trees.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow);
-    g_spans.lap(core::Spans::Trees);
-    g_bridges.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
-                     g_world.tree_shadow, g_world.walls());
-    move_table_decks();
-    move_rides();
-    for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners,
-                                      &g_shops, &g_eateries, &g_lobbies, &g_fronts, &g_cathedrals, &g_street_signs, &g_riverwalk, &g_marina}) {
-        r->time = g_trains.clock;
-        r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
-                  g_world.tree_shadow, g_world.walls());
-    }
-    g_spans.lap(core::Spans::Modules);
-    g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
-                          g_world.cloud_shadow, g_world.tree_shadow, g_trains);
     g_craft_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_craft);
     g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
@@ -1708,14 +1824,14 @@ static void render_scene()
                      g_map_h, g_figure_list);
     g_spans.lap(core::Spans::Life);
     // Blended, so bgfx sorts it after the opaque world within the view.
-    g_markings.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+    if (out) g_markings.submit(k_view_world, g_cam, cull, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                       g_world.tree_shadow);
-    g_beacons.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
+    if (out) g_beacons.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
     g_craft_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_craft);
-    g_boat_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_life, g_trains.clock);
-    g_lamp_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
+    if (out) g_boat_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_life, g_trains.clock);
+    if (out) g_lamp_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
     g_spans.lap(core::Spans::Lights);
-    g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
+    if (out) g_clouds.submit(k_view_clouds, g_cam, reversed_z, g_world.fog, g_world.light);
     g_spans.lap(core::Spans::Clouds);
     // The light comes from the axis: render space's +Y, in eye space.
     const bx::Vec3 up_eye = bx::mulXyz0({0.0f, 1.0f, 0.0f}, view);
@@ -1769,6 +1885,8 @@ static void update_sound(double dt, bool active)
         s.crafts    = g_craft.enabled() ? &g_craft : nullptr;
         s.hubs      = g_hub_walk.enabled() ? &g_hub_walk : nullptr;
         s.collision = g_collision.empty() ? nullptr : &g_collision;
+        s.signs     = &g_signs;
+        s.life      = &g_life;
     }
     g_sound.update(s, dt);
     if (g_shot_path && g_mixer.ready()) {
@@ -2154,6 +2272,7 @@ struct BenchLeg
     double      x, y, alt, vx, vy;      // map metres, m/s
     float       yaw, pitch;             // degrees
     float       lamps;                  // night (1) or day (0)
+    bool        hub = false;            // where one starts, standing in the drum; yaw from the way one faces then
 };
 static constexpr BenchLeg k_bench_legs[] = {
     {"forest, 6 m up",        3000,    800,   6,  60,   0,  90,  2, 0},
@@ -2163,8 +2282,10 @@ static constexpr BenchLeg k_bench_legs[] = {
     {"high, 300 m",          15000,  14000, 300,   0, 250,   0, -8, 0},
     {"river, 1 m over it",    7392,  13330,  -2,  -8,   0, 200, -4, 0},
     {"river at night",        7392,  13330,   3,  -8,   0, 200, -8, 1},
+    {"hub, as one starts",       0,      0,   0,   0,   0,   0,  0, 0, true},
+    {"hub, looking away",        0,      0,   0,   0,   0, 180,  0, 0, true},
 };
-static constexpr double k_bench_secs = 7.0, k_bench_skip = 0.5;
+static constexpr double k_bench_secs = 6.0, k_bench_skip = 0.5;
 
 static void report(const char* name, std::vector<std::array<double, 2>>& frames, std::array<double, core::Spans::count>& parts)
 {
@@ -2211,6 +2332,12 @@ static bool bench_step(double dt)
     g_cam.alt   = l.alt;
     g_cam_yaw   = bx::toRad(l.yaw);
     g_cam_pitch = bx::toRad(l.pitch);
+    if (const auto start = l.hub ? g_hub_walk.spawn() : std::nullopt) {
+        game::DrumPlace p = start->at;
+        p.alt += 1.65;
+        g_hub_walk.to_map(p, g_cam.x, g_cam.y, g_cam.alt);
+        g_cam_yaw += static_cast<float>(start->yaw);
+    }
     g_light.set(g_world.light, l.lamps > 0 ? render::LightMode::Night : render::LightMode::Day, 0.0f);
     return true;
 }
@@ -2475,6 +2602,7 @@ int main(int argc, char* argv[])
     // ---------------------------------------------------------------
     // Game loop
     // ---------------------------------------------------------------
+    g_loader = std::thread([] { g_load = load_scene() ? Load::Done : Load::Failed; });
     uint64_t last_ticks = SDL_GetTicksNS();
     int      shot_frame = 0;   // world frames rendered in --shot mode
     // --film: the moment being drawn, 0 at the first frame, and how many pictures were asked for.
@@ -2486,6 +2614,13 @@ int main(int argc, char* argv[])
         // A film's time goes by the picture, not by how long it takes to draw.
         const double   dt = g_film_path ? 1.0 / (g_film_fps * g_film_blur) : (now_ticks - last_ticks) * 1e-9;
         last_ticks = now_ticks;
+        if (g_bench) {      // --bench: what the load costs the frames it goes on behind, and the first ones after it
+            static double behind = 0, after = 0;
+            static int    frames = 0;
+            if (!g_scene_loaded) behind = std::max(behind, dt);
+            else if (++frames <= 240) after = std::max(after, dt);
+            if (frames == 240) printf("bench: the longest frame while loading %.0f ms, of the 240 after %.0f ms\n", 1000 * behind, 1000 * after), ++frames;
+        }
 
         // -- Input --------------------------------------------------
         SDL_Event ev;
@@ -2495,7 +2630,8 @@ int main(int argc, char* argv[])
             }
             // The console sees input first: its toggle works on every screen, and
             // while it is open nothing reaches the game.
-            if (g_console.handle_event(ev, window))
+            // Nor has it a world to work on before there is one.
+            if (g_scene_loaded && g_console.handle_event(ev, window))
                 continue;
             const bool scripted = g_shot_path || g_film_path || g_bench;
             if (screen == Screen::Title && (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) {
@@ -2537,7 +2673,7 @@ int main(int argc, char* argv[])
             }
             for (const input::Input::Press& press : g_input.event(ev)) {
                 using input::Action;
-                if (screen != Screen::Game) break;
+                if (screen != Screen::Game || !g_scene_loaded) break;
                 if (!press.down) {
                     if (press.action == Action::Throw && g_throw_held >= 0) {
                         throw_in_hand(static_cast<float>(0.15 + 0.85 * std::min(1.0, g_throw_held / k_throw_windup)));
@@ -2584,7 +2720,7 @@ int main(int argc, char* argv[])
                 zoom_map(ev.wheel.y);
             // Mouselook: accumulate relative mouse motion while in-game.
             // --shot frames are scripted; a live mouse must not swing the camera.
-            if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && !scripted) {
+            if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && g_scene_loaded && !scripted) {
                 const float k = k_mouse_sens * g_settings.mouse;
                 turn_head(ev.motion.xrel * k, -ev.motion.yrel * k);
             }
@@ -2599,6 +2735,19 @@ int main(int argc, char* argv[])
         // Auto-advance title card after 3 seconds.
         if (screen == Screen::Title && SDL_GetTicks() - title_start >= 3000)
             screen = Screen::Menu;
+
+        // The world is there, and wanted: from here on it is this thread's. Until PLAY the menu stays on black, and a
+        // server isn't joined.
+        if (screen == Screen::Game && !g_scene_loaded && !g_load_failed && g_load != Load::Running) {
+            g_loader.join();
+            g_load_failed = g_load == Load::Failed;
+            if (!g_load_failed) {
+                start_scene();
+                g_scene_loaded = true;
+            }
+            g_startup_at = SDL_GetTicksNS();
+            last_ticks   = SDL_GetTicksNS();
+        }
 
         // -- Render -------------------------------------------------
         // Black behind the title, the menu and the loading card; the world sets its own clear.
@@ -2666,24 +2815,17 @@ int main(int argc, char* argv[])
             }
 
             case Screen::Game:
-                // Show the loading card for a couple of frames so it actually
-                // reaches the screen, then load (blocking) on the next one.
                 if (!g_scene_loaded && !g_load_failed) {
-                    const char* txt = "LOADING WORLD...";
+                    char txt[32];
+                    std::snprintf(txt, sizeof txt, "LOADING WORLD %3d%%", g_load_percent.load());
                     if (g_crt.ready())
                         g_crt.print(txt, 0.5f * g_width, 0.5f * g_height, k_menu_px);
                     else
-                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), g_rows / 2, 0x0F, txt);
-                    if (++g_load_wait > 2) {
-                        g_scene_loaded = load_scene();
-                        g_load_failed  = !g_scene_loaded;
-                        g_startup_at   = SDL_GetTicksNS();
-                        last_ticks     = SDL_GetTicksNS();   // don't fly off on the long frame
-                    }
+                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), g_rows / 2, 0x0F, "%s", txt);
                 } else if (g_load_failed) {
                     const char* txt = "WORLD FAILED TO LOAD (see console)";
                     bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), g_rows / 2, 0x0C, txt);
-                    if (g_shot_path) running = false;
+                    if (g_shot_path || g_film_path || g_bench) running = false;     // nobody is there to read it
                 }
 
                 if (g_scene_loaded) {
@@ -2728,7 +2870,9 @@ int main(int argc, char* argv[])
                     }
                     update_net(true);
                     update_thrown(dt);
+                    g_spans.lap(core::Spans::Moving);
                     update_water(dt);
+                    g_spans.lap(core::Spans::Water);
                     find_target();
                     g_spans.lap(core::Spans::Moving);
                     render_scene();
@@ -2827,7 +2971,7 @@ int main(int argc, char* argv[])
 
                     // --shot: let a few frames settle, capture, wait for the
                     // render thread to hand the image back, then exit.
-                    if (g_shot_path && g_startup_done && g_trees.shadow_settled()) {
+                    if (g_shot_path && g_startup_done && g_shade_settled) {
                         ++shot_frame;
                         // ESCHATON_SHOT_FRAMES=n: draw n frames before the capture and print their mean
                         // cost (from the frame after the shadows settle), a benchmark of the view.
@@ -2877,11 +3021,16 @@ int main(int argc, char* argv[])
         g_console.draw(k_view_console, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height), g_cols, g_rows);
 
         bgfx::frame();
+        // bgfx::frame() waits for the screen with the lock held that the loader needs for every buffer it makes: left to
+        // run, the load would get one in a refresh and take twice as long. So the wait is out here, until the picture is
+        // up. The menu and the loading card do with 30 pictures a second.
+        if (g_load == Load::Running) SDL_Delay(30);
     }
 
     // ---------------------------------------------------------------
     // Shutdown
     // ---------------------------------------------------------------
+    if (g_loader.joinable()) g_loader.join();       // left while it was loading: it is let finish
     const uint32_t sample_rate = g_mixer.ready() ? g_mixer.sample_rate() : 48000;
     if (g_debug_host.sound) {
         g_settings.volume = g_sound.settings.master;
@@ -2907,5 +3056,5 @@ int main(int argc, char* argv[])
         fprintf(stderr, "bench: %u bgfx asserts\n", g_bgfx_callback.asserts.load());
         return 1;
     }
-    return filmed ? 0 : 1;
+    return filmed && !g_load_failed ? 0 : 1;
 }

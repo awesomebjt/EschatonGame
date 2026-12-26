@@ -92,10 +92,10 @@ float Wake::height_at(double x, double y) const
     return i < 0 || j < 0 || i >= n || j >= n ? 0.0f : m_h[static_cast<size_t>(j) * n + i];
 }
 
-void Wake::shore(int row0, int row1, const world::WaterGrid& water)
+void Wake::shore(int row0, int row1, int col0, int col1, const world::WaterGrid& water)
 {
     for (int j = row0; j < row1; ++j)
-        for (int i = 0; i < n; ++i) {
+        for (int i = col0; i < col1; ++i) {
             world::WaterGrid::Here here;
             const bool wet = water.at(world::wrap_x(m_x + (i + 0.5) * k_cell), m_y + (j + 0.5) * k_cell, here) && here.depth > 0;
             m_wet[static_cast<size_t>(j) * n + i] = wet ? 1.0f : 0.0f;
@@ -128,7 +128,7 @@ void Wake::step(double dt, double cam_x, double cam_y, const world::WaterGrid& w
         m_texels.assign(cells * 4, 0);
         m_x = world::wrap_x(cam_x - half_side);
         m_y = cam_y - half_side;
-        shore(0, n, water);
+        shore(0, n, 0, n, water);
         m_live   = true;
         m_calm   = k_calm;
         m_left   = 0;
@@ -144,7 +144,12 @@ void Wake::step(double dt, double cam_x, double cam_y, const world::WaterGrid& w
     const int dy = std::fabs(off_y) > 8 * k_cell ? static_cast<int>(off_y / k_cell) : 0;
     if (dx || dy) {
         shift(dx, dy);
-        shore(0, n, water);
+        // Only what has come in at the edges.
+        if (dy > 0) shore(n - dy, n, 0, n, water);
+        if (dy < 0) shore(0, -dy, 0, n, water);
+        const int j0 = std::max(0, -dy), j1 = n - std::max(0, dy);
+        if (dx > 0) shore(j0, j1, n - dx, n, water);
+        if (dx < 0) shore(j0, j1, 0, -dx, water);
         ++m_version;
     }
     if (!stirred()) {
@@ -170,7 +175,7 @@ void Wake::advance(const world::WaterGrid& water)
         m_y += here.v * k_step;
     }
     // And so slides over the banks: they are looked up again a few rows at a time.
-    shore(m_row, m_row + 8, water);
+    shore(m_row, m_row + 8, 0, n, water);
     m_row = (m_row + 8) % n;
 
     const float c2   = static_cast<float>(k_speed * k_speed * k_step / (k_cell * k_cell));

@@ -9,16 +9,28 @@ Ogg files.
   origin; `shaders/cylinder.sh`). Nothing outside it includes miniaudio.
 - `soundscape.*` — what plays when, from an `audio::Scene` that `main.cpp` (`update_sound`) fills once a
   frame: footsteps, the beds, the trains' hums, the craft's fans, the one-shots of doors, ramps and trap
-  doors, and the wind of a fall or a glide (by airspeed, louder in the wingsuit). `hurt(level)` plays a hurt's
+  doors, the wind of a fall or a glide (by airspeed, louder in the wingsuit), the
+  travel boards' clatter, the cathedrals' bells and the talk of the people about. `hurt(level)` plays a hurt's
   sound, unplaced, when `main.cpp` sees a new one (`ecs::Injury`).
 
 The console has `Audio.volume`, `Audio.music`, `Audio.mute` and `Audio.status`. `--mute` opens no audio at
 all; `--shot` mixes on an engine with no device and drops the mix, so screenshot runs exercise the sound
 code unheard. `./build-release/physics_check world audio` (`tests/audio_check.cpp`) mixes without a device
 and checks decoding, left/right, falloff, footstep pace and surface, and every craft door, trap door, gate
-and train door cue over a craft's day and a train's stop, and the glide's wind and the four hurts.
+and train door cue over a craft's day and a train's stop, the glide's wind and the four hurts, the bells' strokes, the boards' clatter
+and where people talk.
 
 ## Decisions & Notes
+
+- **The boards clatter when they turn** (`boards`): `SignSystem::turned` compares what each board within 40 m says now with what it said a
+  frame ago. A changed line starts a take of `flaps_*`, laid out in `tools/sounds.py` at the pace the cards are drawn turning (24 a second,
+  40 to a drum: change `k_cards_a_second` in `signs.cpp` and that together); a second gone by ticks the wheels of the nearest board within 7 m.
+- **The bells ring by the clock** (`strokes`): twelve at noon, six at dusk and dawn, none at midnight, each cathedral up to 7 s late and at a
+  pace of its own, its pitch by its design. A stroke is heard when it has come over at 343 m/s, so a far one lags. `k_quarter` is the light's
+  day over four (`k_day_length` in `main.cpp`); `Light.cycle` doesn't move them.
+- **People talk as a bed, not one by one** (`voices`): two murmurs, a room's and a street's, by how many still figures and walkers are near, those indoors
+  counting within a few metres. Two hundred placed voices would cost more and be no clearer. One person alone says nothing, and nobody does
+  within 50 m of a cathedral's middle, indoors. A train has a little of the street's.
 
 - **miniaudio, not OpenAL Soft or FMOD.** A single C file under a public-domain/MIT-0 licence, so nothing to
   ship beside the game, nothing to license, and it builds with the same clang toolchain on Linux, Windows

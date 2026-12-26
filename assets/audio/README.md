@@ -19,6 +19,9 @@ Levels are set so the files start out balanced against each other:
 | Trap doors | −18 LUFS (louder; their peaks stop them short of −16) |
 | Hurts | −22 / −19 / −18 / −19 LUFS by level (asked −22 / −19 / −16 / −14; the peaks stop the worse two short) |
 | Glide wind | −20 LUFS |
+| Talk | the room −22, the street −24 LUFS |
+| Boards | −22 LUFS, the tick −6 dBFS peak |
+| Bell | −18.6 LUFS (its peak stops it) |
 | Water | steps and strokes −22 to −27, plops −24, splashes −22, the loops −22 LUFS |
 | Music | −13 LUFS (as supplied, not levelled) |
 | Footsteps | −3 dBFS peak |
@@ -34,8 +37,13 @@ Every `_loop` file repeats without a seam.
 | `footsteps/metal_1..4` | Footfalls in the hubs, trains and craft | 0.6 s | |
 | `ambience/city_loop` | The skyscraper strips | 62.5 s | Steady low city rumble, little above 1 kHz |
 | `ambience/forest_loop` | Among the trees | 42.7 s | Birdsong over a quiet woodland bed |
-| `ambience/terminal_loop` | The Control Can's lounges and gates | 53.0 s | **Built, not recorded**: air handling plus people walking across a hard hall, heard mostly through its reverberation, and the odd sliding door. No voices (see below) |
+| `ambience/terminal_loop` | The Control Can's lounges and gates | 53.0 s | **Built, not recorded**: air handling plus people walking across a hard hall, heard mostly through its reverberation, and the odd sliding door, with a coffeehouse's murmur through the same hall |
 | `ambience/terminal_chime` | Announcements, now and then | 4.5 s | Three rising vibraphone-like notes in a hall. Synthesised, so ours outright |
+| `ambience/voices_room_loop` | Among people indoors: restaurants, diners, halls | 45 s | A busy restaurant laid over itself, so there is a murmur and nobody's words |
+| `ambience/voices_street_loop` | Among people on a pavement or platform, and in a train | 50 s | A quiet coffeehouse, four stretches of it panned apart |
+| `bells/cathedral_bell` | The cathedrals, at noon, dusk and dawn | 11 s | One stroke. Synthesised from a bell's partials (hum, prime, tierce, quint, nominal and seven above), so ours outright. The game pitches it 0.75–1.26× by the cathedral's design |
+| `mechanisms/flaps_1..3` | A line changing on a travel board | 1.8–1.9 s | Thirteen drums of cards, each turning at 24 cards a second until its letter comes up |
+| `mechanisms/wheel_tick` | A board's number wheels, every second | 0.1 s | |
 | `vehicles/craft_fans_loop` | A craft's ducted fans while it moves | 18.0 s | Blade tones at 480 and 1,680 Hz over a rush of air. The game fades it with thrust and pitches it 0.85–1.3× with thrust and speed |
 | `vehicles/train_hum_loop` | A train while it moves | 30.0 s | A steady 86 Hz hum. The game fades it in with speed and pitches it 0.8–1.3× from 0 to 500 km/h |
 | `mechanisms/door_slide_1..4` | The trains' sliding doors | 0.9 s | A swoosh and a latch, one per door, opening or closing |
@@ -56,10 +64,6 @@ Every `_loop` file repeats without a seam.
 
 ## Gaps
 
-- **No crowd.** Neither the library nor a search of OpenGameArt turned up a CC0 recording of a concourse or
-  crowd murmur.
-  `terminal_loop` is a stand-in until there is one. A real one should be 1–2 minutes of indistinct indoor
-  chatter (walla) under a high ceiling.
 - **The birdsong repeats.** It comes round about every 3.5 s inside its 43 s loop. Scattering a few single
   chirps over it at random would hide that.
 
@@ -75,7 +79,10 @@ own notice); the paths below are within it.
 | `footsteps/metal_*` | `sounds/plinkfx/footstep/step-metal-{1..4}.ogg` | Maximilian Feix (plinkfx) |
 | `ambience/city_loop` | `sounds/redeclipse-ambience/city_15.ogg` | garsipal (Red Eclipse) |
 | `ambience/forest_loop` | [Forest Ambience](https://opengameart.org/content/forest-ambience), OpenGameArt | TinyWorlds |
-| `ambience/terminal_loop` | `sounds/lavender-cc0-sounds/bb - Fans and Drones (Jul 2021)/Air Vent.wav`, plus the Kenney concrete steps and plinkfx doors | bb (Fans and Drones) |
+| `ambience/terminal_loop` | `sounds/lavender-cc0-sounds/bb - Fans and Drones (Jul 2021)/Air Vent.wav`, plus the Kenney concrete steps, plinkfx doors and the coffeehouse below | bb (Fans and Drones) |
+| `ambience/voices_street_loop` | [0105coffeehouse.wav](https://freesound.org/s/46310/), Freesound (its full-length preview; the original needs an account) | moxobna |
+| `ambience/voices_room_loop` | [Overcrowded busy restaurant.wav](https://freesound.org/s/424974/), Freesound (likewise) | dersinnsspace |
+| `mechanisms/flaps_*`, `wheel_tick` | `sounds/plinkfx/card/card-flip-{1..4}.ogg` (lowered) | Maximilian Feix (plinkfx) |
 | `vehicles/craft_fans_loop` | `…/bb - Fans and Drones (Jul 2021)/Small Fan.wav` (an octave up), `Large Fan.wav` (1.25× up) | bb |
 | `vehicles/train_hum_loop` | `…/bb - Fans and Drones (Jul 2021)/Dehumidifier.wav` | bb |
 | `mechanisms/door_slide_*` | `sounds/plinkfx/scifi/door-slide-{1..4}.ogg` | Maximilian Feix (plinkfx) |

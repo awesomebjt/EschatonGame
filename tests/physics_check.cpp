@@ -66,7 +66,7 @@ int main(int argc, char** argv)
 
     // -- The sounds (audio_check.cpp) -------------------------------------------------
     if (part.empty() || part == "audio") {
-        check_audio(m, cw);
+        check_audio(*w, cw, world_dir);
         if (!part.empty()) {
             std::printf("%s\n", g_failures ? "FAILED" : "all passed");
             return g_failures ? 1 : 0;

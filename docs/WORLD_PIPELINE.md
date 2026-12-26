@@ -424,7 +424,8 @@ The manifest's `hubs` block carries the dimensions of the hubs at the apexes (`t
   hangar begins, so the hub's whole length is `drum.z[1]`; `bay`, the docking bay's length, where the
   steel `wall` (its thickness) stands.
 - `drum`, the Control Can: its `radius` and `floor` (the walking surface's radius), `spin` (rad/s, inertial,
-  the same way as the habitat's: relative to the shell it turns at `spin` − ω), `z` (its two ends) and `bulkhead` (where the hangar begins).
+  the same way as the habitat's: relative to the shell it turns at `spin` − ω), `z` (its two ends), `bulkhead` (where the hangar begins),
+  `bulkhead_glass` (the radius inside which the bulkhead is glass) and `door` (its doorways' width and height).
 - `opening`, the radius of the hole in the hangar's glass end; `axis_clear`, the radius kept clear
   round the axis; `container` (`radius`, `length`), the cargo containers'.
 - `trusses`, holding the column's cap: `count`, `at` (the first one's angle about z, degrees, 120°

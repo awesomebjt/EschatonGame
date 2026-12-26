@@ -206,10 +206,10 @@ public:
 
     // Submits what is in view to `view`. The caller sets the view transform with the
     // eye at the origin, and passes view × projection; `reversed_z` selects the depth test.
-    void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z);
+    void submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z);
 
     // The ground and the buildings within `reach` metres, plainly, as water at altitude `level` mirrors them.
-    void submit_mirror(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z, float level,
+    void submit_mirror(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z, float level,
                        float reach);
 
     // For whoever draws something with the ground's shaders' includes (WaterRenderer): sets, for the next draw, every

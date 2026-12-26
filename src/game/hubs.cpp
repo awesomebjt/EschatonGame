@@ -35,6 +35,13 @@ bool HubSystem::create(const world::Manifest& m, const world::HubInterior& inter
         hub.depth[0]         = interior.depth[0];
         hub.depth[1]         = interior.depth[1];
         hub.ceiling          = interior.ceiling;
+        hub.end              = h.drum_z1;
+        hub.radius           = h.drum_radius;
+        hub.bulkhead         = h.bulkhead;
+        hub.bulkhead_glass   = h.bulkhead_glass;
+        hub.door[0]          = h.door[0];
+        hub.door[1]          = h.door[1];
+        hub.hangar           = h.hangar;
         hub.lit              = in.lit;
         hub.has_spawn        = in.has_spawn;
         for (int k = 0; k < 3; ++k) hub.spawn[k] = in.spawn[k];
@@ -131,6 +138,43 @@ void HubSystem::to_map(const DrumPlace& p, double& x, double& y, double& alt) co
     const Hub& h = m_hubs[static_cast<size_t>(p.hub)];
     const world::HubPoint q = world::turn_about_z(h.map.to_drum(p.x, p.y, p.alt), angle(p.hub, clock));
     h.frame_in_habitat.to_map(q, x, y, alt);
+}
+
+void HubSystem::ways_out(const DrumPlace& from, uint32_t open_bays, WaysOut& out) const
+{
+    out.first.clear();
+    out.last.clear();
+    const Hub& h = m_hubs[static_cast<size_t>(from.hub)];
+    const auto disc = [](double radius, double z) {
+        constexpr int k_round = 48;
+        const double  over    = (radius + 0.1) / std::cos(std::numbers::pi / k_round);      // none of the circle is cut off
+        std::vector<world::HubPoint> p;
+        for (int k = 0; k < k_round; ++k) {
+            const double a = 2.0 * std::numbers::pi * k / k_round;
+            p.push_back({over * std::cos(a), over * std::sin(a), z});
+        }
+        return p;
+    };
+    const world::HubHangar& g     = h.hangar;
+    const double            floor = h.map.floor_radius;
+    // The middle of a bay, and of the doorway to it: out along its radius, and across that.
+    const auto at = [&](int bay, double rho, double across, double z) {
+        const double a = h.map.inward * 2.0 * std::numbers::pi * bay / g.bays + angle(from.hub, clock);
+        return world::HubPoint{rho * std::cos(a) - across * std::sin(a), rho * std::sin(a) + across * std::cos(a), z};
+    };
+    if (h.door[0] > 0 && h.map.inward * from.y < h.bulkhead - 0.5) {
+        out.first.push_back(disc(h.bulkhead_glass, h.bulkhead));
+        const double half = 0.5 * h.door[0] + 0.1, top = floor - h.door[1] - 0.1;
+        for (int k = 0; k < g.bays; ++k)
+            out.first.push_back({at(k, floor, -half, h.bulkhead), at(k, floor, half, h.bulkhead), at(k, top, half, h.bulkhead), at(k, top, -half, h.bulkhead)});
+    }
+    out.last.push_back(disc(h.radius, h.end));
+    // A trap door bends with the floor: the flat piece over its four edges, and that under its middle as wide.
+    const double half = g.trap_half / floor, across = floor * std::sin(half);
+    for (int k = 0; k < g.bays; ++k)
+        if (open_bays >> k & 1)
+            for (const double rho : {floor * std::cos(half), floor})
+                out.last.push_back({at(k, rho, -across, g.trap_z[0]), at(k, rho, across, g.trap_z[0]), at(k, rho, across, g.trap_z[1]), at(k, rho, -across, g.trap_z[1])});
 }
 
 std::optional<DrumPlace> HubSystem::find(double x, double y, double alt) const

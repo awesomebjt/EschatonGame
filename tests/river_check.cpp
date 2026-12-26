@@ -69,6 +69,36 @@ void check_river(const world::Manifest& m, const physics::CollisionWorld& cw, co
         check(n > 50 && bad == 0, "the stairs to the riverwalk", buf);
     }
     {
+        // Whatever stands on the walk is on it, not past its kerb, and so is everyone.
+        int things = 0, people = 0, bad = 0;
+        std::string where;
+        const auto on = [&](double px, double py, double z) {
+            const auto g = cw.raycast_down(world::wrap_x(px), py, z + 0.5);
+            return g && std::fabs(g->alt - z) < 0.15;
+        };
+        std::vector<game::StillFigure> still;
+        for (const char* what : {"quay_bench", "planter", "stair"})
+            each(*m.riverwalk, w.riverwalk, what, 100000, [&](const Module& q) {
+                if (q.b.z > -1.0f) return;
+                ++things;
+                const double half = std::string(what) == "quay_bench" ? 1.15 : 0.0, deep = std::string(what) == "stair" ? -4.8 : -0.55;
+                for (const double lx : {-half, half})
+                    if (!on(q.x(lx, deep), q.y(lx, deep), k_walk_z)) {
+                        ++bad, bad_at(where, q, what);
+                        break;
+                    }
+                still.clear();
+                life.still_near(q.x(0, 0), q.y(0, 0), 14.0, still);
+                for (const auto& f : still) {
+                    if (f.kind != 0 || f.indoors || std::fabs(f.alt - k_walk_z) > 0.05) continue;
+                    ++people;
+                    if (!on(f.x, f.y, f.alt)) ++bad, bad_at(where, q, "someone");
+                }
+            });
+        std::snprintf(buf, sizeof buf, "%d benches, tubs and stairs and %d looks at people; %d off it%s", things, people, bad, where.c_str());
+        check(things > 1000 && people > 500 && bad == 0, "what is on the riverwalk stands on it", buf);
+    }
+    {
         // Every kind of pavilion: in at its door, and where there is a terrace up to that from the street.
         int in = 0, on = 0, bad = 0;
         std::string where;

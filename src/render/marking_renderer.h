@@ -31,7 +31,7 @@ public:
     bool ready() const { return m_count > 0; }
 
     // Any time in the world's view, after what the roads are part of is opaque: bgfx draws blended last.
-    void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
+    void submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z,
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& clouds,
                 const TreeShadowBinding& shade);
 

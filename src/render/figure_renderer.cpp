@@ -99,15 +99,13 @@ void FigureRenderer::destroy()
     u_cylinder = u_shadow_uv = u_fog = u_fog_color = u_light_color = BGFX_INVALID_HANDLE;
 }
 
-void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z, const FogParams& fog,
+void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z, const FogParams& fog,
                             const LightParams& light, const TreeShadowBinding& shade, double map_w, double map_h,
                             const std::vector<FigureInstance>& figures)
 {
     m_drawn = 0;
     m_triangles = 0;
     if (!enabled || !ready() || figures.empty()) return;
-    float planes[4][4];
-    frustum_planes(view_proj, planes);
     // Sort into (model, variant, LOD), by seed and distance.
     constexpr size_t k_max_lods = 4, k_max_variants = 8, k_per_model = k_max_lods * k_max_variants;
     m_buckets.resize(world::k_figures * k_per_model);
@@ -126,7 +124,7 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const float
             const double r = m_radius - f.alt - mid, th = dx / m_radius, sh = std::sin(0.5 * th);
             const float  c[3] = {static_cast<float>(r * std::sin(th)), static_cast<float>(dz + mid + 2.0 * r * sh * sh),
                                  static_cast<float>(dy)};
-            if (!sphere_visible(planes, c, car ? 2.8f : 1.2f)) continue;
+            if (!view_proj.sees(c, car ? 2.8f : 1.2f)) continue;
         }
         const Model& m = m_models[kind];
         size_t lod = 0;

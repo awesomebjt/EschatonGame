@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <initializer_list>
 
@@ -49,6 +50,36 @@ inline bool sphere_visible(const float planes[4][4], const float c[3], float rad
             return false;
     return true;
 }
+
+// What is in view, for culling: the camera's, made from its matrix, or outdoors as it shows through the openings of the
+// place one is in (openings.h), a narrower view to each.
+class Sight
+{
+public:
+    static constexpr int k_most = 16;
+
+    Sight() = default;
+    Sight(const float view_proj[16]) { add(view_proj); }       // implicit: a camera's matrix will do for one
+
+    void add(const float view_proj[16])
+    {
+        if (m_count < k_most) frustum_planes(view_proj, m_views[static_cast<size_t>(m_count++)].planes);
+    }
+    bool none() const { return m_count == 0; }
+    bool full() const { return m_count == k_most; }
+
+    bool sees(const float c[3], float radius) const
+    {
+        for (int k = 0; k < m_count; ++k)
+            if (sphere_visible(m_views[static_cast<size_t>(k)].planes, c, radius)) return true;
+        return false;
+    }
+
+private:
+    struct View { float planes[4][4]; };
+    std::array<View, k_most> m_views;
+    int                      m_count = 0;
+};
 
 // A sphere round something on the cylinder: its centre in map space (or relative to a chunk's
 // or a group's centre), its radius in render-space metres. The cylinder looks the same from

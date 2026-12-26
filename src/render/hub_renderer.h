@@ -6,6 +6,7 @@
 
 #include <bgfx/bgfx.h>
 
+#include "render/culling.h"
 #include "render/world_renderer.h"
 #include "world/hub.h"
 #include "world/hub_models.h"
@@ -40,7 +41,7 @@ public:
     bool ready() const { return bgfx::isValid(m_prog) && !m_ends.empty(); }
 
     // `clock`: seconds, the server's in a session (TrainSystem::clock), for the drums' angle.
-    void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
+    void submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z,
                 const FogParams& fog, const LightParams& light, double clock, const game::CraftSystem* craft = nullptr);
 
     const HubStats& stats() const { return m_stats; }

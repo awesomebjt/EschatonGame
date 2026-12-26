@@ -318,6 +318,10 @@ std::optional<Manifest> load_manifest(const std::string& path)
         hub.drum_z0         = f(h["drum"]["z"][0]);
         hub.drum_z1         = f(h["drum"]["z"][1]);
         hub.bulkhead        = f(h["drum"]["bulkhead"]);
+        if (h["drum"]["door"].is_array()) {
+            hub.bulkhead_glass = f(h["drum"]["bulkhead_glass"]);
+            for (int k = 0; k < 2; ++k) hub.door[k] = f(h["drum"]["door"][k]);
+        }
         hub.opening         = f(h["opening"]);
         hub.axis_clear      = f(h["axis_clear"]);
         hub.container_radius = f(h["container"]["radius"]);

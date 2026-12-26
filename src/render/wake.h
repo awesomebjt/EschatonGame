@@ -57,7 +57,7 @@ private:
     };
     void press(double x, double y, float radius, float depth);
     void shift(int dx, int dy);
-    void shore(int row0, int row1, const world::WaterGrid& water);
+    void shore(int row0, int row1, int col0, int col1, const world::WaterGrid& water);
     void advance(const world::WaterGrid& water);
     void write();
 

@@ -11,8 +11,8 @@ namespace core {
 class Spans
 {
 public:
-    enum Part { Moving, Shade, World, Trees, Modules, Vehicles, Signs, Life, Lights, Clouds, Rest, count };
-    static constexpr const char* k_names[count] = {"moving", "shade", "world", "trees", "modules", "vehicles",
+    enum Part { Moving, Shade, Boats, Mirror, Water, World, Trees, Modules, Vehicles, Signs, Life, Lights, Clouds, Rest, count };
+    static constexpr const char* k_names[count] = {"moving", "shade", "boats", "mirror", "water", "world", "trees", "modules", "vehicles",
                                                    "signs", "life", "lights", "clouds", "rest"};
 
     bool on = false;
