@@ -354,6 +354,82 @@ void check_signs(const world::WorldData& w)
         std::snprintf(buf, sizeof buf, "%zu signs in reach of the eye, a departures board %.1f m away", faces.size(), nearest);
         check(board && square && nearest < 15.0, "the departures are there to read from the start", buf);
     }
+    {
+        // The clockwork: once a board is still its cards and wheels say what the timetable does, and nothing on it jumps.
+        // Reads a face's rows: letters' cards have at most one letter each and touch; the wheels come in fours.
+        const auto read = [](const game::SignFace& f, std::vector<std::string>& times) {
+            times.clear();
+            for (size_t k = 0; k + 3 < f.wheels.size(); k += 4) {      // as they are made: seconds first
+                int v[4];
+                for (size_t q = 0; q < 4; ++q) {
+                    const auto& w = f.wheels[k + q];
+                    v[q] = ((static_cast<int>(std::lround(w.at)) % w.figures) + w.figures) % w.figures;
+                }
+                times.push_back(std::to_string(10 * v[3] + v[2]) + ":" + std::to_string(v[1]) + std::to_string(v[0]));
+            }
+        };
+        const auto cards = [](const game::SignFace& f) {
+            std::string all;
+            for (const auto& c : f.cards) all += c.text;
+            return all;
+        };
+        int    stills = 0, wrong = 0, jumps = 0, turning = 0, stuck = 0;
+        double worst = 0;
+        std::string first;
+        const auto& all = signs.signs();
+        std::map<Kind, int> tried, seen, have;
+        for (const auto& s : all) ++have[s.kind];
+        for (const auto& s : all) {
+            // Two dozen of each kind, from all over.
+            if (s.kind == Kind::Number || s.kind == Kind::Floor || seen[s.kind]++ % std::max(1, have[s.kind] / 24)) continue;
+            ++tried[s.kind];
+            game::SignFace a, b;
+            std::vector<std::string> times;
+            for (int k = 0; k < 40; ++k) {
+                const double t = 500.0 + 31.7 * k;
+                const auto now = signs.lines(s, t), old = signs.lines(s, t - game::SignSystem::k_settle);
+                bool still = now.size() == old.size();
+                for (size_t q = 0; still && q < now.size(); ++q)
+                    still = now[q].to == old[q].to && now[q].line == old[q].line && now[q].here == old[q].here && now[q].shut == old[q].shut
+                         && now[q].from == old[q].from;
+                if (!still) continue;
+                // In the first half of a second every wheel stands.
+                const double left = now.empty() ? 0 : now[0].left;
+                if (now.empty() || !now[0].called || std::ceil(left) - left > 0.6) continue;
+                a = {};
+                signs.compose(s, t, a);
+                read(a, times);
+                ++stills;
+                const std::string words = cards(a), clock = game::SignSystem::clock_text(left);
+                bool there = false, turns = false;
+                for (const auto& c : times) there = there || c == clock;
+                std::string to;
+                for (const char c : now[0].to) if (c != ' ') to += c;
+                for (const auto& c : a.cards) turns = turns || c.turn < 1;
+                stuck += turns;
+                if (!there || words.find(to) == std::string::npos) {
+                    if (!wrong++) first = now[0].to + " " + clock + ": " + words + " " + (times.empty() ? "" : times[0]);
+                }
+            }
+            if (tried[s.kind] > 2) continue;
+            // Through a minute and a half in hundredths: every wheel turns by little, the way round it is shorter.
+            for (int k = 0; k < 9000; ++k) {
+                b = {};
+                signs.compose(s, 800.0 + 0.01 * k, b);
+                for (const auto& c : b.cards) turning += c.turn > 0 && c.turn < 1;
+                if (k && a.wheels.size() == b.wheels.size())
+                    for (size_t q = 0; q < b.wheels.size(); ++q) {
+                        const double by = std::fabs(std::remainder(double(b.wheels[q].at) - a.wheels[q].at, b.wheels[q].figures));
+                        worst = std::max(worst, by);
+                        jumps += by > 0.35;
+                    }
+                std::swap(a, b);
+            }
+        }
+        std::snprintf(buf, sizeof buf, "%d looks, %d wrong (%s), %d with a card still falling; a wheel moves %.2f of a figure at most in 0.01 s, %d jumps; %d cards seen falling",
+                      stills, wrong, first.c_str(), stuck, worst, jumps, turning);
+        check(stills > 100 && !wrong && !stuck && !jumps && turning > 100, "the boards' cards and wheels say what the timetable does", buf);
+    }
     check(game::SignSystem::clock_text(65.0) == "1:05" && game::SignSystem::clock_text(59.2) == "1:00"
               && game::SignSystem::clock_text(0.0) == "0:00" && game::SignSystem::clock_text(0.3) == "0:01", "a countdown's text", "rounded up");
 }

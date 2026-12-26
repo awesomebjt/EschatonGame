@@ -13,18 +13,38 @@ side = box(0.04, 0.76, 0.7, at=(0,0,0), z0=0)
 modesty = box(1.52, 0.03, 0.45, at=(0,0.315,0), z0=0.25)
   | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
 
-# ---- lod0 monitor, placed 1x, op order 0
-monitor = box(0.6, 0.04, 0.38, at=(0,0.22,0), z0=0.86)
+# ---- lod0 tube_case, placed 1x, op order 0
+tube_case = box(0.49, 0.12, 0.4, at=(0, 0.03, 1.02)) | cut(box(0.4, 0.12, 0.31, at=(0, -0.04, 1.02)))
+  | mat("paint", color=(0.84,0.84,0.82), metallic=0, roughness=0.7)
+
+# ---- lod0 tube_rear, placed 1x, op order 0
+tube_rear = box(0.3528, 0.3, 0.288, at=(0, 0.23, 1))
+  | mat("paint", color=(0.84,0.84,0.82), metallic=0, roughness=0.7)
+
+# ---- lod0 tube_mask, placed 1x, op order 0
+tube_mask = box(0.408, 0.018, 0.318, at=(0, 0.021, 1.02))
   | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
 
-# ---- lod0 screen, placed 1x, op order 0
-screen = box(0.56, 0.005, 0.34, at=(0,0.1975,0), z0=0.88)
-  | mat("screen", color=(0.3,0.58,0.85), metallic=0, roughness=0.2)
+# ---- lod0 tube_glass, placed 1x, op order 0
+tube_glass = extrude2d([(0.192, 0.0974), (0.1882, 0.1164), (0.1775, 0.1325), (0.1614, 0.1432), (0.1424, 0.147), (-0.1424, 0.147), (-0.1614, 0.1432), (-0.1775, 0.1325), (-0.1882, 0.1164), (-0.192, 0.0974), (-0.192, -0.0974), (-0.1882, -0.1164), (-0.1775, -0.1325), (-0.1614, -0.1432), (-0.1424, -0.147), (0.1424, -0.147), (0.1614, -0.1432), (0.1775, -0.1325), (0.1882, -0.1164), (0.192, -0.0974)], 0, 0.02) | rot(90, 0, 0) | move(0, 0.02, 1.02)
+  | mat("amber", color=(1,0.6,0.08), metallic=0, roughness=0.2)
 
-# ---- lod0 stand, placed 1x, op order 0
-stand = box(0.06, 0.04, 0.13, at=(0,0.24,0), z0=0.75)
+# ---- lod0 tube_knob0, placed 1x, op order 0
+tube_knob0 = cyl(0.011, 0.02, segs=8, axis=y, at=(0.17, -0.035, 0.843))
   | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
 
-# ---- lod0 stand_foot, placed 1x, op order 0
-stand_foot = box(0.24, 0.14, 0.02, at=(0,0.23,0), z0=0.75)
+# ---- lod0 tube_knob1, placed 1x, op order 0
+tube_knob1 = cyl(0.011, 0.02, segs=8, axis=y, at=(0.125, -0.035, 0.843))
+  | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
+
+# ---- lod0 foot, placed 1x, op order 0
+foot = box(0.3, 0.24, 0.11, at=(0,0.2,0), z0=0.75)
+  | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
+
+# ---- lod0 keyboard, placed 1x, op order 0
+keyboard = box(0.44, 0.18, 0.035, at=(0,-0.21,0), z0=0.75)
+  | mat("paint", color=(0.84,0.84,0.82), metallic=0, roughness=0.7)
+
+# ---- lod0 keys, placed 1x, op order 0
+keys = box(0.4, 0.15, 0.01, at=(0,-0.21,0), z0=0.785)
   | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)

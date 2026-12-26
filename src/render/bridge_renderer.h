@@ -33,6 +33,8 @@ public:
     void destroy();
     bool ready() const { return !m_types.empty(); }
 
+    double time = 0;    // seconds, for what the monitors show
+
     void submit(bgfx::ViewId view, const CameraPos& cam, const float view_proj[16], bool reversed_z,
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
                 const TreeShadowBinding& shade, bgfx::TextureHandle walls,    // WorldRenderer::walls()

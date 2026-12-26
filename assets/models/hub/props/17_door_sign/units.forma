@@ -2,8 +2,16 @@
 # Do not edit: regenerate. Each solid is evaluated with `forma eval --strict`.
 
 # ---- lod0 panel, placed 1x, op order 0
-panel = box(3.5, 0.1, 0.8, at=(0,0,0), z0=3.3)
+panel = box(3.5, 0.23, 0.8, at=(0,-0.065,0), z0=3.3)
   | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
+
+# ---- lod0 hood, placed 1x, op order 0
+hood = box(3.58, 0.51, 0.06, at=(0,-0.075,0), z0=4.09)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 strip0, placed 1x, op order 0
+strip0 = box(3.4, 0.06, 0.03, at=(0,-0.28,0), z0=4.06)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
 
 # ---- lod0 arm, placed 2x, op order 0
 arm = box(0.1, 0.09, 0.6, at=(0,0.085,0), z0=3.4)

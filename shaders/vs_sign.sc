@@ -13,7 +13,9 @@ void main()
     v_texcoord0 = a_texcoord0;
     v_color0    = a_color0;
     v_relPos    = a_position;
-    v_normal    = a_normal;     // 0: a lit screen; else painted, for which where it is on the floor matters
+    // A board's comes as the middle of its range, and is 0 here: its light is in its colours. A blade is painted, and
+    // where it is on the floor matters.
+    v_normal    = a_normal * 2.0 - 1.0;
     vec2 axis   = vec2(-a_position.x, u_cylinder.x - u_cylinder.y - a_position.y);
     vec2 rel    = vec2(atan2(a_position.x, axis.y) * u_cylinder.x, a_position.z);
     v_up        = vec3(axis / max(length(axis), 1.0), 0.0);

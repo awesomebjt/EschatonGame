@@ -109,6 +109,18 @@
    0.7,
    0.48,
    0.8
+  ],
+  [
+   0.2,
+   1.0,
+   0.36,
+   2.0
+  ],
+  [
+   1.0,
+   0.6,
+   0.08,
+   2.0
   ]
  ],
  "accents": [
@@ -231,8 +243,8 @@
    "lods": [
     {
      "glb": "01_news/lod0.glb",
-     "triangles": 4236,
-     "vertices": 8376,
+     "triangles": 4272,
+     "vertices": 8448,
      "min": [
       -2.0,
       -1.18,
@@ -297,8 +309,8 @@
    "lods": [
     {
      "glb": "02_sweets/lod0.glb",
-     "triangles": 7260,
-     "vertices": 13162,
+     "triangles": 7296,
+     "vertices": 13234,
      "min": [
       -2.0,
       -1.18,
@@ -363,8 +375,8 @@
    "lods": [
     {
      "glb": "03_tobacco/lod0.glb",
-     "triangles": 3820,
-     "vertices": 7482,
+     "triangles": 3856,
+     "vertices": 7554,
      "min": [
       -2.0,
       -0.26,
@@ -429,8 +441,8 @@
    "lods": [
     {
      "glb": "04_books/lod0.glb",
-     "triangles": 7536,
-     "vertices": 14936,
+     "triangles": 7572,
+     "vertices": 15008,
      "min": [
       -4.0,
       -0.26,
@@ -561,8 +573,8 @@
    "lods": [
     {
      "glb": "06_records/lod0.glb",
-     "triangles": 2664,
-     "vertices": 5168,
+     "triangles": 2700,
+     "vertices": 5240,
      "min": [
       -4.0,
       -0.26,
@@ -627,8 +639,8 @@
    "lods": [
     {
      "glb": "07_flowers/lod0.glb",
-     "triangles": 5064,
-     "vertices": 9178,
+     "triangles": 5100,
+     "vertices": 9250,
      "min": [
       -4.0,
       -1.18,
@@ -693,8 +705,8 @@
    "lods": [
     {
      "glb": "08_bakery/lod0.glb",
-     "triangles": 5020,
-     "vertices": 9762,
+     "triangles": 5056,
+     "vertices": 9834,
      "min": [
       -4.0,
       -1.18,
@@ -759,8 +771,8 @@
    "lods": [
     {
      "glb": "09_pharmacy/lod0.glb",
-     "triangles": 14288,
-     "vertices": 25865,
+     "triangles": 14324,
+     "vertices": 25937,
      "min": [
       -4.0,
       -1.07,
@@ -825,8 +837,8 @@
    "lods": [
     {
      "glb": "10_hats/lod0.glb",
-     "triangles": 14152,
-     "vertices": 23660,
+     "triangles": 14188,
+     "vertices": 23732,
      "min": [
       -4.0,
       -0.26,
@@ -1023,8 +1035,8 @@
    "lods": [
     {
      "glb": "13_fashion/lod0.glb",
-     "triangles": 5388,
-     "vertices": 10253,
+     "triangles": 5424,
+     "vertices": 10325,
      "min": [
       -6.0,
       -0.26,
@@ -1089,8 +1101,8 @@
    "lods": [
     {
      "glb": "14_market/lod0.glb",
-     "triangles": 16848,
-     "vertices": 30928,
+     "triangles": 16884,
+     "vertices": 31000,
      "min": [
       -6.0,
       -1.18,
@@ -1155,8 +1167,8 @@
    "lods": [
     {
      "glb": "15_toys/lod0.glb",
-     "triangles": 14196,
-     "vertices": 25452,
+     "triangles": 14232,
+     "vertices": 25524,
      "min": [
       -6.0,
       -0.26,
@@ -1221,8 +1233,8 @@
    "lods": [
     {
      "glb": "16_radio/lod0.glb",
-     "triangles": 3600,
-     "vertices": 7032,
+     "triangles": 3636,
+     "vertices": 7104,
      "min": [
       -6.0,
       -0.26,
@@ -1287,8 +1299,8 @@
    "lods": [
     {
      "glb": "17_furniture/lod0.glb",
-     "triangles": 1784,
-     "vertices": 3322,
+     "triangles": 1820,
+     "vertices": 3394,
      "min": [
       -6.0,
       -0.26,

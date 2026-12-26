@@ -380,7 +380,7 @@ class Station(fbr.Module):
         t = ss.SIGN_T
         self.solid("board", box(-t, t, y0, y1, z0, z1), mat="iron")
         if self.lod < 2:
-            self.solid("lip", box(-t - 0.02, t + 0.02, y0 - 0.02, y1 + 0.02, z1 - 0.04, z1 + 0.02), mat="frame")
+            self.solid("lip", box(-t - 0.15, t + 0.15, y0 - 0.02, y1 + 0.02, z1 - 0.02, z1 + 0.03), mat="frame")
             self.solid("rod", box(-0.03, 0.03, -0.03, 0.03, z1 - 0.02, ss.ROOF[0] + 0.2), [(0, y0 + 0.7, 0), (0, y1 - 0.7, 0)], mat="iron")
 
     def sign_hang(self):
@@ -394,7 +394,7 @@ class Station(fbr.Module):
         w, y0, y1, z0, z1 = ss.SIGN_WALL
         self.solid("board", box(-w, w, y0, y1, z0, z1), mat="iron")
         if self.lod < 2:
-            self.solid("lip", box(-w - 0.02, w + 0.02, y0 - 0.02, y1 + 0.02, z1 - 0.04, z1 + 0.02), mat="frame")
+            self.solid("lip", box(-w - 0.02, w + 0.02, y0 - 0.15, y1 + 0.02, z1 - 0.02, z1 + 0.03), mat="frame")
             self.solid("arm", box(-0.06, 0.06, y1 - 0.05, y1 + 0.1, ss.TOP + 1.0, z1 - 0.2), [(1.4 - w, 0, 0), (w - 1.4, 0, 0)], mat="iron")
 
     def sign_hall(self):
@@ -404,7 +404,7 @@ class Station(fbr.Module):
         self.solid("post", box(-0.12, 0.12, -0.1, 0.1, ss.HALL_TOP - 0.02, z1 + 0.05), [(0, w, 0), (0, -w, 0)])
         if self.lod < 2:
             self.solid("foot", box(-0.4, 0.4, -0.18, 0.18, ss.HALL_TOP - 0.02, ss.HALL_TOP + 0.1), [(0, w, 0), (0, -w, 0)])
-            self.solid("lip", box(-t - 0.03, t + 0.03, -w, w, z1 - 0.04, z1 + 0.02), mat="frame")
+            self.solid("lip", box(-t - 0.15, t + 0.15, -w, w, z1 - 0.02, z1 + 0.03), mat="frame")
 
 
 if __name__ == "__main__":

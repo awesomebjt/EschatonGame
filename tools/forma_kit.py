@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forma_bridges as fbr  # noqa: E402
+import forma_tubes as tubes  # noqa: E402
 import forma_buildings as fb  # noqa: E402
 from forma_bridges import box, upright  # noqa: E402
 from forma_buildings import f  # noqa: E402
@@ -54,6 +55,10 @@ LETTERS = {
     "Y": [[(0, LH), (S * 1.2, LH), (_cx1, LH * 0.42), (_cx0, LH * 0.42)], [(LW, LH), (LW - S * 1.2, LH), (_cx0, LH * 0.42), (_cx1, LH * 0.42)],
           (_cx0, 0, _cx1, LH * 0.46)],
 }
+
+
+# A module set's last two colours, for the glass of its monitors.
+TUBES = [(*tubes.GREEN, 2.0), (*tubes.AMBER, 2.0)]
 
 
 def materials(palette):
@@ -131,6 +136,12 @@ class Kit(fbr.Module):
                 p = turn((cx, 0.0), heading, at)
                 self.put(f"t{_n(scale)}_{_n(deep)}_{ch}{q}_{mat}", upright(pts if area > 0 else pts[::-1], -deep, 0.02), mat,
                          (p[0], p[1], at[2] + cz), heading)
+
+    def tube(self, mat, x, y, z, w, h, deep, heading=0.0, case="p5", dark="p5"):
+        """A monitor (forma_tubes), the middle of its glass at (x, y, z), which faces -y turned by `heading`."""
+        for name, expr, slot in tubes.parts(w, h, deep, self.lod):
+            m = dict(case=case, dark=dark, glass=mat)[slot]
+            self.put(f"tube_{name}_{m}_{_n(w)}_{_n(h)}_{_n(deep)}", expr, m, (x, y, z), heading)
 
     # -- things that are everywhere ----------------------------------------------------------------
     def person(self, x, y, h, seat=None):

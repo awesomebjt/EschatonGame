@@ -109,6 +109,18 @@
    0.7,
    0.48,
    0.8
+  ],
+  [
+   0.2,
+   1.0,
+   0.36,
+   2.0
+  ],
+  [
+   1.0,
+   0.6,
+   0.08,
+   2.0
   ]
  ],
  "accents": [
@@ -231,8 +243,8 @@
    "lods": [
     {
      "glb": "01_news/lod0.glb",
-     "triangles": 4732,
-     "vertices": 9297,
+     "triangles": 4768,
+     "vertices": 9369,
      "min": [
       -2.5,
       -1.08,
@@ -297,8 +309,8 @@
    "lods": [
     {
      "glb": "02_sweets/lod0.glb",
-     "triangles": 8028,
-     "vertices": 14556,
+     "triangles": 8064,
+     "vertices": 14628,
      "min": [
       -2.5,
       -1.08,
@@ -363,8 +375,8 @@
    "lods": [
     {
      "glb": "03_tobacco/lod0.glb",
-     "triangles": 4276,
-     "vertices": 8331,
+     "triangles": 4312,
+     "vertices": 8403,
      "min": [
       -2.5,
       -0.28,
@@ -429,8 +441,8 @@
    "lods": [
     {
      "glb": "04_books/lod0.glb",
-     "triangles": 8580,
-     "vertices": 17048,
+     "triangles": 8616,
+     "vertices": 17120,
      "min": [
       -5.0,
       -0.28,
@@ -561,8 +573,8 @@
    "lods": [
     {
      "glb": "06_records/lod0.glb",
-     "triangles": 2856,
-     "vertices": 5576,
+     "triangles": 2892,
+     "vertices": 5648,
      "min": [
       -5.0,
       -0.28,
@@ -627,8 +639,8 @@
    "lods": [
     {
      "glb": "07_flowers/lod0.glb",
-     "triangles": 5408,
-     "vertices": 9922,
+     "triangles": 5444,
+     "vertices": 9994,
      "min": [
       -5.0,
       -1.08,
@@ -693,8 +705,8 @@
    "lods": [
     {
      "glb": "08_bakery/lod0.glb",
-     "triangles": 6036,
-     "vertices": 11850,
+     "triangles": 6072,
+     "vertices": 11922,
      "min": [
       -5.0,
       -1.08,
@@ -759,8 +771,8 @@
    "lods": [
     {
      "glb": "09_pharmacy/lod0.glb",
-     "triangles": 16232,
-     "vertices": 29484,
+     "triangles": 16268,
+     "vertices": 29556,
      "min": [
       -5.0,
       -1.07,
@@ -825,8 +837,8 @@
    "lods": [
     {
      "glb": "10_hats/lod0.glb",
-     "triangles": 16344,
-     "vertices": 27368,
+     "triangles": 16380,
+     "vertices": 27440,
      "min": [
       -5.0,
       -0.28,
@@ -1023,8 +1035,8 @@
    "lods": [
     {
      "glb": "13_fashion/lod0.glb",
-     "triangles": 6120,
-     "vertices": 11633,
+     "triangles": 6156,
+     "vertices": 11705,
      "min": [
       -7.5,
       -0.28,
@@ -1089,8 +1101,8 @@
    "lods": [
     {
      "glb": "14_market/lod0.glb",
-     "triangles": 19064,
-     "vertices": 34995,
+     "triangles": 19100,
+     "vertices": 35067,
      "min": [
       -7.5,
       -1.08,
@@ -1155,8 +1167,8 @@
    "lods": [
     {
      "glb": "15_toys/lod0.glb",
-     "triangles": 16352,
-     "vertices": 29211,
+     "triangles": 16388,
+     "vertices": 29283,
      "min": [
       -7.5,
       -0.28,
@@ -1221,8 +1233,8 @@
    "lods": [
     {
      "glb": "16_radio/lod0.glb",
-     "triangles": 3852,
-     "vertices": 7455,
+     "triangles": 3888,
+     "vertices": 7527,
      "min": [
       -7.5,
       -0.28,
@@ -1287,8 +1299,8 @@
    "lods": [
     {
      "glb": "17_furniture/lod0.glb",
-     "triangles": 2036,
-     "vertices": 3745,
+     "triangles": 2072,
+     "vertices": 3817,
      "min": [
       -7.5,
       -0.28,
@@ -1419,8 +1431,8 @@
    "lods": [
     {
      "glb": "19_notary/lod0.glb",
-     "triangles": 2596,
-     "vertices": 5015,
+     "triangles": 2756,
+     "vertices": 5279,
      "min": [
       -2.5,
       -0.28,
@@ -1434,8 +1446,8 @@
     },
     {
      "glb": "19_notary/lod1.glb",
-     "triangles": 1128,
-     "vertices": 2109,
+     "triangles": 1200,
+     "vertices": 2229,
      "min": [
       -2.5,
       -0.28,
@@ -1485,8 +1497,8 @@
    "lods": [
     {
      "glb": "20_accounts/lod0.glb",
-     "triangles": 1944,
-     "vertices": 3697,
+     "triangles": 2584,
+     "vertices": 4753,
      "min": [
       -2.5,
       -0.28,
@@ -1500,8 +1512,8 @@
     },
     {
      "glb": "20_accounts/lod1.glb",
-     "triangles": 1092,
-     "vertices": 2021,
+     "triangles": 1380,
+     "vertices": 2501,
      "min": [
       -2.5,
       -0.28,
@@ -1551,8 +1563,8 @@
    "lods": [
     {
      "glb": "21_travel/lod0.glb",
-     "triangles": 1224,
-     "vertices": 2228,
+     "triangles": 1384,
+     "vertices": 2492,
      "min": [
       -2.5,
       -0.28,
@@ -1566,8 +1578,8 @@
     },
     {
      "glb": "21_travel/lod1.glb",
-     "triangles": 816,
-     "vertices": 1490,
+     "triangles": 888,
+     "vertices": 1610,
      "min": [
       -2.5,
       -0.28,
@@ -1617,8 +1629,8 @@
    "lods": [
     {
      "glb": "22_architects/lod0.glb",
-     "triangles": 2364,
-     "vertices": 4572,
+     "triangles": 3164,
+     "vertices": 5892,
      "min": [
       -5.0,
       -0.28,
@@ -1632,8 +1644,8 @@
     },
     {
      "glb": "22_architects/lod1.glb",
-     "triangles": 1596,
-     "vertices": 3070,
+     "triangles": 1956,
+     "vertices": 3670,
      "min": [
       -5.0,
       -0.28,
@@ -1683,8 +1695,8 @@
    "lods": [
     {
      "glb": "23_insurance/lod0.glb",
-     "triangles": 2848,
-     "vertices": 5500,
+     "triangles": 3808,
+     "vertices": 7084,
      "min": [
       -5.0,
       -0.28,
@@ -1698,8 +1710,8 @@
     },
     {
      "glb": "23_insurance/lod1.glb",
-     "triangles": 1620,
-     "vertices": 3104,
+     "triangles": 2052,
+     "vertices": 3824,
      "min": [
       -5.0,
       -0.28,
@@ -1749,8 +1761,8 @@
    "lods": [
     {
      "glb": "24_agency/lod0.glb",
-     "triangles": 2364,
-     "vertices": 4570,
+     "triangles": 2684,
+     "vertices": 5098,
      "min": [
       -5.0,
       -0.28,
@@ -1764,8 +1776,8 @@
     },
     {
      "glb": "24_agency/lod1.glb",
-     "triangles": 1416,
-     "vertices": 2690,
+     "triangles": 1560,
+     "vertices": 2930,
      "min": [
       -5.0,
       -0.28,
@@ -1881,8 +1893,8 @@
    "lods": [
     {
      "glb": "26_reception/lod0.glb",
-     "triangles": 876,
-     "vertices": 1596,
+     "triangles": 1036,
+     "vertices": 1860,
      "min": [
       -2.5,
       -0.06,
@@ -1896,8 +1908,8 @@
     },
     {
      "glb": "26_reception/lod1.glb",
-     "triangles": 792,
-     "vertices": 1428,
+     "triangles": 864,
+     "vertices": 1548,
      "min": [
       -2.5,
       -0.06,

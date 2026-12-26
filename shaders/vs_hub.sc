@@ -5,7 +5,7 @@ $output v_color0, v_normal, v_up, v_relPos, v_texcoord0, v_tangent
 
 // A part of a hub (render/hub_renderer.h), placed rigidly: u_model[0] takes the hub's frame (or the
 // turning drum's) to render space. a_tangent.w is 1 + world::HubMaterial.
-uniform vec4 u_hub[15];     // rgb by material, the hatch's this end's
+uniform vec4 u_hub[16];     // rgb by material, the hatch's this end's
 
 void main()
 {

@@ -83,6 +83,8 @@ AI architecture, dialogue tree format, save-game format once chosen.
   the camera. The timetables' side of it: `TrainSystem::halts`/`call`, `CraftSystem::at_bay`/`at_pad`/`at_berth`.
   A new board is a module or prop with a `screens` entry and a `Kind`; `physics_check world signs` holds what they say
   against where the trains and craft then are.
+  - They are clockwork (`docs/decisions/0044-tubes-and-flaps.md`): `compose` lays a board out as `SignCard`s and `SignWheel`s, and how far each has turned is
+    a function of the clock too, from `rows`, which finds when a row last changed. A place is only on a letter's drum if it is in `k_deck`.
   - **Street signs** (`SignSystem::corners`; `docs/decisions/0037-street-names.md`) are apart from the boards, sorted by y, since there are
     35,322: `gather` looks only at the blades within 70 m. A strip's say the nearest avenue and street, the old city's their number in the
     file. `find_corner` reads "Asimov & 45th" or "Armstrong & Aldrin" (the console's `teleport`), `address` writes it; `plain` takes accents off.

@@ -6,13 +6,17 @@ post = box(0.15, 0.2, 3.2, at=(0,0,0), z0=0)
   | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
 
 # ---- lod0 panel, placed 1x, op order 0
-panel = box(3, 0.16, 1.2, at=(0,0,0), z0=2)
+panel = box(3, 0.34, 1.2, at=(0,0,0), z0=2)
   | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
 
-# ---- lod0 front, placed 1x, op order 0
-front = box(2.84, 0.005, 1.04, at=(0,-0.0825,0), z0=2.08)
+# ---- lod0 hood, placed 1x, op order 0
+hood = box(3.08, 0.64, 0.06, at=(0,0,0), z0=3.19)
   | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
 
-# ---- lod0 rear, placed 1x, op order 0
-rear = box(2.84, 0.005, 1.04, at=(0,0.0825,0), z0=2.08)
-  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+# ---- lod0 strip0, placed 1x, op order 0
+strip0 = box(2.9, 0.06, 0.03, at=(0,-0.27,0), z0=3.16)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
+
+# ---- lod0 strip1, placed 1x, op order 0
+strip1 = box(2.9, 0.06, 0.03, at=(0,0.27,0), z0=3.16)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)

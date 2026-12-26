@@ -16,6 +16,7 @@ enum HubMaterial : int
 {
     k_hub_hull, k_hub_plate, k_hub_deck, k_hub_steel, k_hub_frame, k_hub_hatch, k_hub_lamp,
     k_hub_dark, k_hub_wood, k_hub_fabric, k_hub_paint, k_hub_accent, k_hub_screen, k_hub_plant,
+    k_hub_amber,
     k_hub_glass,     // last: drawn blended
     k_hub_materials
 };

@@ -15,7 +15,7 @@ import math
 import numpy as np
 
 import figure_kit as fk
-from figure_kit import GLOW, HAIR, PLAIN, SKIN, TINT_A, TINT_B, TINT_C, ball, block, carve, forma, rings, sweep
+from figure_kit import HAIR, PLAIN, SKIN, TINT_A, TINT_B, TINT_C, ball, block, carve, forma, rings, sweep
 
 HIP, KNEE, ANKLE = 0.93, 0.52, 0.085           # heights of the joints
 SHOULDER, ELBOW, WRIST = 1.405, 1.125, 0.865
@@ -73,7 +73,7 @@ def pose(X, chain, p, arm_x):
 # Legs are (hip, knee, knees apart), arms (forward, out, elbow, turned in), in degrees; +lean is back.
 STAND = dict(leg_l=(4, 9, 6), leg_r=(0, 0, 5), arm_l=(3, 7, 12, 8), arm_r=(-2, 7, 14, 10), look=8)
 POCKETS = dict(leg_l=(0, 0, 6), leg_r=(5, 10, 8), arm_l=(-16, 13, 38, 28), arm_r=(-16, 13, 38, 28), look=-12, nod=4, pockets=True)
-PHONE = dict(leg_l=(0, 0, 5), leg_r=(4, 9, 7), arm_l=(1, 6, 12, 8), arm_r=(16, 6, 104, 34), nod=20, look=-6)
+READ = dict(leg_l=(0, 0, 5), leg_r=(4, 9, 7), arm_l=(1, 6, 12, 8), arm_r=(16, 6, 104, 34), nod=20, look=-6)
 AKIMBO = dict(leg_l=(0, 0, 7), leg_r=(5, 11, 12), arm_l=(3, 7, 14, 10), arm_r=(-20, 44, 82, 62), look=14)
 BAG = dict(leg_l=(0, 0, 4), leg_r=(3, 8, 5), arm_l=(-4, 12, 40, 18), arm_r=(2, 7, 16, 10), look=-10)
 SIT = dict(leg_l=(87, 87, 5), leg_r=(87, 87, 6), arm_l=(17, 6, 58, 24), arm_r=(19, 5, 54, 22), lean=3, look=6, nod=3)
@@ -98,7 +98,7 @@ PEOPLE = dict(
     dress=dict(build="f", top="knit", legs="dress", hair="pony", shoes=WHITE, sleeve="short"),
 )
 POSES = dict(
-    person_stand=dict(jacket=STAND, blouse=BAG, suit=PHONE, bob=AKIMBO, hoodie=POCKETS, coat=STAND, elder=STAND, dress=PHONE),
+    person_stand=dict(jacket=STAND, blouse=BAG, suit=READ, bob=AKIMBO, hoodie=POCKETS, coat=STAND, elder=STAND, dress=READ),
     person_sit=dict(jacket=SIT_BACK, blouse=SIT, suit=SIT, bob=SIT_READ, hoodie=SIT_READ, elder=SIT),
     person_drive=dict(jacket=DRIVE, suit=DRIVE, bob=DRIVE, elder=DRIVE),
     person_walk=dict(jacket=WALK, suit=WALK, bob=WALK, hoodie=WALK, elder=WALK),     # in trousers: skirts don't swing
@@ -437,11 +437,11 @@ class Body:
     def carries(self):
         w, lod, p = self.w, self.lod, self.p
         seated = p["leg_r"][0] > 45
-        if p in (PHONE, SIT_READ):                     # a phone in the right hand, its screen to the face
+        if p in (READ, SIT_READ):                     # a paperback in the right hand, its pages to the face
             x = self.arm_x - .030
-            V, F = forma("a = box(0.010, 0.072, 0.150) | bevel(all, 0.002)")
-            self.add((V + (x, .012, .755), F), "arm_r", (0.05, 0.05, 0.06), PLAIN)
-            self.add((block((x - .0062, -.021, .686), (x - .0052, .045, .824))), "arm_r", (0.50, 0.62, 0.78), GLOW)
+            V, F = forma("a = box(0.012, 0.110, 0.165) | bevel(all, 0.002)")
+            self.add((V + (x, .012, .755), F), "arm_r", (0.38, 0.12, 0.09), PLAIN)
+            self.add((block((x - .0092, -.038, .678), (x - .0058, .062, .832))), "arm_r", (0.86, 0.82, 0.70), PLAIN)
         if seated:
             return
         if w.get("bag"):

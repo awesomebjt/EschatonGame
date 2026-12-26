@@ -13,9 +13,10 @@ namespace render {
 
 class CrtText;
 
-// What is written on the boards (game::SignSystem), a lit screen on each, and painted on the street signs: coloured bars and lines of text from
-// the menus' glyph atlas (CrtText), whose distance field keeps them sharp up close. All of it is one blended
-// draw a frame from a transient buffer, just in front of the boards, which are models like any other.
+// What is on the boards (game::SignSystem), split cards that fall and number wheels that roll, and painted on the street signs: coloured bars
+// and text from the menus' glyph atlas (CrtText), whose distance field keeps it sharp up close. All of it is one blended
+// draw a frame from a transient buffer, just in front of the boards' cases, which are models like any other.
+// A falling leaf and a turning wheel are flat: squashed toward the hinge, and darkened at the window's edges.
 class SignRenderer
 {
 public:
@@ -29,9 +30,9 @@ private:
     struct Vertex
     {
         float    x, y, z;
-        float    u, v;          // u < 0: a bar
+        int16_t  u, v;          // u < 0: a bar
         uint32_t abgr;
-        float    nx, ny, nz;    // the way a painted one faces; 0 for a screen
+        uint8_t  n[4];          // the way a street sign's blade faces, about 128, and 255; 0 last for a board
     };
     std::vector<Vertex> m_quads;
     uint32_t            m_count = 0;

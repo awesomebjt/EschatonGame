@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <numbers>
+#include <string_view>
 
 #include "world/wrap.h"
 
@@ -15,14 +16,8 @@ namespace {
 
 constexpr double k_pi = std::numbers::pi;
 
-constexpr SignColor k_ground{0.012f, 0.014f, 0.020f};
-constexpr SignColor k_band{0.045f, 0.052f, 0.070f};     // every other row
 constexpr SignColor k_white{0.95f, 0.95f, 0.92f};
 constexpr SignColor k_dark{0.07f, 0.06f, 0.04f};        // on a road's pale blade
-constexpr SignColor k_grey{0.46f, 0.49f, 0.54f};
-constexpr SignColor k_amber{1.00f, 0.66f, 0.10f};       // coming
-constexpr SignColor k_green{0.30f, 0.92f, 0.42f};       // here
-constexpr SignColor k_red{1.00f, 0.30f, 0.20f};         // here, its door shut
 constexpr SignColor k_loop{0.05f, 0.52f, 0.50f};
 constexpr SignColor k_local{0.14f, 0.46f, 0.20f};
 constexpr SignColor k_express{0.66f, 0.12f, 0.12f};
@@ -43,7 +38,6 @@ std::string upper(std::string s)
 }
 
 const char* status(const SignLine& l) { return l.here ? l.shut ? "DOORS SHUT" : "DEPARTS" : "ARRIVES"; }
-SignColor   status_color(const SignLine& l) { return l.here ? l.shut ? k_red : k_green : k_amber; }
 
 } // namespace
 
@@ -717,101 +711,240 @@ std::vector<SignLine> SignSystem::lines(const Sign& s, double t) const
 
 // -- How they are laid out ---------------------------------------------------------------
 
+// What moves on a board, and when. Its enamel is black, its cards are black with cream figures, but for those in a colour.
+namespace {
+
+constexpr SignColor k_enamel{0.030f, 0.034f, 0.032f};
+constexpr SignColor k_card{0.075f, 0.075f, 0.070f};
+constexpr SignColor k_cream{0.93f, 0.88f, 0.76f};
+constexpr SignColor k_worn{0.62f, 0.59f, 0.51f};        // the lesser figures'
+constexpr SignColor k_green_card{0.07f, 0.34f, 0.15f};
+constexpr SignColor k_amber_card{0.80f, 0.50f, 0.06f};
+constexpr SignColor k_red_card{0.58f, 0.07f, 0.05f};
+
+// The cards on a letter's drum, in their order: it only turns one way, so to go back a letter it goes all the way round.
+constexpr std::string_view k_deck = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789,&'";
+constexpr double k_cards_a_second = 24.0, k_stagger = 0.03;
+constexpr double k_leaf = 0.30;             // s a printed card's fall takes
+constexpr double k_spin = 0.8;              // s the wheels take to a new time
+constexpr double k_roll = 0.25;             // s of every second that a wheel is on its way to the next figure
+
+float ease(double u)
+{
+    const double c = std::clamp(u, 0.0, 1.0);
+    return static_cast<float>(c * c * (3.0 - 2.0 * c));
+}
+
+SignColor status_card(const SignLine& l) { return l.here ? l.shut ? k_red_card : k_green_card : k_amber_card; }
+SignColor status_ink(const SignLine& l) { return l.here ? k_cream : k_dark; }
+
+struct Maker
+{
+    SignFace& out;
+
+    void card(float x0, float mid, float x1, float high, float cap, SignText::Align align, const std::string& now, const std::string& old,
+              double since, SignColor ink, SignColor ground, SignColor old_ink, SignColor old_ground)
+    {
+        SignCard c{x0, mid - 0.5f * high, x1, mid + 0.5f * high, cap, 1, align, now, old, ink, ground, old_ink, old_ground};
+        if (now != old || ground != old_ground) {
+            const double u = std::clamp(since / k_leaf, 0.0, 1.0);
+            c.turn = static_cast<float>(u * u);         // it falls
+        }
+        out.cards.push_back(std::move(c));
+    }
+
+    void plain(float x0, float mid, float x1, float high, float cap, SignText::Align align, const std::string& now, const std::string& old,
+               double since, SignColor ink = k_cream)
+    {
+        card(x0, mid, x1, high, cap, align, now, old, since, ink, k_card, ink, k_card);
+    }
+
+    // A word on as many letters' drums as `room`.
+    void letters(float x0, float mid, float x1, float high, int room, const std::string& now, const std::string& old, double since)
+    {
+        const float  w = (x1 - x0) / static_cast<float>(room), gap = 0.07f * w;
+        const int    n = static_cast<int>(k_deck.size());
+        const auto   place = [&](const std::string& s, int k) {
+            const size_t q = k < static_cast<int>(s.size()) ? k_deck.find(s[static_cast<size_t>(k)]) : 0;
+            return q == std::string_view::npos ? 0 : static_cast<int>(q);
+        };
+        for (int k = 0; k < room; ++k) {
+            const int    a = place(old, k), b = place(now, k), far = ((b - a) % n + n) % n;
+            const double gone = std::clamp((since - k_stagger * k) * k_cards_a_second, 0.0, static_cast<double>(far));
+            const int    step = std::min(static_cast<int>(gone), std::max(far - 1, 0));
+            SignCard c{x0 + w * static_cast<float>(k) + gap, mid - 0.5f * high, x0 + w * static_cast<float>(k + 1) - gap, mid + 0.5f * high,
+                       0.66f * high, far ? static_cast<float>(gone - step) : 1.0f, SignText::Middle, "", "", k_cream, k_card, k_cream, k_card};
+            const auto letter = [&](int q) { return q % n ? std::string(1, k_deck[static_cast<size_t>(q % n)]) : std::string(); };
+            c.old  = letter(a + step);
+            c.text = letter(far ? a + step + 1 : b);
+            out.cards.push_back(std::move(c));
+        }
+    }
+
+    // Minutes and seconds on four wheels that end at x1, `high` tall. Returns where they begin.
+    float time(float x1, float mid, float high, double now, double old, double since, SignColor ink)
+    {
+        const float w = 0.60f * high, gap = 0.04f * high, colon = 0.24f * high;
+        // Seconds left, rounded up, and in the last of each the wheels on their way to the next.
+        struct Reading { float at[4]; };
+        const auto read = [](double left) {
+            const int    n = std::max(0, static_cast<int>(std::ceil(left - 1e-6)));
+            const double r = n ? ease(1.0 - (left - (n - 1)) / k_roll) : 0.0;
+            const int    m = n / 60, s = n % 60;
+            Reading v;
+            v.at[3] = static_cast<float>(s % 10 - r);
+            v.at[2] = static_cast<float>(s / 10 - (s % 10 ? 0.0 : r));
+            v.at[1] = static_cast<float>(m % 10 - (s ? 0.0 : r));
+            v.at[0] = static_cast<float>(std::min(m / 10, 9) - (s || m % 10 ? 0.0 : r));
+            return v;
+        };
+        // They spin to what it will be when they get there.
+        Reading v = read(since < k_spin ? std::max(0.0, now - (k_spin - since)) : now);
+        if (since < k_spin) {
+            const Reading was = read(old);
+            const float   u   = ease(since / k_spin);
+            for (int k = 0; k < 4; ++k) v.at[k] = was.at[k] + (v.at[k] - was.at[k]) * u;
+        }
+        float x = x1;
+        for (int k = 3; k >= 0; --k) {
+            out.wheels.push_back({x - w, mid - 0.5f * high, x, mid + 0.5f * high, 0.62f * high, v.at[k], k == 2 ? 6 : 10, k == 0, ink});
+            x -= w + gap;
+            if (k != 2) continue;
+            for (const float y : {-0.17f, 0.17f})
+                out.bars.push_back({x + gap - 0.62f * colon, mid + (y - 0.05f) * high, x + gap - 0.62f * colon + 0.10f * high, mid + (y + 0.05f) * high, ink});
+            x -= colon;
+        }
+        return x + gap;
+    }
+};
+constexpr float k_time_wide = 4 * 0.60f + 2 * 0.04f + 0.24f;       // of Maker::time, in its heights
+
+} // namespace
+
+std::vector<SignSystem::Row> SignSystem::rows(const Sign& s, double t) const
+{
+    const auto same = [](const SignLine& a, const SignLine& b) {
+        return a.line == b.line && a.to == b.to && a.from == b.from && a.here == b.here && a.shut == b.shut && a.called == b.called;
+    };
+    std::vector<SignLine> now = lines(s, t), old = lines(s, t - k_settle);
+    std::vector<Row>      out;
+    for (size_t k = 0; k < now.size(); ++k) out.push_back({now[k], now[k], k_settle});
+    if (old.size() != now.size()) return out;
+    for (size_t k = 0; k < now.size(); ++k) {
+        if (same(now[k], old[k])) continue;
+        // When it changed. Two changes so close together are not in the timetables.
+        double lo = t - k_settle, hi = t;
+        for (int step = 0; step < 11; ++step) {
+            const double mid = 0.5 * (lo + hi);
+            (same(lines(s, mid)[k], now[k]) ? hi : lo) = mid;
+        }
+        out[k].old   = lines(s, lo)[k];
+        out[k].since = t - hi;
+    }
+    return out;
+}
+
 // A title, a line of headings and a row each, `room` of them. The columns' left edges are shares of the width:
 // the line (on its colour), where to, where from, the status, and the times, which end at the right.
-void SignSystem::table(const Sign& s, const std::vector<SignLine>& rows, const std::string& title, const std::string& corner,
+void SignSystem::table(const Sign& s, const std::vector<Row>& rows, const std::string& title, const std::string& corner,
                        const char* const heads[5], const float cols[5], int room, SignFace& out) const
 {
     const float w = s.width, h = s.height, x0 = -0.5f * w, m = 0.018f * w;
     const float unit = h / (static_cast<float>(room) + 2.15f);      // the title is 1.4 of a row, the headings 0.75
     float y = 0.5f * h;
-    out.texts.push_back({x0 + m, y - 0.72f * unit, 0.62f * unit, 0.52f * w, SignText::Left, k_white, title});
-    out.texts.push_back({-x0 - m, y - 0.72f * unit, 0.45f * unit, 0.42f * w, SignText::Right, k_white, corner});
+    out.texts.push_back({x0 + m, y - 0.76f * unit, 0.56f * unit, 0.52f * w, SignText::Left, k_cream, title});
+    out.texts.push_back({-x0 - m, y - 0.76f * unit, 0.40f * unit, 0.42f * w, SignText::Right, k_worn, corner});
     y -= 1.4f * unit;
     const auto col = [&](int k) { return x0 + cols[k] * w; };
-    const auto wide = [&](int k) { return ((k < 4 ? cols[k + 1] : 1.0f) - cols[k]) * w - m; };
+    const float high = 0.80f * unit, small = 0.62f * unit, cap = 0.46f * unit;
+    const float then = -x0 - m, time = then - k_time_wide * small - 0.22f * unit;
     for (int k = 0; k < 4; ++k)
-        out.texts.push_back({col(k) + (k ? 0.0f : m), y - 0.36f * unit, 0.30f * unit, wide(k), SignText::Left, k_grey, heads[k]});
-    out.texts.push_back({-x0 - m, y - 0.36f * unit, 0.30f * unit, 0, SignText::Right, k_grey, heads[4]});
+        out.texts.push_back({col(k) + (k ? 0.0f : m), y - 0.36f * unit, 0.28f * unit, 0, SignText::Left, k_worn, heads[k]});
+    out.texts.push_back({time - k_time_wide * high, y - 0.36f * unit, 0.28f * unit, 0, SignText::Left, k_worn, "TIME"});
+    out.texts.push_back({then - k_time_wide * small, y - 0.36f * unit, 0.28f * unit, 0, SignText::Left, k_worn, "THEN"});
     y -= 0.75f * unit;
-    const float cap = 0.52f * unit;
+    Maker make{out};
     for (size_t k = 0; k < rows.size() && k < static_cast<size_t>(room); ++k, y -= unit) {
-        const SignLine& l = rows[k];
-        const float mid = y - 0.5f * unit;
-        if (k % 2 == 0) out.bars.push_back({x0, y - unit, -x0, y, k_band});
-        out.bars.push_back({col(0) + 0.5f * m, y - 0.92f * unit, col(1) - m, y - 0.08f * unit, l.rgb});
-        out.texts.push_back({0.5f * (col(0) + col(1) - 0.5f * m), mid, cap, wide(0) - 0.6f * m, SignText::Middle, k_white, l.line});
-        if (!l.called) {
-            out.texts.push_back({col(1), mid, cap, 0, SignText::Left, k_grey, "NO SERVICE"});
-            continue;
-        }
-        const SignColor c = status_color(l);
-        out.texts.push_back({col(1), mid, cap, wide(1), SignText::Left, k_white, l.to});
-        out.texts.push_back({col(2), mid, 0.8f * cap, wide(2), SignText::Left, k_grey, l.from});
-        out.texts.push_back({col(3), mid, cap, wide(3), SignText::Left, c, status(l)});
-        // The time against the end of its own column, the one after it against the board's.
-        out.texts.push_back({col(4) + 0.5f * wide(4), mid, 1.15f * cap, 0, SignText::Right, c, clock_text(l.left)});
-        out.texts.push_back({-x0 - m, mid, 0.8f * cap, 0, SignText::Right, k_grey, clock_text(l.next)});
+        const SignLine& l = rows[k].now;
+        const SignLine& o = rows[k].old;
+        const double since = rows[k].since;
+        const float  mid   = y - 0.5f * unit;
+        make.card(col(0) + m, mid, col(1) - 0.7f * m, high, cap, SignText::Middle, l.line, o.line, since, k_white, l.rgb, k_white, o.rgb);
+        make.letters(col(1), mid, col(2) - 0.7f * m, high, s.kind == Kind::Departures ? 10 : 16, l.called ? l.to : "NO SERVICE", o.called ? o.to : "NO SERVICE", since);
+        if (!l.called) continue;
+        make.plain(col(2), mid, col(3) - 0.7f * m, high, 0.8f * cap, SignText::Left, l.from, o.from, since, k_worn);
+        make.card(col(3), mid, col(4) - 0.7f * m, high, 0.9f * cap, SignText::Middle, status(l), status(o), since, status_ink(l), status_card(l),
+                  status_ink(o), status_card(o));
+        make.time(time, mid, high, l.left, o.left, since, k_cream);
+        make.time(then, mid, small, l.next, o.next, since, k_worn);
     }
 }
 
 void SignSystem::compose(const Sign& s, double t, SignFace& out) const
 {
     const float w = s.width, h = s.height, x0 = -0.5f * w, m = 0.03f * w;
-    if (s.kind != Kind::Floor) out.bars.push_back({x0, -0.5f * h, -x0, 0.5f * h, k_ground});
-    const std::vector<SignLine> rows = lines(s, t);
-    if (rows.empty()) return;
-    const SignLine& l = rows.front();
+    out.height   = h;
+    out.outdoors = s.where == Where::Map;
+    if (s.kind != Kind::Floor) out.bars.push_back({x0, -0.5f * h, -x0, 0.5f * h, k_enamel});
+    const std::vector<Row> all = rows(s, t);
+    if (all.empty()) return;
+    const SignLine& l = all.front().now;
+    const SignLine& o = all.front().old;
+    const double    since = all.front().since;
+    Maker make{out};
 
     switch (s.kind) {
     case Kind::Departures: {
-        static const char* const heads[] = {"PAD", "TO", "", "STATUS", "TIME   THEN"};
-        static const float       cols[]  = {0.0f, 0.115f, 0.37f, 0.555f, 0.745f};
-        table(s, rows, "DEPARTURES", "NORTH HUB", heads, cols, static_cast<int>(rows.size()), out);
+        static const char* const heads[] = {"PAD", "TO", "", "STATUS", ""};
+        static const float       cols[]  = {0.0f, 0.085f, 0.375f, 0.515f, 0.680f};
+        table(s, all, "DEPARTURES", "NORTH HUB", heads, cols, static_cast<int>(all.size()), out);
         break;
     }
     case Kind::Station: {
-        static const char* const heads[] = {"LINE", "TO", "FROM", "STATUS", "TIME   THEN"};
-        static const float       cols[]  = {0.0f, 0.18f, 0.44f, 0.60f, 0.765f};
+        static const char* const heads[] = {"LINE", "TO", "FROM", "STATUS", ""};
+        static const float       cols[]  = {0.0f, 0.130f, 0.465f, 0.600f, 0.735f};
         // Where it is in the city, in the corner.
         const Station&    at    = m_stations[static_cast<size_t>(s.index)];
         const std::string where = upper(plain(address(at.x, at.y)));
-        table(s, rows, strip_name(at.zone) + ", STATION " + std::to_string(at.index + 1), where, heads, cols, static_cast<int>(rows.size()), out);
+        table(s, all, strip_name(at.zone) + ", STATION " + std::to_string(at.index + 1), where, heads, cols, static_cast<int>(all.size()), out);
         break;
     }
     case Kind::Platform: {
         // One train: large, with the one after it and the station's name beneath. Two (the islands'): a line each.
-        const float n = static_cast<float>(std::max<size_t>(rows.size(), 1)), tall = rows.size() > 1 ? h / n : 0.64f * h;
-        for (size_t k = 0; k < rows.size(); ++k) {
-            const SignLine& r = rows[k];
-            const float top = 0.5f * h - static_cast<float>(k) * tall, mid = top - 0.5f * tall, cap = 0.5f * tall;
-            const SignColor c = status_color(r);
-            out.bars.push_back({x0, top - tall + 0.012f, x0 + 0.235f * w, top - 0.006f, r.rgb});
-            out.texts.push_back({x0 + 0.1175f * w, mid, cap, 0.205f * w, SignText::Middle, k_white, r.line});
-            out.texts.push_back({x0 + 0.26f * w, mid, cap, 0.35f * w, SignText::Left, k_white, r.to});
-            out.texts.push_back({x0 + 0.635f * w, mid, 0.8f * cap, 0.185f * w, SignText::Left, c, status(r)});
-            out.texts.push_back({-x0 - 0.5f * m, mid, 1.15f * cap, 0.16f * w, SignText::Right, c, clock_text(r.left)});
+        const float n = static_cast<float>(std::max<size_t>(all.size(), 1)), tall = all.size() > 1 ? h / n : 0.66f * h, gap = 0.012f * w;
+        for (size_t k = 0; k < all.size(); ++k) {
+            const SignLine& r = all[k].now;
+            const SignLine& q = all[k].old;
+            const double ago = all[k].since;
+            const float  mid = 0.5f * h - (static_cast<float>(k) + 0.5f) * tall, high = 0.80f * tall, cap = 0.46f * tall;
+            const float  figures = 0.72f * tall, wheels = make.time(-x0 - gap, mid, figures, r.left, q.left, ago, k_cream);
+            make.card(x0 + gap, mid, x0 + 0.165f * w, high, 0.9f * cap, SignText::Middle, r.line, q.line, ago, k_white, r.rgb, k_white, q.rgb);
+            make.letters(x0 + 0.165f * w + gap, mid, wheels - 0.155f * w - gap, 0.72f * tall, 15, r.to, q.to, ago);
+            make.card(wheels - 0.155f * w, mid, wheels - gap, high, 0.8f * cap, SignText::Middle, status(r), status(q), ago, status_ink(r), status_card(r),
+                      status_ink(q), status_card(q));
         }
-        if (rows.size() == 1) {
-            const float mid = -0.5f * h + 0.17f * h, cap = 0.17f * h;
-            out.texts.push_back({x0 + 0.5f * m, mid, cap, 0.4f * w, SignText::Left, k_white, station_name(s.index)});
-            out.texts.push_back({-x0 - 0.5f * m, mid, cap, 0.5f * w, SignText::Right, k_grey, "NEXT AFTER " + clock_text(l.next)});
+        if (all.size() == 1) {
+            const float mid = -0.5f * h + 0.18f * h, cap = 0.16f * h;
+            out.texts.push_back({x0 + gap, mid, cap, 0.4f * w, SignText::Left, k_cream, station_name(s.index)});
+            const float left = make.time(-x0 - gap, mid, 0.26f * h, l.next, o.next, since, k_worn);
+            out.texts.push_back({left - gap, mid, cap, 0.4f * w, SignText::Right, k_worn, "NEXT AFTER"});
         }
         break;
     }
     case Kind::Door:
     case Kind::Berth: {
-        const float chip = 0.30f * w;
-        out.bars.push_back({x0, -0.5f * h, x0 + chip, 0.5f * h, l.rgb});
-        out.texts.push_back({x0 + 0.31f * chip, 0, 0.20f * h, 0.50f * chip, SignText::Middle, k_white, s.kind == Kind::Door ? "PAD" : "BERTH"});
-        out.texts.push_back({x0 + 0.79f * chip, 0, 0.60f * h, 0, SignText::Middle, k_white, l.line});
+        // The number is enamelled on; the colour behind it, of where the next goes, is a card's.
+        const float chip = 0.27f * w, gap = 0.012f * w;
+        make.card(x0 + gap, 0, x0 + chip, 0.90f * h, 0.1f * h, SignText::Middle, "", "", since, k_white, l.rgb, k_white, o.rgb);
+        out.texts.push_back({x0 + 0.33f * chip, 0.02f * h, 0.19f * h, 0.46f * chip, SignText::Middle, k_white, s.kind == Kind::Door ? "PAD" : "BERTH"});
+        out.texts.push_back({x0 + 0.78f * chip, 0.0f, 0.56f * h, 0, SignText::Middle, k_white, l.line});
         if (!l.called) break;
-        const float     left = x0 + chip + m, top = 0.22f * h, low = -0.24f * h;
-        const SignColor c = status_color(l);
-        out.texts.push_back({left, top, 0.30f * h, 0.36f * w, SignText::Left, k_white, l.to});
-        out.texts.push_back({-x0 - m, top, 0.20f * h, 0.24f * w, SignText::Right, k_grey, l.from});
-        out.texts.push_back({left, low, 0.24f * h, 0.34f * w, SignText::Left, c, status(l)});
-        out.texts.push_back({-x0 - m, low, 0.32f * h, 0.24f * w, SignText::Right, c, clock_text(l.left)});
+        const float left = x0 + chip + gap, top = 0.235f * h, low = -0.235f * h, high = 0.42f * h;
+        make.letters(left, top, -x0 - 0.235f * w, high, 10, l.to, o.to, since);
+        make.plain(-x0 - 0.235f * w + gap, top, -x0 - gap, high, 0.20f * h, SignText::Middle, l.from, o.from, since);
+        const float wheels = make.time(-x0 - gap, low, high, l.left, o.left, since, k_cream);
+        make.card(left, low, wheels - gap, high, 0.25f * h, SignText::Middle, status(l), status(o), since, status_ink(l), status_card(l), status_ink(o),
+                  status_card(o));
         break;
     }
     case Kind::Number:

@@ -1,7 +1,7 @@
 # 0036: Signs and Countdowns
 
 Date: 2026-12-25
-Status: decided
+Status: decided; how the boards look and move is 0044's (cards and number wheels, not screens)
 
 ## Decision
 
@@ -24,7 +24,7 @@ Status: decided
   manifest or `interior.json`; `game::SignSystem` finds them, works out from where each stands what it is about, and lays it out;
   `render::SignRenderer` draws bars and text from the menus' distance-field atlas just in front of the board, in one blended draw.
 - Colours: a pad, a berth or its strip is in its craft's livery (blue A, orange B, yellow C, violet for the gallery); the lines have their own
-  (lateral teal, local green, express red). Amber: coming. Green: here.
+  (lateral teal, local green, express red). Amber: coming. Green: here. (All of them the cards'.)
 
 ## Why
 

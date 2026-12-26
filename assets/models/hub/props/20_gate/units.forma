@@ -9,10 +9,26 @@ body = box(1.2, 0.6, 1, at=(0,0,0), z0=0)
 top = box(1.24, 0.64, 0.06, at=(0,0,0), z0=1)
   | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
 
-# ---- lod0 monitor, placed 1x, op order 0
-monitor = box(0.5, 0.05, 0.34, at=(0,-0.025,0), z0=1.06)
+# ---- lod0 tube_case, placed 1x, op order 0
+tube_case = box(0.47, 0.12, 0.37, at=(0, -0.09, 1.25)) | cut(box(0.38, 0.12, 0.28, at=(0, -0.16, 1.25)))
+  | mat("paint", color=(0.84,0.84,0.82), metallic=0, roughness=0.7)
+
+# ---- lod0 tube_rear, placed 1x, op order 0
+tube_rear = box(0.3384, 0.28, 0.2664, at=(0, 0.1, 1.23))
+  | mat("paint", color=(0.84,0.84,0.82), metallic=0, roughness=0.7)
+
+# ---- lod0 tube_mask, placed 1x, op order 0
+tube_mask = box(0.388, 0.018, 0.288, at=(0, -0.099, 1.25))
   | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
 
-# ---- lod0 screen, placed 1x, op order 0
-screen = box(0.46, 0.005, 0.3, at=(0,-0.0525,0), z0=1.08)
-  | mat("screen", color=(0.3,0.58,0.85), metallic=0, roughness=0.2)
+# ---- lod0 tube_glass, placed 1x, op order 0
+tube_glass = extrude2d([(0.182, 0.0872), (0.1786, 0.1043), (0.1689, 0.1189), (0.1543, 0.1286), (0.1372, 0.132), (-0.1372, 0.132), (-0.1543, 0.1286), (-0.1689, 0.1189), (-0.1786, 0.1043), (-0.182, 0.0872), (-0.182, -0.0872), (-0.1786, -0.1043), (-0.1689, -0.1189), (-0.1543, -0.1286), (-0.1372, -0.132), (0.1372, -0.132), (0.1543, -0.1286), (0.1689, -0.1189), (0.1786, -0.1043), (0.182, -0.0872)], 0, 0.02) | rot(90, 0, 0) | move(0, -0.1, 1.25)
+  | mat("screen", color=(0.2,1,0.36), metallic=0, roughness=0.2)
+
+# ---- lod0 tube_knob0, placed 1x, op order 0
+tube_knob0 = cyl(0.011, 0.02, segs=8, axis=y, at=(0.16, -0.155, 1.088))
+  | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
+
+# ---- lod0 tube_knob1, placed 1x, op order 0
+tube_knob1 = cyl(0.011, 0.02, segs=8, axis=y, at=(0.115, -0.155, 1.088))
+  | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)

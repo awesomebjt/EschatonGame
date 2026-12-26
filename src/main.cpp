@@ -1668,9 +1668,11 @@ static void render_scene()
     move_table_decks();
     move_rides();
     for (render::BridgeRenderer* r : {&g_maglev, &g_stations, &g_props, &g_lamps, &g_landmarks, &g_features, &g_diners,
-                                      &g_shops, &g_eateries, &g_lobbies, &g_fronts, &g_cathedrals, &g_street_signs, &g_riverwalk, &g_marina})
+                                      &g_shops, &g_eateries, &g_lobbies, &g_fronts, &g_cathedrals, &g_street_signs, &g_riverwalk, &g_marina}) {
+        r->time = g_trains.clock;
         r->submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                   g_world.tree_shadow, g_world.walls());
+    }
     g_spans.lap(core::Spans::Modules);
     g_train_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_trains);

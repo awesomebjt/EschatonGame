@@ -89,10 +89,11 @@ lifetime/threading rules.
   Premultiplied blend: the stroke covers the scene (the pause screen lies over the player's view,
   frozen and darkened by half with a black sheet), the glow is added. The view is sequential so the
   sheet goes down before the text. Without the font, the menus fall back to debug text.
-- **What the boards say** (`sign_renderer.*`, `vs_sign`/`fs_sign`; `docs/decisions/0036-signs-and-countdowns.md`):
-  `game::SignSystem::gather` gives the faces that can be read from the camera, already in render space, with their bars
-  and lines of text; they are one blended draw from a transient buffer, the glyphs from `CrtText`'s atlas, without the
-  glow. The boards behind them are models like any other and write the depth. A face stands ~1 cm off its board.
+- **The boards' cards and wheels** (`sign_renderer.*`, `vs_sign`/`fs_sign`; `docs/decisions/0036-signs-and-countdowns.md`, `0044-tubes-and-flaps.md`):
+  `game::SignSystem::gather` gives the faces that can be read from the camera, already in render space, with their bars, cards, wheels
+  and enamelled text; they are one blended draw from a transient buffer, in that order, the glyphs from `CrtText`'s atlas, without the
+  glow. A falling leaf is squashed toward its hinge and cut there; a board's light (the lamp under its hood, and the day) is in the
+  colours already. The boards' cases are models like any other and write the depth. A face stands ~1 cm off its board.
   A street sign's face is `painted` (a normal in the vertex): lit as `fs_building` lights its blade, lamps and headlights too.
 - **`BGFX_CAPS_INSTANCING` no longer exists.** bgfx raised its renderer baseline
   (upstream 8c8b6b569) and removed caps every backend supports; no fallback needed.
@@ -312,8 +313,8 @@ lifetime/threading rules.
     indexes a set's instances by chunk at the first submit (`index_chunks`), so a frame visits
     only the chunks within `far`; without the index every lamp would be bucketed each frame.
   - `g_landmarks` (the roundabouts' statues and domed halls) and `g_features` (the strips' stadium,
-    fairs and zoo) are two more. Their models' `index.json` has a `palette` of up to 16 colours:
-    materials `p0`–`p15` (5 + k in the tangent's w) take `u_palette[k]` in `vs_bridge` and are drawn as
+    fairs and zoo) are two more. Their models' `index.json` has a `palette` of up to 18 colours:
+    materials `p0`–`p17` (5 + k in the tangent's w) take `u_palette[k]` in `vs_bridge` and are drawn as
     paint.
   - `g_diners` (the corner diners, `docs/decisions/0021-corner-diners.md`; `far` 3 km) is another, and has two
     things the others don't:
@@ -416,7 +417,7 @@ lifetime/threading rules.
     stacks the light falls off toward the axis.
   - **Materials** (`world::HubMaterial`, the vertex's `tan[3]`): the shell's and drum's metals, then
     dark (the cap and trusses, with a faint sheen), wood, fabric, paint, accent and plant for the
-    furniture, screen (glowing blue with lines of text drawn from the uv, `screen_text`), glass.
+    furniture, screen and amber (the monitors' tubes, `shaders/phosphor.sh`; the uv's hundreds say which, `bake_hub_interior`), glass.
     Lamps and screens dim with `u_hubEnd.x`.
   - `line` is a reserved word in HLSL: shaderc fails on it with only "';' expected".
   - **The bays' moving parts** (`HubBayPart`: two trap-door leaves, the harness, two gate leaves,

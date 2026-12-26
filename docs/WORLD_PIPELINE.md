@@ -359,7 +359,7 @@ statue's front toward −y.
     park's ground is green and is planted as `grove`.
 - **Models**: `assets/models/landmarks/` and `assets/models/features/`, laid out as the
   bridges' (`tools/forma_landmarks.py`, `tools/forma_features.py`). Their `index.json` adds
-  `palette`: up to 16 colours, the materials `p0`–`p15` (`world::BridgeModels::palette`).
+  `palette`: up to 18 colours, the materials `p0`–`p17` (`world::BridgeModels::palette`).
 
 ## Maglev Lines and Stations
 
@@ -472,7 +472,7 @@ steel ribs), the gates' glass wall, and in the hangar its skin, the trap doors i
 harness beams on their rails and the glass end round the opening); and `spar`, fixed to the habitat
 (the column's dark cap and the three trusses and their conduits from it to the collar). `index.json` is a bridge index (`modules`, `lod_bands`: 300, 1,500, 6,000 m) plus
 `materials`, in the order the engine expects (`world::HubMaterial`): hull, plate, deck, steel, frame,
-hatch (coloured per end from the manifest), lamp, dark, wood, fabric, paint, accent, screen, plant,
+hatch (coloured per end from the manifest), lamp, dark, wood, fabric, paint, accent, screen, plant, amber,
 glass. Glass is last, so the loader can put its triangles at the end of the index list for the
 blended pass. `props` lists the furniture, name → `props/<name>.glb`, one LOD each, in prop-local
 metres (x across, the front toward −y, z up from the floor).
@@ -650,7 +650,7 @@ their `length`, `width`, `height` and `seats` (`[x, y, z, fx, fy]`, the driver's
 person's origin is the seat under the hips.
 
 A vertex's colour is `rgb` times what its alpha says (`tools/figure_kit.py`, `shaders/vs_figure.sc`):
-1.0 as it is, 0.9 alight (a car's lamps, a phone's screen), 0.8 and 0.6 the two tints (clothes and
+1.0 as it is, 0.9 alight (a car's lamps, the tube in its dash), 0.8 and 0.6 the two tints (clothes and
 trousers; a car's paint), 0.7 polished, 0.5 glass, 0.4 skin, 0.3 a third tint (scarf, shirt), 0.2 hair,
 0.1 a wing. In `person_walk` a limb's vertices have their code less 0.01 (left leg), 0.02 (right leg), 0.03 (left
 arm) or 0.04 (right arm), by which `vs_figure` swings them. The figure's seed picks each tint, and `rgb` carries the shade baked into the creases.

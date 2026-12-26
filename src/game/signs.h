@@ -35,14 +35,39 @@ struct SignBar
     SignColor rgb{0, 0, 0};
 };
 
+// A printed card on a split leaf: its upper half falls over a hinge across the middle, and shows another. `turn` is how
+// far the leaf has fallen from the old card to the new; 1, at rest.
+struct SignCard
+{
+    float           x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    float           cap = 0.1f, turn = 1;
+    SignText::Align align = SignText::Middle;
+    std::string     text, old;
+    SignColor       ink{1, 1, 1}, ground{0, 0, 0}, old_ink{1, 1, 1}, old_ground{0, 0, 0};
+};
+
+// A number wheel behind its window, `at` the figure before it, in between while it rolls.
+struct SignWheel
+{
+    float     x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    float     cap = 0.1f, at = 0;
+    int       figures = 10;             // round the wheel
+    bool      blank = false;            // nothing in the place of its 0
+    SignColor ink{1, 1, 1};
+};
+
 // A sign's face as it reads now, in render space (the camera at the origin; shaders/cylinder.sh).
 struct SignFace
 {
     float                 at[3]{}, right[3]{}, up[3]{};
     float                 fade = 1;     // near the distance it is drawn to
-    bool                  painted = false;  // lit by what falls on it; the others are screens, lit from within
+    bool                  painted = false;  // a street sign's blade; the others are boards, with a lamp in the hood over them
+    bool                  outdoors = false; // a board that daylight falls on too
+    float                 height = 0;       // a board's
     std::vector<SignBar>  bars;
-    std::vector<SignText> texts;
+    std::vector<SignCard> cards;
+    std::vector<SignWheel> wheels;
+    std::vector<SignText> texts;            // enamelled on
 };
 
 // What calls at one place, as a board tells it.
@@ -63,6 +88,8 @@ struct SignLine
 // north hub the departures boards, and over every doorway and gate its pad's number, on the floor too; on every
 // platform of the maglev; on the end stations' concourses; and over the gallery's berths. What a board says is
 // worked out from the timetables, which are functions of the clock, whenever it is looked at: nothing is kept.
+// They are clockwork (docs/decisions/0044-tubes-and-flaps.md): cards that fall and wheels that roll, whose motion is a
+// function of the clock too, from what the board said k_settle ago.
 //
 // The strips have their names from the manifest (Xanadu, Shakari, Trantor), a strip's stations 1 to 6 from the south, and the hangar's bays
 // pads 1 to 6 round the drum.
@@ -120,6 +147,9 @@ public:
 
     // What sign s says at time t, a line for each place it is about.
     std::vector<SignLine> lines(const Sign& s, double t) const;
+    // Its face at time t, before it is placed.
+    void compose(const Sign& s, double t, SignFace& out) const;
+    static constexpr double k_settle = 2.4;                 // s from a change until everything on a board is still
     // Every sign that can be read from the camera, as it reads at time t.
     void gather(double cam_x, double cam_y, double cam_alt, double t, std::vector<SignFace>& out) const;
 
@@ -178,8 +208,14 @@ private:
     SignColor strip_color(int zone) const;
     int      zone_at(double x) const;
     int      station_at(double x, double y, double within) const;
-    void     compose(const Sign& s, double t, SignFace& out) const;
-    void     table(const Sign& s, const std::vector<SignLine>& rows, const std::string& title, const std::string& corner,
+    // A row as it is, as it was before its last change, and how long ago that was (k_settle or more: it is still).
+    struct Row
+    {
+        SignLine now, old;
+        double   since = k_settle;
+    };
+    std::vector<Row> rows(const Sign& s, double t) const;
+    void     table(const Sign& s, const std::vector<Row>& rows, const std::string& title, const std::string& corner,
                    const char* const heads[5], const float cols[5], int room, SignFace& out) const;
     // `far`: the distance it is written to.
     bool     place(const Sign& s, double far, double cam_x, double cam_y, double cam_alt, double t, SignFace& out) const;

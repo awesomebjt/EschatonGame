@@ -5,11 +5,12 @@ $input v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_texcoord0, v_tangent
 #include "lighting.sh"
 #include "tree_shadow.sh"
 #include "walls.sh"
+#include "phosphor.sh"
 
 // Building surfaces. UVs are metric (u along the wall, v up from the base) and
 // every wall is phased so its bay centres sit at u = bay/2 (mod bay), which is
 // what lets the windows redrawn on coarse LODs land on the real openings.
-uniform vec4 u_material;      // w: 1 for a module set (vs_bridge), whose v_color0.a is a colour's own light,
+uniform vec4 u_material;      // x: seconds; w: 1 for a module set (vs_bridge), whose v_color0.a is a colour's own light,
                               // y: mode, see world_renderer.cpp (masonry, parallax, flat, glazing, interior),
                               // z: opening recess depth
 uniform vec4 u_facade;        // x: bay, y: window width, z: window height incl. arch, w: sill
@@ -419,6 +420,11 @@ void main()
         // At night the eye opens up to it, and it is warm beside the moonlight; a tube (1 and over) is as it is.
         own = base * (v_color0.a * u_material.w * step(2.5, mat))
             * mix(vec3(1.0, 1.0, 1.0), vec3(1.75, 1.5, 1.2), u_treeShadowMap.w * step(v_color0.a, 0.95));
+        if (u_material.w > 0.5 && mat > 2.5 && v_color0.a > 1.95) {
+            float seed = floor((v_color0.a - 2.0) * 1000.0 + 0.5);
+            own = tube(base, uv, seed, base.r > base.g ? 0.0 : mod(seed, 4.0), -dot(view, n), u_material.x);
+            col = vec3(0.0, 0.0, 0.0);
+        }
         // A lit room is indoors, where the street lamps' pools (they have no walls) don't reach.
         if (own.r + own.g + own.b > 0.0)
             lamp = vec3(0.0, 0.0, 0.0);

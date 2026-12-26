@@ -121,10 +121,10 @@ STATION = ["bay", "gap", "roof", "leg_ring", "leg_axis", "end", "stair", "ramp_a
 # bench, read from the tracks, and standing on a concourse before its pad: everything that calls here.
 SIGN_HANG = (1.25, 5.15, 2.78, 3.42)        # y0, y1, z0, z1
 SIGN_ISLE = (-1.95, 1.95, 2.78, 3.42)
-SIGN_WALL = (2.05, 5.62, 5.74, 1.86, 3.34)  # half its length, y0, y1, z0, z1
+SIGN_WALL = (2.05, 5.46, 5.74, 1.86, 3.34)  # half its length, y0, y1, z0, z1
 SIGN_HALL = (2.6, HALL_TOP + 1.15, HALL_TOP + 3.35)     # half its width, z0, z1
 SIGN_HALL_AT = 63.5                         # from the crossing: between the stairs' heads and the pad
-SIGN_T = 0.09                               # half a board's thickness
+SIGN_T = 0.17                               # half a board's thickness
 SIGN_BAYS = (2.0, 3.0)                      # where the hung ones are, in bays from the crossing either way
 SIGN_ISLES = (-2.0, 0.0, 2.0)
 SIGN_WALL_BAY = 1.5

@@ -306,7 +306,7 @@ void BridgeRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const fl
                                 static_cast<float>(m_map_h), 0};
     const float grid[4]      = {static_cast<float>(m_chunk_x), static_cast<float>(m_chunk_y),
                                 static_cast<float>(m_columns), 0.0f};
-    const float material[4]  = {0, 0, 0, 1};   // fs_building's masonry mode, with the palette's own light
+    const float material[4]  = {static_cast<float>(std::fmod(time, 3600.0)), 0, 0, 1};   // fs_building's masonry mode, with the palette's own light
     const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_MSAA
                          | (mirrored ? BGFX_STATE_CULL_CCW : BGFX_STATE_CULL_CW)
                          | (reversed_z ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS);

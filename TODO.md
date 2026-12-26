@@ -97,6 +97,9 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
 ### Trees
 
 - [ ] Trees change LOD at distances of their own, spread by a quarter, so that no ring of them changes at once; each one still pops.
+- [ ] Two of the riverwalk's trees stand 0.7 m apart at (14632, 19215), too close to walk between, so `physics_check world world` fails
+  "the capsule fits between any two trunks": where two stretches meet, `tools/riverwalk.py` doesn't keep its own trees apart, and
+  `place_trees.py` takes them as they are.
 - [ ] Dark trunk tips poke through the canopy on far LODs, where the stems are extended
   into the crown so it joins up (`bark_pieces` in `forma_trees.py`). Most visible from
   above.
@@ -183,6 +186,7 @@ The hub, where the player starts, isn't on the route: 7.3 ms of GPU for 16.1M tr
   1,096 corners of the old city have no sign, for want of pavement or of room by a lamp.
 - [ ] Nothing in the streets points to the stations, the trains and craft have no displays inside, and nothing is
   announced (`docs/decisions/0036-signs-and-countdowns.md`).
+- [ ] The boards' cards and wheels make no sound as they turn (`docs/decisions/0044-tubes-and-flaps.md`), and nothing on a monitor can be read.
 - [ ] The hubs' docking bays are empty and can't be entered: no containers, harnesses or arms, and the
   steel wall's hatch is shut. The containers' rail out of the bay isn't designed. Phase 6 of
   `docs/decisions/0015-hubs-at-the-apexes.md`.

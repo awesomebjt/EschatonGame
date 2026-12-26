@@ -41,7 +41,7 @@ PALETTE = [
     (1.00, 0.42, 0.12, 1.5),     # p13 the lifts' lights
     (0.84, 0.72, 0.52, 0.75),    # p14 a lobby seen from far off
     (0.60, 0.42, 0.30, IN),      # p15 skin
-]
+] + kit.TUBES                    # p16 green, p17 amber: monitors
 LOD_BANDS = [45.0, 110.0, 280.0]
 kit.materials(PALETTE)
 DW, DH = gs.DOOR_W / 2.0, gs.DOOR_H
@@ -153,8 +153,7 @@ class Lobby(kit.Kit):
             for q in range(9):
                 self.bx("p4", x - hx + 0.2 + 0.425 * q, x - hx + 0.225 + 0.425 * q, y - hy - 0.015, y - hy, 0.2, 0.86)
             for s in (-0.8, 0.7):
-                self.bx("p5", x + s - 0.25, x + s + 0.25, y + 0.1, y + 0.14, z + 0.05, z + 0.40)
-                self.bx("p8", x + s - 0.22, x + s + 0.22, y + 0.138, y + 0.15, z + 0.08, z + 0.37)
+                self.tube("p17", x + s, y + 0.12, z + 0.22, 0.38, 0.29, 0.40, 180.0, case="p12")
             self.cy("p7", 0.09, x - 1.55, y - 0.2, z + 0.06, z + 0.40, 8, r1=0.2)
 
     def board(self, x, y, h=0.0):

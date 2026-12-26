@@ -63,6 +63,7 @@ import forma_bridges as fbr  # noqa: E402
 import forma_buildings as fb  # noqa: E402
 import hub_interior as hi  # noqa: E402
 import hub_shapes as hs  # noqa: E402
+import forma_tubes as tubes  # noqa: E402
 from forma_bridges import box, upright  # noqa: E402
 from forma_buildings import f, plist  # noqa: E402
 
@@ -80,8 +81,9 @@ MATERIALS = [
     ("fabric", (0.22, 0.32, 0.42), 0.90),   # seats, partitions
     ("paint", (0.84, 0.84, 0.82), 0.70),    # walls and desks inside: off-white
     ("accent", (0.66, 0.14, 0.11), 0.50),   # the vending machines
-    ("screen", (0.30, 0.58, 0.85), 0.20),   # lit by itself: monitors, boards, the machines' windows
+    ("screen", tubes.GREEN, 0.20),          # lit by itself: the glass of a monitor
     ("plant", (0.22, 0.42, 0.17), 0.90),
+    ("amber", tubes.AMBER, 0.20),           # ... of one that somebody works at
     ("glass", (0.62, 0.70, 0.74), 0.05),    # last: drawn blended
 ]
 # The runner and the glb writer are the buildings'; they read the materials from there.
@@ -722,7 +724,11 @@ class Prop(fbr.Module):
 
     def vending(self):
         self.b("body", -0.5, 0.5, -0.36, 0.40, 0.0, 1.9, "accent")
-        self.b("window", -0.44, 0.10, -0.40, -0.35, 0.62, 1.80, "screen")
+        self.b("window", -0.44, 0.10, -0.372, -0.355, 0.62, 1.80, "lamp")      # what it sells, against the light
+        self.b("shelf", -0.44, 0.10, -0.40, -0.36, -0.01, 0.01, "dark", [(0.0, 0.0, 0.62 + 0.236 * k) for k in range(6)])
+        for q, mat in enumerate(("accent", "frame", "fabric", "plant", "wood")):
+            self.b(f"goods{q}", -0.035, 0.035, -0.395, -0.365, 0.01, 0.15, mat,
+                   [(-0.38 + 0.105 * k, 0.0, 0.62 + 0.236 * r) for r in range(5) for k in range(5) if (k + 2 * r) % 5 == q])
         self.b("keys", 0.16, 0.44, -0.39, -0.35, 0.95, 1.55, "dark")
         self.b("slot", -0.40, 0.10, -0.39, -0.35, 0.12, 0.42, "dark")
 
@@ -745,10 +751,10 @@ class Prop(fbr.Module):
         self.b("top", -0.8, 0.8, -0.4, 0.4, 0.70, 0.75, "paint")
         self.b("side", -0.02, 0.02, -0.38, 0.38, 0.0, 0.70, "steel", ((-0.78, 0.0, 0.0), (0.78, 0.0, 0.0)))
         self.b("modesty", -0.76, 0.76, 0.30, 0.33, 0.25, 0.70, "steel")
-        self.b("monitor", -0.30, 0.30, 0.20, 0.24, 0.86, 1.24, "dark")
-        self.b("screen", -0.28, 0.28, 0.195, 0.20, 0.88, 1.22, "screen")
-        self.b("stand", -0.03, 0.03, 0.22, 0.26, 0.75, 0.88, "dark")
-        self.b("stand_foot", -0.12, 0.12, 0.16, 0.30, 0.75, 0.77, "dark")
+        self.tube("amber", 0.0, 0.0, 1.02, 0.40, 0.31, 0.38)
+        self.b("foot", -0.15, 0.15, 0.08, 0.32, 0.75, 0.86, "dark")
+        self.b("keyboard", -0.22, 0.22, -0.30, -0.12, 0.75, 0.785, "paint")
+        self.b("keys", -0.20, 0.20, -0.285, -0.135, 0.785, 0.795, "dark")
 
     def office_chair(self):
         self.b("seat", -0.25, 0.25, -0.25, 0.22, 0.44, 0.52, "fabric")
@@ -765,15 +771,20 @@ class Prop(fbr.Module):
         self.b("base", -1.5, 1.5, -0.45, 0.50, 0.0, 0.76, "steel")
         self.b("desk", -1.5, 1.5, -0.50, 0.50, 0.76, 0.80, "dark")
         self.b("panel", -1.5, 1.5, 0.05, 0.50, 0.80, 1.10, "steel")
-        self.b("lights", -1.45, 1.45, 0.04, 0.05, 0.84, 1.06, "screen")
-        three = ((-0.95, 0.0, 0.0), (0.0, 0.0, 0.0), (0.95, 0.0, 0.0))
-        self.b("monitor", -0.42, 0.42, 0.32, 0.42, 1.12, 1.60, "dark", three)
-        self.b("screen", -0.40, 0.40, 0.315, 0.32, 1.14, 1.58, "screen", three)
+        # Lamps and switches, a row of each, and three tubes over them.
+        for q, mat in enumerate(("dark", "frame", "accent", "lamp")):
+            self.b(f"lights{q}", -0.025, 0.025, 0.035, 0.05, 0.98, 1.02, mat, [(-1.35 + 0.1 * k, 0.0, 0.0) for k in range(28) if (k * k + 3 * k) % 7 % 4 == q])
+        self.b("switch", -0.008, 0.008, 0.015, 0.05, 0.88, 0.92, "paint", [(-1.35 + 0.1 * k, 0.0, 0.0) for k in range(28)])
+        self.tube("amber", 0.0, 0.10, 1.36, 0.54, 0.40, 0.42, ((-0.95, 0.0, 0.0), (0.0, 0.0, 0.0), (0.95, 0.0, 0.0)))
 
     def display(self):
-        self.b("panel", -2.0, 2.0, 0.0, 0.12, 0.90, 3.15, "dark")
-        self.b("face", -1.92, 1.92, -0.01, 0.0, 0.98, 3.07, "screen")
-        self.b("leg", -0.10, 0.10, -0.30, 0.30, 0.0, 0.95, "steel", ((-1.2, 0.0, 0.0), (1.2, 0.0, 0.0)))
+        """A bank of nine tubes in a rack, a metre by 0.72 to each: fs_hub tells them apart by that."""
+        self.b("post", -0.04, 0.04, 0.0, 0.45, 0.0, 2.92, "steel", [(-1.5 + k, 0.0, 0.0) for k in range(4)])
+        self.b("shelf", -1.54, 1.54, 0.0, 0.45, -0.02, 0.02, "steel", [(0.0, 0.0, 0.72 * k) for k in (1, 2, 3, 4)])
+        self.b("foot", -0.10, 0.10, -0.30, 0.45, 0.0, 0.06, "steel", ((-1.5, 0.0, 0.0), (1.5, 0.0, 0.0)))
+        for r in range(3):
+            for k in (-1, 0, 1):
+                self.tube("screen", float(k), 0.02, 0.72 * (r + 1.5), 0.72, 0.54, 0.42, key=f"bank{r}{k + 1}")
 
     def planter(self):
         self.b("pot", -0.5, 0.5, -0.5, 0.5, 0.0, 0.6, "wood")
@@ -799,29 +810,45 @@ class Prop(fbr.Module):
     def reception(self):
         self.b("body", -1.8, 1.8, -0.30, 0.35, 0.0, 1.0, "wood")
         self.b("top", -1.85, 1.85, -0.38, 0.38, 1.0, 1.08, "paint")
-        self.b("band", -1.7, 1.7, -0.31, -0.30, 0.55, 0.70, "screen")
-        self.b("monitor", -0.30, 0.30, 0.0, 0.04, 1.08, 1.42, "dark")
-        self.b("screen", -0.28, 0.28, 0.04, 0.045, 1.10, 1.40, "screen")
+        self.b("band", -1.7, 1.7, -0.31, -0.30, 0.55, 0.70, "frame")
+        self.tube("amber", 0.0, 0.0, 1.27, 0.40, 0.28, 0.32, ((0.0, 0.10, 0.0),), turn=180.0)
 
     def board(self):
         self.b("post", -0.075, 0.075, -0.10, 0.10, 0.0, 3.2, "steel", ((-1.565, 0.0, 0.0), (1.565, 0.0, 0.0)))
-        self.b("panel", -1.5, 1.5, -0.08, 0.08, 2.0, 3.2, "dark")
-        self.b("front", -1.42, 1.42, -0.085, -0.08, 2.08, 3.12, "steel")
-        self.b("rear", -1.42, 1.42, 0.08, 0.085, 2.08, 3.12, "steel")
+        self.b("panel", -1.5, 1.5, -hi.BOARD_T, hi.BOARD_T, 2.0, 3.2, "dark")
+        self.hood(1.5, hi.BOARD_T, 3.2)
 
-    # The game writes on these (hub_interior.SCREENS), on a dark ground of its own.
+    def tube(self, mat, x, y, z, w, h, deep, at=((0.0, 0.0, 0.0),), turn=0.0, key="tube"):
+        """A monitor (forma_tubes), the middle of its glass at (x, y, z), facing -y, or turned from it."""
+        for name, expr, slot in tubes.parts(w, h, deep, 0, (x, y, z)):
+            k = f"{key}_{name}"
+            self.units[k] = fb.Unit(k, dict(case="paint", dark="dark", glass=mat)[slot], expr)
+            for p in at:
+                self.placements.append((k, turn, p))
+
+    def hood(self, half, deep, top, sides=(-1, 1)):
+        """Over a board: a steel lip, and the lamp under it that lights the cards."""
+        lo, hi_ = (-deep - 0.15 if -1 in sides else -deep), (deep + 0.15 if 1 in sides else deep)
+        self.b("hood", -half - 0.04, half + 0.04, lo, hi_, top - 0.01, top + 0.05, "steel")
+        for s in sides:
+            self.b(f"strip{(s + 1) // 2}", -half + 0.05, half - 0.05, *sorted((s * (deep + 0.07), s * (deep + 0.13))), top - 0.04, top - 0.01, "lamp")
+
+    # The game's cards and wheels go on these (hub_interior.SCREENS).
     def departures(self):
         self.b("post", -0.10, 0.10, -0.12, 0.12, 0.0, 3.55, "steel", ((-2.35, 0.0, 0.0), (2.35, 0.0, 0.0)))
         self.b("foot", -0.16, 0.16, -0.45, 0.45, 0.0, 0.06, "steel", ((-2.35, 0.0, 0.0), (2.35, 0.0, 0.0)))
-        self.b("panel", -2.30, 2.30, -0.10, 0.10, 1.25, 3.55, "dark")
-        self.b("lip", -2.34, 2.34, -0.125, 0.125, 3.51, 3.57, "steel", ((0.0, 0.0, 0.0), (0.0, 0.0, -2.30)))
+        self.b("panel", -2.30, 2.30, -hi.DEPARTURES_T, hi.DEPARTURES_T, 1.25, 3.55, "dark")
+        self.b("lip", -2.34, 2.34, -hi.DEPARTURES_T - 0.025, hi.DEPARTURES_T + 0.025, 1.21, 1.27, "steel")
+        self.hood(2.30, hi.DEPARTURES_T, 3.55)
 
     def door_sign(self):
-        self.b("panel", -1.75, 1.75, -0.05, 0.05, 3.30, 4.10, "dark")
+        self.b("panel", -1.75, 1.75, -hi.SIGN_T, 0.05, 3.30, 4.10, "dark")
+        self.hood(1.75, hi.SIGN_T, 4.10, (-1,))
         self.b("arm", -0.05, 0.05, 0.04, 0.13, 3.40, 4.00, "steel", ((-1.3, 0.0, 0.0), (1.3, 0.0, 0.0)))
 
     def gate_sign(self):
-        self.b("panel", -1.45, 1.45, -0.05, 0.05, 2.92, 3.52, "dark")
+        self.b("panel", -1.45, 1.45, -hi.SIGN_T, 0.05, 2.92, 3.52, "dark")
+        self.hood(1.45, hi.SIGN_T, 3.52, (-1,))
         self.b("arm", -0.05, 0.05, 0.04, 0.20, 3.45, 3.51, "steel", ((-1.2, 0.0, 0.0), (1.2, 0.0, 0.0)))
 
     def cabinet(self):
@@ -832,8 +859,7 @@ class Prop(fbr.Module):
     def gate(self):
         self.b("body", -0.6, 0.6, -0.30, 0.30, 0.0, 1.0, "paint")
         self.b("top", -0.62, 0.62, -0.32, 0.32, 1.0, 1.06, "dark")
-        self.b("monitor", -0.25, 0.25, -0.05, 0.0, 1.06, 1.40, "dark")
-        self.b("screen", -0.23, 0.23, -0.055, -0.05, 1.08, 1.38, "screen")
+        self.tube("screen", 0.0, -0.12, 1.25, 0.38, 0.28, 0.36)
 
 
 def main():

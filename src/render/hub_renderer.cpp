@@ -208,7 +208,7 @@ void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float
         };
         std::vector<float> colors = m_colors;
         std::copy(end.hatch.begin(), end.hatch.end(), colors.begin() + 4 * world::k_hub_hatch);
-        const float end_u[4] = {end.lamps, end.works ? 1.0f : 0.0f, 0.0f, 0.0f};
+        const float end_u[4] = {end.lamps, end.works ? 1.0f : 0.0f, static_cast<float>(std::fmod(clock, 3600.0)), 0.0f};
         // From the hub's frame to render space, turned by φ about the hub's z, and moved (dx, dy) along
         // the turned axes: the drum's, and a bay's parts in it.
         auto transform = [&](double phi, float mtx[16], double dx = 0.0, double dy = 0.0) {

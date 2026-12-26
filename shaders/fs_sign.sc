@@ -5,7 +5,7 @@ $input v_texcoord0, v_color0, v_relPos, v_normal, v_up, v_shadowUv
 #include "lighting.sh"
 #include "tree_shadow.sh"
 
-// A lit screen's bars (texcoord x < 0) and text, or a painted sign's, premultiplied. The atlas is a signed
+// A board's bars (texcoord x < 0) and text, lit already, or a street sign's paint, premultiplied. The atlas is a signed
 // distance field: 0.5 on a glyph's edge (render/crt_text.h).
 SAMPLER2D(s_glyphs, 0);
 

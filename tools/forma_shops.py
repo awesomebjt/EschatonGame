@@ -37,7 +37,7 @@ PALETTE = [
     (0.09, 0.09, 0.10, IN),      # p5 dark
     (0.93, 0.92, 0.90, IN),      # p6 white
     (0.66, 0.69, 0.72, IN),      # p7 metal, glass cases
-    (1.00, 0.88, 0.68, 1.2),     # p8 lamps, screens
+    (1.00, 0.88, 0.68, 1.2),     # p8 lamps
     (0.24, 0.23, 0.22, 0.0),     # p9 the front's metal
     (0.88, 0.86, 0.80, 0.0),     # p10 white canvas
     (0.74, 0.14, 0.10, IN),      # p11 red
@@ -45,7 +45,7 @@ PALETTE = [
     (0.24, 0.50, 0.20, IN),      # p13 green
     (0.90, 0.68, 0.18, IN),      # p14 yellow
     (0.86, 0.70, 0.48, 0.80),    # p15 a window seen from far off
-]
+] + kit.TUBES                    # p16 green, p17 amber: monitors
 ACCENTS = [(0.52, 0.07, 0.07), (0.07, 0.13, 0.30), (0.06, 0.24, 0.15), (0.07, 0.07, 0.08),
            (0.64, 0.43, 0.08), (0.30, 0.08, 0.26), (0.06, 0.33, 0.35), (0.62, 0.24, 0.07)]
 assert len(ACCENTS) == gs.ACCENTS
@@ -278,7 +278,10 @@ class Shop(kit.Kit):
         if till and self.lod < 2:
             self.bx("p5", x1 - 0.55, x1 - 0.15, y + 0.12, y + 0.42, 1.00, 1.22)
             if self.lod == 0:
-                self.bx("p8", x1 - 0.48, x1 - 0.22, y + 0.10, y + 0.13, 1.10, 1.19)
+                # Clockwork: the sum on cards behind a window, and rows of keys.
+                self.bx("p6", x1 - 0.48, x1 - 0.22, y + 0.10, y + 0.13, 1.14, 1.20)
+                for q in range(3):
+                    self.bx("p7", x1 - 0.48, x1 - 0.22, y + 0.095 - 0.015 * q, y + 0.13, 1.105 - 0.03 * q, 1.12 - 0.03 * q)
 
     def case(self, x0, x1, y0, y1, z=1.05):
         """A glass-topped showcase of small things."""
@@ -633,7 +636,7 @@ class Shop(kit.Kit):
             for j in range(4):
                 x, z = -5.3 + 1.0 * i, 0.75 + 0.72 * j
                 on = self.rng.random() < 0.65
-                pic = self.rng.choice(("p8", "p12", "p8", "p14")) if on else "p5"
+                pic = "p16" if on else "p5"
                 self.bx("p4", x - 0.42, x + 0.42, D - 0.45, D - 0.06, z, z + 0.62)
                 self.bx(pic, x - 0.34, x + 0.18, D - 0.47, D - 0.44, z + 0.08, z + 0.54)
                 if self.lod == 0:

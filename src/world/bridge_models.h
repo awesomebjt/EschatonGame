@@ -12,7 +12,7 @@ namespace world {
 constexpr int k_bridge_lods = 4;
 // Colours a module set may name beyond the buildings' five materials (glTF materials p0 .. p15), for what
 // isn't stone or iron: the statues' bronze, the rides' paint, the stadium's seats.
-constexpr int k_palette = 16;
+constexpr int k_palette = 18;     // the last two a tube's phosphors (tools/forma_tubes.py)
 
 // Colours of which each instance of a set that lists `accents` in its index.json takes one, for the palette's
 // first two (p0 and p1): the shops' signs. Which one is in its heading (vs_bridge).

@@ -348,7 +348,7 @@ def inside(s, lod, out):
             q = V.copy()
             q[:, 1], q[:, 2] = V[:, 1] * math.cos(a) - V[:, 2] * math.sin(a), V[:, 1] * math.sin(a) + V[:, 2] * math.cos(a)
             out.solid(q + (x, y - .215, z - .02), F, SEAT if F is back[1] else PALE, PLAIN)
-    # The dash, one slab from door to door, and the screen that stands on it.
+    # The dash, one slab from door to door, and on it a small green tube between two dials.
     y = front + .74
     z = float(s.at("shoulder", y)) + .015
     P = np.array([[(x, y + .34, z - .10), (x, y + .30, z + .005), (x, y - .02, z), (x, y - .06, z - .05), (x, y - .02, z - .17), (x, y + .2, z - .22)] for x in np.linspace(-wide * .93, wide * .93, 3)])
@@ -356,8 +356,12 @@ def inside(s, lod, out):
     if np.einsum("ij,ij->i", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() < 0:
         F = F[:, ::-1]
     out.solid(V, F, (0.17, 0.17, 0.18), PLAIN)
-    out.solid(*block((-.58, y - .035, z + .015), (.20, y - .02, z + .125)), TRIM, SHINY)
-    out.solid(*block((-.57, y - .0375, z + .022), (.19, y - .0355, z + .118)), (0.16, 0.26, 0.36), GLOW)
+    out.solid(*block((-.09, y - .035, z + .005), (.09, y + .14, z + .135)), TRIM, PLAIN)
+    out.solid(*block((-.070, y - .0375, z + .022), (.070, y - .0355, z + .118)), (0.10, 0.50, 0.18), GLOW)
+    out.solid(*block((-.58, y - .035, z + .005), (-.20, y + .06, z + .115)), TRIM, PLAIN)
+    for x in (-.49, -.29):
+        out.solid(*block((x - .042, y - .0375, z + .018), (x + .042, y - .0355, z + .102)), PALE, PLAIN)
+        out.solid(*block((x - .004, y - .0390, z + .056), (x + .004, y - .0374, z + .096)), (0.70, 0.12, 0.08), PLAIN)
     if lod == 0:                            # a yoke for whoever is in the left seat
         x = s.seats[0][0]
         t = np.linspace(0, 2 * math.pi, 25)

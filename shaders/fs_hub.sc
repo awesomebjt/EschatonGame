@@ -3,11 +3,13 @@ $input v_color0, v_normal, v_up, v_relPos, v_texcoord0, v_tangent
 #include <bgfx_shader.sh>
 #include "fog.sh"
 #include "lighting.sh"
+#include "phosphor.sh"
 
 // The hubs at the apexes (render/hub_renderer.h). v_tangent.xyz is the place in the hub's frame
 // (z along the axis from the apex inward; world/hub.h), v_up the normal there, .w the
 // world::HubMaterial: 0 hull, 1 plate, 2 deck, 3 steel, 4 frame, 5 hatch, 6 lamp, 7 dark, 8 wood,
-// 9 fabric, 10 paint, 11 accent, 12 screen, 13 plant, 14 glass (drawn in a blended pass of its own).
+// 9 fabric, 10 paint, 11 accent, 12 screen, 13 plant, 14 amber (a workstation's screen), 15 glass (drawn in a
+// blended pass of its own).
 // In the drum, and its furniture, they are in its own frame, which turns about z: the lighting goes
 // by the distance from the axis and along it, so that changes nothing.
 uniform vec4 u_hubLight;    // x: 2R/π (so the floor's light is 1), y: the z where the column's light
@@ -17,7 +19,7 @@ uniform vec4 u_hubShape[2]; // [0] inside is within x of the axis and short of z
                             // hangar turns in the open, inside is within x: its floor, not its skin.
                             // The Heat Works': [0] the gallery, from x to y off the axis and z to w along
                             // it; [1] the garden's middle on the axis and its radius
-uniform vec4 u_hubEnd;      // x: this hub's own lights, 1 on, near 0 off; y: 1 for the Heat Works
+uniform vec4 u_hubEnd;      // x: this hub's own lights, 1 on, near 0 off; y: 1 for the Heat Works; z: seconds
 
 // The column's light on a face at p looking along n, both in the hub's frame, as a fraction of
 // what the floor gets: a Lambertian tube (a line emitting like a cylinder's side) from where its cap
@@ -31,21 +33,6 @@ float column_at(vec3 p, vec3 n)
     float tube = (-nr * (1.5707963 - atan(dz / rho) - rho * dz / d2) / (2.0 * rho)
                   + n.z * rho / (2.0 * d2)) * u_hubLight.x;
     return clamp(tube, 0.0, 4.0);
-}
-
-// A lit screen's text: rows of glyphs of uneven length, fading to their average before a glyph nears a
-// pixel. q: metres on the face, across and up.
-float screen_text(vec2 q)
-{
-    vec2  s    = q * vec2(30.0, 24.0);
-    vec2  cell = floor(s);
-    float h    = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-    float run  = fract(sin(cell.y * 91.7 + floor(cell.x / 24.0) * 7.3) * 4375.85);
-    float on   = step(h, 0.8) * step(fract(cell.x / 24.0), run);
-    vec2  f    = fract(s);
-    float g    = step(0.15, f.x) * step(f.x, 0.85) * step(0.3, f.y) * step(f.y, 0.8);
-    float w    = max(fwidth(s.x), fwidth(s.y));
-    return mix(on * g, 0.22, smoothstep(0.3, 0.8, w));
 }
 
 // Seams between plates of `size` metres, and a slight tint per plate, both fading to nothing before
@@ -80,7 +67,7 @@ void main()
                || length(vec2(rho, p.z - u_hubShape[1].x)) < u_hubShape[1].y - 0.1 || (rho < 3.9 && p.z > 0.4);
 
     float own = u_hubEnd.x;
-    if (mat > 13.5) {
+    if (mat > 14.5) {
         // Glass, seen from either side: a slight tint and the lit air it mirrors. Premultiplied.
         float fres = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(view, n)), 0.0, 1.0), 5.0);
         float a    = 0.10 + 0.75 * fres;
@@ -98,9 +85,16 @@ void main()
         gl_FragColor = vec4(haze_apply(base * mix(0.15, 1.1, own), t), 1.0);
         return;
     }
-    if (abs(mat - 12.0) < 0.5) {            // screens, lit by themselves
-        float text = screen_text(v_texcoord0);
-        gl_FragColor = vec4(haze_apply(base * own * (0.35 + 0.9 * text), t), 1.0);
+    if (abs(mat - 12.0) < 0.5 || mat > 13.5) {      // tubes, lit by themselves
+        // Which prop it is comes in whole hundreds of metres (world::bake_hub_interior).
+        vec2  q    = v_texcoord0;
+        float seed = floor(q.x / 100.0 + 0.5);
+        q.x -= 100.0 * seed;
+        // The control room's banks have a tube to a metre by 0.72 (forma_hub.Props.display), each with its own; a
+        // tube by itself is in the bank's place for text.
+        float place = floor(q.x + 0.5) + 1.0 + 3.0 * (floor(q.y / 0.72) - 1.0);
+        float kind  = mat > 13.5 ? 0.0 : mod(place + 3.0, 4.0);
+        gl_FragColor = vec4(haze_apply(tube(base, q, seed + 7.0 * place, kind, abs(dot(view, n)), u_hubEnd.z) * own, t), 1.0);
         return;
     }
 

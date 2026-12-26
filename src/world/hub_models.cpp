@@ -17,7 +17,7 @@ namespace {
 const std::vector<std::string>& material_names()
 {
     static const std::vector<std::string> k_names{"hull", "plate", "deck", "steel", "frame", "hatch", "lamp", "dark",
-                                                  "wood", "fabric", "paint", "accent", "screen", "plant", "glass"};
+                                                  "wood", "fabric", "paint", "accent", "screen", "plant", "amber", "glass"};
     return k_names;
 }
 
@@ -44,7 +44,7 @@ HubMesh glass_last(PrototypeMesh mesh)
 
 std::optional<HubModels> load_hub_models(const std::string& dir)
 {
-    static_assert(k_hub_materials == 15);
+    static_assert(k_hub_materials == 16);
     const std::vector<std::string>& names = material_names();
     const std::string path = dir + "/index.json";
     std::ifstream     in(path, std::ios::binary);
@@ -121,6 +121,7 @@ std::optional<HubMesh> bake_hub_interior(const HubModels& models, const HubInter
 
     const DrumMap map{interior.floor_radius, inward};
     PrototypeMesh out;
+    size_t        which = 0;
     for (const HubPlaced& placed : interior.ends[end].props) {
         const PrototypeMesh* src = by_prop[static_cast<size_t>(placed.prop)];
         if (!src) {
@@ -171,6 +172,8 @@ std::optional<HubMesh> bake_hub_interior(const HubModels& models, const HubInter
                 w.nrm[k] = static_cast<float>(nm[0] * bx[k] + nm[1] * by[k] + nm[2] * bu[k]);
                 w.tan[k] = static_cast<float>(tm[0] * bx[k] + tm[1] * by[k] + tm[2] * bu[k]);
             }
+            // What a tube shows goes by which it is (fs_hub).
+            if (const int mat = material_of(v); mat == k_hub_screen || mat == k_hub_amber) w.uv[0] += 100.0f * static_cast<float>(1 + which % 60);
             out.vertices.push_back(w);
         }
         // The drum's map is a mirror of its frame: turn every triangle round to keep it facing out.
@@ -179,6 +182,7 @@ std::optional<HubMesh> bake_hub_interior(const HubModels& models, const HubInter
             out.indices.push_back(base + src->indices[i + 2]);
             out.indices.push_back(base + src->indices[i + 1]);
         }
+        ++which;
     }
     return glass_last(std::move(out));
 }

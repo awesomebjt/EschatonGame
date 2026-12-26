@@ -109,6 +109,18 @@
    0.42,
    0.3,
    0.48
+  ],
+  [
+   0.2,
+   1.0,
+   0.36,
+   2.0
+  ],
+  [
+   1.0,
+   0.6,
+   0.08,
+   2.0
   ]
  ],
  "lod_bands": [
@@ -255,8 +267,8 @@
    "lods": [
     {
      "glb": "02_hall_loft60/lod0.glb",
-     "triangles": 10336,
-     "vertices": 19060,
+     "triangles": 10656,
+     "vertices": 19588,
      "min": [
       -16.59,
       -17.215,
@@ -321,8 +333,8 @@
    "lods": [
     {
      "glb": "03_hall_slab72/lod0.glb",
-     "triangles": 13600,
-     "vertices": 25096,
+     "triangles": 13920,
+     "vertices": 25624,
      "min": [
       -28.59,
       -14.215,
@@ -387,8 +399,8 @@
    "lods": [
     {
      "glb": "04_hall_block80/lod0.glb",
-     "triangles": 12868,
-     "vertices": 23764,
+     "triangles": 13188,
+     "vertices": 24292,
      "min": [
       -22.59,
       -17.215,
@@ -453,8 +465,8 @@
    "lods": [
     {
      "glb": "05_hall_round92/lod0.glb",
-     "triangles": 8716,
-     "vertices": 16356,
+     "triangles": 9036,
+     "vertices": 16884,
      "min": [
       -13.59,
       -14.215,
@@ -519,8 +531,8 @@
    "lods": [
     {
      "glb": "06_hall_slab104/lod0.glb",
-     "triangles": 15568,
-     "vertices": 28624,
+     "triangles": 15888,
+     "vertices": 29152,
      "min": [
       -34.59,
       -17.215,
@@ -585,8 +597,8 @@
    "lods": [
     {
      "glb": "07_hall_round120/lod0.glb",
-     "triangles": 10336,
-     "vertices": 19060,
+     "triangles": 10656,
+     "vertices": 19588,
      "min": [
       -16.59,
       -17.215,
@@ -651,8 +663,8 @@
    "lods": [
     {
      "glb": "08_hall_slab136/lod0.glb",
-     "triangles": 13636,
-     "vertices": 25662,
+     "triangles": 13956,
+     "vertices": 26190,
      "min": [
       -25.59,
       -17.215,
@@ -717,8 +729,8 @@
    "lods": [
     {
      "glb": "09_hall_office152/lod0.glb",
-     "triangles": 15724,
-     "vertices": 28720,
+     "triangles": 16044,
+     "vertices": 29248,
      "min": [
       -28.59,
       -23.215,
@@ -783,8 +795,8 @@
    "lods": [
     {
      "glb": "10_hall_round164/lod0.glb",
-     "triangles": 11524,
-     "vertices": 21300,
+     "triangles": 11844,
+     "vertices": 21828,
      "min": [
       -19.59,
       -17.215,
@@ -849,8 +861,8 @@
    "lods": [
     {
      "glb": "11_hall_slab180/lod0.glb",
-     "triangles": 16996,
-     "vertices": 31108,
+     "triangles": 17316,
+     "vertices": 31636,
      "min": [
       -37.59,
       -20.215,
@@ -915,8 +927,8 @@
    "lods": [
     {
      "glb": "12_hall_round196/lod0.glb",
-     "triangles": 12124,
-     "vertices": 22396,
+     "triangles": 12444,
+     "vertices": 22924,
      "min": [
       -19.59,
       -20.215,
@@ -981,8 +993,8 @@
    "lods": [
     {
      "glb": "13_hall_ziggurat212/lod0.glb",
-     "triangles": 17320,
-     "vertices": 32453,
+     "triangles": 17640,
+     "vertices": 32981,
      "min": [
       -31.59,
       -26.215,
@@ -1047,8 +1059,8 @@
    "lods": [
     {
      "glb": "14_hall_tower224/lod0.glb",
-     "triangles": 14140,
-     "vertices": 25992,
+     "triangles": 14460,
+     "vertices": 26520,
      "min": [
       -22.59,
       -23.215,
@@ -1113,8 +1125,8 @@
    "lods": [
     {
      "glb": "15_hall_slab240/lod0.glb",
-     "triangles": 17908,
-     "vertices": 32664,
+     "triangles": 18228,
+     "vertices": 33192,
      "min": [
       -37.59,
       -23.215,
@@ -1179,8 +1191,8 @@
    "lods": [
     {
      "glb": "16_hall_round260/lod0.glb",
-     "triangles": 15604,
-     "vertices": 29264,
+     "triangles": 15924,
+     "vertices": 29792,
      "min": [
       -25.59,
       -26.215,
@@ -1245,8 +1257,8 @@
    "lods": [
     {
      "glb": "17_hall_block280/lod0.glb",
-     "triangles": 17872,
-     "vertices": 32617,
+     "triangles": 18192,
+     "vertices": 33145,
      "min": [
       -34.59,
       -26.215,
@@ -1311,8 +1323,8 @@
    "lods": [
     {
      "glb": "18_hall_tower300/lod0.glb",
-     "triangles": 15604,
-     "vertices": 29264,
+     "triangles": 15924,
+     "vertices": 29792,
      "min": [
       -25.59,
       -26.215,
@@ -1377,8 +1389,8 @@
    "lods": [
     {
      "glb": "19_hall_round332/lod0.glb",
-     "triangles": 17320,
-     "vertices": 32453,
+     "triangles": 17640,
+     "vertices": 32981,
      "min": [
       -31.59,
       -26.215,
@@ -1443,8 +1455,8 @@
    "lods": [
     {
      "glb": "20_hall_spire364/lod0.glb",
-     "triangles": 15604,
-     "vertices": 29264,
+     "triangles": 15924,
+     "vertices": 29792,
      "min": [
       -25.59,
       -26.215,
@@ -1509,8 +1521,8 @@
    "lods": [
     {
      "glb": "21_hall_spire400/lod0.glb",
-     "triangles": 20104,
-     "vertices": 36330,
+     "triangles": 20424,
+     "vertices": 36858,
      "min": [
       -34.59,
       -35.215,

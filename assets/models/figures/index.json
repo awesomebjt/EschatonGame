@@ -442,12 +442,12 @@
      "lods": [
       {
        "glb": "car_sedan_lod0.glb",
-       "triangles": 9964,
+       "triangles": 10024,
        "glass": "car_sedan_lod0_glass.glb"
       },
       {
        "glb": "car_sedan_lod1.glb",
-       "triangles": 2535,
+       "triangles": 2595,
        "glass": "car_sedan_lod1_glass.glb"
       },
       {
@@ -465,12 +465,12 @@
      "lods": [
       {
        "glb": "car_hatch_lod0.glb",
-       "triangles": 10076,
+       "triangles": 10136,
        "glass": "car_hatch_lod0_glass.glb"
       },
       {
        "glb": "car_hatch_lod1.glb",
-       "triangles": 2496,
+       "triangles": 2556,
        "glass": "car_hatch_lod1_glass.glb"
       },
       {
@@ -531,12 +531,12 @@
      "lods": [
       {
        "glb": "van_pod_lod0.glb",
-       "triangles": 10242,
+       "triangles": 10302,
        "glass": "van_pod_lod0_glass.glb"
       },
       {
        "glb": "van_pod_lod1.glb",
-       "triangles": 2539,
+       "triangles": 2599,
        "glass": "van_pod_lod1_glass.glb"
       },
       {

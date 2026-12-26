@@ -6,8 +6,32 @@ body = box(1, 0.76, 1.9, at=(0,0.02,0), z0=0)
   | mat("accent", color=(0.66,0.14,0.11), metallic=0, roughness=0.5)
 
 # ---- lod0 window, placed 1x, op order 0
-window = box(0.54, 0.05, 1.18, at=(-0.17,-0.375,0), z0=0.62)
-  | mat("screen", color=(0.3,0.58,0.85), metallic=0, roughness=0.2)
+window = box(0.54, 0.017, 1.18, at=(-0.17,-0.3635,0), z0=0.62)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
+
+# ---- lod0 shelf, placed 6x, op order 0
+shelf = box(0.54, 0.04, 0.02, at=(-0.17,-0.38,0), z0=-0.01)
+  | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
+
+# ---- lod0 goods0, placed 5x, op order 0
+goods0 = box(0.07, 0.03, 0.14, at=(0,-0.38,0), z0=0.01)
+  | mat("accent", color=(0.66,0.14,0.11), metallic=0, roughness=0.5)
+
+# ---- lod0 goods1, placed 5x, op order 0
+goods1 = box(0.07, 0.03, 0.14, at=(0,-0.38,0), z0=0.01)
+  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
+
+# ---- lod0 goods2, placed 5x, op order 0
+goods2 = box(0.07, 0.03, 0.14, at=(0,-0.38,0), z0=0.01)
+  | mat("fabric", color=(0.22,0.32,0.42), metallic=0, roughness=0.9)
+
+# ---- lod0 goods3, placed 5x, op order 0
+goods3 = box(0.07, 0.03, 0.14, at=(0,-0.38,0), z0=0.01)
+  | mat("plant", color=(0.22,0.42,0.17), metallic=0, roughness=0.9)
+
+# ---- lod0 goods4, placed 5x, op order 0
+goods4 = box(0.07, 0.03, 0.14, at=(0,-0.38,0), z0=0.01)
+  | mat("wood", color=(0.55,0.38,0.22), metallic=0, roughness=0.6)
 
 # ---- lod0 keys, placed 1x, op order 0
 keys = box(0.28, 0.04, 0.6, at=(0.3,-0.37,0), z0=0.95)
