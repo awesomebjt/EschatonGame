@@ -263,10 +263,11 @@ def write_modules(path, names, rows):
     os.replace(path + ".tmp", path)
 
 
-def module_types(names, boxes, shade=None):
+def module_types(names, boxes, shade=None, screens=None):
     """The manifest's list of modules, with their collision: boxes [x0, y0, z0, x1, y1, z1] in
     module-local metres, and `triangles`, nine numbers each, for what isn't square. `shade`: what
-    of each keeps the light off the ground, [x0, y0, x1, y1, underside at x0, at x1]."""
+    of each keeps the light off the ground, [x0, y0, x1, y1, underside at x0, at x1]. `screens`:
+    the boards on it that the game writes on, [x, y, z, width, height, degrees it faces from +x]."""
     out = []
     for k in names:
         b, tris = boxes[k] if isinstance(boxes[k], tuple) else (boxes[k], [])
@@ -275,6 +276,8 @@ def module_types(names, boxes, shade=None):
             t["triangles"] = [[round(c, 3) for p in q for c in p] for q in tris]
         if shade and k in shade:
             t["shade"] = [[round(v, 3) for v in q] for q in shade[k]]
+        if screens and k in screens:
+            t["screens"] = [[round(v, 3) for v in q] for q in screens[k]]
         out.append(t)
     return out
 
@@ -319,7 +322,7 @@ def write_stations(out_dir, network):
     write_modules(os.path.join(out_dir, "stations.bin"), names, rows)
     print(f"  {len(rows)} modules of 18 stations")
     return dict(file="stations.bin", modules=len(rows),
-                types=module_types(names, station_shapes.collision(), station_shapes.shade()))
+                types=module_types(names, station_shapes.collision(), station_shapes.shade(), station_shapes.screens()))
 
 
 def write_landmarks(out_dir, network):

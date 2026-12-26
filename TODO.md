@@ -229,9 +229,9 @@ what the frame took before.
   stands still in the habitat's frame (`src/world/air.h`). Nothing hurts at 42 m/s, either: there is no fall damage.
 - [ ] The river ripples and reflects the far side, but it is a flat, solid surface: one
   walks on it. No swimming, no flow.
-- [ ] The stations have no signs, clocks or lamps: which platform a train leaves from, and when, is
-  only in the timetable (`docs/decisions/0012-stations-timetable-and-scaffolds.md`), and at night
-  they are as dark as the streets. The ground under them is bare lawn.
+- [ ] The stations have no lamps: at night only their boards are lit. The ground under them is bare lawn.
+- [ ] Nothing in the streets points to the stations, the trains and craft have no displays inside, and nothing is
+  announced (`docs/decisions/0036-signs-and-countdowns.md`).
 - [ ] The hubs' docking bays are empty and can't be entered: no containers, harnesses or arms, and the
   steel wall's hatch is shut. The containers' rail out of the bay isn't designed. Phase 6 of
   `docs/decisions/0015-hubs-at-the-apexes.md`.
@@ -253,7 +253,7 @@ what the frame took before.
   cast no shadow on the dome they lie on. Nothing of the rest of `docs/CLIMATE.md` is built.
 - [ ] The Heat Works' gallery, garden and tunnel (`docs/decisions/0032-heat-works.md`) are empty: craft
   bring visitors (`docs/decisions/0035-flights-to-the-gallery.md`), but nobody else is seen there and there is nothing to sit on.
-  No sign at the gates or on the pads says where a craft is bound. The window's sky (`docs/decisions/0034-the-window.md`) has no radiators in it.
+  The window's sky (`docs/decisions/0034-the-window.md`) has no radiators in it.
 - [ ] Beside the axis (`docs/decisions/0033-weightless.md`) the turning drum and hangar, and craft in flight, aren't solid from
   outside, and other players see someone who floats upright, whichever way they are turned (`net::PlayerState` has no roll).
 - [ ] E does nothing: `g_target` in `main.cpp` waits for something to offer itself.

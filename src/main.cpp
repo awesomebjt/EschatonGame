@@ -30,6 +30,7 @@
 #include "game/hubs.h"
 #include "game/injury.h"
 #include "game/seats.h"
+#include "game/signs.h"
 #include "game/street_life.h"
 #include "game/thrown.h"
 #include "game/thrown_link.h"
@@ -42,6 +43,7 @@
 #include "render/ball_renderer.h"
 #include "render/cloud_renderer.h"
 #include "render/crt_text.h"
+#include "render/sign_renderer.h"
 #include "render/light_modes.h"
 #include "render/craft_lights.h"
 #include "render/monument_lights.h"
@@ -125,6 +127,9 @@ static constexpr bgfx::ViewId k_view_plate       = 5;   // the plan the river re
 static constexpr bgfx::ViewId k_view_ui          = 6;   // the amber title, menu and pause screen, over the world
 static constexpr bgfx::ViewId k_view_headlights = 8;  // the cars' beams from above (render target, for the next frame)
 static constexpr bgfx::ViewId k_view_console     = 7;   // over everything, the menus included
+static game::SignSystem       g_signs;                  // the boards at the stations and the hubs
+static render::SignRenderer   g_sign_faces;             // ... and what is written on them
+static std::vector<game::SignFace> g_sign_list;
 static render::CrtText        g_crt;                    // their text
 static bool                  g_scene_loaded = false;
 static bool                  g_load_failed  = false;
@@ -497,6 +502,7 @@ static bool load_scene()
     // The arches' crown is 1 m below the roadway (CROWN in tools/bridge_shapes.py).
     load_modules(m.bridges, world->bridges, "bridges", g_bridges, 1.0f);
     load_modules(m.maglev, world->maglev, "maglev", g_maglev, 0.0f);
+    const auto platforms = world->platforms;    // the boards among them, for the signs, once all they tell of is there
     load_modules(m.platforms, world->platforms, "stations", g_stations, 0.0f);
     load_modules(m.props, world->props, "props", g_props, 0.0f);
     g_props.far = 600.0f;   // a bench is under two pixels beyond
@@ -540,11 +546,12 @@ static bool load_scene()
         }
     }
 
+    std::optional<world::HubInterior> interior;
     if (m.hubs) {
         const std::string dir = g_assets_dir + "/models/hub";
         std::vector<std::string> names;
         for (const world::HubEnd& e : m.hubs->ends) names.push_back(e.name);
-        const auto interior = world::load_hub_interior(dir, names);
+        interior = world::load_hub_interior(dir, names);
         if (interior && g_hub_walk.create(m, *interior)) {
             size_t tris = 0;
             for (size_t k = 0; k < g_hub_walk.count(); ++k) tris += g_hub_walk.collision(static_cast<int>(k)).triangles();
@@ -577,6 +584,8 @@ static bool load_scene()
             }
         }
     }
+    g_signs.create(m, platforms, interior ? &*interior : nullptr, g_trains, g_craft, g_hub_walk);
+    printf("signs: %zu\n", g_signs.signs().size());
     g_debug_host.craft       = &g_craft;
     g_debug_host.craft_clock = &g_craft.clock;
 
@@ -1161,6 +1170,9 @@ static void render_scene()
     g_craft_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_craft);
     g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
+    g_sign_list.clear();
+    g_signs.gather(g_cam.x, g_cam.y, g_cam.alt, g_trains.clock, g_sign_list);
+    g_sign_faces.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, world::kMapW / (2.0 * std::numbers::pi), g_crt, g_sign_list);
     g_sky.submit(k_view_world, g_cam, reversed_z, g_trains.clock);
     g_pipes.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
@@ -1724,6 +1736,7 @@ int main(int argc, char* argv[])
     bgfx::setDebug(BGFX_DEBUG_TEXT);
 
     bool running = true;
+    g_sign_faces.create();
     g_crt.create(g_assets_dir + "/fonts/AdwaitaMono-Bold.ttf");   // without it, plain debug text
 
     if (g_console.create()) {
@@ -2110,6 +2123,7 @@ int main(int argc, char* argv[])
     g_mixer.shutdown();
     free_scene();
     g_console.destroy();
+    g_sign_faces.destroy();
     g_crt.destroy();
     bgfx::shutdown();
     // After bgfx, whose thread hands over the last pictures.

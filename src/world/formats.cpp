@@ -89,6 +89,13 @@ bool parse_modules(const json::Value& block, const char* what, std::optional<Bri
             for (size_t c = 0; c < 6; ++c) r[c] = static_cast<float>(shade[n][c].as_double());
             t.shade.push_back(r);
         }
+        const json::Value& screens = types[k]["screens"];
+        for (size_t n = 0; n < screens.size(); ++n) {
+            const json::Value& q = screens[n];
+            if (q.size() != 6) return false;
+            const auto at = [&](size_t c) { return static_cast<float>(q[c].as_double()); };
+            t.screens.push_back({at(0), at(1), at(2), at(3), at(4), at(5)});
+        }
         const json::Value& spin = types[k]["spin"];
         if (spin.is_object()) {
             t.spin   = static_cast<float>(spin["rate"].as_double());
@@ -340,6 +347,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
                 hub.works.berth_top    = f(b["top"]);
                 hub.works.berth_hood   = f(b["hood"]);
                 hub.works.berth_leaf   = f(b["leaf"]);
+                for (size_t k = 0; k < 4 && b["sign"].size() == 4; ++k) hub.works.berth_sign[k] = f(b["sign"][k]);
             }
         }
         if (const json::Value& p = h["pipes"]; p.is_object()) {
@@ -426,7 +434,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
     for (size_t k = 0; k < stations.size(); ++k)
         m.stations.push_back({stations[k]["x"].as_double(), stations[k]["y"].as_double(),
                               static_cast<float>(stations[k]["half_x"].as_double()),
-                              static_cast<float>(stations[k]["half_y"].as_double())});
+                              static_cast<float>(stations[k]["half_y"].as_double()),
+                              stations[k]["zone"].as_int(), stations[k]["index"].as_int()});
 
     const json::Value& trees = (*doc)["trees"];
     if (trees.is_object()) {

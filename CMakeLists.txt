@@ -319,6 +319,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_lamp_glow.sc
                 ${SHADER_SRC_DIR}/vs_marking.sc
                 ${SHADER_SRC_DIR}/vs_crt_text.sc
+                ${SHADER_SRC_DIR}/vs_sign.sc
                 ${SHADER_SRC_DIR}/vs_tint.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
@@ -353,6 +354,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_beacon.sc
                 ${SHADER_SRC_DIR}/fs_plate.sc
                 ${SHADER_SRC_DIR}/fs_crt_text.sc
+                ${SHADER_SRC_DIR}/fs_sign.sc
                 ${SHADER_SRC_DIR}/fs_tint.sc
     VARYING_DEF ${SHADER_SRC_DIR}/varying.def.sc
     INCLUDE_DIRS ${SHADER_SRC_DIR}
@@ -394,6 +396,7 @@ add_executable(eschaton
     src/game/street_life.cpp
     src/game/thrown.cpp
     src/game/thrown_link.cpp
+    src/game/signs.cpp
     src/game/trains.cpp
     src/net/client.cpp
     src/net/dedicated.cpp
@@ -426,6 +429,7 @@ add_executable(eschaton
     src/render/craft_renderer.cpp
     src/render/hub_renderer.cpp
     src/render/pipe_renderer.cpp
+    src/render/sign_renderer.cpp
     src/render/sky_window.cpp
     src/render/tree_renderer.cpp
     src/render/figure_renderer.cpp
@@ -495,6 +499,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/hub_check.cpp
     tests/float_check.cpp
     tests/craft_check.cpp
+    tests/signs_check.cpp
     tests/life_check.cpp
     tests/suit_check.cpp
     tests/thrown_check.cpp
@@ -510,6 +515,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/street_life.cpp
     src/game/thrown.cpp
     src/game/thrown_link.cpp
+    src/game/signs.cpp
     src/game/trains.cpp
     src/physics/axis_world.cpp
     src/physics/character.cpp

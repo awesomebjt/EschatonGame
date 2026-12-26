@@ -65,6 +65,13 @@ std::optional<HubInterior> load_hub_interior(const std::string& dir, const std::
         p.boxes.resize(boxes.size());
         for (size_t b = 0; b < boxes.size(); ++b)
             if (!read_box(boxes[b], p.boxes[b])) return bad("a prop's box is malformed");
+        const json::Value& screens = props[k]["screens"];
+        for (size_t n = 0; n < screens.size(); ++n) {
+            const json::Value& q = screens[n];
+            if (q.size() != 6) return bad("a prop's screen is malformed");
+            const auto at = [&](size_t c) { return static_cast<float>(q[c].as_double()); };
+            p.screens.push_back({at(0), at(1), at(2), at(3), at(4), at(5)});
+        }
         out.props.push_back(std::move(p));
     }
 

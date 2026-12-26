@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "world/screen.h"
+
 // Binary chunk formats written by tools/export_chunks.py, and the building
 // prototypes written by tools/prototypes.py. Byte-level reference:
 // docs/WORLD_PIPELINE.md and tools/PROTOTYPES_INTEGRATION.md.
@@ -275,6 +277,7 @@ struct BridgeType
     // radius its pool of light reaches and how bright that is at its middle. power 0: not a light.
     std::array<float, 3> glow{};
     float reach = 0, power = 0;
+    std::vector<Screen> screens;        // what the game writes on it
 };
 
 struct BridgeManifest
@@ -307,6 +310,7 @@ struct StationPlot
 {
     double x = 0, y = 0;
     float  half_x = 0, half_y = 0;
+    int    zone = 0, index = 0;     // its strip, and its place along that, from the south
 };
 
 // The hubs at the apex of each end cap (tools/hub_shapes.py has the picture; world/hub.h the
@@ -397,6 +401,7 @@ struct HubWorks
     // doorway in the glass: half its width, its edge nearest the axis, the hood's mouth, half its leaves' thickness.
     std::vector<float> berth_at;
     float berth_rest = 0, berth_middle = 0, berth_half = 0, berth_top = 0, berth_hood = 0, berth_leaf = 0;
+    float berth_sign[4] = {0, 0, 0, 0};     // the board over it: from and to the axis, half its width, its face's z
 };
 
 struct HubManifest

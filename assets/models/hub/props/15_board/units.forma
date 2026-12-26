@@ -10,9 +10,9 @@ panel = box(3, 0.16, 1.2, at=(0,0,0), z0=2)
   | mat("dark", color=(0.11,0.11,0.12), metallic=0, roughness=0.35)
 
 # ---- lod0 front, placed 1x, op order 0
-front = box(2.84, 0.01, 1.04, at=(0,-0.085,0), z0=2.08)
-  | mat("screen", color=(0.3,0.58,0.85), metallic=0, roughness=0.2)
+front = box(2.84, 0.005, 1.04, at=(0,-0.0825,0), z0=2.08)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
 
 # ---- lod0 rear, placed 1x, op order 0
-rear = box(2.84, 0.01, 1.04, at=(0,0.085,0), z0=2.08)
-  | mat("screen", color=(0.3,0.58,0.85), metallic=0, roughness=0.2)
+rear = box(2.84, 0.005, 1.04, at=(0,0.0825,0), z0=2.08)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)

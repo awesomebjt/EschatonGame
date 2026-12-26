@@ -31,12 +31,17 @@ public:
     // screen's), then the queued text, and empties the queue. Call once a frame at most.
     void submit(bgfx::ViewId view, uint16_t width, uint16_t height, float dim = 0.0f);
 
-private:
+    // The atlas, for text drawn elsewhere (SignRenderer).
     struct Glyph {
         float u0 = 0, v0 = 0, u1 = 0, v1 = 0;   // atlas rectangle
         float x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // quad from the pen, in atlas pixels, y down
         float advance = 0;                      // in atlas pixels
     };
+    const Glyph*        glyph(char c) const { return c >= 32 && c < 127 ? &m_glyphs[c - 32] : nullptr; }
+    float               cap() const { return m_cap; }       // capital height, in atlas pixels
+    bgfx::TextureHandle atlas() const { return m_atlas; }
+
+private:
     struct Vertex {
         float    x, y, z;
         float    u, v;
@@ -45,7 +50,7 @@ private:
 
     Glyph                    m_glyphs[95];       // ' ' .. '~'
     float                    m_base_px  = 0;     // the size the atlas was made at
-    float                    m_cap      = 0;     // capital height, in atlas pixels
+    float                    m_cap      = 0;
     float                    m_spread   = 0;     // distance field's reach past an edge, atlas pixels
     std::vector<Vertex>      m_quads;
     bgfx::TextureHandle      m_atlas    = BGFX_INVALID_HANDLE;

@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "world/screen.h"
+
 namespace world {
 
 // A box (x0, x1, y0, y1, z0, z1).
@@ -18,6 +20,7 @@ struct HubProp
     std::string         name;
     std::vector<HubBox> boxes;
     bool                curve = false;
+    std::vector<Screen> screens;            // what the game writes on it
 };
 
 // A piece of furniture in place: at (x, y) of the drum's map, its local x turned `heading` radians

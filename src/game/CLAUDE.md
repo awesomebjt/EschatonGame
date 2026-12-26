@@ -78,6 +78,11 @@ AI architecture, dialogue tree format, save-game format once chosen.
     free in flight. `gather_drum`/`gather_map` add the craft's hulls and the bays' leaves and gates
     to what a walker collides with. The look is carried across each handover (`look_in_cabin`,
     `look_from_cabin`, `carry_look` in `main.cpp`).
+- **Signs** (`signs.*`, `game::SignSystem`; `docs/decisions/0036-signs-and-countdowns.md`): created last, from the stations'
+  modules and the hub's props that have `screens`, and the berths. `lines(sign, t)` is what a board says, `gather` lays out those near
+  the camera. The timetables' side of it: `TrainSystem::halts`/`call`, `CraftSystem::at_bay`/`at_pad`/`at_berth`.
+  A new board is a module or prop with a `screens` entry and a `Kind`; `physics_check world signs` holds what they say
+  against where the trains and craft then are.
 - **Seats** (`seats.*`): `seat_taken` says which seats have a rider (a hash of the vehicle and seat;
   35% in trains, 40% in craft) for the renderer and for sitting; `nearest_free_seat` finds the one a
   player looks at. `sit` puts the player in `ecs::Seated` with the eye 1 m over the cushion: while

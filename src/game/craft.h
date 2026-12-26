@@ -131,6 +131,17 @@ public:
     CraftPose  pose(int craft, double t) const;
     CraftPhase phase(int craft, double t, double* left = nullptr) const;   // and the seconds left in it
     BayState   bay(int bay, double t) const;         // as its craft in_bay(bay, t) leaves it
+    // The craft that stands in a bay, on a pad or at a berth, or is next to; for the boards.
+    struct Visit
+    {
+        int    craft = -1;              // -1: none ever comes
+        bool   here  = false;
+        double left  = 0;               // s until it leaves, or arrives
+        double next  = 0;               // ... and until the one after it arrives
+    };
+    Visit at_bay(int bay, double t) const;
+    Visit at_pad(int pad, double t) const;
+    Visit at_berth(int berth, double t) const;
     // How hard a craft's fans run, 0 to 1: up as it drops from its bay, full out and back, down on its pad
     // (and up again to leave) and once the harness has it. What its sound follows.
     float      fans(int craft, double t) const;
@@ -226,6 +237,7 @@ private:
     };
 
     const Service& serving(int craft) const { return m_services[static_cast<size_t>(service(craft))]; }
+    Visit  visit(int Craft::*where, int k, CraftPhase stands, double t) const;
     double local(int craft, double t) const;     // time since its release, in [0, its cycle)
     const std::vector<world::CraftKnot>& route(int craft, int leg) const;  // out (0) or back (1)
     void   standing(int craft, CraftPhase where, CraftPose& out) const;    // on its pad or in its berth

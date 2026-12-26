@@ -353,7 +353,61 @@ bool TrainSystem::create(const world::Manifest& m, world::TrainShape train, cons
         }
     }
 
+    list_halts();
     return !m_trains.empty();
+}
+
+void TrainSystem::list_halts()
+{
+    m_halts.clear();
+    for (size_t t = 0; t < m_tracks.size(); ++t) {
+        const Track& tk = m_tracks[t];
+        double lo = 1e18, hi = -1e18;
+        for (const Stop& s : tk.stops) lo = std::min(lo, s.at), hi = std::max(hi, s.at);
+        for (size_t k = 0; k < tk.legs.size(); ++k) {
+            const Leg&  leg = tk.legs[k];
+            const Stop& at  = tk.stops[static_cast<size_t>(leg.from)];
+            Halt h;
+            h.service = tk.service;
+            h.axial   = tk.axial;
+            h.turns   = leg.turn >= 0;
+            h.x       = tk.axial ? at.across : at.at;
+            h.y       = tk.axial ? at.at : at.across;
+            h.alt     = tk.z;
+            h.way     = leg.way;
+            h.to      = !tk.axial ? tk.stops[static_cast<size_t>(leg.to)].at : leg.way > 0 ? hi : lo;
+            h.track   = static_cast<int>(t);
+            h.leg     = k;
+            m_halts.push_back(h);
+        }
+    }
+}
+
+TrainSystem::Call TrainSystem::call(const Halt& h, double time) const
+{
+    const Track& tk  = m_tracks[static_cast<size_t>(h.track)];
+    const Leg&   leg = tk.legs[h.leg];
+    Call c;
+    c.left = c.next = 1e18;
+    for (int i = tk.first; i < tk.first + tk.count; ++i) {
+        // Since this train last arrived here (it may have been held before its leg began); it comes again when
+        // its cycle is out.
+        double w = std::fmod(time + m_trains[static_cast<size_t>(i)].phase - (leg.t0 - leg.held), tk.cycle);
+        if (w < 0) w += tk.cycle;
+        const double again = tk.cycle - w;
+        if (w < leg.held + tk.dwell) {
+            if (!c.here) c.next = std::min(c.next, c.left);
+            c.here = true;
+            c.left = leg.held + tk.dwell - w;
+            c.next = std::min(c.next, again);
+        } else if (!c.here && again < c.left) {
+            c.next = std::min(c.left, again + tk.cycle);
+            c.left = again;
+        } else {
+            c.next = std::min(c.next, again);
+        }
+    }
+    return c;
 }
 
 TrainState TrainSystem::place(const Track& tk, double along, double across) const

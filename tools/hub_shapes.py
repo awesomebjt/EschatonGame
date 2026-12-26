@@ -182,6 +182,8 @@ BERTH_AT = (12.0, 132.0, 252.0, 304.0)
 BERTH_R = 46.2                      # a craft's feet in one, from the axis: inside the frame and the collar
 BERTH_Z = 136.0                     # its middle, in from the apex
 BERTH_HALF, BERTH_TOP = 1.35, 42.9  # half the doorway's width; how near the axis it reaches from the floor
+BERTH_SIGN = (41.2, 42.2, 1.6, 125.86, 0.06)    # the board over it, inside: from and to the axis, half its width,
+                                    # its face's z, and how thick it is behind that (src/game/signs.h)
 BERTH_HOOD = 128.25                 # the hood's mouth, 20 cm short of the nose
 WARM_HEADER = (52.6, 40.0, 2.6)     # the ring mains round the frame that the pipes meet (brine_pipes.py):
 COLD_HEADER = (52.0, 65.0, 2.1)     # from the axis, along it, radius
@@ -214,7 +216,7 @@ def block():
         cap=dict(radius=CAP_R, z=list(CAP_Z)),
         works=dict(gallery=list(GALLERY), garden=list(GARDEN), window=[WINDOW_R, WINDOW_Z],
                    berths=dict(at=list(BERTH_AT), rest=BERTH_R, middle=BERTH_Z, half=BERTH_HALF, top=BERTH_TOP,
-                               hood=BERTH_HOOD, leaf=GATE_LEAF)),
+                               hood=BERTH_HOOD, leaf=GATE_LEAF, sign=list(BERTH_SIGN[:4]))),
         hangar=dict(bays=DOORS, middle=BAY_MID, trapdoor=dict(z=list(TRAPDOOR_Z), half=TRAPDOOR_HALF,
                                                              leaf=list(LEAF_R), slide=LEAF_SLIDE),
                     gate=dict(z=GATE_Z, width=GATE_W, height=GATE_H, leaf=GATE_LEAF),

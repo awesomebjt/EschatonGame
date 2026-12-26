@@ -578,6 +578,9 @@ class Hub(fbr.Module):
         half, top, mouth = hs.BERTH_HALF, hs.BERTH_TOP, hs.BERTH_HOOD
         for at in hs.BERTH_AT:
             glass_end.cut(box(top, floor - 0.02, -half, half, g1 - 0.5, g1 + 0.5) + f" | rot(0,0,{f(at)})")
+        r0, r1, w, z, thick = hs.BERTH_SIGN
+        for at in hs.BERTH_AT:
+            self.around("berth_sign", box(r0, r1, -w, w, z + 0.01, z + thick), 1, "dark", at)
         t = 0.14
         hood = box(top - t, floor + t, -half - t, half + t, g1 - 0.06, mouth)
         for k, at in enumerate(hs.BERTH_AT):
@@ -801,10 +804,25 @@ class Prop(fbr.Module):
         self.b("screen", -0.28, 0.28, 0.04, 0.045, 1.10, 1.40, "screen")
 
     def board(self):
-        self.b("post", -0.075, 0.075, -0.10, 0.10, 0.0, 3.2, "steel", ((-1.325, 0.0, 0.0), (1.325, 0.0, 0.0)))
+        self.b("post", -0.075, 0.075, -0.10, 0.10, 0.0, 3.2, "steel", ((-1.565, 0.0, 0.0), (1.565, 0.0, 0.0)))
         self.b("panel", -1.5, 1.5, -0.08, 0.08, 2.0, 3.2, "dark")
-        self.b("front", -1.42, 1.42, -0.09, -0.08, 2.08, 3.12, "screen")
-        self.b("rear", -1.42, 1.42, 0.08, 0.09, 2.08, 3.12, "screen")
+        self.b("front", -1.42, 1.42, -0.085, -0.08, 2.08, 3.12, "steel")
+        self.b("rear", -1.42, 1.42, 0.08, 0.085, 2.08, 3.12, "steel")
+
+    # The game writes on these (hub_interior.SCREENS), on a dark ground of its own.
+    def departures(self):
+        self.b("post", -0.10, 0.10, -0.12, 0.12, 0.0, 3.55, "steel", ((-2.35, 0.0, 0.0), (2.35, 0.0, 0.0)))
+        self.b("foot", -0.16, 0.16, -0.45, 0.45, 0.0, 0.06, "steel", ((-2.35, 0.0, 0.0), (2.35, 0.0, 0.0)))
+        self.b("panel", -2.30, 2.30, -0.10, 0.10, 1.25, 3.55, "dark")
+        self.b("lip", -2.34, 2.34, -0.125, 0.125, 3.51, 3.57, "steel", ((0.0, 0.0, 0.0), (0.0, 0.0, -2.30)))
+
+    def door_sign(self):
+        self.b("panel", -1.75, 1.75, -0.05, 0.05, 3.30, 4.10, "dark")
+        self.b("arm", -0.05, 0.05, 0.04, 0.13, 3.40, 4.00, "steel", ((-1.3, 0.0, 0.0), (1.3, 0.0, 0.0)))
+
+    def gate_sign(self):
+        self.b("panel", -1.45, 1.45, -0.05, 0.05, 2.92, 3.52, "dark")
+        self.b("arm", -0.05, 0.05, 0.04, 0.20, 3.45, 3.51, "steel", ((-1.2, 0.0, 0.0), (1.2, 0.0, 0.0)))
 
     def cabinet(self):
         self.b("body", -0.6, 0.6, -0.25, 0.25, 0.0, 1.9, "plate")

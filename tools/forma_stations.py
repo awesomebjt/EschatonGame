@@ -374,6 +374,38 @@ class Station(fbr.Module):
                   for a in (math.pi * k / 6 for k in range(12))]
         self.solid("light", box(-0.15, 0.15, -0.15, 0.15, z, z + 0.25), lights, mat="frame")
 
+    def hung(self, sign):
+        """A board under a roof, across the platform, on two rods."""
+        y0, y1, z0, z1 = sign
+        t = ss.SIGN_T
+        self.solid("board", box(-t, t, y0, y1, z0, z1), mat="iron")
+        if self.lod < 2:
+            self.solid("lip", box(-t - 0.02, t + 0.02, y0 - 0.02, y1 + 0.02, z1 - 0.04, z1 + 0.02), mat="frame")
+            self.solid("rod", box(-0.03, 0.03, -0.03, 0.03, z1 - 0.02, ss.ROOF[0] + 0.2), [(0, y0 + 0.7, 0), (0, y1 - 0.7, 0)], mat="iron")
+
+    def sign_hang(self):
+        self.hung(ss.SIGN_HANG)
+
+    def sign_isle(self):
+        self.hung(ss.SIGN_ISLE)
+
+    def sign_wall(self):
+        """A board on the parapet, over a bench."""
+        w, y0, y1, z0, z1 = ss.SIGN_WALL
+        self.solid("board", box(-w, w, y0, y1, z0, z1), mat="iron")
+        if self.lod < 2:
+            self.solid("lip", box(-w - 0.02, w + 0.02, y0 - 0.02, y1 + 0.02, z1 - 0.04, z1 + 0.02), mat="frame")
+            self.solid("arm", box(-0.06, 0.06, y1 - 0.05, y1 + 0.1, ss.TOP + 1.0, z1 - 0.2), [(1.4 - w, 0, 0), (w - 1.4, 0, 0)], mat="iron")
+
+    def sign_hall(self):
+        w, z0, z1 = ss.SIGN_HALL
+        t = ss.SIGN_T
+        self.solid("board", box(-t, t, -w + 0.05, w - 0.05, z0, z1), mat="iron")
+        self.solid("post", box(-0.12, 0.12, -0.1, 0.1, ss.HALL_TOP - 0.02, z1 + 0.05), [(0, w, 0), (0, -w, 0)])
+        if self.lod < 2:
+            self.solid("foot", box(-0.4, 0.4, -0.18, 0.18, ss.HALL_TOP - 0.02, ss.HALL_TOP + 0.1), [(0, w, 0), (0, -w, 0)])
+            self.solid("lip", box(-t - 0.03, t + 0.03, -w, w, z1 - 0.04, z1 + 0.02), mat="frame")
+
 
 if __name__ == "__main__":
     note = ("Modelled in Forma. Placement is world/{}.bin (station_shapes.plan); modules are matched by name.")

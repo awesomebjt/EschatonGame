@@ -55,10 +55,22 @@ PROPS = {
                      (-0.6, 0.6, -0.10, 0.10, 2.30, 3.0)],
     "glass_wall":   [(-1.0, 1.0, -0.05, 0.05, 0.0, 3.0)],
     "reception":    [(-1.8, 1.8, -0.35, 0.35, 0.0, 1.10)],
-    "board":        [(-1.40, -1.25, -0.10, 0.10, 0.0, 3.2), (1.25, 1.40, -0.10, 0.10, 0.0, 3.2),
+    "board":        [(-1.64, -1.49, -0.10, 0.10, 0.0, 3.2), (1.49, 1.64, -0.10, 0.10, 0.0, 3.2),
                      (-1.5, 1.5, -0.08, 0.08, 2.0, 3.2)],
+    "departures":   [(-2.45, -2.25, -0.12, 0.12, 0.0, 3.55), (2.25, 2.45, -0.12, 0.12, 0.0, 3.55),
+                     (-2.45, 2.45, -0.10, 0.10, 1.25, 3.55)],
+    "door_sign":    [(-1.75, 1.75, -0.05, 0.05, 3.30, 4.10)],
+    "gate_sign":    [(-1.45, 1.45, -0.05, 0.05, 2.92, 3.52)],
     "cabinet":      [(-0.6, 0.6, -0.25, 0.25, 0.0, 1.90)],
     "gate":         [(-0.6, 0.6, -0.30, 0.30, 0.0, 1.10)],
+}
+# The screens on them that the game writes on (game::SignSystem): each (x, y, z) of its middle, its width
+# and height, and which way it faces, in degrees from local +x.
+SCREENS = {
+    "board":        [(0.0, -0.09, 2.6, 2.84, 1.04, -90.0), (0.0, 0.09, 2.6, 2.84, 1.04, 90.0)],
+    "departures":   [(0.0, -0.11, 2.4, 4.44, 2.14, -90.0), (0.0, 0.11, 2.4, 4.44, 2.14, 90.0)],
+    "door_sign":    [(0.0, -0.06, 3.7, 3.4, 0.70, -90.0)],
+    "gate_sign":    [(0.0, -0.06, 3.22, 2.8, 0.50, -90.0), (0.0, 0.06, 3.22, 2.8, 0.50, 90.0)],
 }
 PROP_NAMES = list(PROPS)
 CURVED = set()      # bent onto the floor vertex by vertex (paint); the rest stand on it rigidly, as buildings do
@@ -129,7 +141,7 @@ def control_room(lay, xc):
 
 def lounge(lay, xc, d0, d1, reception=False):
     """Rows of benches facing the bulkhead's doorway, vending machines along the sector's sides,
-    planters; at the reception lounge a desk by the doorway and the departures board."""
+    planters, the departures board beside the doorway; at the reception lounge a desk too."""
     d = d0
     while d <= d1:
         for side in (-1, 1):
@@ -144,7 +156,7 @@ def lounge(lay, xc, d0, d1, reception=False):
     if reception:
         lay.put("reception", xc + 5.5, BULK[0] - 9.0, Layout.BACK)
         lay.put("office_chair", xc + 6.3, BULK[0] - 9.0, Layout.BACK)
-        lay.put("board", xc - 5.5, BULK[0] - 6.0, Layout.OUT)
+    lay.put("departures", xc - 5.5, BULK[0] - 6.0, Layout.OUT)
 
 
 def cafe(lay, xc):
@@ -172,7 +184,10 @@ def cafe(lay, xc):
 def gates(lay, xc):
     """The gates, between the bulkhead and the glass wall before the bays: through each doorway a
     gate in the glass to its bay's craft, a desk beside it, benches along the glass looking out at
-    the bays, and between the gates a departures board and vending machines against the bulkhead."""
+    the bays, and between the gates a departures board and vending machines against the bulkhead. Over
+    the doorway and over the gate a sign with the pad's number, where its craft goes and when."""
+    lay.put("door_sign", xc, BULK[0] - 0.12, Layout.OUT)
+    lay.put("gate_sign", xc, GATE[0] - 0.24, Layout.OUT)
     lay.put("gate", xc + 3.2, GATE[0] - 1.2, Layout.OUT)
     for side in (-1, 1):
         for k in range(6):
@@ -252,7 +267,8 @@ def document():
                      "tools/hub_interior.py.",
                 floor_radius=hs.FLOOR_R, wrap=round(WRAP, 6), ceiling=hs.CEILING,
                 depth=[NEAR, FAR], light_from=hs.CAP_Z[1],
-                props=[dict(name=n, boxes=[list(b) for b in PROPS[n]], curve=n in CURVED) for n in PROP_NAMES],
+                props=[dict(name=n, boxes=[list(b) for b in PROPS[n]], curve=n in CURVED,
+                            screens=[list(q) for q in SCREENS.get(n, [])]) for n in PROP_NAMES],
                 ends=ends)
 
 

@@ -375,7 +375,9 @@ The manifest's `maglev` block has `file`, `modules`, `width`, `types` as the bri
   come in on), `to_x` (the other track) and the deck's `length`.
 
 A module's `shade`, beside its `collision`, lists the rectangles that keep the light off what is
-below: `[x0, y0, x1, y1, z0, z1]`, the underside's height at either end of x.
+below: `[x0, y0, x1, y1, z0, z1]`, the underside's height at either end of x. Its `screens` are the faces of a
+board that the game writes on (`game::SignSystem`; the stations' `sign_*`): `[x, y, z, width, height, facing]`, the
+middle, and which way it faces in degrees from the module's +x toward +y.
 
 ### Stations
 
@@ -477,7 +479,7 @@ floor toward the axis.
 
 - `floor_radius`, `wrap`, `ceiling` (its height over the floor), `depth` (the walkable span's two
   ends, metres in from the apex), `light_from` (where the column's light starts: the cap's far face).
-- `props`: `name`, `boxes` (collision, `[x0, x1, y0, y1, z0, z1]` prop-local) and `curve` (bent round
+- `props`: `name`, `boxes` (collision, `[x0, x1, y0, y1, z0, z1]` prop-local), `screens` (as a module's in the manifest) and `curve` (bent round
   the floor vertex by vertex, for paint; otherwise placed rigid. None is, for now).
 - `ends`, one per hub by name: `lit`, `walls` (boxes in drum-map metres: floor, ceiling over the
   Control Can and the gates, steel wall, bulkhead between the doorways, the gates' glass wall, glass

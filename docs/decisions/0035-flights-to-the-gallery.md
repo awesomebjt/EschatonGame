@@ -49,4 +49,4 @@ The least room, by `physics_check world craft`: 12 m from the trusses, 9 m from 
 
 ## Not in it
 
-Nobody but the player is in the gallery, and it has no furniture. No sign says where a craft is bound but its stripe.
+Nobody but the player is in the gallery, and it has no furniture. (Signs came with 0036.)

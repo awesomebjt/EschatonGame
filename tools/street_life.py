@@ -242,6 +242,8 @@ def platform_people(manifest, rng):
                 x, y = rng.uniform(-ss.HALL_W + 1, ss.HALL_W - 1), rng.uniform(ss.TRACK_END + 2, ss.HALL - 1)
                 if pad and math.hypot(x, y - ss.PAD_AT) < ss.PAD_R + 2:
                     continue
+                if abs(x) < ss.SIGN_HALL[0] + 0.6 and abs(y - ss.SIGN_HALL_AT) < 0.9:
+                    continue        # the departures board
                 spots.append((cx + x, cy + out_dir * y, gc.AXIS_Z + ss.HALL_TOP))
         for x, y, z in spots:
             out.append((STAND, x % manifest["map"]["width"], y, z, rng.uniform(0, 2 * math.pi), int(rng.integers(256))))

@@ -111,7 +111,23 @@ PAD_AT = (END + HALL) / 2                   # its middle, from the crossing: the
 PAD_R = 9.5                                 # its painted ring, 19 m across: for a craft the size of a small bus
 
 STATION = ["bay", "gap", "roof", "leg_ring", "leg_axis", "end", "stair", "ramp_a", "ramp_b",
-           "island", "island_roof", "island_end", "hall", "hall_pad", "hall_stair", "table_frame", "table_deck"]
+           "island", "island_roof", "island_end", "hall", "hall_pad", "hall_stair", "table_frame", "table_deck",
+           "sign_hang", "sign_isle", "sign_wall", "sign_hall"]
+
+# --------------------------------------------------------------------------- #
+# The signs, which the game writes on (src/game/signs.h)
+# --------------------------------------------------------------------------- #
+# Hung under a roof across a platform, or an island, read from along it: this platform's trains. Behind a
+# bench, read from the tracks, and standing on a concourse before its pad: everything that calls here.
+SIGN_HANG = (1.25, 5.15, 2.78, 3.42)        # y0, y1, z0, z1
+SIGN_ISLE = (-1.95, 1.95, 2.78, 3.42)
+SIGN_WALL = (2.05, 5.62, 5.74, 1.86, 3.34)  # half its length, y0, y1, z0, z1
+SIGN_HALL = (2.6, HALL_TOP + 1.15, HALL_TOP + 3.35)     # half its width, z0, z1
+SIGN_HALL_AT = 63.5                         # from the crossing: between the stairs' heads and the pad
+SIGN_T = 0.09                               # half a board's thickness
+SIGN_BAYS = (2.0, 3.0)                      # where the hung ones are, in bays from the crossing either way
+SIGN_ISLES = (-2.0, 0.0, 2.0)
+SIGN_WALL_BAY = 1.5
 
 
 def ramp_plan():
@@ -230,8 +246,29 @@ def collision():
         box["table_frame"] += [(x - 0.45, sg * TABLE_POST - 0.45, -gc.AXIS_Z - ms.FOOT, x + 0.45, sg * TABLE_POST + 0.45,
                                 TABLE_RAIL - 1.6) for sg in (-1, 1)]
     box["table_deck"] = []
+    for name, (sy0, sy1, z0, z1) in (("sign_hang", SIGN_HANG), ("sign_isle", SIGN_ISLE)):
+        box[name] = [(-SIGN_T, sy0, z0, SIGN_T, sy1, z1)]
+    w, sy0, sy1, z0, z1 = SIGN_WALL
+    box["sign_wall"] = [(-w, sy0, z0, w, sy1, z1)]
+    w, z0, z1 = SIGN_HALL
+    box["sign_hall"] = [(-SIGN_T, -w, z0, SIGN_T, w, z1)] + [(-0.12, sg * w - 0.1, HALL_TOP, 0.12, sg * w + 0.1, z1)
+                                                             for sg in (-1, 1)]
     assert list(box) == STATION
     return {name: (box[name], tri.get(name, [])) for name in box}
+
+
+def screens():
+    """Module name -> its boards' faces: the middle (x, y, z), width, height, and which way it faces, in
+    degrees from the module's +x."""
+    out, m, t = {}, 0.05, SIGN_T + 0.012        # a margin round each, and clear of the board
+    for name, (y0, y1, z0, z1) in (("sign_hang", SIGN_HANG), ("sign_isle", SIGN_ISLE)):
+        out[name] = [(sg * t, (y0 + y1) / 2, (z0 + z1) / 2, y1 - y0 - 2 * m, z1 - z0 - 2 * m, a)
+                     for sg, a in ((1, 0.0), (-1, 180.0))]
+    w, y0, _, z0, z1 = SIGN_WALL
+    out["sign_wall"] = [(0.0, y0 - 0.012, (z0 + z1) / 2, 2 * (w - m), z1 - z0 - 2 * m, -90.0)]
+    w, z0, z1 = SIGN_HALL
+    out["sign_hall"] = [(sg * t, 0.0, (z0 + z1) / 2, 2 * (w - 0.15), z1 - z0 - 2 * m, a) for sg, a in ((1, 0.0), (-1, 180.0))]
+    return out
 
 
 def ramp_legs():
@@ -305,6 +342,10 @@ def plan(zones):
                 put("gap" if abs(abs(s) - RAMP_AT) < 0.1 else "bay", s, sg * RING_Y, ring, turn)
                 if abs(s) > SPAN_ROOF:
                     put("roof", s, sg * RING_Y, ring, turn)
+            for way in (-1, 1):
+                for b in SIGN_BAYS:
+                    put("sign_hang", way * b * BAY, sg * RING_Y, ring, turn)
+                put("sign_wall", way * SIGN_WALL_BAY * BAY, sg * RING_Y, ring, turn)
             for b in range(-BAYS, BAYS + 1):
                 put("leg_ring", b * BAY, sg * RING_Y, ring, turn)
             for way in (-1, 1):
@@ -315,6 +356,11 @@ def plan(zones):
                 put("gap" if abs(abs(s) - RAMP_AT) < 0.1 else "bay", sg * AXIS_X, s, axis, turn)
                 if not (out and s * out > TRACK_END - BAY):     # the stairs up to the concourse, and under it
                     put("roof", sg * AXIS_X, s, axis, turn)
+            for way in (-1, 1):
+                for b in SIGN_BAYS:
+                    if not (out == way and b > 2.5):        # the roof stops short there
+                        put("sign_hang", sg * AXIS_X, way * b * BAY, axis, turn)
+                put("sign_wall", sg * AXIS_X, way * SIGN_WALL_BAY * BAY, axis, turn)
             for b in range(-BAYS, BAYS + 1):
                 if b:                                       # the lower line is in the way of the middle one
                     put("leg_axis", sg * AXIS_X, b * BAY, axis, turn)
@@ -333,10 +379,13 @@ def plan(zones):
                 put("island", sg * ISLAND_Y, s, axis, -quarter if s > 0 else quarter)
                 if b < 3:                                   # the last bay has the stairs
                     put("island_roof", sg * ISLAND_Y, s, axis, quarter)
+            for b in SIGN_ISLES:
+                put("sign_isle", sg * ISLAND_Y, out * b * BAY, axis, quarter)
             for way in (-1, 1):
                 put("island_end", sg * ISLAND_Y, way * (4 * BAY - 0.1), axis, quarter)
         heading = out * quarter
         put("hall_pad", 0.0, out * HALL_X, axis, heading)
+        put("sign_hall", 0.0, out * SIGN_HALL_AT, axis, heading)
         for x in HS_X:
             for sg in (-1, 1):
                 put("hall_stair", sg * x, out * (TRACK_END - HS_L), axis, heading)

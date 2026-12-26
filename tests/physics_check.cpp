@@ -4,7 +4,7 @@
 //
 //   ./build/physics_check [world dir] [part]
 //
-// (default: the source tree's world/, and every part: "world", "trains", "hubs", "float", "craft", "suit", "life" or "audio"; they can
+// (default: the source tree's world/, and every part: "world", "trains", "hubs", "float", "craft", "suit", "life", "signs" or "audio"; they can
 // run side by side)
 
 #include <algorithm>
@@ -103,6 +103,15 @@ int main(int argc, char** argv)
     // -- The people, cars and pigeons (life_check.cpp) -----------------------------------
     if (part.empty() || part == "life") {
         check_life(m, cw);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
+    // -- The boards at the stations and hubs (signs_check.cpp) ----------------------------
+    if (part.empty() || part == "signs") {
+        check_signs(*w);
         if (!part.empty()) {
             std::printf("%s\n", g_failures ? "FAILED" : "all passed");
             return g_failures ? 1 : 0;

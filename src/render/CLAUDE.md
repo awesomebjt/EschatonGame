@@ -89,6 +89,10 @@ lifetime/threading rules.
   Premultiplied blend: the stroke covers the scene (the pause screen lies over the player's view,
   frozen and darkened by half with a black sheet), the glow is added. The view is sequential so the
   sheet goes down before the text. Without the font, the menus fall back to debug text.
+- **What the boards say** (`sign_renderer.*`, `vs_sign`/`fs_sign`; `docs/decisions/0036-signs-and-countdowns.md`):
+  `game::SignSystem::gather` gives the faces that can be read from the camera, already in render space, with their bars
+  and lines of text; they are one blended draw from a transient buffer, the glyphs from `CrtText`'s atlas, without the
+  glow. The boards behind them are models like any other and write the depth. A face stands ~1 cm off its board.
 - **`BGFX_CAPS_INSTANCING` no longer exists.** bgfx raised its renderer baseline
   (upstream 8c8b6b569) and removed caps every backend supports; no fallback needed.
 - **`--shot file.png [--pos x y alt] [--view yaw pitch] [--noclip] [--console ruby]... [--exec ruby]...`** renders one frame and exits,

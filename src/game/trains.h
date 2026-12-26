@@ -162,6 +162,28 @@ public:
     bool   enabled = true;
     double rate    = 1;      // of real time, for the clock out of a session; 0 holds it, for a picture
 
+    // Somewhere trains of a track stop and go on from, for the boards: the track's middle there, the way they go
+    // on (+1 toward +x or +y), the end of a strip or the next stop round the cylinder that they go to, and
+    // whether they turn back here instead (over the strip's transfer table).
+    struct Halt
+    {
+        Service service = Service::Loop;
+        bool    axial = false, turns = false;
+        double  x = 0, y = 0, alt = 0;
+        double  way = 1;
+        double  to = 0;                 // map y of that end, or map x of that stop
+        int     track = 0;
+        size_t  leg = 0;
+    };
+    const std::vector<Halt>& halts() const { return m_halts; }
+    struct Call
+    {
+        bool   here = false;            // a train stands there
+        double left = 0;                // s until it leaves; or until one arrives
+        double next = 0;                // ... and until the one after it arrives
+    };
+    Call call(const Halt& h, double time) const;
+
 private:
     struct Stop
     {
@@ -243,6 +265,8 @@ private:
     };
     std::vector<Turn>  m_turns;
     std::vector<Table> m_tables;
+    std::vector<Halt>  m_halts;
+    void               list_halts();
 };
 
 } // namespace game

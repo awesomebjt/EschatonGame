@@ -1150,6 +1150,270 @@
      ]
     }
    ]
+  },
+  {
+   "index": 17,
+   "name": "sign_hang",
+   "lods": [
+    {
+     "glb": "17_sign_hang/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -0.11,
+      1.23,
+      2.78
+     ],
+     "max": [
+      0.11,
+      5.17,
+      3.65
+     ]
+    },
+    {
+     "glb": "17_sign_hang/lod1.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -0.11,
+      1.23,
+      2.78
+     ],
+     "max": [
+      0.11,
+      5.17,
+      3.65
+     ]
+    },
+    {
+     "glb": "17_sign_hang/lod2.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -0.09,
+      1.25,
+      2.78
+     ],
+     "max": [
+      0.09,
+      5.15,
+      3.42
+     ]
+    },
+    {
+     "glb": "17_sign_hang/lod3.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -0.09,
+      1.25,
+      2.78
+     ],
+     "max": [
+      0.09,
+      5.15,
+      3.42
+     ]
+    }
+   ]
+  },
+  {
+   "index": 18,
+   "name": "sign_isle",
+   "lods": [
+    {
+     "glb": "18_sign_isle/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -0.11,
+      -1.97,
+      2.78
+     ],
+     "max": [
+      0.11,
+      1.97,
+      3.65
+     ]
+    },
+    {
+     "glb": "18_sign_isle/lod1.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -0.11,
+      -1.97,
+      2.78
+     ],
+     "max": [
+      0.11,
+      1.97,
+      3.65
+     ]
+    },
+    {
+     "glb": "18_sign_isle/lod2.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -0.09,
+      -1.95,
+      2.78
+     ],
+     "max": [
+      0.09,
+      1.95,
+      3.42
+     ]
+    },
+    {
+     "glb": "18_sign_isle/lod3.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -0.09,
+      -1.95,
+      2.78
+     ],
+     "max": [
+      0.09,
+      1.95,
+      3.42
+     ]
+    }
+   ]
+  },
+  {
+   "index": 19,
+   "name": "sign_wall",
+   "lods": [
+    {
+     "glb": "19_sign_wall/lod0.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -2.07,
+      5.6,
+      1.45
+     ],
+     "max": [
+      2.07,
+      5.84,
+      3.36
+     ]
+    },
+    {
+     "glb": "19_sign_wall/lod1.glb",
+     "triangles": 48,
+     "vertices": 96,
+     "min": [
+      -2.07,
+      5.6,
+      1.45
+     ],
+     "max": [
+      2.07,
+      5.84,
+      3.36
+     ]
+    },
+    {
+     "glb": "19_sign_wall/lod2.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -2.05,
+      5.62,
+      1.86
+     ],
+     "max": [
+      2.05,
+      5.74,
+      3.34
+     ]
+    },
+    {
+     "glb": "19_sign_wall/lod3.glb",
+     "triangles": 12,
+     "vertices": 24,
+     "min": [
+      -2.05,
+      5.62,
+      1.86
+     ],
+     "max": [
+      2.05,
+      5.74,
+      3.34
+     ]
+    }
+   ]
+  },
+  {
+   "index": 20,
+   "name": "sign_hall",
+   "lods": [
+    {
+     "glb": "20_sign_hall/lod0.glb",
+     "triangles": 72,
+     "vertices": 144,
+     "min": [
+      -0.4,
+      -2.78,
+      4.73
+     ],
+     "max": [
+      0.4,
+      2.78,
+      8.15
+     ]
+    },
+    {
+     "glb": "20_sign_hall/lod1.glb",
+     "triangles": 72,
+     "vertices": 144,
+     "min": [
+      -0.4,
+      -2.78,
+      4.73
+     ],
+     "max": [
+      0.4,
+      2.78,
+      8.15
+     ]
+    },
+    {
+     "glb": "20_sign_hall/lod2.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -0.12,
+      -2.7,
+      4.73
+     ],
+     "max": [
+      0.12,
+      2.7,
+      8.15
+     ]
+    },
+    {
+     "glb": "20_sign_hall/lod3.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -0.12,
+      -2.7,
+      4.73
+     ],
+     "max": [
+      0.12,
+      2.7,
+      8.15
+     ]
+    }
+   ]
   }
  ]
 }

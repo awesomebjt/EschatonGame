@@ -569,6 +569,37 @@ double CraftSystem::start(int craft, CraftPhase p) const
     return t;
 }
 
+CraftSystem::Visit CraftSystem::visit(int Craft::*where, int k, CraftPhase stands, double t) const
+{
+    Visit v;
+    v.left = v.next = 1e18;
+    for (int c = 0; c < static_cast<int>(m_craft.size()); ++c) {
+        const double stay = leg(c, stands);
+        if (m_craft[static_cast<size_t>(c)].*where != k || stay <= 0) continue;
+        // Since it last arrived there; it comes again when its day is out.
+        const double day = serving(c).cycle;
+        double w = local(c, t) - start(c, stands);
+        if (w < 0) w += day;
+        if (w < stay) {
+            if (!v.here) v.next = std::min(v.next, v.left);
+            v.craft = c, v.here = true, v.left = stay - w;
+            v.next  = std::min(v.next, day - w);
+        } else if (!v.here && day - w < v.left) {
+            v.next = v.left;
+            v.craft = c, v.left = day - w;
+            v.next  = std::min(v.next, 2 * day - w);
+        } else {
+            v.next = std::min(v.next, day - w);
+        }
+    }
+    if (v.craft < 0) v.left = v.next = 0;
+    return v;
+}
+
+CraftSystem::Visit CraftSystem::at_bay(int bay, double t) const { return visit(&Craft::bay, bay, CraftPhase::Bay, t); }
+CraftSystem::Visit CraftSystem::at_pad(int pad, double t) const { return visit(&Craft::pad, pad, CraftPhase::Pad, t); }
+CraftSystem::Visit CraftSystem::at_berth(int berth, double t) const { return visit(&Craft::berth, berth, CraftPhase::Berth, t); }
+
 CraftPhase CraftSystem::phase(int craft, double t, double* left) const
 {
     double u = local(craft, t);

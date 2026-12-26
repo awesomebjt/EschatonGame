@@ -530,8 +530,8 @@
    "lods": [
     {
      "glb": "08_works/lod0.glb",
-     "triangles": 57118,
-     "vertices": 97832,
+     "triangles": 57166,
+     "vertices": 97928,
      "min": [
       -60.0,
       -60.0,
@@ -545,8 +545,8 @@
     },
     {
      "glb": "08_works/lod1.glb",
-     "triangles": 24610,
-     "vertices": 41869,
+     "triangles": 24658,
+     "vertices": 41965,
      "min": [
       -60.0,
       -60.0,
@@ -560,8 +560,8 @@
     },
     {
      "glb": "08_works/lod2.glb",
-     "triangles": 14714,
-     "vertices": 24245,
+     "triangles": 14762,
+     "vertices": 24341,
      "min": [
       -60.0,
       -60.0,
@@ -988,12 +988,12 @@
      "triangles": 60,
      "vertices": 120,
      "min": [
-      -1.5,
+      -1.64,
       -0.1,
       0.0
      ],
      "max": [
-      1.5,
+      1.64,
       0.1,
       3.2
      ]
@@ -1002,10 +1002,73 @@
   },
   {
    "index": 16,
+   "name": "departures",
+   "lods": [
+    {
+     "glb": "props/16_departures/lod0.glb",
+     "triangles": 84,
+     "vertices": 168,
+     "min": [
+      -2.51,
+      -0.45,
+      0.0
+     ],
+     "max": [
+      2.51,
+      0.45,
+      3.57
+     ]
+    }
+   ]
+  },
+  {
+   "index": 17,
+   "name": "door_sign",
+   "lods": [
+    {
+     "glb": "props/17_door_sign/lod0.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -1.75,
+      -0.05,
+      3.3
+     ],
+     "max": [
+      1.75,
+      0.13,
+      4.1
+     ]
+    }
+   ]
+  },
+  {
+   "index": 18,
+   "name": "gate_sign",
+   "lods": [
+    {
+     "glb": "props/18_gate_sign/lod0.glb",
+     "triangles": 36,
+     "vertices": 72,
+     "min": [
+      -1.45,
+      -0.05,
+      2.92
+     ],
+     "max": [
+      1.45,
+      0.2,
+      3.52
+     ]
+    }
+   ]
+  },
+  {
+   "index": 19,
    "name": "cabinet",
    "lods": [
     {
-     "glb": "props/16_cabinet/lod0.glb",
+     "glb": "props/19_cabinet/lod0.glb",
      "triangles": 48,
      "vertices": 96,
      "min": [
@@ -1022,11 +1085,11 @@
    ]
   },
   {
-   "index": 17,
+   "index": 20,
    "name": "gate",
    "lods": [
     {
-     "glb": "props/17_gate/lod0.glb",
+     "glb": "props/20_gate/lod0.glb",
      "triangles": 48,
      "vertices": 96,
      "min": [
