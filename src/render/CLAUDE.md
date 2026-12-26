@@ -445,7 +445,9 @@ lifetime/threading rules.
   the world can cut into it. Lit from the axis (`u_held`, render space's +Y in eye space) with a
   floor of 0.35 under `u_lightColor`, so it never goes dark in one's hands. TAB raises it over
   0.35 s while `main.cpp` lowers the view's pitch by 12° (`view_pitch`); the mouse's pitch is
-  untouched. The screen (vertex alpha 128) is dark glass with a sheen; blank until the map.
+  untouched. Its screen (`vs_tablet`/`fs_tablet`; `docs/decisions/0038-tablet-map.md`) shows a `TabletMap`, filled by
+  `fill_tablet_map` in `main.cpp`: tiles of `world/minimap/` (`map_tiles.*`, read on a thread), flat shapes and text, laid on in
+  order (the view is sequential) in the tablet's own metres. `Hud.tablet`, `Hud.map_across`, `Hud.map_north` in the console.
 - **Trees** (`tree_renderer.*`, `vs_tree`/`fs_tree`): ~2.03M instances, so nothing is
   drawn from a static buffer. Each frame the CPU walks the chunks that have trees:
   - It skips a chunk outside the four side planes of view × proj (`main.cpp` passes

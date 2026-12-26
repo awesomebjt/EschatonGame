@@ -86,6 +86,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
   - **Street signs** (`SignSystem::corners`; `docs/decisions/0037-street-names.md`) are apart from the boards, sorted by y, since there are
     35,324: `gather` looks only at the blades within 70 m. A strip's say the nearest avenue and street, the old city's their number in the
     file. `find_corner` reads "Asimov & 45th" or "Armstrong & Aldrin" (the console's `teleport`), `address` writes it; `plain` takes accents off.
+    `map_names` has where the tablet's map writes them, on the streets' middles.
 - **Seats** (`seats.*`): `seat_taken` says which seats have a rider (a hash of the vehicle and seat;
   35% in trains, 40% in craft) for the renderer and for sitting; `nearest_free_seat` finds the one a
   player looks at. `sit` puts the player in `ecs::Seated` with the eye 1 m over the cushion: while

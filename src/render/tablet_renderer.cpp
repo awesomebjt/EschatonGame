@@ -1,13 +1,18 @@
 #include "render/tablet_renderer.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <string_view>
 #include <vector>
 
 #include <bx/math.h>
 
+#include "render/crt_text.h"
 #include "render/shader.h"
 #include "render/world_renderer.h"
+#include "world/wrap.h"
 
 namespace render {
 
@@ -72,10 +77,15 @@ public:
 };
 
 constexpr float k_w = 0.25f, k_h = 0.17f, k_t = 0.009f;   // a 10-inch tablet
+constexpr float k_fov = 70.0f, k_reach = 0.29f;           // the view it is drawn in, and how far from the eye it is held
+// The glass, and the bars along its top and bottom.
+constexpr float k_glass_x = 0.5f * k_w - 0.010f, k_glass_y = 0.5f * k_h - 0.010f;
+constexpr float k_top = 0.0135f, k_bottom = 0.0115f;
+constexpr float k_over = -0.0004f;                        // the picture lies this far over the glass
 
 } // namespace
 
-bool TabletRenderer::create()
+bool TabletRenderer::create(const std::string& map_dir)
 {
     m_prog = load_program("vs_held.sc", "fs_held.sc");
     if (!bgfx::isValid(m_prog)) return false;
@@ -115,41 +125,54 @@ bool TabletRenderer::create()
     m_ib = bgfx::createIndexBuffer(bgfx::copy(b.i.data(), uint32_t(b.i.size() * sizeof(uint16_t))));
     u_held        = bgfx::createUniform("u_held", bgfx::UniformType::Vec4);
     u_light_color = bgfx::createUniform("u_lightColor", bgfx::UniformType::Vec4);
+    u_tablet      = bgfx::createUniform("u_tablet", bgfx::UniformType::Vec4);
+    u_clip        = bgfx::createUniform("u_tabletClip", bgfx::UniformType::Vec4);
+    s_tablet      = bgfx::createUniform("s_tablet", bgfx::UniformType::Sampler);
+    m_layout.begin()
+        .add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
+        .add(bgfx::Attrib::Color0, 4, bgfx::AttribType::Uint8, true)
+        .end();
+    m_screen_prog = load_program("vs_tablet.sc", "fs_tablet.sc");
+    if (!m_tiles.open(map_dir)) std::fprintf(stderr, "map: no %s/minimap.json (tools/minimap_bake.cpp); the tablet has no picture\n", map_dir.c_str());
     return true;
 }
 
 void TabletRenderer::destroy()
 {
-    for (bgfx::UniformHandle* u : {&u_held, &u_light_color})
+    m_tiles.close();
+    for (bgfx::UniformHandle* u : {&u_held, &u_light_color, &u_tablet, &u_clip, &s_tablet})
         if (bgfx::isValid(*u)) bgfx::destroy(*u);
     if (bgfx::isValid(m_vb)) bgfx::destroy(m_vb);
     if (bgfx::isValid(m_ib)) bgfx::destroy(m_ib);
     if (bgfx::isValid(m_prog)) bgfx::destroy(m_prog);
+    if (bgfx::isValid(m_screen_prog)) bgfx::destroy(m_screen_prog);
     m_vb   = BGFX_INVALID_HANDLE;
     m_ib   = BGFX_INVALID_HANDLE;
-    m_prog = BGFX_INVALID_HANDLE;
-    u_held = u_light_color = BGFX_INVALID_HANDLE;
+    m_prog = m_screen_prog = BGFX_INVALID_HANDLE;
+    u_held = u_light_color = u_tablet = u_clip = s_tablet = BGFX_INVALID_HANDLE;
 }
 
 void TabletRenderer::submit(bgfx::ViewId view, uint16_t width, uint16_t height, bool homogeneous_depth, float raise,
-                            const float up_view[3], const LightParams& light)
+                            const float up_view[3], const LightParams& light, const TabletMap& map, const CrtText& font, bool wait)
 {
     if (!bgfx::isValid(m_prog) || raise <= 0.0f) return;
     float eye[16], proj[16];
     bx::mtxIdentity(eye);
     // Its own depth range: it is within half a metre, and the world's depth is cleared before it.
-    bx::mtxProj(proj, 70.0f, float(width) / float(height), 0.02f, 4.0f, homogeneous_depth);
+    bx::mtxProj(proj, k_fov, float(width) / float(height), 0.02f, 4.0f, homogeneous_depth);
     bgfx::setViewRect(view, 0, 0, width, height);
     bgfx::setViewClear(view, BGFX_CLEAR_DEPTH, 0, 1.0f, 0);
     bgfx::setViewTransform(view, eye, proj);
+    bgfx::setViewMode(view, bgfx::ViewMode::Sequential);      // the screen's picture is laid on in order
 
-    // Held low and a little left, tipped back toward the eyes; it comes up from below.
+    // Held low, near enough to read, tipped back toward the eyes; it comes up from below.
     const float e = raise * raise * (3.0f - 2.0f * raise);
     float model[16];
-    bx::mtxRotateXYZ(model, bx::toRad(-16.0f - 60.0f * (1.0f - e)), bx::toRad(-8.0f), bx::toRad(4.0f));
-    model[12] = -0.050f;
-    model[13] = -0.140f - 0.32f * (1.0f - e);
-    model[14] = 0.40f;
+    bx::mtxRotateXYZ(model, bx::toRad(-16.0f - 60.0f * (1.0f - e)), bx::toRad(-4.0f), bx::toRad(2.0f));
+    model[12] = -0.012f;
+    model[13] = -0.108f - 0.32f * (1.0f - e);
+    model[14] = k_reach;
     bgfx::setTransform(model);
 
     const float l[4] = {up_view[0], up_view[1], up_view[2], 0.0f};
@@ -162,6 +185,257 @@ void TabletRenderer::submit(bgfx::ViewId view, uint16_t width, uint16_t height, 
     bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS
                    | BGFX_STATE_MSAA);
     bgfx::submit(view, m_prog);
+
+    // The screen's own light, turned down at night as one would.
+    const float pixels = float(height) / (2.0f * k_reach * std::tan(0.5f * bx::toRad(k_fov)));       // per metre of it
+    if (bgfx::isValid(m_screen_prog)) screen(view, model, pixels, 1.0f - 0.38f * std::min(light.lamps, 1.0f), map, font, wait);
+}
+
+void TabletRenderer::draw(bgfx::ViewId view, const float* model, const std::vector<Corner>& tris, float mode, float brightness,
+                          const float clip[4], bgfx::TextureHandle texture) const
+{
+    const uint32_t n = static_cast<uint32_t>(tris.size());
+    if (!n || bgfx::getAvailTransientVertexBuffer(n, m_layout) < n) return;
+    bgfx::TransientVertexBuffer tvb;
+    bgfx::allocTransientVertexBuffer(&tvb, n, m_layout);
+    std::copy(tris.begin(), tris.end(), reinterpret_cast<Corner*>(tvb.data));
+    const float params[4] = {mode, brightness, 0, 0};
+    bgfx::setTransform(model);
+    bgfx::setVertexBuffer(0, &tvb);
+    bgfx::setUniform(u_tablet, params);
+    bgfx::setUniform(u_clip, clip);
+    if (bgfx::isValid(texture)) bgfx::setTexture(0, s_tablet, texture);
+    // The hand's thumb is over the glass; the picture leaves the depth alone, so that its layers don't fight.
+    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_BLEND_ALPHA | BGFX_STATE_MSAA);
+    bgfx::submit(view, m_screen_prog);
+}
+
+void TabletRenderer::screen(bgfx::ViewId view, const float* model, float pixels, float brightness, const TabletMap& map,
+                            const CrtText& font, bool wait)
+{
+    const float glass[4]  = {-k_glass_x, -k_glass_y, k_glass_x, k_glass_y};
+    const float window[4] = {-k_glass_x, -k_glass_y + k_bottom, k_glass_x, k_glass_y - k_top};
+    const bgfx::TextureHandle none = BGFX_INVALID_HANDLE;
+
+    const float  mid = 0.5f * (window[1] + window[3]) - (map.ahead ? 0.016f : 0.0f);
+    const double scale = 2.0 * k_glass_x / map.across;      // tablet metres to one of the floor's
+    const float  cs = std::cos(map.turn), sn = std::sin(map.turn);
+    const auto   at = [&](double dx, double dy) {
+        return Point{static_cast<float>((dx * cs - dy * sn) * scale), static_cast<float>((dx * sn + dy * cs) * scale) + mid};
+    };
+
+    std::vector<Corner> flat, text;
+    const auto tri = [&](std::vector<Corner>& to, Point a, Point b, Point c, uint32_t color) {
+        for (const Point& p : {a, b, c}) to.push_back({p.x, p.y, k_over, 0, 0, color});
+    };
+    const auto quad = [&](Point a, Point b, Point c, Point d, uint32_t color) {
+        tri(flat, a, b, c, color);
+        tri(flat, a, c, d, color);
+    };
+    const auto rect = [&](float x0, float y0, float x1, float y1, uint32_t color) { quad({x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, color); };
+    const auto disc = [&](Point c, float r, uint32_t color) {
+        constexpr int k_sides = 20;
+        for (int k = 0; k < k_sides; ++k) {
+            const float a = bx::kPi2 * k / k_sides, b = bx::kPi2 * (k + 1) / k_sides;
+            tri(flat, c, {c.x + r * std::cos(a), c.y + r * std::sin(a)}, {c.x + r * std::cos(b), c.y + r * std::sin(b)}, color);
+        }
+    };
+    const auto width = [&](std::string_view s, float cap) {
+        float sum = 0;
+        while (!s.empty())
+            if (const CrtText::Glyph* g = font.glyph(CrtText::next(s))) sum += g->advance;
+        return font.ready() ? sum * cap / font.cap() : 0.0f;
+    };
+    // Written from `from` along the direction (dx, dy), `from` being the foot of the first letter.
+    const auto write = [&](std::string_view s, Point from, float dx, float dy, float cap, uint32_t color) {
+        if (!font.ready()) return;
+        const float k   = cap / font.cap();
+        float       pen = 0;
+        while (!s.empty()) {
+            const CrtText::Glyph* g = font.glyph(CrtText::next(s));
+            if (!g) continue;
+            if (g->x1 > g->x0) {
+                const auto corner = [&](float x, float y, float u, float v) {      // the atlas's y is down
+                    const float a = pen + x * k, b = -y * k;
+                    return Corner{from.x + a * dx - b * dy, from.y + a * dy + b * dx, k_over, u, v, color};
+                };
+                const Corner a = corner(g->x0, g->y0, g->u0, g->v0), b = corner(g->x1, g->y0, g->u1, g->v0);
+                const Corner c = corner(g->x1, g->y1, g->u1, g->v1), d = corner(g->x0, g->y1, g->u0, g->v1);
+                text.insert(text.end(), {a, b, c, a, c, d});
+            }
+            pen += g->advance * k;
+        }
+    };
+    const auto flush = [&](const float clip[4]) {
+        draw(view, model, flat, 1.0f, brightness, clip, none);
+        if (font.ready()) draw(view, model, text, 2.0f, brightness, clip, font.atlas());
+        flat.clear();
+        text.clear();
+    };
+
+    // -- The picture -----------------------------------------------------------------------
+    rect(glass[0], glass[1], glass[2], glass[3], rgba(0.05f, 0.06f, 0.08f));
+    flush(glass);
+    if (m_tiles.ready()) {
+        // The level whose pixels are nearest the screen's in size, over a coarse one that is quickly there.
+        const auto& levels = m_tiles.levels();
+        const double metres = 1.0 / (scale * pixels);
+        size_t       fine   = 0;
+        while (fine + 1 < levels.size() && levels[fine + 1].metres_per_pixel < 1.42 * metres) ++fine;
+        const size_t coarse = std::max(fine, std::min(levels.size() - 1, fine + 3));
+        const double reach  = (std::hypot(double(k_glass_x), double(k_glass_y)) + std::fabs(mid)) / scale;
+        const double half   = 0.5 * m_tiles.map_w();
+
+        struct Piece { MapTiles::Tile tile; double x0, x1, y0, y1; float u0, u1, v1; };
+        std::vector<Piece> pieces;
+        for (const size_t l : {coarse, fine}) {
+            if (l == fine && fine == coarse && !pieces.empty()) break;
+            const MapTiles::Level& level = levels[l];
+            const double side = level.metres_per_pixel * m_tiles.pixels();
+            const int r0 = std::max(0, static_cast<int>(std::floor((m_tiles.y_top() - map.y - reach) / side)));
+            const int r1 = std::min(level.rows - 1, static_cast<int>(std::floor((m_tiles.y_top() - map.y + reach) / side)));
+            // The map goes round: its copies side by side, once round at most.
+            for (int round = -1; round <= 1; ++round)
+                for (int c = 0; c < level.columns; ++c) {
+                    const double left = c * side + round * m_tiles.map_w() - map.x, right = std::min((c + 1) * side, m_tiles.map_w()) + round * m_tiles.map_w() - map.x;
+                    const double x0 = std::max(left, -half), x1 = std::min(right, half);
+                    if (x1 <= x0 || x0 > reach || x1 < -reach) continue;
+                    for (int r = r0; r <= r1; ++r) {
+                        const double top = m_tiles.y_top() - r * side, bottom = std::max(top - side, m_tiles.y_bottom());
+                        pieces.push_back({{static_cast<int>(l), r, c}, x0, x1, bottom - map.y, top - map.y,
+                                          static_cast<float>((x0 - left) / (right - left)), static_cast<float>((x1 - left) / (right - left)), 1.0f});
+                    }
+                }
+        }
+        std::vector<MapTiles::Tile> want;
+        for (const Piece& p : pieces) want.push_back(p.tile);
+        m_tiles.want(want, wait);
+        for (const Piece& p : pieces) {
+            const bgfx::TextureHandle t = m_tiles.texture(p.tile);
+            if (!bgfx::isValid(t)) continue;
+            const Point a = at(p.x0, p.y1), b = at(p.x1, p.y1), c = at(p.x1, p.y0), d = at(p.x0, p.y0);
+            const uint32_t white = rgba(1, 1, 1);
+            draw(view, model, {{a.x, a.y, k_over, p.u0, 0, white}, {b.x, b.y, k_over, p.u1, 0, white}, {c.x, c.y, k_over, p.u1, p.v1, white},
+                               {a.x, a.y, k_over, p.u0, 0, white}, {c.x, c.y, k_over, p.u1, p.v1, white}, {d.x, d.y, k_over, p.u0, p.v1, white}},
+                 0.0f, brightness, window, t);
+        }
+    }
+
+    // -- The names, each where it would lie over no other ------------------------------------
+    const uint32_t dark = rgba(0.03f, 0.04f, 0.05f), white = rgba(1, 1, 1);
+    const Point    me   = at(0, 0);
+    struct Plate { Point c; float dx, dy, hx, hy; };
+    std::vector<Plate> plates;
+    if (!map.whole) plates.push_back({me, 1, 0, 0.006f, 0.006f});
+    const Point compass{window[2] - 0.0105f, window[3] - 0.0105f};
+    plates.push_back({compass, 1, 0, 0.0078f, 0.0078f});
+    const auto apart = [](const Plate& p, const Plate& q) {         // the separating axes of two rectangles
+        const float ex = q.c.x - p.c.x, ey = q.c.y - p.c.y;
+        for (const Plate* a : {&p, &q})
+            for (const auto& [x, y] : {std::pair{a->dx, a->dy}, std::pair{-a->dy, a->dx}}) {
+                const auto spread = [&](const Plate& r) {
+                    return r.hx * std::fabs(r.dx * x + r.dy * y) + r.hy * std::fabs(-r.dy * x + r.dx * y);
+                };
+                if (std::fabs(ex * x + ey * y) > spread(p) + spread(q) + 0.0012f) return true;
+            }
+        return false;
+    };
+    for (const TabletMap::Dot& d : map.dots) {
+        const Point p = at(world::wrap_dx(d.x - map.x), d.y - map.y);
+        if (d.square) {
+            const float r = d.size, e = r + 0.0006f;
+            rect(p.x - e, p.y - e, p.x + e, p.y + e, white);
+            rect(p.x - r, p.y - r, p.x + r, p.y + r, rgba(d.rgb[0], d.rgb[1], d.rgb[2]));
+            plates.push_back({p, 1, 0, e, e});
+        } else {
+            disc(p, d.size + 0.0005f, white);
+            disc(p, d.size, rgba(d.rgb[0], d.rgb[1], d.rgb[2]));
+        }
+    }
+    std::vector<std::pair<std::string_view, Point>> written;
+    for (const TabletMap::Name& n : map.names) {
+        const Point p = at(world::wrap_dx(n.x - map.x), n.y - map.y);
+        if (p.x < window[0] + 0.006f || p.x > window[2] - 0.006f || p.y < window[1] + 0.004f || p.y > window[3] - 0.004f) continue;
+        // One of a name is enough for a stretch of the street.
+        if (std::any_of(written.begin(), written.end(), [&](const auto& w) { return w.first == n.text && std::hypot(w.second.x - p.x, w.second.y - p.y) < 0.085f; }))
+            continue;
+        const float a = n.heading;
+        float dx = n.upright ? 1.0f : std::cos(a) * cs - std::sin(a) * sn, dy = n.upright ? 0.0f : std::cos(a) * sn + std::sin(a) * cs;
+        if (dx < -0.02f || (dx < 0.02f && dy < 0)) dx = -dx, dy = -dy;         // never upside down
+        const float w = width(n.text, n.size);
+        const Plate q{p, dx, dy, 0.5f * w + 0.45f * n.size, 0.85f * n.size};
+        if (std::any_of(plates.begin(), plates.end(), [&](const Plate& o) { return !apart(o, q); })) continue;
+        plates.push_back(q);
+        written.emplace_back(n.text, p);
+        const auto corner = [&](float x, float y) { return Point{p.x + x * dx - y * dy, p.y + x * dy + y * dx}; };
+        quad(corner(-q.hx, -q.hy), corner(q.hx, -q.hy), corner(q.hx, q.hy), corner(-q.hx, q.hy), rgba(n.plate[0], n.plate[1], n.plate[2]));
+        write(n.text, corner(-0.5f * w, -0.5f * n.size), dx, dy, n.size, rgba(n.ink[0], n.ink[1], n.ink[2]));
+    }
+
+    // -- The player: where they look, and an arrow -------------------------------------------
+    const float hx = std::sin(map.heading) * cs - std::cos(map.heading) * sn, hy = std::sin(map.heading) * sn + std::cos(map.heading) * cs;
+    const auto  ahead = [&](Point c, float dx, float dy, float f, float r) { return Point{c.x + f * dx + r * dy, c.y + f * dy - r * dx}; };
+    if (!map.whole) {
+        constexpr int   k_fan   = 10;
+        constexpr float k_sight = 0.030f, k_spread = 0.62f;        // its length, and half its angle
+        for (int k = 0; k < k_fan; ++k) {
+            const float a = k_spread * (2.0f * k / k_fan - 1.0f), b = k_spread * (2.0f * (k + 1) / k_fan - 1.0f);
+            const Point p = ahead(me, hx, hy, k_sight * std::cos(a), k_sight * std::sin(a)), q = ahead(me, hx, hy, k_sight * std::cos(b), k_sight * std::sin(b));
+            flat.push_back({me.x, me.y, k_over, 0, 0, rgba(0.45f, 0.80f, 1.0f, 150)});
+            flat.push_back({p.x, p.y, k_over, 0, 0, rgba(0.45f, 0.80f, 1.0f, 0)});
+            flat.push_back({q.x, q.y, k_over, 0, 0, rgba(0.45f, 0.80f, 1.0f, 0)});
+        }
+    }
+    const auto arrow = [&](Point c, float dx, float dy, float s, uint32_t color) {
+        const Point tip = ahead(c, dx, dy, 1.25f * s, 0), left = ahead(c, dx, dy, -0.80f * s, -0.62f * s), right = ahead(c, dx, dy, -0.80f * s, 0.62f * s);
+        const Point notch = ahead(c, dx, dy, -0.55f * s, 0);
+        tri(flat, tip, notch, left, color);
+        tri(flat, tip, right, notch, color);
+    };
+    if (!map.whole) {
+        disc(me, 0.0062f, rgba(1, 1, 1, 235));
+        arrow(me, hx, hy, 0.0046f, rgba(0.08f, 0.40f, 0.95f));
+    }
+    // North.
+    disc(compass, 0.0078f, rgba(0.03f, 0.04f, 0.05f, 200));
+    arrow({compass.x - sn * 0.0038f, compass.y + cs * 0.0038f}, -sn, cs, 0.0026f, rgba(0.95f, 0.25f, 0.20f));
+    write("N", {compass.x + sn * 0.0028f - 0.5f * width("N", 0.0038f), compass.y - cs * 0.0028f - 0.0019f}, 1, 0, 0.0038f, white);
+    flush(window);
+
+    // -- The bars ----------------------------------------------------------------------------
+    rect(glass[0], window[3], glass[2], glass[3], dark);
+    rect(glass[0], glass[1], glass[2], window[1], dark);
+    const float edge = 0.005f, cap = 0.0050f, small = 0.0042f;
+    const float top = window[3] + 0.5f * (k_top - cap), bottom = glass[1] + 0.5f * (k_bottom - small);
+    const float corner = width(map.corner, small);
+    write(map.corner, {glass[2] - edge - corner, top}, 1, 0, small, rgba(0.62f, 0.68f, 0.75f));
+    // The title as large as there is room for.
+    const float room = 2.0f * k_glass_x - 2.0f * edge - (corner > 0 ? corner + 0.006f : 0.0f), full = width(map.title, cap);
+    const float fit  = full > room ? cap * room / full : cap;
+    write(map.title, {glass[0] + edge, top + 0.5f * (cap - fit)}, 1, 0, fit, white);
+    // A scale: the longest round length that fits.
+    float length = 1.0f;
+    for (float step = 1.0f; step * scale < 0.045f; step *= 10.0f)
+        for (const float k : {1.0f, 2.0f, 5.0f})
+            if (k * step * scale < 0.045f) length = k * step;
+    const float bar = static_cast<float>(length * scale), x0 = glass[0] + edge, y0 = glass[1] + 0.0032f;
+    rect(x0, y0, x0 + bar, y0 + 0.0007f, white);
+    for (const float x : {x0, x0 + bar - 0.0007f}) rect(x, y0, x + 0.0007f, y0 + 0.0030f, white);
+    char unit[32];
+    if (length >= 1000.0f) std::snprintf(unit, sizeof unit, "%.0f km", length / 1000.0f);
+    else                   std::snprintf(unit, sizeof unit, "%.0f m", length);
+    write(unit, {x0 + bar + 0.003f, bottom}, 1, 0, small, white);
+    if (!map.to.empty()) {
+        const float w = width(map.to, small);
+        write(map.to, {glass[2] - edge - w, bottom}, 1, 0, small, white);
+        const double ex = world::wrap_dx(map.to_x - map.x), ey = map.to_y - map.y;
+        const float  d  = static_cast<float>(std::hypot(ex, ey));
+        if (d > 1.0f) {
+            const float dx = static_cast<float>((ex * cs - ey * sn) / d), dy = static_cast<float>((ex * sn + ey * cs) / d);
+            arrow({glass[2] - edge - w - 0.007f, glass[1] + 0.5f * k_bottom}, dx, dy, 0.0034f, rgba(0.35f, 0.90f, 0.75f));
+        }
+    }
+    flush(glass);
 }
 
 } // namespace render

@@ -107,10 +107,11 @@ public:
         int    name[2] = {0, 0};            // of names()
     };
 
-    // `interior` may be null; the trains, craft and hubs must have been created, and outlive this.
+    // `landmarks` say where the roundabouts are, a statue or hall in the middle of each. `interior` may be null; the trains, craft and hubs must have been created, and outlive this.
     void create(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& platforms,
                 const std::vector<std::vector<world::BridgeInstance>>& street_signs,
                 const std::vector<std::vector<uint16_t>>& sign_names,
+                const std::vector<std::vector<world::BridgeInstance>>& landmarks,
                 const world::HubInterior* interior, const TrainSystem& trains, const CraftSystem& craft,
                 const HubSystem& hubs);
 
@@ -135,6 +136,27 @@ public:
     static const char* word(Way way);                       // "Avenue"
     static std::string plain(const std::string& utf8);      // without its accents, for the console
     const std::vector<world::StreetGrid>& grids() const { return m_grids; }
+
+    // For the tablet's map: a street's name to be written on the street, beside a corner it has a sign at. `heading` is
+    // the street's, from +x toward +y. By y, as the corners are.
+    struct MapName
+    {
+        double x = 0, y = 0;
+        float  heading = 0;
+        Way    way  = Way::Road;
+        int    name = 0;
+    };
+    const std::vector<MapName>& map_names() const { return m_map_names; }
+    // The strip there, "XANADU", or "" in the old city; and the stations.
+    std::string strip_at(double x, double y) const;
+    struct Stop
+    {
+        double      x = 0, y = 0;
+        std::string name;               // "XANADU 1"
+        SignColor   rgb;                // its strip's
+        bool        pad = false;        // craft land there
+    };
+    std::vector<Stop> stops() const;
 
     std::string station_name(int station) const;            // "XANADU 1"
     static std::string ordinal(int n);                      // "1st"
@@ -162,7 +184,8 @@ private:
     // `far`: the distance it is written to.
     bool     place(const Sign& s, double far, double cam_x, double cam_y, double cam_alt, double t, SignFace& out) const;
     void     create_corners(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& street_signs,
-                            const std::vector<std::vector<uint16_t>>& sign_names);
+                            const std::vector<std::vector<uint16_t>>& sign_names,
+                            const std::vector<std::vector<world::BridgeInstance>>& landmarks);
     int      intern(const std::string& name);
     std::string strip_name(int zone) const;                 // "XANADU"
     void     gather_corners(double cam_x, double cam_y, double cam_alt, std::vector<SignFace>& out) const;
@@ -178,6 +201,7 @@ private:
         int    name = 0;
     };
     std::vector<Blade>         m_blades;                    // by y too
+    std::vector<MapName>       m_map_names;                 // likewise
     std::array<std::vector<world::Screen>, 4> m_faces;      // a blade's, by its way
     std::vector<std::string>   m_names, m_folded;           // the second for find_corner: "O'Neill", "oneill"
     std::unordered_map<std::string, int> m_name_of;

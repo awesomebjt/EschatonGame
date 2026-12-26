@@ -1,7 +1,7 @@
 # 0014: The tablet's map, baked as a tile pyramid
 
 Date: 2026-12-21
-Status: decided. The images; the tablet's UI that shows them is still to come.
+Status: decided. The images; what the tablet does with them is 0038.
 
 ## Decision
 

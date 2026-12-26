@@ -230,8 +230,8 @@ what the frame took before.
 - [ ] The river ripples and reflects the far side, but it is a flat, solid surface: one
   walks on it. No swimming, no flow.
 - [ ] The stations have no lamps: at night only their boards are lit. The ground under them is bare lawn.
-- [ ] The tablet's map shows no street names (`docs/decisions/0037-street-names.md`); which name the old city's ways have is only known to
-  `tools/street_names.py`, not written out. 1,096 corners of the old city have no sign, for want of pavement or of room by a lamp.
+- [ ] Which name the old city's ways have is only known to `tools/street_names.py`, not written out (the tablet's map goes by the signs).
+  1,096 corners of the old city have no sign, for want of pavement or of room by a lamp.
 - [ ] Nothing in the streets points to the stations, the trains and craft have no displays inside, and nothing is
   announced (`docs/decisions/0036-signs-and-countdowns.md`).
 - [ ] The hubs' docking bays are empty and can't be entered: no containers, harnesses or arms, and the
@@ -307,9 +307,8 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **Chunk streaming and eviction**: the whole cylinder loads at once.
 - [ ] **Input layer**: an action map, remappable bindings from a config file, and gamepad
   support. Input is raw SDL keys in `main.cpp` (E interact, Q wingsuit, F3 telemetry, TAB tablet).
-- [ ] **The tablet's map**: the tablet (TAB) is blank. The images are baked (`world/minimap/`,
-  `docs/decisions/0014-tablet-minimap.md`); the screen, zoom, the player's place and points of
-  interest on it are to come. The hand and tablet are boxes, a placeholder.
+- [ ] **The tablet's map** (`docs/decisions/0038-tablet-map.md`) follows the player only: no looking about it, no place to mark, no directions,
+  no trains or craft on it, nothing of a hub's inside. The hand and tablet are boxes, a placeholder.
 - [ ] **Audio** (miniaudio, `src/audio/`): the terminal's bed has no voices; it wants a real CC0 walla
   recording when one turns up. The birdsong repeats every ~3.5 s; single chirps scattered over it would
   hide that. Other players make no sound (no footsteps). No occlusion, reverb or doppler: a train's hum

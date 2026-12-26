@@ -261,6 +261,10 @@ std::optional<Manifest> load_manifest(const std::string& path)
         || !parse_modules((*doc)["lamps"], "lamps", m.lamps)
         || !parse_modules((*doc)["street_signs"], "street_signs", m.street_signs))
         return std::nullopt;
+    const json::Value& sites = (*doc)["features"]["sites"];
+    for (size_t k = 0; k < sites.size(); ++k)
+        if (const json::Value& r = sites[k]["rect"]; r.size() == 4)
+            m.sites.push_back({sites[k]["kind"].as_string(), r[0].as_double(), r[1].as_double(), r[2].as_double(), r[3].as_double()});
     const json::Value& sign_names = (*doc)["street_signs"]["names"];
     for (size_t k = 0; k < sign_names.size(); ++k) m.sign_names.push_back(sign_names[k].as_string());
     const json::Value& lines = (*doc)["maglev"]["lines"];

@@ -300,6 +300,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_ball.sc
                 ${SHADER_SRC_DIR}/vs_figure.sc
                 ${SHADER_SRC_DIR}/vs_held.sc
+                ${SHADER_SRC_DIR}/vs_tablet.sc
                 ${SHADER_SRC_DIR}/vs_endcap.sc
                 ${SHADER_SRC_DIR}/vs_tree.sc
                 ${SHADER_SRC_DIR}/vs_tree_shadow.sc
@@ -344,6 +345,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_ball.sc
                 ${SHADER_SRC_DIR}/fs_figure.sc
                 ${SHADER_SRC_DIR}/fs_held.sc
+                ${SHADER_SRC_DIR}/fs_tablet.sc
                 ${SHADER_SRC_DIR}/fs_endcap.sc
                 ${SHADER_SRC_DIR}/fs_tree.sc
                 ${SHADER_SRC_DIR}/fs_tree_shadow.sc
@@ -415,6 +417,7 @@ add_executable(eschaton
     src/render/cloud_renderer.cpp
     src/render/crt_text.cpp
     src/render/light_modes.cpp
+    src/render/map_tiles.cpp
     src/render/monument_lights.cpp
     src/render/point_lights.cpp
     src/render/craft_lights.cpp
@@ -479,6 +482,7 @@ target_link_libraries(eschaton PRIVATE
     bgfx
     bx
     bimg
+    bimg_decode
     mruby
     enet
     miniaudio

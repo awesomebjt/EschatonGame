@@ -52,6 +52,8 @@ struct DebugHost
 
     bool*                           telemetry = nullptr;   // the lines of numbers at the top (F3)
     bool*                           tablet    = nullptr;   // held up (TAB)
+    double*                         map_across = nullptr;  // metres of floor over its screen
+    bool*                           map_north = nullptr;   // north up on it, not the way one looks
     float*                          fov       = nullptr;   // degrees, top to bottom
 
     // Set once the world loads, like radius.

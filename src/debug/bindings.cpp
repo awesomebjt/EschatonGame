@@ -1162,6 +1162,27 @@ mrb_value hud_set_tablet(mrb_state* mrb, mrb_value)
     return mrb_bool_value(on);
 }
 
+mrb_value hud_map_across(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, *g_host->map_across); }
+
+mrb_value hud_set_map_across(mrb_state* mrb, mrb_value)
+{
+    mrb_float metres;
+    mrb_get_args(mrb, "f", &metres);
+    if (!(metres >= 100.0 && metres <= 25000.0)) mrb_raise(mrb, E_ARGUMENT_ERROR, "metres across the map: 100 to 25000");
+    *g_host->map_across = metres;
+    return mrb_float_value(mrb, metres);
+}
+
+mrb_value hud_map_north(mrb_state*, mrb_value) { return mrb_bool_value(*g_host->map_north); }
+
+mrb_value hud_set_map_north(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    *g_host->map_north = on;
+    return mrb_bool_value(on);
+}
+
 // Trains.ride: the train the player is on, or nil.
 mrb_value trains_ride(mrb_state* mrb, mrb_value)
 {
@@ -1838,6 +1859,7 @@ def help
     Craft.show(i, :pad, 10)     the clock to 10 s into craft i's stay on its pad (:drop :out :pad :back :axis :dock :bay)
     Hub.look_at(:north, x, y, z)  look at a point of a hub's frame; Hub.look_at(:north, *Craft.where(i))
     Hud.telemetry  Hud.tablet   the numbers along the top (F3), the tablet in hand (TAB); both settable
+    Hud.map_across  Hud.map_north    metres across its map (the wheel), north up (N); likewise
     Audio.volume  Audio.music   everything's loudness (1) and the music's (0.3); Audio.mute = true; Audio.status
     screenshot("file.png")      save the next frame (console included)
     clear                       clear this console      quit    exit the game
@@ -1980,6 +2002,8 @@ void install_bindings(Console& console, DebugHost& host)
     RClass* hud = mrb_define_module(mrb, "Hud");
     define_accessor(mrb, hud, "telemetry", hud_telemetry, hud_set_telemetry);
     define_accessor(mrb, hud, "tablet", hud_tablet, hud_set_tablet);
+    define_accessor(mrb, hud, "map_across", hud_map_across, hud_set_map_across);
+    define_accessor(mrb, hud, "map_north", hud_map_north, hud_set_map_north);
 
     RClass* streets = mrb_define_module(mrb, "Streets");
     mrb_define_module_function(mrb, streets, "here", streets_here, MRB_ARGS_NONE());

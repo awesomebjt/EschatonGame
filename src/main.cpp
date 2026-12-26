@@ -128,6 +128,7 @@ static constexpr bgfx::ViewId k_view_plate       = 5;   // the plan the river re
 static constexpr bgfx::ViewId k_view_ui          = 6;   // the amber title, menu and pause screen, over the world
 static constexpr bgfx::ViewId k_view_headlights = 8;  // the cars' beams from above (render target, for the next frame)
 static constexpr bgfx::ViewId k_view_console     = 7;   // over everything, the menus included
+static std::vector<world::Manifest::Site> g_sites;      // the strips' parks, fairs and the like, for the tablet's map
 static game::SignSystem       g_signs;                  // the boards at the stations and the hubs
 static render::SignRenderer   g_sign_faces;             // ... and what is written on them
 static std::vector<game::SignFace> g_sign_list;
@@ -190,6 +191,12 @@ static bool             g_tablet_up    = false;
 static float            g_tablet_raise = 0.0f;         // 0..1, following g_tablet_up
 static constexpr float  k_tablet_time  = 0.35f;        // s to raise or lower it
 static constexpr float  k_tablet_gaze  = 0.21f;        // radians the eyes drop to it (12°)
+// Its map: metres of floor across the screen, as asked for (the wheel) and as it follows; and whether north is up (N) or
+// the way one looks.
+static double           g_map_across = 800.0, g_map_across_now = 800.0;
+static bool             g_map_north  = false;
+static constexpr double k_map_near = 250.0, k_map_far = 24000.0;
+static render::TabletMap g_tablet_map;
 
 // What E would act on: the thing the eyes are on within reach, and what pressing E would do. Nothing
 // offers itself yet (the elevators' and trams' buttons went with them); the hubs' doors and the
@@ -529,6 +536,7 @@ static bool load_scene()
     // draws the shopfronts.
     for (render::BridgeRenderer* r : {&g_shops, &g_eateries, &g_lobbies}) r->far = 620.0f;
     const auto sign_names   = world->sign_names;
+    const auto monuments    = world->landmarks;
     const auto street_signs = world->street_signs;      // for their names, as the platforms
     load_modules(m.street_signs, world->street_signs, "street_signs", g_street_signs, 0.0f);
     g_street_signs.far = 260.0f;
@@ -589,7 +597,8 @@ static bool load_scene()
             }
         }
     }
-    g_signs.create(m, platforms, street_signs, sign_names, interior ? &*interior : nullptr, g_trains, g_craft, g_hub_walk);
+    g_sites = m.sites;
+    g_signs.create(m, platforms, street_signs, sign_names, monuments, interior ? &*interior : nullptr, g_trains, g_craft, g_hub_walk);
     printf("signs: %zu, and %zu on street corners\n", g_signs.signs().size(), g_signs.corners().size());
     g_debug_host.craft       = &g_craft;
     g_debug_host.signs       = &g_signs;
@@ -621,7 +630,7 @@ static bool load_scene()
         fprintf(stderr, "load_scene: avatar shaders missing; other players are invisible\n");
     if (!g_balls.create(m.radius))
         fprintf(stderr, "load_scene: ball shaders missing; thrown things are invisible\n");
-    if (!g_tablet.create())
+    if (!g_tablet.create(g_world_dir + "/minimap"))
         fprintf(stderr, "load_scene: held-object shaders missing; no tablet\n");
     g_tint.init();
 
@@ -848,6 +857,12 @@ static void gather_figures()
 // -----------------------------------------------------------------------
 // Camera
 // -----------------------------------------------------------------------
+
+// The tablet's map a step (a notch of the wheel) nearer or, below 0, further.
+static void zoom_map(double steps)
+{
+    g_map_across = std::clamp(g_map_across * std::pow(1.25, -steps), k_map_near, k_map_far);
+}
 
 // Where the eyes look: the mouse's pitch, less a little while the tablet is up.
 static float view_pitch()
@@ -1110,6 +1125,122 @@ static void view_axes(bx::Vec3& at, bx::Vec3& up)
     }
 }
 
+// What the tablet shows: the floor round the player, its streets' names as their signs have them, the stations, the
+// strips' parks and grounds, and whoever else is about. `look` is in render space.
+static void fill_tablet_map(const bx::Vec3& look)
+{
+    using Way = game::SignSystem::Way;
+    render::TabletMap& m = g_tablet_map;
+    m.names.clear();
+    m.dots.clear();
+    m.to.clear();
+    // In the hubs, beside the axis, no place on the floor is nearer than another: the whole habitat, north to the right.
+    const bool end = (g_cam.y > g_map_h || g_cam.y < 0) && g_cam.alt > g_cylinder_radius - 200.0;
+    m.whole   = end;
+    m.heading = std::atan2(look.x, look.z);
+    m.ahead   = !g_map_north && !end;
+    m.turn    = end ? -bx::kPiHalf : m.ahead ? m.heading : 0.0f;
+    m.x       = end ? 0.5 * world::kMapW : g_cam.x;
+    m.y       = end ? 0.5 * g_map_h : g_cam.y;
+    m.across  = end ? 53000.0f : static_cast<float>(g_map_across_now);
+
+    const auto name = [&](double x, double y, float heading, float size, const std::string& text, std::array<float, 3> plate,
+                          std::array<float, 3> ink, bool upright) {
+        render::TabletMap::Name n;
+        n.x = x, n.y = y, n.heading = heading, n.size = size, n.text = text, n.upright = upright;
+        std::copy(plate.begin(), plate.end(), n.plate);
+        std::copy(ink.begin(), ink.end(), n.ink);
+        m.names.push_back(std::move(n));
+    };
+    constexpr std::array<float, 3> k_dark{0.06f, 0.07f, 0.09f}, k_white{1, 1, 1};
+    const auto dot = [&](double x, double y, std::array<float, 3> rgb, float size, bool square) {
+        m.dots.push_back({x, y, {rgb[0], rgb[1], rgb[2]}, size, square});
+    };
+
+    // The stations, and the way to the nearest.
+    const double reach = 0.75 * m.across;
+    const auto   near  = [&](double x, double y) { return end || (std::fabs(world::wrap_dx(x - m.x)) < reach && std::fabs(y - m.y) < reach); };
+    double nearest = 1e18;
+    for (const auto& s : g_signs.stops()) {
+        const double d = std::hypot(world::wrap_dx(s.x - g_cam.x), s.y - g_cam.y);
+        if (d < nearest && !end) {
+            nearest = d;
+            char far[32];
+            if (d < 995.0) std::snprintf(far, sizeof far, "  %.0f m", 10.0 * std::round(d / 10.0));
+            else           std::snprintf(far, sizeof far, "  %.1f km", d / 1000.0);
+            m.to   = s.name + far;
+            m.to_x = s.x, m.to_y = s.y;
+        }
+        if (!near(s.x, s.y)) continue;
+        dot(s.x, s.y, s.rgb, end ? 0.0012f : 0.0026f, true);
+        // Its name under it, whichever way is up.
+        if (!end && m.across < 16000.0f) {
+            const double down = 0.0080 * m.across / 0.23;
+            name(s.x - std::sin(m.turn) * down, s.y - std::cos(m.turn) * down, 0, 0.0038f, s.name, k_dark, s.rgb, true);
+        }
+    }
+    if (end) {
+        dot(m.x, std::clamp(g_cam.y, -3900.0, g_map_h + 3900.0), {0.10f, 0.45f, 0.95f}, 0.0028f, false);
+        name(m.x - 1900.0, g_map_h + 1200.0, 0, 0.0040f, "NORTH HUB", k_dark, k_white, true);        // over the dot
+        name(m.x - 1900.0, -1200.0, 0, 0.0040f, "HEAT WORKS", k_dark, k_white, true);
+    }
+    if (end || m.across > 5000.0f)
+        for (const world::StreetGrid& g : g_signs.grids()) {
+            if (g.avenues.empty()) continue;
+            const double x = g.avenues[g.avenues.size() / 2].x;
+            for (double y = end ? 0.5 * g_map_h : 7200.0; y < 27000.0; y += end ? g_map_h : 4400.0)      // between the stations
+                if (near(x, y)) name(end ? x - 1900.0 : x, y, bx::kPiHalf, 0.0046f, g_signs.strip_at(x, y), k_dark, k_white, false);     // over its stations
+        }
+    if (!end && m.across < 12000.0f)
+        for (const world::Manifest::Site& s : g_sites) {
+            const double x = 0.5 * (s.x0 + s.x1), y = 0.5 * (s.y0 + s.y1);
+            std::string  kind = s.kind;
+            for (char& c : kind) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (near(x, y)) name(x, y, 0, 0.0036f, kind, {0.05f, 0.24f, 0.10f}, {0.80f, 1.0f, 0.80f}, true);
+        }
+
+    // The streets: the broad ways from further off. One of a name shows at a time over some distance, so all are given; the
+    // nearer first by rings, and in a ring in an order of their own that doesn't change as one walks.
+    if (!end && m.across < 7000.0f) {
+        const auto& all = g_signs.map_names();
+        struct Want { int order; uint32_t hash; const game::SignSystem::MapName* n; };
+        std::vector<Want> want;
+        auto n = std::lower_bound(all.begin(), all.end(), m.y - reach, [](const auto& p, double y) { return p.y < y; });
+        for (; n != all.end() && n->y < m.y + reach; ++n) {
+            const bool broad = n->way == Way::Avenue || n->way == Way::Boulevard;
+            if ((!broad && m.across > 1800.0f) || !near(n->x, n->y)) continue;
+            const double   d = std::hypot(world::wrap_dx(n->x - m.x), n->y - m.y);
+            const uint32_t h = (static_cast<uint32_t>(n->x * 8.0) * 2654435761u) ^ (static_cast<uint32_t>(n->y * 8.0) * 2246822519u);
+            want.push_back({(broad ? 0 : 10) + static_cast<int>(4.0 * d / m.across), h, &*n});
+        }
+        std::sort(want.begin(), want.end(), [](const Want& a, const Want& b) { return a.order != b.order ? a.order < b.order : a.hash < b.hash; });
+        for (const Want& w : want) {
+            // As the signs' blades are: tools/forma_signs.py's PALETTE.
+            static constexpr std::array<float, 3> k_plate[] = {{0.05f, 0.17f, 0.50f}, {0.03f, 0.32f, 0.15f}, {0.46f, 0.07f, 0.10f}, {0.93f, 0.76f, 0.34f}};
+            const bool broad = w.n->way == Way::Avenue || w.n->way == Way::Boulevard;
+            name(w.n->x, w.n->y, w.n->heading, broad ? 0.0040f : 0.0034f, g_signs.name(w.n->name), k_plate[static_cast<size_t>(w.n->way)],
+                 w.n->way == Way::Road ? k_dark : k_white, false);
+        }
+    }
+    for (const render::Avatar& a : g_avatar_list)
+        if (near(a.x, a.y)) dot(a.x, a.y, {a.rgb[0], a.rgb[1], a.rgb[2]}, 0.0022f, false);
+
+    // Where one is, in words.
+    if (end) {
+        m.title  = g_cam.y > 0 ? "North Hub" : "Heat Works";
+        m.corner = "";
+    } else {
+        const std::string at = g_signs.address(g_cam.x, g_cam.y);
+        m.title  = at.empty() ? "Open country" : at;
+        m.corner = g_signs.strip_at(g_cam.x, g_cam.y);
+        if (g_cam.alt > 60.0) {
+            char up[32];
+            std::snprintf(up, sizeof up, "%.0f m UP", 10.0 * std::round(g_cam.alt / 10.0));
+            m.corner = up;
+        }
+    }
+}
+
 static void render_scene()
 {
     // The eye is always the render-space origin; the world is built around it.
@@ -1198,8 +1329,9 @@ static void render_scene()
     // The light comes from the axis: render space's +Y, in eye space.
     const bx::Vec3 up_eye = bx::mulXyz0({0.0f, 1.0f, 0.0f}, view);
     const float    up3[3] = {up_eye.x, up_eye.y, up_eye.z};
+    if (g_tablet_raise > 0.0f) fill_tablet_map(at);
     g_tablet.submit(k_view_held, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height),
-                    !reversed_z, g_tablet_raise, up3, g_world.light);
+                    !reversed_z, g_tablet_raise, up3, g_world.light, g_tablet_map, g_crt, g_shot_path || g_film_path);
 }
 
 // -----------------------------------------------------------------------
@@ -1420,19 +1552,21 @@ static void interact()
 // What pressing E would do, under the middle of the screen.
 static void draw_prompt()
 {
+    // Low on the screen, but over the tablet's top edge while that is up.
+    const uint16_t row = g_tablet_raise > 0.5f ? g_rows / 2 + 2 : g_rows * 3 / 4;
     if (g_throw_held >= 0 || g_throw_notice > 0) {
         // What is in hand, and how hard it would go.
         const entt::entity held = g_noclip ? entt::entity{entt::null} : game::held_thrown(g_registry);
         const auto  kind = held != entt::null ? g_registry.get<game::Thrown>(held).kind : static_cast<game::ThrownKind>(g_throw_kind);
         const char* name = game::thrown_spec(kind).name;
         const int   bars = static_cast<int>(10.0 * std::clamp(g_throw_held / k_throw_windup, 0.0, 1.0) + 0.5);
-        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(26)), g_rows * 3 / 4 + 2, 0x8F, " %-10s [%.*s%.*s] ", name, bars,
+        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(26)), g_tablet_raise > 0.5f ? row - 4 : row + 2, 0x8F, " %-10s [%.*s%.*s] ", name, bars,
                             "==========", 10 - bars, "          ");
     }
     if (!g_target) return;
-    // Low on the screen, on a backing: what it acts on is under the cross.
+    // On a backing: what it acts on is under the cross.
     bgfx::dbgTextPrintf(g_cols / 2, g_rows / 2, 0x0F, "+");
-    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(g_target->prompt.size() + 2)), g_rows * 3 / 4, 0x8F, " %s ",
+    bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(g_target->prompt.size() + 2)), row, 0x8F, " %s ",
                         g_target->prompt.c_str());
 }
 
@@ -1752,7 +1886,7 @@ int main(int argc, char* argv[])
                         g_cylinder_radius, g_map_h, &g_world, &running,
                         &g_registry, &g_player, &g_noclip, &g_collision, &g_frame, &g_clouds,
                         &g_net, &g_net_time, &g_trees, &g_light, &g_figures, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
-                        &g_telemetry, &g_tablet_up, &g_fov};
+                        &g_telemetry, &g_tablet_up, &g_map_across, &g_map_north, &g_fov};
         debug::install_bindings(g_console, g_debug_host);
     }
 
@@ -1844,6 +1978,12 @@ int main(int argc, char* argv[])
                             g_telemetry = !g_telemetry;
                         } else if (sc == SDL_SCANCODE_TAB && !ev.key.repeat) {
                             g_tablet_up = !g_tablet_up;
+                        } else if (g_tablet_up && (sc == SDL_SCANCODE_EQUALS || sc == SDL_SCANCODE_KP_PLUS)) {
+                            zoom_map(1.0);
+                        } else if (g_tablet_up && (sc == SDL_SCANCODE_MINUS || sc == SDL_SCANCODE_KP_MINUS)) {
+                            zoom_map(-1.0);
+                        } else if (g_tablet_up && sc == SDL_SCANCODE_N && !ev.key.repeat) {
+                            g_map_north = !g_map_north;
                         } else if (sc == SDL_SCANCODE_E && !ev.key.repeat && !g_noclip) {
                             interact();
                         } else if (sc == SDL_SCANCODE_Q && !ev.key.repeat && !g_noclip
@@ -1859,6 +1999,9 @@ int main(int argc, char* argv[])
                         break;
                 }
             }
+            // The wheel zooms the tablet's map.
+            if (ev.type == SDL_EVENT_MOUSE_WHEEL && screen == Screen::Game && g_tablet_up && !g_shot_path && !g_film_path)
+                zoom_map(ev.wheel.y);
             // Throwing: the left button winds up, and lets go when it does.
             if ((ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP)
                 && ev.button.button == SDL_BUTTON_LEFT && screen == Screen::Game && !g_shot_path && !g_film_path) {
@@ -1983,6 +2126,8 @@ int main(int argc, char* argv[])
                     g_craft.clock    = g_trains.clock;    // and the craft fly
                     g_tablet_raise = bx::clamp(g_tablet_raise + (g_tablet_up ? 1.0f : -1.0f) * float(dt) / k_tablet_time, 0.0f, 1.0f);
                     if (g_shot_path) g_tablet_raise = g_tablet_up ? 1.0f : 0.0f;
+                    // The zoom follows what is asked for by the same factor each moment, so it is even at any height.
+                    g_map_across_now *= std::pow(g_map_across / g_map_across_now, g_shot_path ? 1.0 : 1.0 - std::exp(-12.0 * dt));
                     // The player keeps simulating (and falling) while the console is
                     // open; it just doesn't hear the keyboard.
                     const bool take_input = !g_shot_path && !g_film_path && !g_console.is_open();
@@ -2037,7 +2182,7 @@ int main(int argc, char* argv[])
                                                     std::hypot(pv.v[0], pv.v[1], pv.v[2]));
                             } else {
                                 bgfx::dbgTextPrintf(1, 2, 0x07, "WALK %s %4.1f m/s  WASD move, Space jump, Shift sprint, "
-                                                    "E use, 1-6 and left button throw, Q suit (in the air), Tab tablet, F noclip, F3 hide, Esc menu",
+                                                    "E use, 1-6 and left button throw, Q suit (in the air), Tab tablet (wheel zooms, N north up), F noclip, F3 hide, Esc menu",
                                                     pv.grounded ? "grounded" : "airborne ",
                                                     std::hypot(pv.v[0], pv.v[1]));
                             }

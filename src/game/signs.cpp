@@ -93,6 +93,11 @@ std::string SignSystem::strip_name(int zone) const
     return "STRIP " + std::string(1, static_cast<char>('A' + zone));     // a world from before their names
 }
 
+// Where a street's middle is from its post: the roads are 30 and 8 m wide, the posts BACK behind the kerb
+// (tools/street_signs.py). And how far from the corner the map has its name.
+constexpr double k_broad_half = 15.0, k_road_half = 4.0, k_kerb = 0.55, k_map_along = 40.0;
+constexpr double k_round_reach = 115.0;     // of a post from the middle of its roundabout: the largest's roadway is 100 m out
+
 // -- The streets' names and signs ----------------------------------------------------------
 
 const char* SignSystem::word(Way way)
@@ -155,10 +160,12 @@ int SignSystem::intern(const std::string& name)
 }
 
 void SignSystem::create_corners(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& street_signs,
-                                const std::vector<std::vector<uint16_t>>& sign_names)
+                                const std::vector<std::vector<uint16_t>>& sign_names,
+                                const std::vector<std::vector<world::BridgeInstance>>& landmarks)
 {
     m_corners.clear();
     m_blades.clear();
+    m_map_names.clear();
     m_names.clear();
     m_folded.clear();
     m_name_of.clear();
@@ -206,6 +213,9 @@ void SignSystem::create_corners(const world::Manifest& m, const std::vector<std:
             m_corners.push_back(c);
             m_blades.push_back({c.x, c.y, c.z + on[0].z - m_faces[0][0].z, static_cast<float>(0.5 * k_pi), Way::Avenue, c.name[0]});
             m_blades.push_back({c.x, c.y, c.z + on[2].z - m_faces[1][0].z, 0.0f, Way::Street, c.name[1]});
+            const double middle = grid->street_y + (street - 1) * grid->pitch;
+            m_map_names.push_back({avenue->x, middle + (c.stand_y > 0 ? 0.5 : -0.5) * std::fabs(grid->pitch), static_cast<float>(0.5 * k_pi), Way::Avenue, c.name[0]});
+            m_map_names.push_back({world::wrap_x(avenue->x + (c.stand_x > 0 ? k_map_along : -k_map_along)), middle, 0.0f, Way::Street, c.name[1]});
         }
     }
     // The old city's: posts and blades, each its own module, a blade's number its name. A post's stand in the same spot.
@@ -227,6 +237,7 @@ void SignSystem::create_corners(const world::Manifest& m, const std::vector<std:
             post_at.emplace(spot(b), m_corners.size());
             m_corners.push_back(c);
         }
+    std::vector<std::array<float, 2>> lies(m_corners.size());      // the blades' headings
     for (int w = 0; w < 4; ++w) {
         const size_t t = static_cast<size_t>(blade[w]);
         for (size_t k = 0; k < street_signs[t].size(); ++k) {
@@ -242,11 +253,62 @@ void SignSystem::create_corners(const world::Manifest& m, const std::vector<std:
             const int at = b.z > c.z + 3.0f ? 0 : 1;
             c.way[at]    = q.way;
             c.name[at]   = q.name;
+            lies[p->second][static_cast<size_t>(at)] = q.heading;
         }
     }
+    std::vector<std::array<double, 2>> rounds;
+    for (const auto& kind : landmarks)
+        for (const world::BridgeInstance& b : kind) {
+            std::array<double, 2> r{};
+            place(b, r[0], r[1]);
+            rounds.push_back(r);
+        }
+    // On the map a name goes on the street's middle: from the post toward the road, then along it away from the corner.
+    for (size_t k = 0; k < m_corners.size(); ++k) {
+        const Corner& c = m_corners[k];
+        if (c.name[0] < 0 || c.name[1] < 0 || c.way[1] == Way::Street || c.way[0] == Way::Street) continue;
+        // A post at a roundabout is beside the one boulevard's mouth or the other's: both lie away from the middle.
+        const auto middle = std::find_if(rounds.begin(), rounds.end(), [&](const std::array<double, 2>& r) {
+            return std::hypot(world::wrap_dx(c.x - r[0]), c.y - r[1]) < k_round_reach;
+        });
+        if (c.way[0] == Way::Boulevard && c.way[1] == Way::Boulevard && middle != rounds.end()) {
+            const double out = std::hypot(world::wrap_dx(c.x - (*middle)[0]), c.y - (*middle)[1]) + k_map_along;
+            for (size_t b = 0; b < 2; ++b)
+                m_map_names.push_back({world::wrap_x((*middle)[0] + out * std::cos(lies[k][b])), (*middle)[1] + out * std::sin(lies[k][b]), lies[k][b],
+                                       c.way[b], c.name[b]});
+            continue;
+        }
+        for (size_t b = 0; b < 2; ++b) {
+            const double cs = std::cos(lies[k][b]), sn = std::sin(lies[k][b]);
+            const double half  = (c.way[b] == Way::Road ? k_road_half : k_broad_half) + k_kerb;
+            const double side  = -sn * c.stand_x + cs * c.stand_y > 0 ? -half : half;     // away from where one stands
+            const double along = cs * c.stand_x + sn * c.stand_y > 0 ? k_map_along : -k_map_along;
+            m_map_names.push_back({world::wrap_x(c.x - sn * side + cs * along), c.y + cs * side + sn * along, lies[k][b], c.way[b], c.name[b]});
+        }
+    }
+    std::sort(m_map_names.begin(), m_map_names.end(), [](const MapName& p, const MapName& q) { return p.y < q.y; });
     std::erase_if(m_corners, [](const Corner& c) { return c.name[0] < 0 || c.name[1] < 0; });
     std::sort(m_corners.begin(), m_corners.end(), [](const Corner& p, const Corner& q) { return p.y < q.y; });
     std::sort(m_blades.begin(), m_blades.end(), [](const Blade& p, const Blade& q) { return p.y < q.y; });
+}
+
+std::string SignSystem::strip_at(double x, double y) const
+{
+    for (size_t k = 0; k < m_grids.size(); ++k) {
+        const world::StreetGrid& g = m_grids[k];
+        if (g.avenues.empty() || world::wrap_dx(x - g.avenues.front().x) < -20.0 || world::wrap_dx(x - g.avenues.back().x) > 20.0) continue;
+        const double street = (y - g.street_y) / g.pitch + 1.0;
+        if (street > 0.8 && street < g.streets + 0.2) return strip_name(static_cast<int>(k));
+    }
+    return {};
+}
+
+std::vector<SignSystem::Stop> SignSystem::stops() const
+{
+    std::vector<Stop> out;
+    for (size_t k = 0; k < m_stations.size(); ++k)
+        out.push_back({m_stations[k].x, m_stations[k].y, station_name(static_cast<int>(k)), strip_color(m_stations[k].zone), m_stations[k].pad >= 0});
+    return out;
 }
 
 std::string SignSystem::crossing(const Corner& c) const
@@ -401,7 +463,8 @@ const SignSystem::Corner* SignSystem::find_corner(const std::string& text, std::
 
 void SignSystem::create(const world::Manifest& m, const std::vector<std::vector<world::BridgeInstance>>& platforms,
                         const std::vector<std::vector<world::BridgeInstance>>& street_signs,
-                        const std::vector<std::vector<uint16_t>>& sign_names, const world::HubInterior* interior, const TrainSystem& trains, const CraftSystem& craft,
+                        const std::vector<std::vector<uint16_t>>& sign_names,
+                        const std::vector<std::vector<world::BridgeInstance>>& landmarks, const world::HubInterior* interior, const TrainSystem& trains, const CraftSystem& craft,
                         const HubSystem& hubs)
 {
     m_signs.clear();
@@ -410,7 +473,7 @@ void SignSystem::create(const world::Manifest& m, const std::vector<std::vector<
     m_craft  = &craft;
     m_hubs   = &hubs;
     m_radius = m.radius;
-    create_corners(m, street_signs, sign_names);
+    create_corners(m, street_signs, sign_names, landmarks);
 
     for (const world::StationPlot& p : m.stations) {
         Station s{world::wrap_x(p.x), p.y, p.zone, p.index, true, -1};

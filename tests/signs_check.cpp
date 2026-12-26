@@ -57,7 +57,7 @@ void check_signs(const world::WorldData& w)
         return;
     }
     game::SignSystem signs;
-    signs.create(m, w.platforms, w.street_signs, w.sign_names, &*interior, trains, craft, hubs);
+    signs.create(m, w.platforms, w.street_signs, w.sign_names, w.landmarks, &*interior, trains, craft, hubs);
 
     // -- The trains' calls, against where the trains are ----------------------------------------
     {
@@ -195,6 +195,29 @@ void check_signs(const world::WorldData& w)
         }
         std::snprintf(buf, sizeof buf, "%zu looked at: %zu not on the pavement, %zu with no room to stand before them", looked, sunk, walled);
         check(!sunk && walled < looked / 100, "the signs stand on the pavement", buf);
+
+        // The tablet's map writes the names on the streets themselves: there is road there, or a bridge's.
+        size_t off = 0, named = 0;
+        std::set<std::string> on_map;
+        std::string astray;
+        for (size_t k = 0; k < signs.map_names().size(); ++k) {
+            const auto& n = signs.map_names()[k];
+            on_map.insert(signs.name(n.name) + " " + game::SignSystem::word(n.way));
+            if (k % 7) continue;
+            ++named;
+            const auto hit = ground.raycast_down(n.x, n.y, 9.0);
+            if (hit && !hit->building && (std::fabs(hit->alt + 0.12) < 0.03 || hit->alt > 0.3)) continue;
+            // A mall's middle is lawn, under the maglev.
+            if (n.way == Way::Avenue && hit) continue;
+            ++off;
+            astray = signs.name(n.name) + " " + game::SignSystem::word(n.way);
+        }
+        size_t unnamed = 0;
+        for (const auto& c : corners)
+            for (int b = 0; b < 2; ++b) unnamed += !on_map.count(signs.name(c.name[b]) + " " + game::SignSystem::word(c.way[b]));
+        std::snprintf(buf, sizeof buf, "%zu names, %zu looked at, %zu off the road %s; %zu blades whose way the map doesn't name",
+                      signs.map_names().size(), named, off, astray.c_str(), unnamed);
+        check(signs.map_names().size() > 60000 && off < named / 50 && unnamed < corners.size() / 100, "the map's names lie on their streets", buf);
 
         // 1st Street is the northmost, and a number is the same distance south in every strip.
         bool level = true;
