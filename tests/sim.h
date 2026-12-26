@@ -93,7 +93,7 @@ void check_hubs(const world::Manifest& m);
 void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw);
 
 // craft_check.cpp: the passenger craft, their flights, and riding them.
-void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw);
+void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, const char* world_dir);
 
 // life_check.cpp: the people, cars and pigeons.
 void check_life(const world::Manifest& m, const physics::CollisionWorld& cw);

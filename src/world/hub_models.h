@@ -38,6 +38,7 @@ struct HubMesh
 struct HubModels
 {
     std::array<HubMesh, k_hub_lods> shell, drum, spar;   // fixed to the habitat; turning; fixed, beyond it
+    std::array<HubMesh, k_hub_lods> works;               // the Heat Works, in a hub's place at the south end
     std::array<std::array<HubMesh, k_bay_lods>, k_bay_parts> bay;   // in the drum's frame; empty if missing
     std::array<std::array<float, 3>, k_hub_materials> colors{};
     std::array<float, k_hub_lods - 1>                 bands{};

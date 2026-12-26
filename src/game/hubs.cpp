@@ -20,6 +20,7 @@ bool HubSystem::create(const world::Manifest& m, const world::HubInterior& inter
     }
     const double omega = physics::RotatingFrame::for_radius(m.radius).omega;
     for (size_t e = 0; e < h.ends.size(); ++e) {
+        if (h.ends[e].works) break;     // no drum: such ends come last, so a hub's index is its end's
         const world::HubEndInterior& in = interior.ends[e];
         Hub hub;
         hub.frame_in_habitat = {m.radius, h.ends[e].apex_y, h.ends[e].inward};

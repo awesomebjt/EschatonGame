@@ -29,7 +29,8 @@ struct HubStats
 // the CPU, so the models are drawn as they were made, rigid. One LOD per hub by its distance, and one
 // for its spar by its own; the furniture only at LOD0. And in each hangar bay its moving parts: the trap
 // door's leaves, the harness and the gate's leaves, where its craft's timetable says (game::CraftSystem),
-// or shut and parked in a hub without craft. At most 16 draws for the hubs, and 60 for the bays.
+// or shut and parked in a hub without craft. At the south end the Heat Works, one part, stand in the hub's
+// place (docs/decisions/0032-heat-works.md). At most 16 draws for the hubs, and 60 for the bays.
 class HubRenderer
 {
 public:
@@ -56,6 +57,7 @@ private:
         world::HubFrame       frame;
         std::array<float, 4>  hatch{};
         float                 lamps = 1.0f;   // its own lights: the south hub's are off
+        bool                  works = false;  // the Heat Works: no drum, furniture or bays
         uint8_t               lod = world::k_hub_lods - 1, spar_lod = world::k_hub_lods - 1;
         Mesh                  interior;       // the drum's furniture, in the drum's frame
     };
@@ -63,7 +65,7 @@ private:
     void draw(bgfx::ViewId view, const Mesh& mesh, const float mtx[16], const float* colors, const float end[4],
               uint64_t solid, uint64_t glass);
 
-    std::array<Mesh, world::k_hub_lods> m_shell, m_drum, m_spar;
+    std::array<Mesh, world::k_hub_lods> m_shell, m_drum, m_spar, m_works;
     std::array<std::array<Mesh, world::k_bay_lods>, world::k_bay_parts> m_bay;
     world::HubHangar                    m_hangar;
     std::vector<End>                    m_ends;
@@ -72,7 +74,7 @@ private:
     std::array<float, world::k_hub_lods - 1> m_bands{};
     double m_radius = 0, m_omega = 0, m_spin = 0;
     float  m_shell_r = 0, m_length = 0;
-    float  m_light[4]{}, m_shape[8]{};
+    float  m_light[4]{}, m_shape[8]{}, m_rooms[8]{};   // m_rooms: the Heat Works' m_shape
     float  m_cylinder[4]{}, m_fog[8]{}, m_fog_color[4]{}, m_light_color[4]{};   // this frame's
     HubStats m_stats;
 

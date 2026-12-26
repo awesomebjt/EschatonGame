@@ -309,6 +309,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_bridge.sc
                 ${SHADER_SRC_DIR}/vs_train.sc
                 ${SHADER_SRC_DIR}/vs_hub.sc
+                ${SHADER_SRC_DIR}/vs_pipe.sc
                 ${SHADER_SRC_DIR}/vs_craft.sc
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
                 ${SHADER_SRC_DIR}/vs_lamp_pool.sc
@@ -333,6 +334,7 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_building.sc
                 ${SHADER_SRC_DIR}/fs_train.sc
                 ${SHADER_SRC_DIR}/fs_hub.sc
+                ${SHADER_SRC_DIR}/fs_pipe.sc
                 ${SHADER_SRC_DIR}/fs_avatar.sc
                 ${SHADER_SRC_DIR}/fs_ball.sc
                 ${SHADER_SRC_DIR}/fs_figure.sc
@@ -416,6 +418,7 @@ add_executable(eschaton
     src/render/train_renderer.cpp
     src/render/craft_renderer.cpp
     src/render/hub_renderer.cpp
+    src/render/pipe_renderer.cpp
     src/render/tree_renderer.cpp
     src/render/figure_renderer.cpp
     src/render/tree_shadow.cpp
@@ -431,6 +434,7 @@ add_executable(eschaton
     src/world/hub_interior.cpp
     src/world/hub_models.cpp
     src/world/markings.cpp
+    src/world/pipes.cpp
     src/world/train_shape.cpp
     src/world/tree_models.cpp
     src/world/figure_models.cpp
@@ -509,6 +513,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/world/formats.cpp
     src/world/craft_shape.cpp
     src/world/hub_interior.cpp
+    src/world/pipes.cpp
     src/world/train_shape.cpp
     src/world/world_loader.cpp
 )

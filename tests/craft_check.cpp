@@ -13,6 +13,7 @@
 #include "sim.h"
 #include "world/craft_shape.h"
 #include "world/hub_interior.h"
+#include "world/pipes.h"
 #include "world/wrap.h"
 
 namespace {
@@ -69,7 +70,7 @@ double hull_distance(const world::CraftShape& s, const game::CraftPose& p, V3 q)
 
 } // namespace
 
-void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw)
+void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, const char* world_dir)
 {
     char buf[640];
     if (!m.hubs || !m.hubs->flights || m.pads.empty()) {
@@ -286,6 +287,48 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw)
                     }
                 }
             }
+        }
+        // The pipes on the struts and along the shell, those of every bundle: the points of their middle lines
+        // against each craft's hull, where it is near the hub.
+        const auto pipes = world::load_pipes(world_dir, m);
+        if (!pipes) check(false, "the pipes load", "no pipes.bin");
+        else {
+            struct Dot { V3 p; double r; };
+            std::vector<Dot> dots;
+            for (int k = 0; k < h.pipes.bundles; ++k)
+                for (const world::Pipe& pipe : (*pipes)[static_cast<size_t>(north)].pipes)
+                    for (size_t i = 1; i < pipe.stations.size(); ++i) {
+                        const world::PipeStation &a = pipe.stations[i - 1], &b = pipe.stations[i];
+                        if (std::hypot(a.x, a.y) > 200.0) continue;
+                        const int n = std::max(1, static_cast<int>(std::ceil(b.along - a.along)));
+                        for (int q = 0; q < n; ++q) {
+                            const double w = static_cast<double>(q) / n;
+                            const world::HubPoint o = world::turn_about_z({a.x + w * (b.x - a.x), a.y + w * (b.y - a.y),
+                                                                           a.z + w * (b.z - a.z)}, 2.0 * k_pi * k / h.pipes.bundles);
+                            dots.push_back({{o.x, o.y, o.z}, std::max(a.r, b.r)});
+                        }
+                    }
+            double gap = 1e9;
+            std::string where_pipe;
+            for (int c = 0; c < static_cast<int>(craft.count()); ++c)
+                for (double u = 0; u < cycle; u += 0.05) {
+                    const game::CraftPose p = craft.pose(c, craft.release(c) + u);
+                    if (p.phase == game::CraftPhase::Bay || p.phase == game::CraftPhase::Dock || p.phase == game::CraftPhase::Pad)
+                        continue;
+                    const V3 mid = ld(p.o) + ld(p.up) * s.middle;
+                    if (mid.z > 650.0 || std::hypot(mid.x, mid.y) > 250.0) continue;
+                    for (const Dot& d : dots) {
+                        if (norm(d.p - mid) > gap + 12.0) continue;
+                        const double g = hull_distance(s, p, d.p) - d.r;
+                        if (g < gap) {
+                            gap = g;
+                            std::snprintf(buf, sizeof buf, "craft %d %s at %.1f s, %.0f m in", c, phase_name(p.phase), u, d.p.z);
+                            where_pipe = buf;
+                        }
+                    }
+                }
+            std::snprintf(buf, sizeof buf, "at least %.1f m (%s)", gap, where_pipe.c_str());
+            check(gap > 5.0, "the craft clear the pipes on the struts", buf);
         }
         std::snprintf(buf, sizeof buf, "%d points in the drum's skin outside an open trap door%s%s; at least %.2f m inside "
                       "its edges", bad_skin, bad_skin ? ", first " : "", where.c_str(), skin_margin);

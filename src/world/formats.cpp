@@ -327,6 +327,18 @@ std::optional<Manifest> load_manifest(const std::string& path)
             a.lugs = f(g["lugs"]);
             a.rest = f(g["rest"]);
         }
+        if (const json::Value& w = h["works"]; w.is_object()) {
+            for (size_t k = 0; k < 4; ++k) hub.works.gallery[k] = f(w["gallery"][k]);
+            for (size_t k = 0; k < 2; ++k) hub.works.garden[k] = f(w["garden"][k]);
+        }
+        if (const json::Value& p = h["pipes"]; p.is_object()) {
+            hub.pipes.bundles      = p["bundles"].as_int();
+            hub.pipes.saddle_every = f(p["saddle_every"]);
+            for (size_t k = 0; k < p["kinds"].size(); ++k) {
+                const json::Value& c = p["kinds"][k]["color"];
+                hub.pipes.colors.push_back({f(c[0]), f(c[1]), f(c[2])});
+            }
+        }
         if (const json::Value& fl = h["flights"]; fl.is_object()) {
             HubFlights out;
             out.pad_phi = fl["pad_phi"].as_double();
@@ -362,6 +374,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
             e.apex_y = ends[k]["apex_y"].as_double();
             for (size_t c = 0; c < 3; ++c) e.hatch_rgb[c] = f(ends[k]["hatch"][c]);
             e.cargo = ends[k]["cargo"].as_bool();
+            e.works = ends[k]["works"].as_bool();
             hub.ends.push_back(std::move(e));
         }
         if (!(m.column_radius > 0) || !(hub.shell_radius > 0) || !(hub.floor_radius > 0) || hub.ends.empty()) {

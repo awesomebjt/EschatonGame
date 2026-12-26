@@ -78,6 +78,8 @@ bool HubRenderer::create(const world::Manifest& m, world::HubModels models, cons
     m_shape[3] = h.bay;
     m_shape[4] = 0.5f * (h.floor_radius + h.drum_radius);
     m_shape[5] = h.shell_length;
+    for (int k = 0; k < 4; ++k) m_rooms[k] = h.works.gallery[k];
+    for (int k = 0; k < 2; ++k) m_rooms[4 + k] = h.works.garden[k];
     for (const auto& c : models.colors) m_colors.insert(m_colors.end(), {c[0], c[1], c[2], 0.0f});
 
     bgfx::VertexLayout layout;   // world::BuildVertex
@@ -98,14 +100,15 @@ bool HubRenderer::create(const world::Manifest& m, world::HubModels models, cons
         End end;
         end.frame = {m.radius, he.apex_y, he.inward};
         end.hatch = {he.hatch_rgb[0], he.hatch_rgb[1], he.hatch_rgb[2], 0.0f};
-        if (interior && e < interior->ends.size()) {
+        end.works = he.works;
+        if (!he.works && interior && e < interior->ends.size()) {
             end.lamps = interior->ends[e].lit ? 1.0f : 0.04f;
             if (auto mesh = world::bake_hub_interior(models, *interior, e, he.inward)) upload(*mesh, end.interior);
         }
         m_ends.push_back(end);
     }
     for (auto [from, to] : {std::pair{&models.shell, &m_shell}, std::pair{&models.drum, &m_drum},
-                            std::pair{&models.spar, &m_spar}})
+                            std::pair{&models.spar, &m_spar}, std::pair{&models.works, &m_works}})
         for (size_t l = 0; l < from->size(); ++l) upload((*from)[l], (*to)[l]);
     for (size_t b = 0; b < m_bay.size(); ++b)
         for (size_t l = 0; l < world::k_bay_lods; ++l)
@@ -119,7 +122,7 @@ void HubRenderer::destroy()
         destroy_handle(mesh.vb);
         destroy_handle(mesh.ib);
     };
-    for (auto* set : {&m_shell, &m_drum, &m_spar})
+    for (auto* set : {&m_shell, &m_drum, &m_spar, &m_works})
         for (Mesh& mesh : *set) drop(mesh);
     for (auto& part : m_bay)
         for (Mesh& mesh : part) drop(mesh);
@@ -146,7 +149,7 @@ void HubRenderer::draw(bgfx::ViewId view, const Mesh& mesh, const float mtx[16],
         bgfx::setUniform(u_light_color, m_light_color);
         bgfx::setUniform(u_hub, colors, world::k_hub_materials);
         bgfx::setUniform(u_hub_light, m_light);
-        bgfx::setUniform(u_hub_shape, m_shape, 2);
+        bgfx::setUniform(u_hub_shape, end[1] > 0.5f ? m_rooms : m_shape, 2);
         bgfx::setUniform(u_hub_end, end);
         bgfx::setVertexBuffer(0, mesh.vb);
         bgfx::setIndexBuffer(mesh.ib, pass ? mesh.solid : 0, count);
@@ -205,7 +208,7 @@ void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float
         };
         std::vector<float> colors = m_colors;
         std::copy(end.hatch.begin(), end.hatch.end(), colors.begin() + 4 * world::k_hub_hatch);
-        const float end_u[4] = {end.lamps, 0.0f, 0.0f, 0.0f};
+        const float end_u[4] = {end.lamps, end.works ? 1.0f : 0.0f, 0.0f, 0.0f};
         // From the hub's frame to render space, turned by φ about the hub's z, and moved (dx, dy) along
         // the turned axes: the drum's, and a bay's parts in it.
         auto transform = [&](double phi, float mtx[16], double dx = 0.0, double dy = 0.0) {
@@ -234,6 +237,10 @@ void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const float
         on_axis(0.5 * m_length, mid);
         if (!sphere_visible(planes, mid, std::hypot(m_shell_r, 0.5f * m_length) + 1.0f)) continue;
         m_stats.lod[e] = end.lod;
+        if (end.works) {
+            draw(view, m_works[end.lod], fixed, colors.data(), end_u, solid, glass);
+            continue;
+        }
         float turning[16];
         const double drum = world::drum_angle(m_spin, m_omega, end.frame.inward, clock);
         transform(drum, turning);

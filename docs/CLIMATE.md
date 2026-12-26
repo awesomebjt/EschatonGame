@@ -1,6 +1,6 @@
 # Climate: How the Habitat Keeps Cool
 
-Status: **design, nothing here is built.** Speculative engineering, worked out so that what a player sees hangs together.
+Status: **a design; only the pipes on the struts and domes and the Heat Works are built** (`docs/decisions/0031-brine-pipes.md`, `0032-heat-works.md`). Speculative engineering, worked out so that what a player sees hangs together.
 Figures are estimates to about one significant digit unless they come from the world itself (geometry, tower counts).
 
 The weather to hold: an early spring day in northern France, 12 °C at the floor, 70% humidity, in the game's air of
@@ -34,7 +34,7 @@ tonnes) swings by under 1 °C between day and night. With no cooling at all it w
 
 ```
         SOUTH                                                              NORTH
-  radiators ── south hub ═══════ cold, inside the light column ═══════► north hub
+  radiators ── Heat Works ══════ cold, inside the light column ═══════► north hub
       ▲   exchanger ▲                                                        │ three struts
       │             │ up the dome                              down the dome  │ (one a strip)
       └─ hot        │                                                        ▼
@@ -46,20 +46,21 @@ tonnes) swings by under 1 °C between day and night. With no cooling at all it w
 
 1. **Towers → south.** Warm brine, 10 °C, runs in tunnels under each strip to the south mountains.
 2. **Behind the south mountains**, in the empty bowl under the cap: pumps, pressure recovery and storage.
-3. **South hub.** The ring's exchanger, on the axis, gives the heat to the radiators' own loop. The brine leaves at 0 °C.
+3. **The Heat Works**, at the south apex. The ring's exchangers, on the axis, give the heat to the radiators' own loop. The brine leaves at 0 °C.
    (An exchanger only passes heat on: the cold comes from the radiators, so their loop needs a line in and a line out.)
 4. **North inside the light column**, not round it: pipes outside would hide about a third of the lamp; inside they fill
    ~10% of its core. The lamp's 15 GW goes south in a **hot loop of its own**, at ~100 °C, where it needs least radiator.
 5. **Down the three struts and out along the north dome.** The struts stand on the hub's fixed shell, which turns with the
    habitat, not on the spinning drum, so there are no rotating joints. The struts are at map x ≈ 0, 8,367 and 16,733; the
    strips' axes at 7,110, 15,477 and 23,843: each strut feeds the strip 18° (~1,260 m) from it.
+   The south struts stand elsewhere: there the warm pipes come 42° round the dome.
 6. **Under the north mountains**, through pressure recovery, and into the strips.
 
 | The brine | |
 |---|---|
 | Flow | 1,420 m³/s, 474 a strip |
 | In a strip | six 4.5 m pipes at 5 m/s: they must fit in a hull ~10 m thick, under a river 3 m deep |
-| On a strut | six 3.2 m pipes at 10 m/s, more than the struts drawn now carry |
+| On a strut | six 3.2 m pipes at 10 m/s, in two layers outside the truss; in the south also the lamp's hot pair, 2.1 m |
 | Pressure at the floor, from the axis | ~200 bar |
 | Lifting it, if nothing were recovered | ~29 GW; with 95% recovered at each end, ~3 GW |
 
@@ -75,7 +76,9 @@ machines that hand the pressure of the falling column to the rising one. The tow
 ## The radiators
 
 ~98 km² of two-sided panel at about 2 °C for the ring, and ~8 km² at ~100 °C for the lamp: **a flat blade as wide as the
-cylinder and ~13 km long**, trailing from the south end, edge-on to the other cylinder. Several fins round the axis would
+cylinder and ~13 km long**, trailing from the south end. Fixed to the hull it turns with it, so
+its outer edges pull at 1 g and it faces the other cylinder part of the time; standing still, edge-on, it would need a
+joint that passes both loops across the spin. Several fins round the axis would
 save length but no area, since they radiate into each other.
 
 - Today: pumped loops and heat pipes, [~5 kg/m²](https://ntrs.nasa.gov/api/citations/19820007493/downloads/19820007493.pdf);
@@ -196,14 +199,13 @@ cool that air too: cold springs in the slate and a little snow under the north p
 | Intakes behind the parapets, with turning fans | `tools/towers.py` |
 | Mist at the towers' feet at dawn | new, near the camera only |
 | A hum in the strips' streets, a cold hiss by the walls | `tools/sounds.py`, `src/audio/` |
-| Pipes down the north struts and fanning over the dome | `tools/forma_hub.py`; the dome is drawn by `vs_endcap`/`fs_endcap` |
+| Pipes on the struts and fanning over both domes | **built**: `tools/brine_pipes.py`, `render::PipeRenderer` |
 | Pumps and pressure machines in the bowls behind the mountains | a new module set |
-| The exchangers in the south hub, dark and empty now | `tools/forma_hub.py`, `tools/hub_interior.py` |
+| The exchangers at the south apex | **built**: `works` in `tools/forma_hub.py` |
 | The radiator blade | outside the hull: only once there is a view of it |
 | Snow on the north peaks, springs | the mountains' shade in `tools/paris_city.py` |
 
-A first step that shows most for least work: the louvres (a change to one shader pattern, no new geometry), then the pipes on the struts and
-dome.
+The next step that shows most for least work: the louvres (a change to one shader pattern, no new geometry).
 
 ## Open questions
 

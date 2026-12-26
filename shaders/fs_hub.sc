@@ -14,8 +14,10 @@ uniform vec4 u_hubLight;    // x: 2R/π (so the floor's light is 1), y: the z wh
                             // begins (its cap's far end), z: its radius, w: R
 uniform vec4 u_hubShape[2]; // [0] inside is within x of the axis and short of z = y; z: the bulkhead's
                             // z, w: the steel wall's. [1] past the shell's end (z = y), where the
-                            // hangar turns in the open, inside is within x: its floor, not its skin
-uniform vec4 u_hubEnd;      // x: this hub's own lights, 1 on, near 0 off (the south's)
+                            // hangar turns in the open, inside is within x: its floor, not its skin.
+                            // The Heat Works': [0] the gallery, from x to y off the axis and z to w along
+                            // it; [1] the garden's middle on the axis and its radius
+uniform vec4 u_hubEnd;      // x: this hub's own lights, 1 on, near 0 off; y: 1 for the Heat Works
 
 // The column's light on a face at p looking along n, both in the hub's frame, as a fraction of
 // what the floor gets: a Lambertian tube (a line emitting like a cylinder's side) from where its cap
@@ -72,6 +74,10 @@ void main()
     float nr     = dot(hn.xy, p.xy) / max(rho, 0.05);
     bool  inside = rho < (p.z < u_hubShape[1].y ? u_hubShape[0].x : u_hubShape[1].x) && p.z < u_hubShape[0].y;
     vec3  lamps  = vec3(1.0, 0.96, 0.90);
+    bool  works  = u_hubEnd.y > 0.5;
+    if (works)
+        inside = (rho > u_hubShape[0].x && rho < u_hubShape[0].y + 0.02 && p.z > u_hubShape[0].z && p.z < u_hubShape[0].w)
+               || length(vec2(rho, p.z - u_hubShape[1].x)) < u_hubShape[1].y - 0.1 || (rho < 3.9 && p.z > 0.4);
 
     float own = u_hubEnd.x;
     if (mat > 13.5) {
@@ -111,13 +117,15 @@ void main()
         // Under the hub's own lamps, plus what comes through the glass, the hangar's and the
         // bulkhead's beyond it: the column, and the lit habitat filling the view through the end.
         light = lamps * own * 0.9 * (0.55 + 0.45 * max(-nr, 0.0));
-        float through = p.z > u_hubShape[0].z ? 0.7 : p.z > u_hubShape[0].w ? 0.3 : 0.0;
+        float through = works ? (rho < 3.9 ? 0.0 : 0.6) : p.z > u_hubShape[0].z ? 0.7 : p.z > u_hubShape[0].w ? 0.3 : 0.0;
         light += u_lightColor.rgb * through * (0.93 * column_at(p, hn) + 0.15 * (0.6 + 0.4 * max(-nr, 0.0)));
     } else {
         // Outside: the column, and the lit floor and caps all round, which near the axis are in
         // every direction but along it. The cap round a hub is lit as the floor is (fs_endcap), so
         // this is more than the floor's own ambient, or the hub is a dark plug in a bright dome.
         light = u_lightColor.rgb * (0.93 * column_at(p, hn) + 0.62 * (0.8 + 0.2 * nr));
+        // Among the Heat Works' stacks little of that comes in.
+        if (works && p.z > 2.0 && p.z < 95.0) light *= mix(0.30, 1.0, smoothstep(18.0, 47.0, rho));
     }
     vec3 col = base * light;
     float edge = pow(1.0 - clamp(abs(dot(view, n)), 0.0, 1.0), 3.0);

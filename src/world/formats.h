@@ -318,6 +318,7 @@ struct HubEnd
     double      apex_y = 0;             // map y of the apex, on the axis
     float       hatch_rgb[3] = {1, 1, 1};
     bool        cargo = false;          // the docking gear: the north hub's
+    bool        works = false;          // the Heat Works stand here (docs/decisions/0032), not a hub: no drum
 };
 
 // The three trusses that hold the light column's cap, in a hub's frame: the first at `at` degrees about
@@ -369,6 +370,23 @@ struct HubFlights
     std::vector<CraftKnot> out, back, axis;
 };
 
+// The cooling's big pipes where they show (tools/brine_pipes.py; world/pipes.h has them): `bundles` alike
+// round each hub, a flange and a saddle every so many metres along one, and the colours by world::PipeKind.
+struct HubPipes
+{
+    int                               bundles = 0;      // 0 in worlds from before them
+    float                             saddle_every = 0;
+    std::vector<std::array<float, 3>> colors;
+};
+
+// The Heat Works' rooms (tools/hub_shapes.py), in their end's frame: the gallery's ceiling and floor from
+// the axis and its ends along it; the garden's middle on the axis and its radius.
+struct HubWorks
+{
+    float gallery[4] = {0, 0, 0, 0};
+    float garden[2]  = {0, 0};
+};
+
 struct HubManifest
 {
     float hatch_radius = 0;
@@ -383,6 +401,8 @@ struct HubManifest
     float      cap_radius = 0, cap_z[2] = {0, 0};   // the column's dark cap
     HubHangar  hangar;                  // bays 0 in worlds from before the craft
     std::optional<HubFlights> flights;
+    HubPipes   pipes;
+    HubWorks   works;
     std::vector<HubEnd> ends;
 };
 

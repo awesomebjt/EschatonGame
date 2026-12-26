@@ -31,7 +31,7 @@ class HubSystem
 public:
     bool   create(const world::Manifest& m, const world::HubInterior& interior);
     bool   enabled() const { return !m_hubs.empty(); }
-    size_t count() const { return m_hubs.size(); }
+    size_t count() const { return m_hubs.size(); }   // the ends with a drum
     double clock = 0;   // main.cpp keeps it at TrainSystem::clock
 
     const physics::RotatingFrame& frame(int hub) const { return m_hubs[static_cast<size_t>(hub)].frame; }

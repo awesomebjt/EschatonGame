@@ -249,7 +249,11 @@ what the frame took before.
   system's `clock`, not the step's time: up to one 120 Hz step of the drum's turn off, about 1 cm.
 - [ ] A docked craft's foot pads are flat on curved trap-door leaves and sink 2.5 cm into them at
   their outer corners.
-- [ ] The south hub has no craft: its gates and trap doors stay shut and its harnesses parked.
+- [ ] The cooling's pipes on the struts and domes don't collide (nor do the hubs' outsides or the trusses), and
+  cast no shadow on the dome they lie on. Nothing of the rest of `docs/CLIMATE.md` is built.
+- [ ] The Heat Works' gallery, garden and tunnel (`docs/decisions/0032-heat-works.md`) are empty glass: nothing in them
+  collides, one can't move about in them without weight, no cable car comes up the dome to the dock, and behind the window
+  is a dark disc, since nothing outside the hull is drawn.
 - [ ] E does nothing: `g_target` in `main.cpp` waits for something to offer itself.
 - [ ] The light column lights what is beside it no more than the ground: `column_light` treats it as
   an endless line and has no falloff, and it still lights as though it ran to the poles. Only the

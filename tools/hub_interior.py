@@ -11,7 +11,7 @@ drum: x metres round its floor in the direction it spins (wrapping at WRAP), y a
 map y runs, up from its floor toward the axis. At the north end, where going in is going down map y,
 y is minus the depth in from the apex; `depth` below is that depth, the same at both ends.
 
-Furniture is only in the north hub's drum: the south's is empty and unlit (docs/decisions/0015).
+Only the north hub has a drum: at the south end are the Heat Works (docs/decisions/0032), with nothing here.
 
 Every prop is modelled with its front, the side one uses it from, toward its local -y, standing on its
 local z = 0 at its middle.
@@ -207,13 +207,12 @@ SPAWN_SECTOR, SPAWN_DEPTH = 1, BULK[0] - 14.0
 
 
 # -- The drums' walls, floor and ceiling ----------------------------------------------------------
-def walls(inward, craft=True):
+def walls(inward):
     """Boxes (x0, x1, y0, y1, z0, z1) in a drum's map, closing what one can walk in: the floor, with a
     hole for each bay's trap door, the ceiling over the Control Can and the gates, the steel wall, the
     bulkhead with its doorways, the gates' glass wall with a doorway to each bay, and the hangar's glass.
-    The bays have no ceiling: the craft come down from the axis there. Where the craft fly from, the
-    trap doors' leaves and the gates' leaves move, so the engine adds them (game::CraftSystem); in a hub
-    without craft they are shut for good, and are walls here."""
+    The bays have no ceiling: the craft come down from the axis there. The trap
+    doors' leaves and the gates' leaves move, so the engine adds them (game::CraftSystem)."""
     def at(d0, d1):
         y0, y1 = inward * d0, inward * d1
         return min(y0, y1), max(y0, y1)
@@ -233,9 +232,6 @@ def walls(inward, craft=True):
         out.append((x + half, x + SECTOR - half, *at(t0, t1), -1.0, 0.0))
         out.append((x + gate, x + SECTOR - gate, *at(*GATE), -1.0, hs.CEILING + 1.0))
         out.append((x - gate, x + gate, *at(*GATE), hs.GATE_H, hs.CEILING + 1.0))
-        if not craft:
-            out.append((x - half, x + half, *at(t0, t1), -1.0, 0.0))
-            out.append((x - gate, x + gate, *at(*GATE), -1.0, hs.GATE_H))
     return [tuple(round(v, 4) for v in b) for b in out]
 
 
@@ -243,7 +239,7 @@ def document():
     """interior.json, without the glbs, which index.json lists by prop name."""
     ends = []
     for e in hs.ENDS:
-        end = dict(name=e["name"], lit=bool(e["cargo"]), walls=walls(e["inward"], craft=bool(e["cargo"])), props=[])
+        end = dict(name=e["name"], lit=bool(e["cargo"]), walls=[] if e.get("works") else walls(e["inward"]), props=[])
         if e["cargo"]:
             lay = north()
             end["props"] = lay.props

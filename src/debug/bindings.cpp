@@ -789,14 +789,15 @@ world::HubFrame hub_frame(mrb_state* mrb, mrb_int i)
     return {g_host->radius, e.apex_y, e.inward};
 }
 
-// Hub.__ends → [[name, inward], ...]
+// Hub.__ends → [[name, inward, the Heat Works?], ...]
 mrb_value hub_ends(mrb_state* mrb, mrb_value)
 {
     mrb_value out = mrb_ary_new(mrb);
     if (g_host->hubs)
         for (const world::HubEnd& e : g_host->hubs->ends) {
-            const mrb_value v[2] = {mrb_str_new_cstr(mrb, e.name.c_str()), mrb_int_value(mrb, e.inward)};
-            mrb_ary_push(mrb, out, mrb_ary_new_from_values(mrb, 2, v));
+            const mrb_value v[3] = {mrb_str_new_cstr(mrb, e.name.c_str()), mrb_int_value(mrb, e.inward),
+                                    mrb_bool_value(e.works)};
+            mrb_ary_push(mrb, out, mrb_ary_new_from_values(mrb, 3, v));
         }
     return out;
 }
@@ -835,6 +836,7 @@ mrb_value hub_to_start(mrb_state* mrb, mrb_value)
     hub_frame(mrb, i);   // raises for no such hub
     const game::HubSystem* hubs = g_host->hub_walk;
     if (!hubs || !hubs->enabled()) mrb_raise(mrb, E_RUNTIME_ERROR, "the hubs' interiors didn't load; nowhere to stand");
+    if (i >= static_cast<mrb_int>(hubs->count())) mrb_raise(mrb, E_ARGUMENT_ERROR, "no drum there: the Heat Works");
     game::DrumPlace at{static_cast<int>(i), 0.0, 0.0, 0.0};
     double yaw = 0;
     const auto start = hubs->spawn();
@@ -1495,12 +1497,13 @@ module Hub
     i
   end
 
-  # To a hub's drum: walking, one stands in its reception (the south's has none: the middle of its
-  # floor), looking at the hangar's doorway. With z, the camera to (x, y, z) in the hub's frame instead,
+  # To a hub's drum: walking, one stands in its reception, looking at the hangar's doorway. At the south
+  # end, where there is none, to the Heat Works' gallery, noclip, looking at the city. With z, the camera to (x, y, z) in the hub's frame instead,
   # z metres in from the apex along the axis and x and y across it, looking along the axis into the
   # habitat; in noclip unless one would stand in the drum there, since only the drums are walkable.
   def self.go(where = :north, z = nil, x = 0.0, y = -46.35)
     i = index(where)
+    z ||= 120.0 if __ends[i][2]
     if z
       __place(i, x.to_f, y.to_f, z.to_f)
       Player.noclip = true unless __in_drum
@@ -1691,7 +1694,7 @@ def help
     Trains                      .count .enabled .nearest .ride .state(i) .drawn .clock (s; settable offline)
     Trains.board(i = nearest)   stand in a train's aisle; Trains.all(:express) lists the expresses
                                 (also :loop, :local)
-    Hub.go(:north)              into a hub's reception (also :south); Hub.go(:north, z) z m in, noclip; Hub.where
+    Hub.go(:north)              into the hub's reception (:south, the Heat Works); Hub.go(:north, z) z m in, noclip; Hub.where
     Hub.stand(:north, x, depth) stand in a hub's drum, x m round its floor and depth m in from the apex
     Craft                       the passenger craft: .count .cycle (s) .ride .state(i)
     Craft.board(i = 0)          stand in a craft's aisle, wherever it is

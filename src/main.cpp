@@ -47,6 +47,7 @@
 #include "render/monument_lights.h"
 #include "render/lamp_lights.h"
 #include "render/marking_renderer.h"
+#include "render/pipe_renderer.h"
 #include "render/shader.h"
 #include "render/bridge_renderer.h"
 #include "render/craft_renderer.h"
@@ -67,6 +68,7 @@
 #include "world/hull.h"
 #include "world/hub_interior.h"
 #include "world/markings.h"
+#include "world/pipes.h"
 #include "world/train_models.h"
 #include "world/train_shape.h"
 #include "world/tree_models.h"
@@ -141,6 +143,7 @@ static physics::RotatingFrame  g_frame;
 static game::TrainSystem       g_trains;
 static game::HubSystem         g_hub_walk;   // the hubs' drums as somewhere to walk; its clock is g_trains'.
 static render::HubRenderer      g_hubs;      // the hubs at the apexes
+static render::PipeRenderer     g_pipes;     // the cooling's pipes on the struts and the domes
 static game::CraftSystem       g_craft;     // the passenger craft from the north hub; its clock is g_trains'.
 static render::HeadLights      g_head_lights;     // the moving cars' beams on the road
 static std::vector<render::HeadBeam> g_beams;     // this frame's
@@ -548,6 +551,8 @@ static bool load_scene()
                 fprintf(stderr, "load_scene: hub shaders missing; the hubs aren't drawn\n");
         }
     }
+    if (const auto pipes = world::load_pipes(g_world_dir, m); pipes && !g_pipes.create(m, *pipes))
+        fprintf(stderr, "load_scene: pipe shaders missing; the pipes aren't drawn\n");
     g_debug_host.hub_walk  = &g_hub_walk;
     g_debug_host.hub_clock = &g_hub_walk.clock;
 
@@ -1125,6 +1130,7 @@ static void render_scene()
     g_craft_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_craft);
     g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
+    g_pipes.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light);
     g_avatars.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_avatar_list);
     submit_balls(reversed_z);
     gather_figures();
@@ -1428,6 +1434,7 @@ static void free_scene()
     g_features.destroy();
     g_train_models.destroy();
     g_hubs.destroy();
+    g_pipes.destroy();
     g_hub_walk = {};
     g_craft_models.destroy();
     g_craft_lights.destroy();

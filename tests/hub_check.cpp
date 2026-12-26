@@ -127,7 +127,7 @@ void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw)
     const int    hub = start->at.hub;
     const int    s   = hubs.map(hub).inward;
     const double wrap = hubs.wrap(hub), sector = wrap / 6.0;
-    const double near = interior->depth[0], far = interior->depth[1];
+    const double near = interior->depth[0];
     hubs.clock = 1234.5;
 
     // The drum's map axes are the habitat's local map axes where it is: a step round it is a step
@@ -227,27 +227,28 @@ void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw)
                   sim.worst_penetration);
     check(std::fabs(depth_of(at) - (near + 0.3)) < 0.05 && sim.worst_penetration < 0.02, "the steel wall stops one", buf);
 
-    // Through the bulkhead's doorway to the gates, and up to them: the bays beyond are the craft's. Where
-    // there are craft the gates move with them and the craft check walks into them; the other hub's
-    // (the south's, empty) are shut for good, the first wall past the bulkhead across a doorway's middle.
+    // The Heat Works at the south apex have no drum: nowhere there is a drum's, and the drums are the ends without
+    // them, first. (The gates move with the craft: the craft check walks through the north's.)
     {
-        const int    other = 1 - hub;
-        const double so    = hubs.map(other).inward;
-        double       gate  = far;
-        for (const world::HubBox& w : interior->ends[static_cast<size_t>(other)].walls) {
-            const double from = std::min(so * w[2], so * w[3]);
-            if (w[0] <= 0.0f && w[1] >= 0.0f && w[4] < 0.5f && w[5] > 1.5f && from > m.hubs->bulkhead + 0.5)
-                gate = std::min(gate, from);
+        size_t drums = 0;
+        bool   in_order = true, none = true;
+        for (size_t e = 0; e < m.hubs->ends.size(); ++e) {
+            const world::HubEnd& end = m.hubs->ends[e];
+            if (!end.works) {
+                in_order = in_order && drums == e;
+                ++drums;
+                continue;
+            }
+            const world::HubFrame f{m.radius, end.apex_y, end.inward};
+            for (double rho = 1.0; rho < 50.0; rho += 4.0)
+                for (double z = 5.0; z < 180.0; z += 5.0) {
+                    double x, y, alt;
+                    f.to_map({rho, 0.0, z}, x, y, alt);
+                    none = none && !hubs.find(x, y, alt);
+                }
         }
-        game::place_in_hub(sim.reg, sim.player, m.radius, hubs, {other, 0.0, so * d0, 0.02});
-        sim.worst_penetration = 0;
-        sim.run(8.0, 1.0, 0.0, static_cast<float>(so > 0 ? 0.0 : k_pi), false, true);
-        at = sim.in_hub();
-        std::snprintf(buf, sizeof buf, "hub %d, stopped %.3f m in (its gate at %.2f, the hangar's end at %.2f); "
-                      "penetration %.3f m", at.hub, so * at.y, gate, far, sim.worst_penetration);
-        check(at.hub == other && gate < far - 1.0 && std::fabs(so * at.y - (gate - 0.3)) < 0.05
-                  && sim.worst_penetration < 0.02,
-              "through a doorway to a shut gate", buf);
+        std::snprintf(buf, sizeof buf, "%zu drums for %zu ends", hubs.count(), m.hubs->ends.size());
+        check(in_order && none && hubs.count() == drums && drums + 1 == m.hubs->ends.size(), "no drum in the Heat Works", buf);
     }
 
     // Beside the doorway the bulkhead is a wall.

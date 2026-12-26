@@ -28,6 +28,7 @@ assets/world/
 ├── people.bin               every person standing or sitting and every parked car (tools/street_life.py)
 ├── traffic.bin              the traffic's lanes and cars (tools/street_life.py)
 ├── walks.bin                the ways of those who walk (tools/walkers.py)
+├── pipes.bin                the cooling's pipes at the hubs (tools/brine_pipes.py)
 ├── markings.bin             the paint on the roads and the manhole covers (tools/road_markings.py)
 ├── paths.npz                where the footpaths, benches and clearings keep trees off (tools/paths.py)
 ├── trees.bin                every park and forest tree (tools/place_trees.py)
@@ -46,7 +47,8 @@ assets/models/shops/, eateries/, lobbies/   the skyscrapers' ground floors' (too
 assets/models/hub/
 ├── index.json               part → glb per LOD, LOD bands, materials (colours) in order, props
 ├── interior.json            the drums' furniture, walls and start (tools/hub_interior.py)
-├── 00_shell/, 01_drum/, 02_spar/   lod0…3.glb, the hubs' three parts (tools/forma_hub.py)
+├── 00_shell/, 01_drum/, 02_spar/   lod0…3.glb, the hub's three parts (tools/forma_hub.py)
+├── 08_works/                lod0…3.glb, the Heat Works
 ├── 03_leaf_a/ … 07_gate_b/  lod0…1.glb, a bay's moving parts: trap-door leaves, harness, gate leaves
 └── props/                   one glb per piece of furniture
 
@@ -413,7 +415,10 @@ The manifest's `hubs` block carries the dimensions of the hubs at the apexes (`t
   `rest`, the radius a docked craft's feet stand at.
 - `ends`, one per hub: `name`, `inward` (the sign of map y going into the habitat), `apex_y` (map y
   of the apex), `hatch` (its colour) and `cargo` (whether its bay holds the containers and arms; the
-  hub with cargo also has the craft).
+  hub with cargo also has the craft); `works`, true where the Heat Works stand in place of a hub, without a drum.
+  Those ends come last.
+- `works`: the Heat Works' rooms: `gallery` (its ceiling and floor from the axis, and its two ends along it) and
+  `garden` (its middle on the axis, and its radius).
 - `flights` (`tools/craft_routes.py`): the craft's routes, in the north hub's frame, for the first
   pad, turned about z for the others: `out` (from the drop's end to the pad), `back` (from the pad to
   the axis) and `axis` (along it into the hangar), each a list of knots `[t, x, y, z, vx, vy, vz,
@@ -421,6 +426,14 @@ The manifest's `hubs` block carries the dimensions of the hubs at the apexes (`t
   `pad_phi` (the first pad's angle about z), `drop` (s of free fall), `lift` (m the harness lifts a
   craft off its doors before they open), `release` (the bay's angle past `pad_phi` when it lets go)
   and `queue` (z on the axis where a craft starts in).
+- `pipes` (`tools/brine_pipes.py`): the cooling's pipes, whose `file` is `pipes.bin`: `bundles` round each hub, alike;
+  `saddle_every`, metres between a pipe's flanges and saddles; `kinds`, each a `name` and `color`, in the order of
+  `world::PipeKind` (cold, warm, hot, steel, concrete).
+
+`pipes.bin`: `"PIPE"`, u32 version 1, u32 ends (as `hubs.ends`); each end u32 pipes, u32 supports, then the pipes of the
+first strut's bundle: u32 kind, u32 stations, f32 × 3 the direction of its top at the first one, and the stations, the way
+it flows: f32 x, y, z of the middle line in the hub's frame, f32 outside radius, f32 metres along. Then the supports, each
+u32 kind and f32 × 12, a box: its middle and three half axes (along the pipe, across, up).
 
 `tools/forma_hub.py` models both hubs from the same numbers as three parts in hub-local metres (x, y
 across the axis, z along it from the apex inward; glTF's (x, −z, y)): `shell`, fixed to the habitat,

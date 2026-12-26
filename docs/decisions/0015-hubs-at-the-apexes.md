@@ -4,6 +4,8 @@ Date: 2026-12-22
 Status: decided; being built in phases (below). Supersedes 0013, and what 0012 says about the
 scaffolds. The flying craft are still to come.
 
+(The south hub is gone: the Heat Works stand there, 0032.)
+
 ## Decision
 
 - **No scaffolds.** The masts, their freight elevators, the arms over the mountains and their trams

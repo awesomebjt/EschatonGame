@@ -3,9 +3,9 @@ forma_hub.py  --  the hubs at the apexes (hub_shapes.py), modelled in Forma at f
 
     python3 forma_hub.py [--out ../assets/models/hub] [--jobs 6] [--types shell,drum,spar,props]
 
-Three parts, in hub-local metres: z along the axis from the apex into the habitat, x and y
-across it (world/hub.h places them). Both ends' hubs are drawn from them; the engine colours the
-hatches per end.
+Four parts, in hub-local metres: z along the axis from the apex into the habitat, x and y
+across it (world/hub.h places them). The north end is the shell, the drum and the spar; the south the
+works and the spar.
 
     shell   fixed to the habitat, from the apex to the bulkhead: the hull and its hoops, the apex
             wall and its hatch, the docking bay's lining and lamps, the avenue's beam in the bay,
@@ -17,6 +17,10 @@ hatches per end.
             the glass end round the opening
     spar    fixed to the habitat, beyond the hub: the dark cap on the light column's end, and the
             three trusses with their conduits that hold it from the collar
+
+    works   the Heat Works at the south apex (docs/decisions/0032): the wall, the frame, the stacks of
+            exchanger plates, and beyond them the glass gallery, the garden and the tunnel between them
+            and the window. Their pipes are tools/brine_pipes.py's
 
 And the bays' moving parts, in bay 0 (the drum's +x), shut and holding a craft at rest, for the engine
 to place in every bay and move with its craft (game/craft.h), two LODs (the hub's first two):
@@ -82,6 +86,7 @@ fb.MAT_INDEX = {name: i for i, (name, _, _) in enumerate(MATERIALS)}
 
 PARTS = ["shell", "drum", "spar"]
 BAY_PARTS = ["leaf_a", "leaf_b", "harness", "gate_a", "gate_b"]   # moved by the engine, two LODs
+LAST_PARTS = ["works"]           # after the bays', so that their folders keep their numbers
 LOD_BANDS = [300.0, 1500.0, 6000.0]
 SEGS = (192, 96, 48, 24)            # round the axis, per LOD
 
@@ -409,6 +414,152 @@ class Hub(fbr.Module):
             self.around(key, box(r0, r1, -0.3, 0.3, min(z, z + s * 0.35), max(z, z + s * 0.35)), hs.DOORS, "steel")
 
 
+    # -- the Heat Works ----------------------------------------------------------------------
+    def works(self):
+        lod, n = self.lod, SEGS[self.lod]
+        r0, r1 = hs.WORKS_FRAME
+        b0, b1 = hs.BANK_R
+        z0, z1 = hs.BANK_Z
+        half = hs.BANK_HALF
+        each = 360.0 / hs.WORKS_BANKS
+        c_in, c_out, g0, g1 = hs.GALLERY
+        mid, garden = hs.GARDEN
+
+        # The wall at the apex, whole but for the window, and what passes it: the radiators' own lines from
+        # each stack, and the hot loop's (brine_pipes.py).
+        wall = self.solid("wall", disc(r1, -0.6, 1.4, n), mat="plate")
+        if lod < 3:
+            wall.cut(disc(hs.WINDOW_R, 0.05, 3.0, max(24, n // 4)))
+        self.around("longeron", box(r0, r1, -0.6, 0.6, 0.0, hs.SHELL_L), hs.WORKS_BANKS, "hull", each / 2)
+        rc0, rc1, c0, c1 = hs.COLLAR
+        self.ring("collar", rc1, r0 - 1.0, c0, c1, "steel")
+        for k, z in enumerate(hs.WORKS_HOOPS):
+            self.ring(f"hoop{k}", r1 - 0.05, r0 - 0.4, z - 0.5, z + 0.5, "hull", n)
+
+        # The stacks: thin plates standing out of a dark core.
+        if lod == 3:
+            self.ring("stacks", b1, b0, z0, z1, "dark", n)
+        else:
+            steps = (4, 2, 1)[lod]
+            self.around("core", sector(b0 + 0.5, b1 - 0.8, half - 0.9, z0, z1, steps), hs.WORKS_BANKS, "dark")
+            self.around("stack_end", sector(b0 - 0.4, b1 + 1.2, half + 0.5, z0 - 1.2, z0 + 0.02, steps), hs.WORKS_BANKS, "steel")
+            self.around("stack_top", sector(b0 - 0.4, b1 + 1.2, half + 0.5, z1 - 0.02, z1 + 1.2, steps), hs.WORKS_BANKS, "steel")
+            self.around("manifold", box(b1 - 1.0, b1 + 1.0, -1.3, 1.3, z0 + 6.0, z1 - 6.0), hs.WORKS_BANKS, "plate")
+        if lod < 2:
+            pitch, thick = ((1.9, 0.45), (3.8, 1.1))[lod]
+            count = int((z1 - z0) / pitch)
+            self.units["plate"] = fb.Unit("plate", "steel", sector(b0, b1, half, -thick / 2, thick / 2, (3, 1)[lod]))
+            for k in range(hs.WORKS_BANKS):
+                for i in range(count):
+                    self.placements.append(("plate", each * k, (0.0, 0.0, z0 + (z1 - z0) * (i + 0.5) / count)))
+            for j, r in enumerate((24.0, 36.0)):
+                self.around(f"line{j}", f"cyl(1.3, {f(z0 + 0.5)}, segs={(16, 8)[lod]}, at=({f(r)},0,0), z0=0.5)", hs.WORKS_BANKS, "paint")
+                self.around(f"sleeve{j}", f"cyl(2.0, 1.2, segs={(16, 8)[lod]}, at=({f(r)},0,0), z0=1.3)", hs.WORKS_BANKS, "steel")
+            self.around("wall_rib", box(9.0, r0 + 0.1, -0.35, 0.35, 1.3, 2.4), hs.WORKS_BANKS, "steel", each / 2)
+            self.around("gusset", upright([(r1 - 0.05, c0 - 8.0), (rc1 - 0.5, c0 + 0.02), (r1 - 0.05, c0 + 0.02)], -0.2, 0.2),
+                        2 * hs.WORKS_BANKS, "steel", each / 4)
+            # Catwalks round the stacks, with a rail.
+            for k, z in enumerate((54.0, 92.0)):
+                self.ring(f"walk{k}", r0 - 0.3, b1 + 1.6, z + 0.5, z + 0.62, "deck", n)
+                self.ring(f"rail{k}", b1 + 1.75, b1 + 1.6, z + 1.5, z + 1.6, "frame", n)
+        if lod == 0:
+            # Braces between the longerons, crossed, but where the ring stands.
+            for k, (a, b) in enumerate(((4.0, 28.0), (28.0, 54.0), (54.0, 80.0), (126.5, 147.0))):
+                for j, turn in enumerate((-1.0, 1.0)):
+                    t = math.radians(each / 2)
+                    r = r1 - 0.7 - 0.25 * j
+                    self.around(f"brace{k}{j}", "tube([(%s,%s,%s),(%s,%s,%s)], r=0.2, segs=6)" % tuple(
+                        f(v) for v in (r * math.cos(t), -turn * r * math.sin(t), a, r * math.cos(t), turn * r * math.sin(t), b)),
+                        hs.WORKS_BANKS, "steel")
+
+        # The window at the apex: nothing of what is outside is drawn yet, so behind it is the dark.
+        w = hs.WINDOW_R
+        ends = max(24, n // 4)
+        if lod < 3:
+            self.solid("space", disc(w + 0.1, 0.02, 0.12, ends), mat="dark")
+            self.ring("porch", w + 1.2, w + 0.5, 0.6, 9.0, "hull", ends)
+            self.ring("porch_end", w + 1.2, hs.TUNNEL_R - 0.1, 8.7, 9.0, "hull", ends)
+        if lod < 2:
+            self.solid("pane", disc(w + 0.05, 0.62, 0.70, ends), mat="glass")
+            self.ring("pane_rim", w + 0.02, w - 0.25, 0.5, 0.95, "steel", ends)
+            self.ring("pane_ring", 3.1, 2.9, 0.55, 0.85, "steel", ends)
+            self.around("pane_bar", box(2.9, w, -0.1, 0.1, 0.55, 0.85), 8, "steel")
+
+        # The tunnel along the axis, from there to the garden.
+        g_near = mid - math.sqrt(garden ** 2 - hs.TUNNEL_R ** 2)
+        self.ring("tunnel", hs.TUNNEL_R, hs.TUNNEL_R - 0.25, 8.8, g_near + 0.2, "hull", ends)
+        if lod < 2:
+            for k in range(8):
+                z = 15.0 + 10.0 * k
+                self.ring(f"tunnel_hoop{k}", hs.TUNNEL_R + 0.25, hs.TUNNEL_R - 0.05, z - 0.2, z + 0.2, "steel", ends)
+                if lod == 0:
+                    self.ring(f"tunnel_lamp{k}", hs.TUNNEL_R - 0.24, hs.TUNNEL_R - 0.32, z + 4.8, z + 5.2, "lamp", ends)
+
+        # The garden: a sphere of glass on white ribs, its beds a band round its middle.
+        around = max(24, n // 4) if lod < 2 else 24
+        rows = (24, 16, 10, 6)[lod]
+        open_ = math.asin(hs.TUNNEL_R / garden)
+        def bow(r):
+            return [(r * math.sin(a), mid - r * math.cos(a))
+                    for a in (open_ + (math.pi - open_) * k / rows for k in range(rows + 1))]
+        inner = [(max(r, 0.0), z) for r, z in bow(garden - 0.12)]
+        outer = [(max(r, 0.0), z) for r, z in bow(garden)]
+        inner[-1], outer[-1] = (0.0, inner[-1][1]), (0.0, outer[-1][1])
+        self.solid("garden", f"revolve({plist(outer + inner[::-1])}, segs={around})", mat="glass")
+        rib = 0.16 if lod < 2 else 0.3
+        for k, a in enumerate((25.0, 50.0, 75.0, 105.0, 130.0, 155.0) if lod < 3 else (90.0,)):
+            t = math.radians(a)
+            r, z = garden * math.sin(t), mid - garden * math.cos(t)
+            self.ring(f"parallel{k}", r + rib, r - rib, z - rib, z + rib, "hull", around)
+        steps = (16, 10, 6, 4)[lod]
+        arc_ = [(garden * math.sin(a), mid - garden * math.cos(a)) for a in (open_ + (math.pi - open_ - 0.02) * k / steps for k in range(steps + 1))]
+        self.around("meridian", f"tube([{','.join(f'({f(r)},0,{f(z)})' for r, z in arc_)}], r={f(rib * 1.15)}, segs={(6, 4, 4, 4)[lod]})",
+                    (24, 12, 12, 6)[lod], "hull")
+        self.ring("bed", garden - 0.9, garden - 1.4, mid - 6.0, mid + 6.0, "deck", around)
+        if lod == 0:
+            for k, z in enumerate((mid - 6.2, mid + 6.2)):
+                self.ring(f"bed_lamp{k}", garden - 1.3, garden - 1.6, z - 0.15, z + 0.15, "lamp", around)
+
+        # The gallery: a floor outward, in two walks with a strip of glass between, glass all round the rest,
+        # on ribs; lamps along its edges.
+        s0, s1 = mid - 4.5, mid + 6.5
+        for k, (a, b) in enumerate(((g0 - 0.3, s0), (s1, g1 + 0.3))):
+            self.ring(f"gallery_floor{k}", c_out + 0.6, c_out, a, b, "wood", n)
+            self.ring(f"gallery_skin{k}", c_out + 0.7, c_out + 0.55, a, b, "hull", n)
+            edge = b if k == 0 else a
+            self.ring(f"strip_lamp{k}", c_out + 0.45, c_out + 0.12, edge - 0.12, edge + 0.12, "lamp", n)
+        self.ring("strip", c_out + 0.32, c_out + 0.2, s0, s1, "glass", n)
+        self.around("strip_rib", box(c_out + 0.1, c_out + 0.65, -0.15, 0.15, s0, s1), (48, 24, 24, 12)[lod], "hull")
+        self.ring("gallery_glass", c_in, c_in - 0.12, g0, g1, "glass", n)
+        for k, z in enumerate((g0, g1)):
+            self.ring(f"gallery_end{k}", c_out + 0.05, c_in - 0.12, z - 0.05, z + 0.05, "glass", n)
+            self.ring(f"gallery_top{k}", c_in + 0.05, c_in - 0.45, z - 0.3, z + 0.3, "hull", n)
+            inside = 0.45 if z == g0 else -0.45
+            self.ring(f"gallery_lamp{k}", c_in + 0.35, c_in + 0.06, min(z, z + inside), max(z, z + inside), "lamp", n)
+        if lod < 3:
+            count = (48, 24, 24)[lod]
+            for k, z in enumerate((g0, g1)):
+                self.around(f"gallery_post{k}", box(c_in - 0.1, c_out + 0.1, -0.1, 0.1, z - 0.15, z + 0.15), count, "hull")
+            self.around("gallery_rib", box(c_in - 0.3, c_in - 0.05, -0.12, 0.12, g0, g1), count, "hull")
+        if lod == 0:
+            for k in range(1, 4):
+                z = g0 + (g1 - g0) * k / 4
+                self.ring(f"gallery_hoop{k}", c_in - 0.1, c_in - 0.25, z - 0.08, z + 0.08, "hull", n)
+            for k, z in enumerate((g0 + 0.5, g1 - 0.5)):
+                self.ring(f"hand{k}", c_out - 1.05, c_out - 1.12, z - 0.04, z + 0.04, "steel", n)
+
+        # The passages between them, and where a cable car up the dome would dock.
+        length = c_in - garden + 1.2
+        for k, at in enumerate(hs.SPOKES if lod < 3 else ()):
+            self.around(f"spoke{k}", f"cyl(2.2, {f(length)}, segs={(24, 12, 8)[lod]}, axis=x, at=({f(garden - 0.6 + length / 2)},0,{f(mid)}))",
+                        1, "hull", at)
+        if lod < 3:
+            self.around("dock", box(c_out + 0.5, 56.0, -4.0, 4.0, mid - 7.0, mid + 7.0), 1, "plate", hs.DOCK_AT)
+            self.around("dock_door", box(55.9, 56.1, -2.4, 2.4, mid - 3.5, mid + 3.5), 1, "dark", hs.DOCK_AT)
+        if lod == 0:
+            for k, (y0, y1, a, b) in enumerate(((-2.8, -2.4, -3.9, 3.9), (2.4, 2.8, -3.9, 3.9), (-2.4, 2.4, -3.9, -3.5), (-2.4, 2.4, 3.5, 3.9))):
+                self.around(f"dock_rim{k}", box(55.9, 56.2, y0, y1, mid + a, mid + b), 1, "frame", hs.DOCK_AT)
+
     # -- the spar ----------------------------------------------------------------------------
     def spar(self):
         lod, n = self.lod, SEGS[self.lod]
@@ -628,7 +779,7 @@ def main():
     ap.add_argument("--forma", default=shutil.which("forma") or "forma")
     a = ap.parse_args()
     jobs = max(1, min(a.jobs, (os.cpu_count() or 4) * 3 // 4))
-    want = [t for t in a.types.split(",") if t] or PARTS + BAY_PARTS + ["props"]
+    want = [t for t in a.types.split(",") if t] or PARTS + BAY_PARTS + LAST_PARTS + ["props"]
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     index_path = os.path.join(out, "index.json")
@@ -642,6 +793,12 @@ def main():
         if name in want:
             t0 = time.time()
             old[name] = fbr.build(ti, name, out, a.forma, jobs, Hub, {}, tool)
+            print(f"{name:9s} {' / '.join(str(l['triangles']) for l in old[name]['lods'])} triangles, "
+                  f"{time.time() - t0:.1f} s")
+    for ti, name in enumerate(LAST_PARTS):
+        if name in want:
+            t0 = time.time()
+            old[name] = fbr.build(len(PARTS) + len(BAY_PARTS) + ti, name, out, a.forma, jobs, Hub, {}, tool)
             print(f"{name:9s} {' / '.join(str(l['triangles']) for l in old[name]['lods'])} triangles, "
                   f"{time.time() - t0:.1f} s")
     # The bays' moving parts are drawn only near (the hub's LOD0 and 1): two LODs.
@@ -666,17 +823,17 @@ def main():
             props[name] = e
         print(f"props     {sum(e['lods'][0]['triangles'] for e in props.values())} triangles in "
               f"{len(props)} props, {time.time() - t0:.1f} s")
-    missing = [n for n in PARTS + BAY_PARTS if n not in old] + [n for n in hi.PROP_NAMES if n not in props]
+    missing = [n for n in PARTS + BAY_PARTS + LAST_PARTS if n not in old] + [n for n in hi.PROP_NAMES if n not in props]
     if missing:
         sys.exit(f"no model yet for {', '.join(missing)}; run without --types")
     doc = dict(version=1, generator=tool,
-               note="The hubs at the apexes, modelled in Forma from tools/hub_shapes.py; both ends' are drawn "
-                    "from these, the hatches coloured per end. The props are the drums' furniture, laid out "
+               note="The hub at the north apex (shell, drum, spar) and the Heat Works at the south (works, spar), "
+                    "modelled in Forma from tools/hub_shapes.py. The props are the drums' furniture, laid out "
                     "by interior.json.",
                axes="glTF Y-up; hub-local (x, y across the axis, z along it from the apex inward) "
                     "= (x, -z, y) of glTF; a prop's local (x across, y back, z up) likewise",
                materials=[dict(name=n, color=list(c), roughness=r) for n, c, r in MATERIALS],
-               lod_bands=LOD_BANDS, modules=[old[n] for n in PARTS + BAY_PARTS],
+               lod_bands=LOD_BANDS, modules=[old[n] for n in PARTS + BAY_PARTS + LAST_PARTS],
                props=[props[n] for n in hi.PROP_NAMES])
     with open(index_path + ".tmp", "w") as fh:
         json.dump(doc, fh, indent=1)

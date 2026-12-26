@@ -30,6 +30,9 @@ At the apex of each cap, on the axis, is a hatch 10 m across, the way in from sp
 The light column stops COLUMN_GAP short of each apex, in a dark cap held by three trusses from a
 collar at the shell's end: from the hangar's glass the habitat's whole floor shows round it.
 
+The south end has no traffic, so no hub: in its place, holding the column's trusses by a collar of the
+same size, stand the Heat Works, where the ring's exchangers are (WORKS below, docs/decisions/0032).
+
 Hub-local axes, in true metres: z along the axis from the apex into the habitat, x and y across it,
 right-handed. world/hub.h turns them into map and render space; the drum turns about z.
 """
@@ -156,10 +159,29 @@ HARNESS_R = REST_R - CRAFT_LUGS - CLAMP - 0.2   # the spreader's middle: its cla
 # rest: in to take one from the axis, out to put it down.
 BEAM_TRAVEL = (RAIL_R["bulk"][0] + 0.4 - BEAM_R[0], RAIL_R["bulk"][1] - 0.35 - BEAM_R[1])
 
+# The Heat Works, at the south apex (docs/decisions/0032-heat-works.md): the exchangers that pass the
+# cooling's heat to the radiators outside, in an open frame the hub's size, fixed to the habitat. There is
+# no way out: only pipes pass the wall at the apex. Beyond the machinery, toward the city, room is kept for
+# visitors: a glass ring round the axis, a glass garden within it on the axis itself, and a tunnel from there
+# through the machinery to a window onto space. Empty so far.
+WORKS_FRAME = (48.2, 50.0)          # the longerons, along z; the hoops reach a little further in
+WORKS_BANKS = 12                    # stacks of exchanger plates, evenly round from +x; a longeron between two
+BANK_R, BANK_Z, BANK_HALF = (17.0, 44.0), (14.0, 90.0), 10.6     # each a wedge, this many degrees each side
+WORKS_HOOPS = (4.0, 28.0, 54.0, 80.0, 92.0)
+GALLERY = (39.0, 47.5, 104.0, 126.0)    # the ring's inside: ceiling and floor from the axis, and along it
+GARDEN = (114.0, 20.0)              # the garden's middle on the axis, and its radius
+TUNNEL_R = 4.0
+WINDOW_R = 6.0
+SPOKES = (30.0, 150.0, 270.0)       # passages from the garden to the ring, between the trusses
+DOCK_AT = 30.0                      # where a cable car up the dome would arrive, on the ring's outside
+WARM_HEADER = (52.6, 40.0, 2.6)     # the ring mains round the frame that the pipes meet (brine_pipes.py):
+COLD_HEADER = (52.0, 65.0, 2.1)     # from the axis, along it, radius
+HOT_HEADERS = ((51.6, 76.0, 1.35), (51.6, 84.0, 1.35))      # from the lamp, and back to it
+
 ENDS = [
     # name, which end of the map, the outer hatch's colour, whether it has the cargo gear
     dict(name="north", inward=-1, hatch=[0.90, 0.90, 0.88], cargo=True),
-    dict(name="south", inward=1, hatch=[0.06, 0.06, 0.07], cargo=False),
+    dict(name="south", inward=1, hatch=[0.06, 0.06, 0.07], cargo=False, works=True),
 ]
 
 
@@ -181,6 +203,7 @@ def block():
         trusses=dict(count=TRUSSES, at=TRUSS_AT, foot=list(TRUSS_FOOT), head=list(TRUSS_HEAD),
                      reach=round(CONDUITS[1] + CONDUIT_R, 4)),
         cap=dict(radius=CAP_R, z=list(CAP_Z)),
+        works=dict(gallery=list(GALLERY), garden=list(GARDEN)),
         hangar=dict(bays=DOORS, middle=BAY_MID, trapdoor=dict(z=list(TRAPDOOR_Z), half=TRAPDOOR_HALF,
                                                              leaf=list(LEAF_R), slide=LEAF_SLIDE),
                     gate=dict(z=GATE_Z, width=GATE_W, height=GATE_H, leaf=GATE_LEAF),

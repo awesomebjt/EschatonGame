@@ -57,6 +57,8 @@ crossing — remember the backdrop shell rotates on rebase, it does not translat
   space, for a camera) and `drum_angle`; `physics_check … hubs` (`tests/hub_check.cpp`) checks them
   against map space and `cylinder.sh`. `hub_models.*` loads `assets/models/hub/` through the
   buildings' reader (`load_model_glb`), the materials matched by name and order, glass moved last.
+  - **`pipes.*`** loads `pipes.bin`, the cooling's pipes at the hubs, in the hubs' frame: the first
+    strut's bundle, for `render::PipeRenderer` and the craft's clearance check.
   - **`DrumMap`** (`hub.h`): a drum's floor as a flat map, x round it in the spin direction (wrapping
     at 2π × floor radius), y as the habitat's map y from the apex, alt toward the axis. Its local axes
     are the habitat map's, which is what lets the player controller and camera work there unchanged;

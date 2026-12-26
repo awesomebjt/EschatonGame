@@ -1,7 +1,7 @@
 {
  "version": 1,
  "generator": "tools/forma_hub.py",
- "note": "The hubs at the apexes, modelled in Forma from tools/hub_shapes.py; both ends' are drawn from these, the hatches coloured per end. The props are the drums' furniture, laid out by interior.json.",
+ "note": "The hub at the north apex (shell, drum, spar) and the Heat Works at the south (works, spar), modelled in Forma from tools/hub_shapes.py. The props are the drums' furniture, laid out by interior.json.",
  "axes": "glTF Y-up; hub-local (x, y across the axis, z along it from the apex inward) = (x, -z, y) of glTF; a prop's local (x across, y back, z up) likewise",
  "materials": [
   {
@@ -520,6 +520,72 @@
       47.99,
       0.0,
       156.04
+     ]
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "name": "works",
+   "lods": [
+    {
+     "glb": "08_works/lod0.glb",
+     "triangles": 55728,
+     "vertices": 94881,
+     "min": [
+      -60.0,
+      -60.0,
+      -0.6
+     ],
+     "max": [
+      60.0,
+      60.0,
+      150.3
+     ]
+    },
+    {
+     "glb": "08_works/lod1.glb",
+     "triangles": 23570,
+     "vertices": 40075,
+     "min": [
+      -60.0,
+      -60.0,
+      -0.6
+     ],
+     "max": [
+      60.0,
+      60.0,
+      150.3
+     ]
+    },
+    {
+     "glb": "08_works/lod2.glb",
+     "triangles": 13878,
+     "vertices": 22851,
+     "min": [
+      -60.0,
+      -60.0,
+      -0.6
+     ],
+     "max": [
+      60.0,
+      60.0,
+      150.3
+     ]
+    },
+    {
+     "glb": "08_works/lod3.glb",
+     "triangles": 5900,
+     "vertices": 9530,
+     "min": [
+      -60.0,
+      -60.0,
+      -0.6
+     ],
+     "max": [
+      60.0,
+      60.0,
+      150.3
      ]
     }
    ]

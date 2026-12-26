@@ -116,6 +116,7 @@ import resolve_overlaps
 import prototypes
 import craft_routes
 import hub_shapes
+import brine_pipes
 import station_shapes
 import landmark_shapes
 import feature_shapes
@@ -344,6 +345,11 @@ def write_features(out_dir, network):
     return dict(file="features.bin", modules=len(rows), sites=sites, types=types)
 
 
+def write_pipes(out_dir, network):
+    """The cooling's pipes at the hubs (brine_pipes.py), which head for the strips."""
+    return brine_pipes.write(out_dir, [z.xc for z in network["zones"]])[0]
+
+
 def write_maglev_only(out_dir):
     """The maglev alone, into an existing export."""
     path = os.path.join(out_dir, "manifest.json")
@@ -361,6 +367,7 @@ def write_maglev_only(out_dir):
     manifest.pop("scaffold", None)
     manifest["hubs"] = hub_shapes.block()
     manifest["hubs"]["flights"] = craft_routes.plan(manifest["hubs"], block["pads"], hub_shapes.R, pc.MAP_H)
+    manifest["hubs"]["pipes"] = write_pipes(out_dir, network)
     with open(path + ".tmp", "w") as f:
         json.dump(manifest, f, indent=1)
     os.replace(path + ".tmp", path)
@@ -421,7 +428,8 @@ def write_manifest(out_dir, chunk_list, network):
         landmarks=landmark_block,
         features=feature_block,
         hubs=dict(hub_shapes.block(), flights=craft_routes.plan(hub_shapes.block(), maglev_block["pads"],
-                                                                hub_shapes.R, pc.MAP_H)),
+                                                                hub_shapes.R, pc.MAP_H),
+                  pipes=write_pipes(out_dir, network)),
         # the skyscraper strips: outer edge to outer edge of their edge avenues
         strips=[dict(x=z.xc, rect=list(z.rect), stations=grid_city.STATIONS, station_pitch=grid_city.STATION_PITCH,
                      street_pitch=grid_city.STREET_PITCH) for z in network["zones"]],

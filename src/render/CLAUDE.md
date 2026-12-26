@@ -388,10 +388,13 @@ lifetime/threading rules.
     `column_light`'s because the cap beside it is lit as floor and a darker hub reads as a hole.
     Inside (within the hull, short of the glass end, and past the shell's end within the drum's
     floor, since the hangar's skin is outside): the hub's own panels, untinted, the same by day
-    and night, times `u_hubEnd.x` (1 in a lit hub, 0.04 in the south one), plus what comes through
+    and night, times `u_hubEnd.x` (1 in a lit hub, 0.04 in a dark one), plus what comes through
     the glass in the hangar (0.7) and the Control Can (0.3): the column, and a little of the lit
     habitat filling the end. Plates and seams fade before they near a pixel; hazard stripes on the
     hatches' rims and round the trap doors.
+  - **The Heat Works** (`m_works`, an end with `works`): one part in place of the shell, drum, furniture and bays.
+    `u_hubEnd.y` is 1 for them, and `u_hubShape` then gives their rooms, which are what is inside; among the
+    stacks the light falls off toward the axis.
   - **Materials** (`world::HubMaterial`, the vertex's `tan[3]`): the shell's and drum's metals, then
     dark (the cap and trusses, with a faint sheen), wood, fabric, paint, accent and plant for the
     furniture, screen (glowing blue with lines of text drawn from the uv, `screen_text`), glass.
@@ -403,6 +406,12 @@ lifetime/threading rules.
     clock: the leaves turned round the floor, the harness along the bay's radius, the gates apart.
     Gates are drawn only at the hub's LOD0 and LOD1. A hub without craft has them shut, the harness
     parked at the top of its travel.
+- **The cooling's pipes** (`pipe_renderer.*`, `vs_pipe`/`fs_pipe`; `docs/decisions/0031-brine-pipes.md`): tubes swept at
+  load from `world::load_pipes`' middle lines, in the hub's frame, one bundle an end drawn once a strut. A vertex holds its
+  place on the middle line, the way out (`a_normal`) and the radius (`a_tangent.w`, 0 for a support's box), and
+  `vs_pipe` stands it off by the radius or 0.6 pixels, its alpha the share that is pipe. Sections by distance from the
+  apex (450 m), a LOD each (24 / 12 / 6 sides to 120 / 700 m, the same vertices), neighbours at one LOD in one draw; the
+  last LOD is blended and writes no depth, since the widened tubes overlap. Supports within 2.5 km. Culled CCW, as the hubs.
 - **Craft** (`craft_renderer.*`, `vs_craft` with `fs_train`): eighteen, wherever
   `game::CraftSystem::pose` says at its clock, one rigid draw each (`u_model[0]`, built from the pose
   through `world::hub_basis`), a LOD each with ±10% hysteresis (bands 70 / 300 / 1,300 m from

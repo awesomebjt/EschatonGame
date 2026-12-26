@@ -71,7 +71,8 @@ std::optional<HubModels> load_hub_models(const std::string& dir)
         for (size_t c = 0; c < 3; ++c) out.colors[k][c] = static_cast<float>(mats[k]["color"][c].as_double());
     }
     const json::Value& parts = (*doc)["modules"];
-    for (const auto& [name, to] : {std::pair{"shell", &out.shell}, std::pair{"drum", &out.drum}, std::pair{"spar", &out.spar}}) {
+    for (const auto& [name, to] : {std::pair{"shell", &out.shell}, std::pair{"drum", &out.drum}, std::pair{"spar", &out.spar},
+                                  std::pair{"works", &out.works}}) {
         const json::Value* found = nullptr;
         for (size_t k = 0; k < parts.size(); ++k)
             if (parts[k]["name"].as_string() == name) found = &parts[k];
