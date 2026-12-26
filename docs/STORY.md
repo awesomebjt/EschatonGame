@@ -24,9 +24,10 @@ suggestions that follow from it: use them, change them or throw them out, and mo
 
 ## The player
 
+- **Byrne**, from Ireland; whoever plays makes up the first name.
 - A **heat management technician** from Earth, newly hired because too many of the native ones have lately died in accidents or moved away. That makes
   the player **the saboteurs' ideal patsy**.
-- Arrives on the same craft from Earth as a **private investigator**, who gives away neither his profession nor his mission. His case looks minor:
+- Arrives on the same craft from Earth as a **private investigator, Thad Martin**, who gives away neither his profession nor his mission. His case looks minor:
   a contractor had easy money from a nebulous client, the client has vanished, and the contractor wants them found.
 - Helps uncover the plot later by keeping up the relationship with him.
 
@@ -150,7 +151,7 @@ weightlessness, the Heat Works and their window.
 
 **A first slice**, in order:
 
-1. **Conversation**, with the investigator in the next seat on the craft down from the hub, about three minutes. The ship from Earth comes later: the docking bay is
+1. **Conversation**, with the investigator in the next seat on the craft down from the hub, about three minutes (written: `story/01-the-flight-down.md`). The ship from Earth comes later: the docking bay is
    empty and can't be entered.
 2. **Named people** with routines, also functions of the clock until the story takes them off it.
 3. **The first work order**, in a tower's cellar with its plant room, which needs making, as does a way down to it.
@@ -169,4 +170,4 @@ the largest single job; the curve of a bullet can be tried cheaply before that.
 - **How does the run reach the Heat Works?** They are at the axis, 4 km over the floor. If the shuttles stop with the trains, somebody has to fly one, or there is a way up along the pipes.
 - **Which cylinder?** All of this fits in the first. What the second is for isn't settled (`CYLINDERS.md`).
 - **Who is the leader**, does the player meet him, and is he right?
-- **Names**, for everybody.
+- **Names**, for everybody but Byrne and Thad Martin.
