@@ -11,6 +11,11 @@
 
 namespace render {
 
+// The stars of one half of the sky (tools/sky.py's stars.bin, or stars_back.bin with `back`), added to `out` as vs_star's
+// instances, eight numbers each, in order of their sines from its middle; `disc` the sine of the radius of what is there. False,
+// and why on stderr, if they can't be read.
+bool load_stars(const std::string& path, bool back, std::vector<float>& out, float& disc);
+
 // What is outside the Heat Works' window (docs/decisions/0034-the-window.md): the Moon dead ahead, the Milky Way and
 // the stars, from assets/textures/sky (tools/sky.py). Nothing stands out there. The window's disc is drawn with what
 // each ray from the eye through it would meet infinitely far off, and each star as a point where its own ray crosses

@@ -77,6 +77,7 @@
 #include "render/marking_renderer.h"
 #include "render/pipe_renderer.h"
 #include "render/sky_window.h"
+#include "render/outside.h"
 #include "render/shader.h"
 #include "render/bridge_renderer.h"
 #include "render/craft_renderer.h"
@@ -184,6 +185,7 @@ static physics::RotatingFrame  g_frame;
 static game::TrainSystem       g_trains;
 static game::HubSystem         g_hub_walk;   // the hubs' drums as somewhere to walk; its clock is g_trains'.
 static render::HubRenderer      g_hubs;      // the hubs at the apexes
+static render::Outside          g_outside;   // the cylinders from outside, and all of the sky: out of the ferry's windows
 static render::SkyWindow        g_sky;       // the Moon and the stars, out of the Heat Works' window
 static render::PipeRenderer     g_pipes;     // the cooling's pipes on the struts and the domes
 static game::CraftSystem       g_craft;     // the passenger craft from the north hub; its clock is g_trains'.
@@ -256,7 +258,8 @@ static std::optional<game::Opening> g_opening;              // the first flight,
 static bool                         g_he_left = false;      // Thad Martin has got off
 static bool                         g_story_wanted = false; // NEW STORY: once the world is there
 static constexpr int                k_story_pad = 2;        // Trantor's
-static constexpr double             k_story_clock = 1000.0; // where the clock stands as it opens: morning, and ten minutes before it gets dark
+static constexpr double             k_story_clock = 1000.0; // the hour at which it opens: morning, and ten minutes before it gets dark
+static constexpr double             k_story_light = 1200.0; // the day it is an hour of (light_cycle)
 static constexpr double             k_story_seat = 27.0;    // s before the first flight when whoever is aboard, but in no seat, is put in one
 static bool                         g_boarding   = false;   // Thad Martin is on his way to his seat
 // The people in the hub (docs/story/00-the-arrival.md): their scenes, whom the player is talking to, and how each has turned to them.
@@ -278,7 +281,6 @@ static std::string                  g_twin_title, g_twin_dir;
 // The cylinder the game began in, whose the story is. In the other nobody of it is met, and none of its places are.
 static std::string                  g_home;
 static bool at_home() { return g_home.empty() || g_home == g_cylinder; }
-static constexpr const char*        k_may_cross = "may_cross";  // the mark that opens the ferry in the story
 
 // The cellars, the lifts to them, and the notebook on the tablet (docs/decisions/0048-cellars-and-the-first-work-order.md).
 static game::Cellars  g_cellars;
@@ -350,6 +352,9 @@ static render::WaterRenderer g_water;
 static game::PlayerInput     g_held_keys;    // the console's (Player.hold)
 static double g_scene_time = 0;     // s the picture has run: what sways and flows goes by it
 static game::ThrownLink     g_thrown_link;            // in a session
+static game::Talk           g_guide;                  // what the guide of the ride in from Earth is saying (update_guide)
+static int                  g_guide_said = -1;        // < 0: not begun
+static std::set<int>        g_pouches_taken;          // of the ferry's (world::CraftShape::pouches), this ride
 static std::vector<game::OtherPlayer> g_others;       // its other players, as drawn
 static bool                 g_holding = false;        // a caught one is in hand
 static int                  g_in_hand      = game::k_hand_ball;   // what of game::Toolbox's: a tool, or a kind to throw
@@ -892,6 +897,7 @@ static bool load_scene()
         }
     }
     g_sky.create(m, g_assets_dir);
+    g_outside.create(m, g_assets_dir);
     if (const auto pipes = world::load_pipes(g_world_dir, m); pipes && !g_pipes.create(m, *pipes))
         fprintf(stderr, "load_scene: pipe shaders missing; the pipes aren't drawn\n");
     g_debug_host.hub_walk  = &g_hub_walk;
@@ -1188,15 +1194,33 @@ static bool rides(int craft, int seat)
 
 // Starts it at the arrival: the player stands in the hub's lounge, where somebody has come to meet them. Not in a session,
 // whose clock is the server's; nor in a world without the craft.
+static void set_ferry_doors()
+{
+    // The story opens the ferry when it gets there; without one it is open, and so is the way home. Those from Earth, the player
+    // among them as it starts, are let off all the same, and so is whoever rides along.
+    const int f = g_craft.ferry();
+    g_craft.lounge_shut = at_home() && !game::ferry_open(g_story);
+    const auto a        = g_story.has("arrived") && at_home() ? game::arrive_from_earth(g_craft, k_story_clock, k_story_light) : std::nullopt;
+    g_craft.from_earth  = a ? g_craft.docking(a->hatch) : game::CraftSystem::Docking{};
+    if (f >= 0 && game::player_craft(g_registry, g_player).craft == f) g_craft.lets_off = g_craft.docking(g_craft.clock);
+}
+
 static bool start_story()
 {
     if (g_net.status() != net::Client::Status::Idle || !g_craft.enabled() || g_player == entt::null || !at_home()) return false;
     const auto at = g_hub_walk.spawn();
     if (!at || !load_hub_scenes() || !game::TalkScene::load(g_assets_dir + "/story/flight_down.talk")) return false;
-    g_trains.clock = g_hub_walk.clock = g_craft.clock = k_story_clock;
-    game::place_in_hub(g_registry, g_player, g_cylinder_radius, g_hub_walk, at->at);
+    // Off the ship from Earth, in the ferry that brings its passengers in (docs/decisions/0050-the-arrival.md).
+    const auto in = game::arrive_from_earth(g_craft, k_story_clock, k_story_light);
+    if (in) g_craft.from_earth = g_craft.docking(in->hatch);        // it isn't in the lock then
+    g_trains.clock = g_hub_walk.clock = g_craft.clock = in ? in->clock : k_story_clock;
     g_noclip     = false;
     g_cam_yaw    = static_cast<float>(at->yaw);
+    if (in) {
+        const world::Seat& seat = g_craft.shape(in->craft).seats[static_cast<size_t>(in->seat)];
+        game::board_craft(g_registry, g_player, g_cylinder_radius, g_craft, {in->craft, seat.x, seat.y, seat.z});
+        g_cam_yaw = game::sit(g_registry, g_player, nullptr, &g_craft, in->seat) + 1.15f;       // half out of the window
+    } else game::place_in_hub(g_registry, g_player, g_cylinder_radius, g_hub_walk, at->at);
     g_cam_pitch  = 0.0f;
     g_cam        = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
     game::Story fresh;
@@ -1210,16 +1234,61 @@ static bool start_story()
     g_boarding   = false;
     g_story_dark = 1.0f;        // it opens out of the dark
     g_talk.stop();
+    g_guide.stop();
+    g_pouches_taken.clear();
     g_notebook.load(g_assets_dir + "/story/notebook.pairs");
     g_notebook.selected = 0;
     g_notebook.held     = -1;
     g_map_view.marked   = false;
     set_task("");
     update_hub_people();
-    // Whoever meets them stands a little aside of the way to the gates: they face each other.
+    set_ferry_doors();
+    return in || talk_to("ruth");
+}
+
+static int riding_craft();
+
+// Whether the guide is aboard: from the start of the ride in from Earth until the ferry has gone out again.
+static bool guide_aboard()
+{
+    const auto& v = g_craft.from_earth;
+    return v.until > 0 && g_craft.clock >= v.from - game::k_approach && g_craft.clock < v.until + 100.0;
+}
+
+// The guide talks to everybody aboard by the ride's own clock, and nobody has to listen: one's hands are free. Whoever comes
+// back to a saved game hears the next thing.
+static void update_guide(double dt)
+{
+    const bool   hears = guide_aboard() && riding_craft() == g_craft.ferry() && !g_talk.active() && !g_story.has("talked_ruth");
+    const double at    = g_craft.clock - (g_craft.from_earth.from - game::k_approach);
+    if (!hears) {
+        g_guide.stop();
+        g_guide_said = -1;
+        return;
+    }
+    if (!g_guide.active()) {
+        if (g_guide_said >= 0) return;                  // it has all been said
+        auto scene = game::TalkScene::load(g_assets_dir + "/story/guide.talk");
+        g_guide_said = 1;
+        if (!scene) return;
+        std::string from;
+        for (const auto& n : scene->nodes)
+            if (from.empty() && n.at && *n.at >= at - 3.0) from = n.name;
+        if (from.empty()) return;
+        g_guide.start(std::move(*scene), g_story, from);
+    }
+    g_guide.update(dt, at, g_craft.clock);
+}
+
+// Whoever the Corporation sends speaks first, once the player is off the ferry and near enough.
+static void update_welcome()
+{
+    if (!g_story.has("arrived") || g_story.has("talked_ruth") || g_talk.active() || g_noclip || !at_home()) return;
+    if (game::player_craft(g_registry, g_player).craft >= 0) return;
+    const game::DrumPlace me = game::player_hub(g_registry, g_player);
     for (const auto& p : g_hub_walk.people())
-        if (p.name == "ruth") g_cam_yaw = static_cast<float>(std::atan2(p.at.x - at->at.x, p.at.y - at->at.y));
-    return talk_to("ruth");
+        if (p.name == "ruth" && me.hub == p.at.hub
+            && std::hypot(std::remainder(p.at.x - me.x, g_hub_walk.wrap(me.hub)), p.at.y - me.y) < game::k_welcome) talk_to("ruth");
 }
 
 // Whether the clock waits for the conversation: on the pad, before the craft would shut its door on it.
@@ -1348,6 +1417,8 @@ static void update_story(double dt)
     g_task_time += dt;
     update_tools(dt);
     update_hub_people();
+    update_welcome();
+    update_guide(dt);
     if (!g_talk.active() && g_story.has("sent") && !g_story.has("met_him") && (!g_opening || g_boarding)) {
         const float dark = g_story_dark;
         update_boarding(dt);
@@ -1476,6 +1547,8 @@ static std::string load_game(const game::SaveGame& s)
         if (s.flight.craft < 0 || s.flight.craft >= static_cast<int>(g_craft.count()) || !fits(s.flight.seat) || !fits(s.flight.his_seat)) return "Its flight isn't there";
         opening = s.flight;
     }
+    if (s.story.has("arrived") && at_home())
+        if (const auto in = game::arrive_from_earth(g_craft, k_story_clock, k_story_light)) g_craft.from_earth = g_craft.docking(in->hatch);
     if (!game::restore_body(g_registry, g_player, s, g_trains, g_hub_walk, g_craft)) return "It is from an older world";
     g_trains.clock = g_hub_walk.clock = g_craft.clock = s.clock;
     auto words    = std::move(g_story.words);
@@ -1566,19 +1639,22 @@ static bool talk_input(input::Action a)
 // Who says what, and what can be answered, low on the screen.
 static void draw_talk()
 {
-    if (!g_talk.active() || g_talk.line().empty()) return;
-    const auto        answers = g_talk.answers();
-    const std::string who     = g_talk.speaker();
+    // The guide's are smaller: one is looking at something else.
+    const bool        aside = !g_talk.active();
+    const game::Talk& talk  = aside ? g_guide : g_talk;
+    if (!talk.active() || talk.line().empty()) return;
+    const auto        answers = talk.answers();
+    const std::string who     = talk.speaker();
     if (!g_crt.ready()) {
         uint16_t row = static_cast<uint16_t>(g_rows - 4 - answers.size());
-        bgfx::dbgTextPrintf(4, row++, 0x8E, " %s: %s ", who.c_str(), g_talk.line().c_str());
+        bgfx::dbgTextPrintf(4, row++, 0x8E, " %s: %s ", who.c_str(), talk.line().c_str());
         for (size_t k = 0; k < answers.size(); ++k) bgfx::dbgTextPrintf(6, row++, 0x8F, " %d  %s ", static_cast<int>(k + 1), answers[k]->text.c_str());
         return;
     }
-    const float s = g_height / 720.0f, line_px = 29 * s, answer_px = 25 * s, pad = 22 * s;
-    const float who_px = 21 * s, who_high = who.empty() ? 0.0f : who_px;        // nobody, where it is only what one sees
-    const float room = std::min(920.0f * s, g_width - 80.0f * s), x = 0.5f * (g_width - room);
-    const auto  said = g_crt.wrap(g_talk.line(), line_px, room);
+    const float s = g_height / 720.0f, line_px = (aside ? 23 : 29) * s, answer_px = 25 * s, pad = 22 * s;
+    const float who_px = (aside ? 18 : 21) * s, who_high = who.empty() ? 0.0f : who_px;        // nobody, where it is only what one sees
+    const float room = std::min((aside ? 760.0f : 920.0f) * s, g_width - 80.0f * s), x = 0.5f * (g_width - room);
+    const auto  said = g_crt.wrap(talk.line(), line_px, room);
     std::vector<std::vector<std::string>> offers;
     const float indent = g_crt.width("0  ", answer_px);
     float       high   = who_high * 1.35f + said.size() * line_px * 1.25f;
@@ -1587,7 +1663,7 @@ static void draw_talk()
         high += offers.back().size() * answer_px * 1.3f;
     }
     if (!offers.empty()) high += 0.6f * answer_px;
-    const bool more = offers.empty() && g_talk.waits();         // it stays until they have read it
+    const bool more = offers.empty() && talk.waits();         // it stays until they have read it
     if (more) high += 1.3f * who_px;
     float y = g_height - 34 * s - pad - high;
     g_crt.panel(x - 1.4f * pad, y - pad, x + room + 1.4f * pad, y + high + pad, 0.62f);
@@ -1818,6 +1894,28 @@ static void gather_figures(const render::Sight& view_proj)
         const world::HubPoint e = fr.from_map(g_cam.x, g_cam.y, g_cam.alt);
         const double hd = std::hypot(std::hypot(e.x - p.o[0], e.y - p.o[1]), e.z - p.o[2]);
         if (std::min(std::sqrt(dx * dx + dy * dy + dz * dz), hd) > 200.0) continue;
+        // Along the cabin's axes: right, forward and up for whoever faces (fx, fy) there.
+        const auto stand_along = [&](render::FigureInstance& f, double fx, double fy) {
+            const double axes[3][3] = {{fy, -fx, 0}, {fx, fy, 0}, {0, 0, 1}};
+            float* out[3] = {f.right, f.fwd, f.up};
+            for (int a = 0; a < 3; ++a) {
+                double h[3], l[3];
+                game::CraftSystem::dir_to_hub(p, axes[a], h);
+                fr.dir_to_local({h[0], h[1], h[2]}, f.x, l);
+                for (int k = 0; k < 3; ++k) out[a][k] = static_cast<float>(l[k]);
+            }
+        };
+        if (ci == g_craft.ferry() && guide_aboard()) {
+            render::FigureInstance f;
+            f.kind    = world::Figure::Stand;
+            f.seed    = game::k_guide_seed;
+            f.variant = static_cast<int8_t>(g_figure_models[f.kind].variant(game::k_guide_look));
+            f.indoors = true;
+            const double at[3] = {game::k_guide_at[0], game::k_guide_at[1], g_craft.shape(ci).floor};
+            fr.to_map(game::CraftSystem::to_hub(p, at), f.x, f.y, f.alt);
+            stand_along(f, 0.35, -1.0 / 1.0675);        // to the aisle's middle
+            g_figure_list.push_back(f);
+        }
         const auto& seats = g_craft.shape(ci).seats;
         for (size_t q = 0; q < seats.size(); ++q) {
             const bool his = g_opening && g_opening->craft == ci && g_opening->his_seat == static_cast<int>(q);
@@ -1840,14 +1938,7 @@ static void gather_figures(const render::Sight& view_proj)
             const world::Seat* to = his && g_talk.active() ? &seats[static_cast<size_t>(g_opening->seat)] : nullptr;
             const double turn = to ? std::copysign(0.8, to->x - s.x) : 0.0;
             const double fx = s.fx * std::cos(turn) + s.fy * std::sin(turn), fy = s.fy * std::cos(turn) - s.fx * std::sin(turn);
-            const double axes[3][3] = {{fy, -fx, 0}, {fx, fy, 0}, {0, 0, 1}};   // right, forward, up
-            float* out[3] = {f.right, f.fwd, f.up};
-            for (int a = 0; a < 3; ++a) {
-                double h[3], l[3];
-                game::CraftSystem::dir_to_hub(p, axes[a], h);
-                fr.dir_to_local({h[0], h[1], h[2]}, f.x, l);
-                for (int k = 0; k < 3; ++k) out[a][k] = static_cast<float>(l[k]);
-            }
+            stand_along(f, fx, fy);
             g_figure_list.push_back(f);
         }
     }
@@ -2140,6 +2231,7 @@ static void throw_in_hand(float power)
     if (!g_noclip && game::held_thrown(g_registry) != entt::null) {
         game::throw_held(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch, power, &g_craft);
         g_holding = false;
+        g_throw_notice = 0.0;
         return;
     }
     if (g_in_hand < game::k_hand_throw) return;     // a tool
@@ -2261,6 +2353,30 @@ static void update_water(double dt)
     g_water.update(dt, g_cam);
 }
 
+// `turn`, a quaternion in a cabin's axes, in the local map axes at map x.
+static void turn_with_cabin(const game::CraftPose& p, double map_x, float turn[4])
+{
+    double m[3][3];     // m[k]: the cabin's axis k along the map's
+    const double* axes[3] = {p.right, p.fwd, p.up};
+    for (int k = 0; k < 3; ++k) g_craft.frame().dir_to_local({axes[k][0], axes[k][1], axes[k][2]}, map_x, m[k]);
+    // Of a rotation, the quaternion from whichever of its parts is large.
+    const double tr = m[0][0] + m[1][1] + m[2][2];
+    double q[4];
+    if (tr > 0) {
+        const double s = 2.0 * std::sqrt(tr + 1.0);
+        q[3] = 0.25 * s, q[0] = (m[1][2] - m[2][1]) / s, q[1] = (m[2][0] - m[0][2]) / s, q[2] = (m[0][1] - m[1][0]) / s;
+    } else {
+        const int i = m[0][0] > m[1][1] && m[0][0] > m[2][2] ? 0 : m[1][1] > m[2][2] ? 1 : 2, j = (i + 1) % 3, k = (i + 2) % 3;
+        const double s = 2.0 * std::sqrt(std::max(1e-12, 1.0 + m[i][i] - m[j][j] - m[k][k]));
+        q[i] = 0.25 * s, q[3] = (m[j][k] - m[k][j]) / s, q[j] = (m[i][j] + m[j][i]) / s, q[k] = (m[i][k] + m[k][i]) / s;
+    }
+    const double r[4] = {turn[0], turn[1], turn[2], turn[3]};
+    turn[0] = static_cast<float>(q[3] * r[0] + q[0] * r[3] + q[1] * r[2] - q[2] * r[1]);
+    turn[1] = static_cast<float>(q[3] * r[1] - q[0] * r[2] + q[1] * r[3] + q[2] * r[0]);
+    turn[2] = static_cast<float>(q[3] * r[2] + q[0] * r[1] - q[1] * r[0] + q[2] * r[3]);
+    turn[3] = static_cast<float>(q[3] * r[3] - q[0] * r[0] - q[1] * r[1] - q[2] * r[2]);
+}
+
 static void submit_balls(bool reversed_z)
 {
     static std::vector<game::ThrownView> views;
@@ -2274,8 +2390,28 @@ static void submit_balls(bool reversed_z)
         b.radius  = v.radius;
         b.pattern = spec.pattern;
         std::copy(v.turn, v.turn + 4, b.turn);
+        if (const int c = g_registry.get<ecs::InCraft>(v.entity).craft; c >= 0) turn_with_cabin(g_craft.pose(c, g_craft.clock), b.x, b.turn);
         for (int k = 0; k < 2; ++k) std::copy(spec.rgb[k], spec.rgb[k] + 3, b.rgb[k]);
         balls.push_back(b);
+    }
+    // What nobody has taken from the ferry's pockets.
+    if (const int f = g_craft.ferry(); f >= 0 && riding_craft() == f) {
+        const game::CraftPose p = g_craft.pose(f, g_craft.clock);
+        const auto& pouches = g_craft.shape(f).pouches;
+        for (size_t k = 0; k < pouches.size(); ++k) {
+            if (g_pouches_taken.count(static_cast<int>(k))) continue;
+            const game::ThrownSpec& spec = game::thrown_spec(pouches[k].food ? game::ThrownKind::food : game::ThrownKind::drink);
+            const double at[3] = {pouches[k].at[0], pouches[k].at[1], pouches[k].at[2]};
+            render::Ball b;
+            g_craft.frame().to_map(game::CraftSystem::to_hub(p, at), b.x, b.y, b.alt);
+            b.radius  = spec.shape.radius;
+            b.pattern = spec.pattern;
+            turn_with_cabin(p, b.x, b.turn);
+            for (int i = 0; i < 2; ++i) std::copy(spec.rgb[i], spec.rgb[i] + 3, b.rgb[i]);
+            balls.push_back(b);
+        }
+    } else if (f >= 0 && !g_pouches_taken.empty()) {
+        g_pouches_taken.clear();        // filled again for the next ride
     }
     g_balls.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow, world::kMapW, g_map_h, balls);
 }
@@ -2494,6 +2630,7 @@ static render::Sight look_out(const float view_proj[16])
         // In the bay behind the steel wall, or the lock: by the ferry's doorway, through the drum, or not at all.
         const world::HubPoint at = g_craft.frame().from_map(g_cam.x, g_cam.y, g_cam.alt);
         const auto&           r  = g_craft.rails();
+        if (at.z < -1.0) return {};                     // out in the lock, or beyond it
         if (at.z < r.gate[3] + 0.6 && std::hypot(at.x, at.y) < r.rest + 0.5) {
             if (g_craft.lobby_gate(g_craft.clock) <= 0) return {};
             in = game::DrumPlace{g_craft.hub(), g_craft.lobby_x(), g_craft.frame().inward * (r.gate[3] + 1.0), 1.0};
@@ -2524,6 +2661,37 @@ static render::Sight look_out(const float view_proj[16])
         for (const Corners& f : first) seen.add({&f, &l});
     }
     return seen.sight();
+}
+
+// Where the eye is in a craft's cabin, craft-local m.
+static std::array<double, 3> eye_in_cabin(int craft)
+{
+    const game::CraftPose  p = g_craft.pose(craft, g_craft.clock);
+    const world::HubPoint  e = g_craft.frame().from_map(g_cam.x, g_cam.y, g_cam.alt);
+    const double           d[3] = {e.x - p.o[0], e.y - p.o[1], e.z - p.o[2]};
+    std::array<double, 3>  c{};
+    for (int k = 0; k < 3; ++k) c[0] += d[k] * p.right[k], c[1] += d[k] * p.fwd[k], c[2] += d[k] * p.up[k];
+    return c;
+}
+
+// The two cylinders and the sky, from the ferry that comes in from Earth. False if the camera isn't in one that is outside.
+static bool submit_outside(bool reversed_z)
+{
+    const double t = g_craft.clock;
+    const int    f = g_craft.ferry();
+    if (f < 0 || g_noclip || riding_craft() != f || !(g_craft.approaching(t) || g_craft.outer_door(t) > 0)) return false;
+    render::OutsideView at;
+    // It is drawn round a place in the lock while it is far out; its axes are its own.
+    const world::HubPoint e = g_craft.frame().from_map(g_cam.x, g_cam.y, g_cam.alt);
+    const game::CraftPose here = g_craft.pose(f, t), there = g_craft.approaching(t) ? g_craft.approach(t) : here;
+    at.eye      = {e.x - here.o[0] + there.o[0], e.y - here.o[1] + there.o[1], e.z - here.o[2] + there.o[2]};
+    at.axes     = world::hub_basis(g_craft.frame(), g_cam.x, g_cam.y, g_cam.alt);
+    at.inertial = g_craft.inertial(t);
+    at.twin_y   = game::k_twin_y;
+    at.clock    = t;
+    at.pixel    = bx::toRad(g_fov) / static_cast<float>(g_height);
+    g_outside.submit(k_view_world, at, reversed_z);
+    return true;
 }
 
 static void render_scene()
@@ -2658,17 +2826,19 @@ static void render_scene()
         g_cellar_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                                g_world.tree_shadow, g_world.walls());
     }
+    // In a ferry that is outside: what its windows show, in place of the hub it isn't at yet (CraftSystem::far_out).
+    const bool space = submit_outside(reversed_z), lone = space && g_craft.far_out(g_craft.clock);
     g_craft_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
-                          g_world.cloud_shadow, g_world.tree_shadow, g_craft);
-    g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
+                          g_world.cloud_shadow, g_world.tree_shadow, g_craft, lone ? g_craft.ferry() : -1);
+    if (!lone) g_hubs.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_trains.clock, &g_craft);
     g_spans.lap(core::Spans::Vehicles);
     g_sign_list.clear();
-    g_signs.gather(g_cam.x, g_cam.y, g_cam.alt, g_trains.clock, g_sign_list);
+    if (!lone) g_signs.gather(g_cam.x, g_cam.y, g_cam.alt, g_trains.clock, g_sign_list);
     g_sign_faces.submit(k_view_world, g_cam, reversed_z, g_world.fog, g_world.light, g_world.tree_shadow,
                         world::kMapW / (2.0 * std::numbers::pi), g_map_h, g_crt, g_sign_list);
     g_spans.lap(core::Spans::Signs);
     g_sky.submit(k_view_world, g_cam, reversed_z, g_trains.clock);
-    g_pipes.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light);
+    if (!space) g_pipes.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light);
     // The player's own parachute, over their head.
     if (const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius); !g_noclip && pv.canopy > 0) {
         std::vector<render::Avatar> list = g_avatar_list;
@@ -2693,7 +2863,7 @@ static void render_scene()
     if (out) g_markings.submit(k_view_world, g_cam, cull, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
                       g_world.tree_shadow);
     if (out) g_beacons.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
-    g_craft_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_craft);
+    if (!space) g_craft_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_craft);
     if (out) g_boat_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light, g_life, g_trains.clock);
     if (out) g_lamp_lights.submit(k_view_glow, g_cam, reversed_z, g_world.fog, g_world.light);
     g_spans.lap(core::Spans::Lights);
@@ -2947,12 +3117,53 @@ static void update_lift(double dt)
     g_lift      = {};
 }
 
+// Aboard the ferry: a pouch in the pocket in front of one, or anything loose in the air that one can reach.
+static bool find_pouch()
+{
+    const int f = g_craft.ferry();
+    if (f < 0 || riding_craft() != f) return false;
+    if (const entt::entity held = game::held_thrown(g_registry); held != entt::null) {
+        if (static_cast<int>(g_registry.get<game::Thrown>(held).kind) < game::k_thrown_to_hand) return false;
+        g_target = Target{"[" + g_input.label(input::Action::Throw) + "] let go of it: the longer you hold, the harder", {}};
+        return true;
+    }
+    constexpr double k_reach = 1.2;
+    const auto   eye = eye_in_cabin(f);
+    const double cp = std::cos(g_cam_pitch), look[3] = {std::sin(g_cam_yaw) * cp, std::cos(g_cam_yaw) * cp, std::sin(g_cam_pitch)};
+    if (const entt::entity e = game::thrown_in_view(g_registry, f, eye.data(), look, k_reach); e != entt::null) {
+        const char* name = game::thrown_spec(g_registry.get<game::Thrown>(e).kind).name;
+        g_target = Target{use_key() + " take hold of the " + name, [e] { if (g_registry.valid(e)) game::take_hold(g_registry, e); }};
+        return true;
+    }
+    const auto& pouches = g_craft.shape(f).pouches;
+    int    best = -1;
+    double off  = 0.14;
+    for (size_t k = 0; k < pouches.size(); ++k) {
+        if (g_pouches_taken.count(static_cast<int>(k))) continue;
+        double d[3], along = 0, miss = 0;
+        for (int i = 0; i < 3; ++i) d[i] = pouches[k].at[static_cast<size_t>(i)] - eye[static_cast<size_t>(i)], along += d[i] * look[i];
+        if (along <= 0 || along > k_reach) continue;
+        for (int i = 0; i < 3; ++i) miss += (d[i] - along * look[i]) * (d[i] - along * look[i]);
+        if (std::sqrt(miss) < off) off = std::sqrt(miss), best = static_cast<int>(k);
+    }
+    if (best < 0) return false;
+    const bool food = pouches[static_cast<size_t>(best)].food;
+    g_target = Target{use_key() + (food ? " take something to eat" : " take something to drink"), [best, food] {
+                          g_pouches_taken.insert(best);
+                          game::take_new(g_registry, food ? game::ThrownKind::food : game::ThrownKind::drink);
+                      }};
+    return true;
+}
+
 // The thing the eyes are on within reach, if any.
 static void find_target()
 {
     g_target.reset();
     if (g_noclip || g_player == entt::null || g_talk.active() || g_lift.cellar >= 0 || (g_tablet_up && g_notebook_page)) return;
+    if (find_pouch()) return;
     if (game::player_seat(g_registry, g_player) >= 0) {
+        // The guide says so, for as long as there is one.
+        if (game::player_held(g_registry, g_player) && riding_craft() == g_craft.ferry() && guide_aboard()) return;
         if (game::player_held(g_registry, g_player))
             g_target = Target{"Seated until the craft is in", {}};
         else
@@ -3054,7 +3265,9 @@ static void interact()
 static void draw_prompt()
 {
     // Low on the screen, but over the tablet's top edge while that is up.
-    const uint16_t row = g_tablet_raise > 0.5f ? g_rows / 2 + 2 : g_rows * 3 / 4;
+    // And over the guide's words, during which one's hands are free.
+    const bool     over = !g_talk.active() && g_guide.active() && !g_guide.line().empty();
+    const uint16_t row  = g_tablet_raise > 0.5f ? g_rows / 2 + 2 : over ? g_rows * 5 / 8 : g_rows * 3 / 4;
     if (g_throw_held >= 0 || g_throw_notice > 0) {
         // What is in hand, and how hard it would go.
         const entt::entity held = g_noclip ? entt::entity{entt::null} : game::held_thrown(g_registry);
@@ -3180,6 +3393,7 @@ static void free_scene()
     g_train_models.destroy();
     g_hubs.destroy();
     g_sky.destroy();
+    g_outside.destroy();
     g_pipes.destroy();
     g_hub_walk = {};
     g_craft_models.destroy();
@@ -3251,11 +3465,10 @@ static std::string cross_to(const game::SaveGame& s)
 static void update_crossing(double dt)
 {
     const int f = g_craft.ferry();
-    // The story opens the ferry when it gets there; without one it is open, and so is the way home.
-    g_craft.lounge_shut = at_home() && !g_story.marks.empty() && !g_story.has(k_may_cross);
+    set_ferry_doors();
     double     left = 0;
     const bool off  = f >= 0 && !g_noclip && !g_twin_dir.empty() && g_net.status() == net::Client::Status::Idle && !g_talk.active()
-                   && riding_craft() == f && g_craft.phase(f, g_craft.clock, &left) == game::CraftPhase::Away && left > 5.0 * k_cross_lead
+                   && !g_craft.lounge_shut && riding_craft() == f && g_craft.phase(f, g_craft.clock, &left) == game::CraftPhase::Away && left > 5.0 * k_cross_lead
                    && g_craft.hatch(g_craft.clock) <= 0;
     g_cross_dark = std::clamp(g_cross_dark + static_cast<float>(off ? dt : -dt) / 1.2f, 0.0f, 1.0f);
     if (g_cross_dark < 1.0f) return;
@@ -3277,7 +3490,7 @@ static void step_crossing()
             anew(*r);
         anew(g_world), anew(g_trees), anew(g_water), anew(g_lamp_lights), anew(g_markings), anew(g_train_models), anew(g_clouds), anew(g_beacons);
         anew(g_figures), anew(g_figure_models), anew(g_craft_models), anew(g_craft_lights), anew(g_head_lights), anew(g_boat_lights), anew(g_hubs);
-        anew(g_sky), anew(g_pipes), anew(g_tablet), anew(g_avatars), anew(g_balls), anew(g_tint);
+        anew(g_sky), anew(g_outside), anew(g_pipes), anew(g_tablet), anew(g_avatars), anew(g_balls), anew(g_tint);
         anew(g_collision), anew(g_life), anew(g_signs), anew(g_cellars), anew(g_ground_seats), anew(g_trains);
         g_figure_list.clear(), g_sign_list.clear(), g_beams.clear(), g_avatar_list.clear(), g_others.clear();
         g_target.reset();
@@ -3923,7 +4136,10 @@ int main(int argc, char* argv[])
                 if (screen != Screen::Game || !g_scene_loaded) break;
                 if (!press.down) {
                     if (press.action == Action::Throw && g_throw_held >= 0) {
-                        throw_in_hand(static_cast<float>(0.15 + 0.85 * std::min(1.0, g_throw_held / k_throw_windup)));
+                        // A click only lets go of a pouch, which stays about where it is while nothing has any weight.
+                        const entt::entity held = game::held_thrown(g_registry);
+                        const double       least = held != entt::null && static_cast<int>(g_registry.get<game::Thrown>(held).kind) >= game::k_thrown_to_hand ? 0.02 : 0.15;
+                        throw_in_hand(static_cast<float>(least + (1.0 - least) * std::min(1.0, g_throw_held / k_throw_windup)));
                         g_throw_held = -1.0;
                     }
                     continue;

@@ -5,7 +5,11 @@ Status: decided. Replaces what 0047 says of how the opening's flight is picked
 
 ## Decision
 
-**The story starts in the north hub's lounge**, facing Ruth Adeyemi of the Corporation, who speaks first (`docs/story/00-the-arrival.md`). Five passengers wait there who can be
+**The story starts aboard the ferry as it comes in from Earth** (the user's decision; at first it started in the lounge). The clock stands where the doors will open nearest to `k_story_clock`'s hour of a day
+(`game::arrive_from_earth`), the player sits by a window in the second row, 26 km out (`0055-in-from-earth.md`). The doors open after 285 s, though the ferry is else closed to the story by then
+(`CraftSystem::from_earth`), its board says FROM EARTH, ARRIVED, and when it has left it says LAKELAND, CLOSED.
+
+**Ruth Adeyemi of the Corporation waits before the doorway** and speaks first, when the player is off the ferry and within 4.5 m (`update_welcome`; `docs/story/00-the-arrival.md`). Five passengers wait there who can be
 talked to. Then the player takes **whichever craft they like, and whichever seat**, and Thad Martin sits down beside them.
 
 **People in the hub** are laid out with the furniture (`people_north` in `tools/hub_interior.py`, `ends[].people` in `interior.json`): a name, a look of the crowd's by name and its seed,

@@ -549,5 +549,8 @@ lifetime/threading rules.
   1.4 km, from a static instance buffer, blended onto the road with a depth bias of 0.997 and lifted onto the
   terrain's chords. Paint wears by the record's seed; the manhole covers' relief is drawn by the shader.
   `docs/decisions/0024-road-markings-and-wall-textures.md`.
+- **The cylinders from outside** (`outside.*`, `vs_outside`/`fs_outside`, `vs_dome`/`fs_dome`, `vs_dome_star`; `docs/decisions/0055-in-from-earth.md`): out of the ferry's portholes on the way in from Earth
+  (`submit_outside` in `main.cpp`). Hulls, radiators and what joins them are built in `create`; every pattern on them fades by the pixel's size. The far sky is a cube and points round the eye. While the ferry is `far_out`
+  neither the hub nor the other craft are drawn. Without reversed depth it is all drawn nearer and smaller.
 - **Thrown things** (`ball_renderer.*`, `vs_ball`/`fs_ball`): a unit sphere, one instanced draw, turned by a
   quaternion in the local map axes, in two colours by pattern so that the spin shows. They cast no shadow.

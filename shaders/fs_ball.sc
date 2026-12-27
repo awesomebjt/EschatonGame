@@ -25,6 +25,10 @@ void main()
         two = smoothstep(-w, w, sin(3.0 * atan2(q.y, q.x)) * length(q.xy));            // a beach ball's six panels
     } else if (kind < 3.5) {
         two = smoothstep(-w, w, q.z);                                                  // halves
+    } else if (kind > 4.5) {
+        // A pouch's label, with a line across it, and what closes it.
+        float band = smoothstep(0.62, 0.62 - w, abs(q.z + 0.06));
+        two = kind < 5.5 ? max(band * (1.0 - step(abs(q.z - 0.22), 0.05)), step(0.9, q.z)) : band * (1.0 - step(abs(q.x), 0.10) * 0.8);
     } else {
         two = 1.0 - smoothstep(-0.96, -0.90, q.z);                                     // a balloon's knot
     }

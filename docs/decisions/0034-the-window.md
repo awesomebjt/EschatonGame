@@ -28,7 +28,8 @@ Status: decided
 
 ## Not in it
 
-The radiators (`docs/CLIMATE.md`), the Earth (nothing looks north), the Sun, sunlight falling in. The other cylinder.
+The radiators (`docs/CLIMATE.md`), the Earth (nothing looks north), the Sun, sunlight falling in. The other cylinder. All but the last are to be seen on the way in from Earth, with the sky's other half
+(`0055-in-from-earth.md`).
 
 Credits: NASA's Scientific Visualization Studio (CGI Moon Kit; Deep Star Maps 2020), public domain. ESA 1997, the Hipparcos
 Catalogue.

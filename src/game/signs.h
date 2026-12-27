@@ -78,6 +78,7 @@ struct SignLine
     std::string from;                   // where to get on: "UPPER LEVEL", ...
     SignColor   rgb{1, 1, 1};           // the line's colour, or its strip's
     bool        called = true;          // false: nothing ever comes
+    std::string instead;                // of a status and a time, for one that isn't called
     bool        here   = false;
     bool        shut   = false;         // here, but its door is shut
     double      left   = 0;             // s until what is here leaves, or the next arrives

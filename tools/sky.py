@@ -35,6 +35,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 L1_KM = 58000.0             # from the Moon's centre
 MOON_KM = 1737.4
+EARTH_KM = 6371.0
+MOON_AWAY_KM = 384400.0
 MOON_AT = (268.0, -4.5)     # its ecliptic longitude and latitude: 5 degrees from the galaxy's centre
 ELONGATION = 120.0          # how far the Moon is east of the Sun: waxing gibbous
 MOON_MARGIN = 1.02          # the texture's half side, in the disc's radii (k_moon_margin in fs_sky.sc)
@@ -162,7 +164,8 @@ def moon(colour, height, axes):
     return np.clip(lit, 0, 1) ** (1 / 2.2)
 
 
-def milky_way(planes, axes):
+def milky_way(planes, axes, level=None):
+    """The half about `axes`' third, and the level it is shown at: give it to the other half, or the two don't meet."""
     a = np.stack([planes[2], planes[0], planes[1]], -1).astype(np.float32)       # ffmpeg has them g, b, r
     s = (np.arange(SKY_SIZE) + 0.5) / SKY_SIZE * 2 - 1
     west, north = np.meshgrid(s, -s)
@@ -176,14 +179,17 @@ def milky_way(planes, axes):
     # The map has right ascension 0 in the middle, growing to the left.
     c = sample(a, (0.5 - ra / (2 * np.pi)) * w - 0.5, (0.5 - dec / np.pi) * h - 0.5)
     # The clouds round the galaxy's middle are many times the rest: a soft shoulder keeps their shapes.
-    c = c / np.percentile(c, 98.0)
+    typical = level[0] if level else np.percentile(c, 98.0)
+    c = c / typical
     c = c / (1 + 0.5 * c.max(-1, keepdims=True))
     grey = c @ np.array([0.2126, 0.7152, 0.0722])
     c = grey[..., None] + 0.45 * (c - grey[..., None])       # eyes hardly see its colour, and the screen exaggerates it
-    return np.sqrt(np.clip(c / c.max(), 0, 1))
+    most = level[1] if level else c.max()
+    return np.sqrt(np.clip(c / most, 0, 1)), (typical, most)
 
 
-def stars(paths, axes):
+def stars(paths, axes, hidden, least):
+    """Those on the side of `axes`' third, but for what a disc in its middle hides, `hidden` the sine of its radius."""
     parts = [np.genfromtxt(p, delimiter=",", skip_header=1, usecols=(1, 2, 3, 4), filling_values=np.nan) for p in paths]
     if any(len(r) >= ARCHIVE_ROWS for r in parts):
         raise SystemExit("a part of the catalogue is cut short: ask for it in more parts")
@@ -193,12 +199,12 @@ def stars(paths, axes):
     ra, dec, mag, bv = np.radians(ra[keep]), np.radians(dec[keep]), mag[keep], np.nan_to_num(bv[keep], nan=0.6)
     d = np.stack([np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)], -1) @ axes.T
     sine = np.hypot(d[:, 0], d[:, 1])
-    keep = (d[:, 2] > 0.02) & (sine > MOON_KM / L1_KM)       # none through the Moon
+    keep = (d[:, 2] > least) & (sine > hidden)
     order = np.argsort(sine[keep])
     d, mag, bv = d[keep][order], mag[keep][order], bv[keep][order]
     table = np.column_stack([np.round(d[:, 0] * 32767), np.round(d[:, 1] * 32767), np.round(mag * 1000),
                              np.round(np.clip(bv, -0.4, 3) * 1000)]).astype("<i2")
-    return struct.pack("<4sIIf", b"ESKY", 1, len(table), MOON_KM / L1_KM) + table.tobytes(), len(table)
+    return struct.pack("<4sIIf", b"ESKY", 1, len(table), hidden) + table.tobytes(), len(table)
 
 
 def dds(texturec, a, out, kind):
@@ -228,11 +234,17 @@ def main():
     height = read(path["ldem_16_uint.tif"], 5760, 2880, "gray16le", "<u2", 1).astype(np.float32) * 0.5     # half metres
     dds(found[0], moon(colour, height, axes), os.path.join(args.out, "moon.dds"), "BC1")
     planes = read(path["milkyway_2020_4k.exr"], 4096, 2048, "gbrpf32le", "<f4", 3)
-    dds(found[0], milky_way(planes, axes), os.path.join(args.out, "milkyway.dds"), "BC1")
-    data, count = stars([path[f"hipparcos_{k}.csv"] for k in range(3)], axes)
-    with open(os.path.join(args.out, "stars.bin"), "wb") as f:
-        f.write(data)
-    print(f"stars.bin      {count} stars, {len(data) / 1e6:.2f} MB")
+    front, level = milky_way(planes, axes)
+    dds(found[0], front, os.path.join(args.out, "milkyway.dds"), "BC1")
+    # The other half of the sky, that only a ferry's windows show (render::Outside), about the Earth: the same, turned over.
+    back = axes * np.array([[1.0], [1.0], [-1.0]])
+    dds(found[0], milky_way(planes, back, level)[0], os.path.join(args.out, "milkyway_back.dds"), "BC1")
+    catalogue = [path[f"hipparcos_{k}.csv"] for k in range(3)]
+    for name, about, hidden, least in (("stars.bin", axes, MOON_KM / L1_KM, 0.02), ("stars_back.bin", back, EARTH_KM / (MOON_AWAY_KM - L1_KM), 0.0)):
+        data, count = stars(catalogue, about, hidden, least)
+        with open(os.path.join(args.out, name), "wb") as f:
+            f.write(data)
+        print(f"{name:14} {count} stars, {len(data) / 1e6:.2f} MB")
 
 
 if __name__ == "__main__":

@@ -292,6 +292,13 @@ void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight
         transform(0.0, mtx, -h, 0.0);
         draw(view, m_bay[world::k_hatch_leaf_b][end.lod], mtx, colors.data(), end_u, solid, glass);
         if (!ferry) continue;
+        // The outer door, at the lock's far end, is a pair like it.
+        const double o = craft->rails().hatch_slide * craft->outer_door(clock), back = -26.36;      // hub_shapes.LOCK_L
+        for (const int side : {1, -1}) {
+            transform(0.0, mtx, side * o, 0.0);
+            for (int k = 0; k < 3; ++k) mtx[12 + k] += static_cast<float>(back * ez[k]);
+            draw(view, m_bay[side > 0 ? world::k_hatch_leaf_a : world::k_hatch_leaf_b][end.lod], mtx, colors.data(), end_u, solid, glass);
+        }
         transform(at_door, mtx, 0.0, l);
         draw(view, m_bay[world::k_lobby_leaf_a][end.lod], mtx, colors.data(), end_u, solid, glass);
         transform(at_door, mtx, 0.0, -l);

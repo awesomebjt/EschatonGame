@@ -317,6 +317,9 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/vs_pipe.sc
                 ${SHADER_SRC_DIR}/vs_sky.sc
                 ${SHADER_SRC_DIR}/vs_star.sc
+                ${SHADER_SRC_DIR}/vs_outside.sc
+                ${SHADER_SRC_DIR}/vs_dome.sc
+                ${SHADER_SRC_DIR}/vs_dome_star.sc
                 ${SHADER_SRC_DIR}/vs_craft.sc
                 ${SHADER_SRC_DIR}/vs_shade_cover.sc
                 ${SHADER_SRC_DIR}/vs_lamp_pool.sc
@@ -348,6 +351,8 @@ bgfx_compile_shaders(
                 ${SHADER_SRC_DIR}/fs_pipe.sc
                 ${SHADER_SRC_DIR}/fs_sky.sc
                 ${SHADER_SRC_DIR}/fs_star.sc
+                ${SHADER_SRC_DIR}/fs_outside.sc
+                ${SHADER_SRC_DIR}/fs_dome.sc
                 ${SHADER_SRC_DIR}/fs_avatar.sc
                 ${SHADER_SRC_DIR}/fs_ball.sc
                 ${SHADER_SRC_DIR}/fs_figure.sc
@@ -457,6 +462,7 @@ add_executable(eschaton
     src/render/pipe_renderer.cpp
     src/render/sign_renderer.cpp
     src/render/sky_window.cpp
+    src/render/outside.cpp
     src/render/tree_renderer.cpp
     src/render/figure_renderer.cpp
     src/render/wake.cpp

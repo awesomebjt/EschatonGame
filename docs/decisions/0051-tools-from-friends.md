@@ -20,6 +20,7 @@ Status: decided
 ## Consequences
 
 - **Whatever uses a tool asks `g_toolbox.has(g_story, tool)`**, not the mark.
+- **The heat camera is the first, and is in the player's apartment** (decided since). Picking it up there has to leave `has_heat_camera`, which also opens the ferry (`0052-the-ferry.md`).
 - **Nobody gives anything yet**: the people responsible aren't written. In a new story the wingsuit is out of reach until then, but for the console.
 - Only the wingsuit is there to be used. The other three can be given and switched, and do nothing: `built` in `k_tool_specs` says so, and the name on the screen with it. Set it when one is.
 - A story saved before this has no wingsuit.

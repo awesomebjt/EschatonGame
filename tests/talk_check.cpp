@@ -54,10 +54,11 @@ void check_talk(const world::Manifest& m, const physics::CollisionWorld& cw)
     std::vector<std::string> names;
     for (const world::HubEnd& e : m.hubs->ends) names.push_back(e.name);
     const auto shape    = world::load_craft_shape(std::string(ASSETS_DIR) + "/models/craft");
+    const auto ferry    = world::load_craft_shape(std::string(ASSETS_DIR) + "/models/ferry");
     const auto interior = world::load_hub_interior(std::string(ASSETS_DIR) + "/models/hub", names);
     game::HubSystem   hubs;
     game::CraftSystem craft;
-    if (!shape || !interior || !hubs.create(m, *interior) || !craft.create(m, *shape, hubs)) {
+    if (!shape || !ferry || !interior || !hubs.create(m, *interior) || !craft.create(m, *shape, hubs, &*ferry) || craft.ferry() < 0) {
         check(false, "the opening's flight", "the craft don't load");
         return;
     }
@@ -74,13 +75,18 @@ void check_talk(const world::Manifest& m, const physics::CollisionWorld& cw)
                 if (box.has(st, static_cast<game::Tool>(k)) != on) return false;
             return true;
         };
-        const bool exploring = all(true);
+        const bool exploring = all(true) && game::ferry_open(st);
         st.marks = {"arrived"};
-        const bool locked = all(false);
+        const bool locked = all(false) && !game::ferry_open(st);
         game::Talk t;
         if (gives) t.start(*gives, st);
         for (int k = 0; k < 400 && t.active(); ++k) t.update(0.1, 0, 0);
         const bool given = box.has(st, game::Tool::Wingsuit) && !box.has(st, game::Tool::Telescope);
+        // The ferry waits for the heat camera, whatever else one has.
+        game::Story later = st;
+        const bool  waits = !game::ferry_open(later);
+        later.marks.insert(game::spec(game::Tool::HeatCamera).mark);
+        check(waits && game::ferry_open(later), "the ferry opens with the heat camera", waits ? "not with the wingsuit" : "OPEN with the wingsuit");
         const auto marks = st.marks;
         for (size_t k = 0; k < game::k_tools; ++k) box.set(static_cast<game::Tool>(k), true);
         const bool on = all(true);
@@ -113,7 +119,7 @@ void check_talk(const world::Manifest& m, const physics::CollisionWorld& cw)
     {
         int  joined = 0, craft_n = 0, alone = 0, crowded = 0, late = 0, wrong = 0, jumps = 0;
         double slowest = 0;
-        for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
+        for (int c = 0; c < craft.ferry(); ++c) {        // the last of them
             if (craft.service(c) == game::CraftService::Shuttle) continue;
             ++craft_n;
             const double out = craft.release(c) + craft.start(c, game::CraftPhase::Out) + craft.cycle(c);
@@ -326,6 +332,35 @@ void check_talk(const world::Manifest& m, const physics::CollisionWorld& cw)
                       bad.empty() ? "" : "; bad:", bad.substr(0, 300).c_str());
         check(bad.empty() && most <= 6 && ends > 100 && longest < 240, "every way through the hub's talks", buf);
     }
+
+    // -- The guide of the ride in from Earth: each thing said when it is so, and done before the doors open --------------
+    if (const auto guide = game::TalkScene::load(std::string(ASSETS_DIR) + "/story/guide.talk")) {
+        const double open = game::k_approach + game::k_visit_lead + craft.leg(craft.ferry(), game::CraftPhase::Arrive);
+        // From the start, and as somebody comes back to it who saved at `from`.
+        double late = 0, over = 0;
+        int    lines = 0, silent = 0;
+        for (double from = 0; from <= *guide->nodes.back().at; from += 7.0) {
+            game::Story st;
+            game::Talk  t;
+            std::string first, line;
+            for (const auto& n : guide->nodes)
+                if (first.empty() && n.at && *n.at >= from - 3.0) first = n.name;
+            t.start(*guide, st, first);
+            std::set<std::string> seen;
+            for (double at = from; t.active() && at < 400; at += 0.05) {
+                t.update(0.05, at, at);
+                if (!t.active()) break;
+                if (seen.insert(t.node()).second && t.node() != first)
+                    late = std::max(late, at - *guide->nodes[static_cast<size_t>(guide->find(t.node()))].at);
+                if (!t.line_name().empty() && t.line_name() != line) line = t.line_name(), lines += from == 0;
+                if (!t.line().empty()) over = std::max(over, at);
+            }
+            silent += line.empty();
+        }
+        std::snprintf(buf, sizeof buf, "%d lines, none more than %.1f s behind its time; the last ends at %.0f s, the doors open at %.0f; %d places to come back to with nothing said",
+                      lines, late, over, open, silent);
+        check(lines >= 12 && late < 3.0 && over < open + 12 && !silent, "what the guide says on the way in", buf);
+    } else check(false, "what the guide says on the way in", "doesn't read");
 
     // -- Every way through the scene ------------------------------------------------------
     const auto scene = game::TalkScene::load(std::string(ASSETS_DIR) + "/story/flight_down.talk");

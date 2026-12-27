@@ -438,6 +438,16 @@ mrb_value throw_put(mrb_state* mrb, mrb_value)
     return mrb_nil_value();
 }
 
+// Throw.held(power = 0.02): what is held already, a pouch or a thing caught.
+mrb_value throw_held(mrb_state* mrb, mrb_value)
+{
+    mrb_float p = 0.02;
+    mrb_get_args(mrb, "|f", &p);
+    require_player(mrb);
+    game::throw_held(*g_host->registry, *g_host->player, g_host->radius, *g_host->yaw, *g_host->pitch, static_cast<float>(p), g_host->craft);
+    return mrb_nil_value();
+}
+
 mrb_value throw_clear(mrb_state* mrb, mrb_value)
 {
     require_player(mrb);
@@ -1364,7 +1374,7 @@ mrb_value story_marks(mrb_state* mrb, mrb_value)
     return out;
 }
 
-// Story.mark(:may_cross): as if a conversation had left it.
+// Story.mark(:has_heat_camera): as if a conversation had left it.
 mrb_value story_mark(mrb_state* mrb, mrb_value)
 {
     mrb_sym s;
@@ -2212,7 +2222,7 @@ def help
     Craft.show(i, :pad, 10)     the clock to 10 s into craft i's stay on its pad (:drop :out :pad :back :axis :dock :bay)
     Player.use  Player.seat     as if E were pressed; the seat they are in
     Story.start                 the story from its beginning, in the hub's lounge (docs/story/); Story.talk(:hanne) to somebody there
-    Story.state .point(n) .pick(n) .next  its conversation: what is on show, an answer, enough of this line; .marks .mark(:may_cross) .claims
+    Story.state .point(n) .pick(n) .next  its conversation: what is on show, an answer, enough of this line; .marks .mark(:has_heat_camera) .claims
     Story.order  Story.look(:gauge)  the first work order without the flight; something in its cellar looked at
     Save.write("name")  Save.load("name")  Save.list    saved games; without a name, the story's date
     Story.compare(:frost, :order)    two entries of the notebook set against each other; Hud.notebook = true, Hud.note(n)
@@ -2292,6 +2302,7 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, thrown, "__kinds", throw_kinds, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, thrown, "__at", throw_at, MRB_ARGS_REQ(2));
     mrb_define_module_function(mrb, thrown, "__put", throw_put, MRB_ARGS_REQ(7));
+    mrb_define_module_function(mrb, thrown, "held",  throw_held, MRB_ARGS_OPT(1));
     mrb_define_module_function(mrb, thrown, "clear", throw_clear, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, thrown, "list", throw_list, MRB_ARGS_NONE());
 

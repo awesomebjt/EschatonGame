@@ -291,7 +291,8 @@ void Soundscape::knock(int kind, float speed, bool caught, double x, double y, d
     // A stone clicks, the balls thud, higher for the small and hard, and paper and what is full of air only pat.
     struct Voicing { int surface; float pitch, loud; };
     static constexpr Voicing k_voicing[] = {{k_concrete, 1.7f, 1.0f}, {k_concrete, 0.9f, 0.8f}, {k_concrete, 1.35f, 0.8f},
-                                            {k_grass, 0.75f, 0.7f},   {k_grass, 1.5f, 0.25f},   {k_grass, 1.1f, 0.2f}};
+                                            {k_grass, 0.75f, 0.7f},   {k_grass, 1.5f, 0.25f},   {k_grass, 1.1f, 0.2f},
+                                            {k_grass, 0.9f, 0.45f},  {k_grass, 1.2f, 0.4f}};
     if (kind < 0 || kind >= static_cast<int>(std::size(k_voicing))) return;
     const Voicing& v = k_voicing[kind];
     const auto& clips = m_steps[caught ? k_grass : v.surface];

@@ -419,11 +419,7 @@ void check_signs(const world::WorldData& w)
                 signs.compose(s, t, a);
                 read(a, times);
                 ++stills;
-                std::string words = cards(a);
-                if (s.kind == Kind::Ferry)      // where it goes is enamelled on, not a card
-                    for (const auto& x : a.texts)
-                        for (const char c : x.text)
-                            if (c != ' ') words += c;
+                const std::string words = cards(a);
                 const std::string clock = game::SignSystem::clock_text(left);
                 bool there = false, turns = false;
                 for (const auto& c : times) there = there || c == clock;

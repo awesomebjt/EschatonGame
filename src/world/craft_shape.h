@@ -42,6 +42,9 @@ struct CraftShape
     std::vector<std::array<float, 6>> hull;     // what one outside walks into; the doorway left open
     std::vector<std::array<float, 6>> boxes;    // and one inside
     std::vector<Seat>                 seats;
+    // What is in the pocket before a seat (the ferry's): a pouch of something to drink, or to eat; its middle, standing up.
+    struct Pouch { int seat = 0; bool food = false; std::array<float, 3> at{}; };
+    std::vector<Pouch>                pouches;
     std::vector<CraftLight>           lights;
     std::vector<std::array<float, 2>> ducts;        // each fan's middle (x, y), its radius and heights
     float duct_radius = 0, duct_z[2] = {0, 0};

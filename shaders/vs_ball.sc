@@ -11,12 +11,30 @@ $output v_color0, v_normal, v_up, v_relPos, v_shadowUv, v_tangent
 uniform vec4 u_shadowUv;      // xy: camera's floor uv, zw: uv per map metre
 uniform vec4 u_treeShadow;    // xy: camera's uv in the lamps' window, z: uv per map metre
 
+// Its normal, about, and the spout: the sphere's last two rings.
+void n_pouch(inout vec3 q, inout vec3 s, float kind)
+{
+    vec3 was = q;
+    q = normalize(vec3(was.x * 0.6, was.y * 2.4, was.z * 0.45));
+    if (kind < 5.5 && was.z > 0.9) {
+        s = vec3(was.xy * 0.62, was.z > 0.99 ? 1.52 : 1.14);
+        q = was.z > 0.99 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(was.xy, 0.2));
+    }
+}
+
 void main()
 {
     vec3 tangent, up;
     vec3 base = cyl_position(i_data0.xyz, tangent, up);
-    vec3 n = a_position + 2.0 * cross(i_data1.xyz, cross(i_data1.xyz, a_position) + i_data1.w * a_position);
-    vec3 p = base + cyl_direction(n * i_data0.w, tangent, up);
+    vec3 q = a_position, s = a_position;
+    if (i_data2.w > 4.5) {
+        // A pouch: the sphere pressed flat along y, its corners filled, its ends welded; a drink's has a spout.
+        s = vec3(0.84 * sign(q.x) * pow(abs(q.x), 0.55), 0.42 * q.y * (1.0 - 0.9 * q.z * q.z * q.z * q.z), 1.18 * sign(q.z) * pow(abs(q.z), 0.55));
+        n_pouch(q, s, i_data2.w);
+    }
+    vec3 n = q + 2.0 * cross(i_data1.xyz, cross(i_data1.xyz, q) + i_data1.w * q);
+    vec3 o = s + 2.0 * cross(i_data1.xyz, cross(i_data1.xyz, s) + i_data1.w * s);
+    vec3 p = base + cyl_direction(o * i_data0.w, tangent, up);
     // The pattern is drawn from the place on the ball; each corner knows both colours by its pattern.
     v_color0    = vec4(i_data2.rgb, i_data2.w);
     v_normal    = cyl_direction(n, tangent, up);

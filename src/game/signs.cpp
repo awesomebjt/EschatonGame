@@ -674,12 +674,16 @@ SignLine SignSystem::ferry_line(double t) const
     l.to   = upper(plain(m_twin));
     const int c = m_craft->ferry();
     l.rgb  = m_craft->shape(c).accents[0];
-    if (m_craft->lounge_shut) {
-        l.called = false;
-        return l;
-    }
     double left = 0;
     l.here = m_craft->phase(c, t, &left) == CraftPhase::Lounge;
+    const bool earth = m_craft->from_earth.has(t);
+    if (earth) l.to = "FROM EARTH";
+    if (!m_craft->lounge_open(t) || (earth && l.here)) {
+        l.called  = false;
+        l.instead = earth ? "ARRIVED" : "CLOSED";
+        l.here    = earth;      // shut, nobody is told that it is there
+        return l;
+    }
     const double day = m_craft->cycle(c), since = std::fmod(t - m_craft->release(c) - m_craft->start(c, CraftPhase::Lounge), day);
     l.left = l.here ? left : day - (since < 0 ? since + day : since);
     l.next = l.here ? l.left + day - m_craft->leg(c, CraftPhase::Lounge) : l.left + day;
@@ -847,7 +851,7 @@ constexpr float k_time_wide = 4 * 0.60f + 2 * 0.04f + 0.24f;       // of Maker::
 // Whether two lines have the same cards showing: all of it but the time.
 bool same(const SignLine& a, const SignLine& b)
 {
-    return a.line == b.line && a.to == b.to && a.from == b.from && a.here == b.here && a.shut == b.shut && a.called == b.called;
+    return a.line == b.line && a.to == b.to && a.from == b.from && a.here == b.here && a.shut == b.shut && a.called == b.called && a.instead == b.instead;
 }
 
 } // namespace
@@ -976,15 +980,16 @@ void SignSystem::compose(const Sign& s, double t, SignFace& out) const
         break;
     }
     case Kind::Ferry: {
-        // The only one there is, and it goes one way: that is enamelled on.
+        // The only one there is: that is enamelled on.
         const float chip = 0.27f * w, gap = 0.012f * w, left = x0 + chip + gap, top = 0.235f * h, low = -0.235f * h, high = 0.42f * h;
         out.bars.push_back({x0 + gap, -0.45f * h, x0 + chip, 0.45f * h, l.rgb});
         out.texts.push_back({x0 + 0.5f * (gap + chip), 0, 0.30f * h, 0.9f * chip, SignText::Middle, k_white, l.line});
-        out.texts.push_back({left, top, 0.27f * h, -x0 - left - gap, SignText::Left, k_cream, l.to});
+        make.letters(left, top, -x0 - gap, high, 14, l.to, o.to, since);
         const float wheels = l.called ? make.time(-x0 - gap, low, high, l.left, o.left, since, k_cream) : -x0;
-        make.card(left, low, wheels - gap, high, 0.25f * h, SignText::Middle, l.called ? status(l) : "CLOSED", o.called ? status(o) : "CLOSED", since,
-                  l.called ? status_ink(l) : k_cream, l.called ? status_card(l) : k_red_card, o.called ? status_ink(o) : k_cream,
-                  o.called ? status_card(o) : k_red_card);
+        const auto  says   = [](const SignLine& q) { return q.called ? status(q) : q.instead; };
+        const auto  ink    = [](const SignLine& q) { return q.called ? status_ink(q) : k_cream; };
+        const auto  card   = [](const SignLine& q) { return q.called ? status_card(q) : q.here ? k_green_card : k_red_card; };
+        make.card(left, low, wheels - gap, high, 0.25f * h, SignText::Middle, says(l), says(o), since, ink(l), card(l), ink(o), card(o));
         break;
     }
     case Kind::Number:

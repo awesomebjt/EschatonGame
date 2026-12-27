@@ -42,6 +42,9 @@ const ThrownSpec k_specs[] = {
     {"paper",      {0.035f, 0.005f, 0.75f, 0.15f, 0.60f, 0.100f, 2.00f}, 14.0f,  10.0f, {{0.96f, 0.95f, 0.90f}, {0.84f, 0.83f, 0.78f}}, 0},
     // A 28 cm party balloon: 3.4 g of latex round 11.5 litres of helium, 0.254 kg/m3 at this pressure.
     {"balloon",    {0.140f, 0.0063f, 0.47f, 0.60f, 0.40f, 0.020f, 1.00f},  2.0f,   0.0f, {{0.90f, 0.12f, 0.12f}, {0.80f, 0.08f, 0.10f}}, 4},
+    // Pouches, soft and nearly dead: 0.2 l of something to drink with a spout, and something to eat.
+    {"drink",      {0.075f, 0.21f, 0.90f, 0.22f, 0.70f, 0.100f, 0.30f},  7.0f,   3.0f, {{0.80f, 0.82f, 0.84f}, {0.10f, 0.45f, 0.62f}}, 5},
+    {"food",       {0.080f, 0.16f, 0.90f, 0.18f, 0.70f, 0.120f, 0.30f},  7.0f,   3.0f, {{0.78f, 0.77f, 0.72f}, {0.82f, 0.42f, 0.10f}}, 6},
 };
 static_assert(std::size(k_specs) == static_cast<size_t>(ThrownKind::count));
 
@@ -273,6 +276,11 @@ static void launch(entt::registry& reg, entt::entity player, entt::entity e, flo
     reg.get<ecs::InCraft>(e)   = at.aboard;
 
     const float cp = std::cos(pitch), sp = std::sin(pitch), sy = std::sin(yaw), cy = std::cos(yaw);
+    // A pouch is let go of before the eyes, not beside them: one wants to see it hang there.
+    if (at.aboard.craft >= 0 && static_cast<int>(thrown.kind) >= k_thrown_to_hand) {
+        auto& q = reg.get<ecs::InCraft>(e);
+        q.x += 0.36 * sy * cp, q.y += 0.36 * cy * cp, q.z += 0.15 + 0.36 * sp;
+    }
     const float speed = spec.speed * std::clamp(power, 0.0f, 1.0f);
     const auto& mine  = reg.get<ecs::Velocity>(player);
     reg.get<ecs::Velocity>(e) = {mine.x + speed * sy * cp, mine.y + speed * cy * cp, mine.z + speed * sp};
@@ -305,6 +313,40 @@ entt::entity held_thrown(const entt::registry& reg)
     for (const entt::entity e : view)
         if (view.get<const Thrown>(e).holder == k_me) return e;
     return entt::null;
+}
+
+void take_hold(entt::registry& reg, entt::entity e)
+{
+    Thrown& thrown = reg.get<Thrown>(e);
+    moves_at_a_stroke(reg, e);
+    thrown.wait   = 0;
+    thrown.holder = thrown.by = k_me;
+    thrown.since  = thrown.still = 0;
+    thrown.news   = ThrownNews::touched;
+    reg.get<ecs::PhysicsLOD>(e).owed = 0;
+}
+
+void take_new(entt::registry& reg, ThrownKind kind)
+{
+    if (held_thrown(reg) != entt::null) return;
+    Thrown& thrown = reg.get<Thrown>(make_thrown(reg, kind));
+    thrown.holder  = thrown.by = k_me;
+}
+
+entt::entity thrown_in_view(const entt::registry& reg, int craft, const double eye[3], const double look[3], double reach)
+{
+    entt::entity best = entt::null;
+    double       off  = 0.14;               // m past its own size that the look may miss it by
+    for (const auto view = reg.view<const Thrown, const ecs::InCraft>(); const entt::entity e : view) {
+        const auto& [thrown, at] = view.get(e);
+        if (craft < 0 || at.craft != craft || thrown.holder != k_nobody) continue;
+        const double d[3] = {at.x - eye[0], at.y - eye[1], at.z - eye[2]};
+        const double along = d[0] * look[0] + d[1] * look[1] + d[2] * look[2];
+        if (along <= 0 || along > reach) continue;
+        const double miss = std::hypot(d[0] - along * look[0], d[1] - along * look[1], d[2] - along * look[2]) - thrown_spec(thrown.kind).shape.radius;
+        if (miss < off) off = miss, best = e;
+    }
+    return best;
 }
 
 void throw_held(entt::registry& reg, entt::entity player, double, float yaw, float pitch, float power,

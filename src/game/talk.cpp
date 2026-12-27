@@ -252,7 +252,12 @@ void Talk::start(TalkScene scene, Story& story, std::string_view node)
     m_scene = std::move(scene);
     m_story = &story;
     m_visited.assign(m_scene.nodes.size(), false);
-    begin(node.empty() ? 0 : std::max(0, m_scene.find(node)));
+    const int first = node.empty() ? 0 : std::max(0, m_scene.find(node));
+    // Come in on in the middle, what was to be said before that has been.
+    if (const auto& at = m_scene.nodes[static_cast<size_t>(first)].at)
+        for (size_t k = 0; k < m_scene.nodes.size(); ++k)
+            if (m_scene.nodes[k].at && *m_scene.nodes[k].at < *at) m_visited[k] = true;
+    begin(first);
 }
 
 bool Talk::says_nothing(int node) const

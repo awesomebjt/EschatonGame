@@ -72,6 +72,7 @@ constexpr Stretch k_ferry_in{2.0, 19.0}, k_ferry_out{20.0, 24.0}, k_ferry_along{
     k_ferry_up{109.0, 5.0};
 constexpr double k_ferry_arrive = 115.0, k_ferry_stay = 110.0, k_ferry_over = 0.6;
 constexpr int    k_ferry_turns  = 18;       // of the drum, in its day: it comes to the wall where the doorway is then
+constexpr double k_approach_near = 35.0;     // s before it stands in the lock, 1.1 km from it, 380 m off the axis
 constexpr double k_lobby_time = 2.0;
 
 // -- small vectors ------------------------------------------------------------------------------
@@ -631,6 +632,11 @@ CraftSystem::Visit CraftSystem::at_berth(int berth, double t) const { return vis
 
 CraftPhase CraftSystem::phase(int craft, double t, double* left) const
 {
+    // In from Earth, it isn't back from its visit before.
+    if (craft == m_ferry && approaching(t)) {
+        if (left) *left = from_earth.from + k_visit_lead - t;
+        return CraftPhase::Away;
+    }
     double u = local(craft, t);
     const std::vector<Leg>& legs = day(craft);
     for (size_t k = 0; k < legs.size(); ++k) {
@@ -906,7 +912,7 @@ void CraftSystem::ferry_pose(double tau, double t, CraftPose& out) const
     store(D3{0, 0, dphi}, out.w);
     store(D3{0, 0, ddphi}, out.dw);
     out.docked = out.phase == CraftPhase::Lounge;
-    out.door   = lounge_shut ? 0.0f : station(m_ferry, CraftPhase::Lounge, t, 2.0 + k_lobby_time, m_ferry_shape.door_time, 4.0 + k_lobby_time);
+    out.door   = !lounge_open(t) ? 0.0f : station(m_ferry, CraftPhase::Lounge, t, 2.0 + k_lobby_time, m_ferry_shape.door_time, 4.0 + k_lobby_time);
 }
 
 // A door at a stand: 0 shut to 1 open, opening `after` s from when the craft came to stand, and shut `before` it leaves.
@@ -920,7 +926,95 @@ float CraftSystem::station(int craft, CraftPhase stands, double t, double after,
 
 float CraftSystem::lobby_gate(double t) const 
 {
-    return lounge_shut ? 0.0f : station(m_ferry, CraftPhase::Lounge, t, 2.0, k_lobby_time, 4.0);
+    return !lounge_open(t) ? 0.0f : station(m_ferry, CraftPhase::Lounge, t, 2.0, k_lobby_time, 4.0);
+}
+
+CraftSystem::Docking CraftSystem::docking(double t) const
+{
+    if (m_ferry < 0) return {};
+    const double day = cycle(m_ferry), in = release(m_ferry) + start(m_ferry, CraftPhase::Arrive) - k_visit_lead;
+    Docking v;
+    v.from  = in + day * std::floor((t - in) / day);
+    v.until = v.from + k_visit_lead + leg(m_ferry, CraftPhase::Arrive) + leg(m_ferry, CraftPhase::Lounge);
+    return v;
+}
+
+// Where the ferry is on its way in from Earth, by its middle, and how it is turned. From outside it goes straight on, until it
+// brakes along the axis and, sooner, across it; it comes from the Sun's side, between the two cylinders. It shows them to the
+// windows on its right, turns its nose to the lock with its floor toward where it brakes to, and at the last turns with the hub.
+void CraftSystem::approach_at(double t, double o_out[3], double fwd_out[3], double up_out[3]) const
+{
+    constexpr double k_across_time = 50.0;                                  // s of braking across; then it is on the axis
+    constexpr double k_v = 150.0, k_v_twin = 30.0;                          // m/s
+    const double u = t - (from_earth.from - k_approach);
+    // From how far a craft at v must start to stand still at 0 after d, and where it is then x of the way: none of it jolts.
+    const auto along = [&](double v, double d) {
+        const double x = (u - k_coast) / d;
+        if (x <= 0) return -v * (0.5 * d - (u - k_coast));
+        return x >= 1 ? 0.0 : v * d * (x - x * x * x + 0.5 * x * x * x * x - 0.5);
+    };
+    const D3 at{along(k_v, k_across_time), -along(k_v_twin, k_across_time), along(k_v, k_brake) + m_rails.lock};
+    struct Turned { D3 f, u; };
+    const auto facing = [](const D3& f, const D3& hint) {
+        const D3 r = unit(cross(hint, f));
+        return Turned{f, cross(f, r)};
+    };
+    // Its right side to the two of them, their far ends up; then its nose along the axis; then as it stands in the lock.
+    const D3 look = unit(D3{0, 0.5 * k_twin_y, 13000.0} - at);
+    const D3 high = unit(D3{-0.35, 0, 1} - look * dot(D3{-0.35, 0, 1}, look));
+    const Turned seen{cross(look, high), high}, nose = facing({0, 0, 1}, {-1, 0, 0});
+    CraftPose lock;
+    lock.phase = CraftPhase::Away;
+    ferry_pose(local(m_ferry, from_earth.from), from_earth.from, lock);
+    const double a = -inertial(t);                                          // from the hub's frame to the inertial one
+    const Turned docked{rot_z(load(lock.fwd), a), rot_z(load(lock.up), a)};
+    const auto blend = [](const Turned& p, const Turned& q, double s) {
+        const Q r = slerp(from_view(p.f, p.u), from_view(q.f, q.u), s);
+        return Turned{rotate(r, {0, 1, 0}), rotate(r, {0, 0, 1})};
+    };
+    const auto smoother = [](double x) {
+        double q, dq, ddq;
+        quintic_step(x, q, dq, ddq);
+        return q;
+    };
+    Turned now = blend(seen, nose, smoother((u - (k_coast - 16.0)) / 22.0));
+    now        = blend(now, docked, smoother((u - (k_coast + 22.0)) / 30.0));
+    store(rot_z(at, -a), o_out);
+    store(rot_z(now.f, -a), fwd_out);
+    store(rot_z(now.u, -a), up_out);
+}
+
+CraftPose CraftSystem::approach(double t) const
+{
+    // Its rates are differences: the way there is smooth, and a double has room to spare for them.
+    constexpr double h = 0.02;
+    D3 o[5], f[5], u[5], r[5];
+    for (int k = 0; k < 5; ++k) {
+        double a[3], b[3], c[3];
+        approach_at(t + (k - 2) * h, a, b, c);
+        o[k] = load(a), f[k] = load(b), u[k] = load(c), r[k] = cross(u[k], f[k]);
+        o[k] = o[k] - u[k] * m_rails.middle;                                // its soles
+    }
+    const auto turning = [&](int k) {
+        const D3 df = (f[k + 1] - f[k - 1]) * (0.5 / h), du = (u[k + 1] - u[k - 1]) * (0.5 / h), dr = (r[k + 1] - r[k - 1]) * (0.5 / h);
+        return (cross(f[k], df) + cross(u[k], du) + cross(r[k], dr)) * 0.5;
+    };
+    CraftPose p;
+    p.phase = CraftPhase::Away;
+    store(o[2], p.o), store(f[2], p.fwd), store(u[2], p.up), store(r[2], p.right);
+    store((o[3] - o[1]) * (0.5 / h), p.v);
+    store((o[3] + o[1] - o[2] * 2.0) * (1.0 / (h * h)), p.a);
+    store(turning(2), p.w);
+    store((turning(3) - turning(1)) * (0.5 / h), p.dw);
+    return p;
+}
+
+bool CraftSystem::far_out(double t) const { return approaching(t) && t < from_earth.from - k_approach_near; }
+
+float CraftSystem::outer_door(double t) const
+{
+    if (from_earth.until <= 0 || t < from_earth.from - k_approach || t > from_earth.from + 6.0) return 0.0f;
+    return static_cast<float>(open_shut(t - from_earth.from, -26.0, 5.0, 0.6));
 }
 
 float CraftSystem::hatch(double t) const
@@ -929,8 +1023,10 @@ float CraftSystem::hatch(double t) const
     double left = 0;
     const CraftPhase p = phase(m_ferry, t, &left);
     // Open before it moves, and shut once it is out from the axis; the same on its way out.
-    if (p == CraftPhase::Away) return static_cast<float>(std::max(smooth((k_hatch_time - left) / k_hatch_time),
-                                                                  1.0 - smooth((leg(m_ferry, p) - left) / k_hatch_time)));
+    if (p == CraftPhase::Away) {
+        const double shut = approaching(t) ? 0.0 : 1.0 - smooth((leg(m_ferry, p) - left) / k_hatch_time);     // behind the one before
+        return static_cast<float>(std::max(smooth((k_hatch_time - left) / k_hatch_time), shut));
+    }
     const double v = p == CraftPhase::Arrive ? k_ferry_arrive - left : p == CraftPhase::Depart ? left : k_ferry_arrive;
     return static_cast<float>(1.0 - smooth((v - k_ferry_out.at - 8.0) / k_hatch_time));
 }
@@ -947,7 +1043,17 @@ CraftPose CraftSystem::pose(int craft, double t) const
     case CraftPhase::Arrive:
     case CraftPhase::Lounge:
     case CraftPhase::Depart:
-    case CraftPhase::Away: ferry_pose(tau, t, out); break;
+    case CraftPhase::Away:
+        if (approaching(t)) {
+            CraftPose there = approach(t);
+            if (far_out(t)) {
+                // Too far out for the habitat's map: its middle stands where it will in the lock, turned as it is.
+                for (int k = 0; k < 3; ++k) there.o[k] = (k == 2 ? m_rails.lock : 0.0) - there.up[k] * m_rails.middle;
+            }
+            return there;
+        }
+        ferry_pose(tau, t, out);
+        break;
     case CraftPhase::Drop: {
         // Let go, it goes straight on as seen from outside, turning as it was; the habitat turns on.
         const double t_r  = t - tau;
@@ -1156,7 +1262,7 @@ void CraftSystem::rider_velocity_to_map(const CraftPlace& r, const float v[3], d
 
 physics::Carrier CraftSystem::carrier(int craft, const double c[3], double t) const
 {
-    const CraftPose p = pose(craft, t);
+    const CraftPose p = craft == m_ferry && approaching(t) ? approach(t) : pose(craft, t);
     const world::HubPoint q = to_hub(p, c);
     const D3 P{q.x, q.y, q.z}, r = P - load(p.o), w = load(p.w), dw = load(p.dw);
     const D3 wh{0, 0, m_inward * m_omega};

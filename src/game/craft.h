@@ -71,6 +71,14 @@ private:
     float                    m_door;
 };
 
+inline constexpr double k_visit_lead = 10.0;     // s in the lock before the ferry comes in: the hatch opens in the last 4
+
+// In from Earth (docs/decisions/0055-in-from-earth.md): the ferry coasts for the first of these, s, and brakes for the second, to
+// stand in the lock as it does before any visit. While it coasts nothing aboard weighs anything.
+inline constexpr double k_coast = 95.0, k_brake = 65.0, k_approach = k_coast + k_brake;
+// The other cylinder lies this far along the inertial y (CraftSystem::inertial), axis to axis, m.
+inline constexpr double k_twin_y = 12000.0;
+
 // The passenger craft (docs/decisions/0015-hubs-at-the-apexes.md): k_per_bay to each bay of the north
 // hub's hangar, taking turns in it, each flying to one of the three pads at the north end stations and
 // back, for ever, on a timetable that, as the trains', is a pure function of the clock (the server's in a
@@ -110,7 +118,28 @@ public:
     double cycle() const { return m_cycle; }        // of the hub's craft and the shuttles
     double cycle(int craft) const { return serving(craft).cycle; }
     double clock = 0;                               // main.cpp keeps it at TrainSystem::clock
+    // One coming of the ferry to the lounge, by the clock: from shortly before it is in the lock until it leaves the lounge.
+    struct Docking
+    {
+        double from = 0, until = 0;
+        bool   has(double t) const { return t >= from && t < until; }
+    };
     bool   lounge_shut = false;                     // the ferry's doors stay shut: main.cpp, while the story hasn't got to it
+    Docking from_earth;                              // ... but not to those who come from Earth, as its board then says,
+    Docking lets_off;                                // nor on whoever is aboard
+    bool   lounge_open(double t) const { return !lounge_shut || from_earth.has(t) || lets_off.has(t); }
+    Docking docking(double t) const;                   // the one going on at t, or the last
+
+    // On its way in from Earth: outside, up to the moment it stands in the lock. pose() has it in the lock all that while, so
+    // that whoever rides in it keeps a place on the habitat's map, and near the lock (`near`) where it is; approach() says
+    // where it is, in the hub's frame. The outer door of the lock is open for it at the end.
+    bool      approaching(double t) const { return from_earth.until > 0 && t < from_earth.from && t >= from_earth.from - k_approach; }
+    CraftPose approach(double t) const;
+    bool      far_out(double t) const;              // ... and further than pose() follows it
+    float     outer_door(double t) const;
+    // How far the inertial frame has turned about the hub's z, seen from the hub: its x is the sky's east, its y south, its z
+    // to the Moon (render::Outside).
+    double    inertial(double t) const { return -m_inward * m_omega * t; }
 
     const world::CraftShape& shape(int craft) const { return craft >= 0 && craft == m_ferry ? m_ferry_shape : m_shape; }
     // The ferry's index, or -1; how far open the hub's outer hatch is, and the doorway from the lounge, 0 to 1; and the
@@ -267,6 +296,7 @@ private:
     double drum_x(int bay) const;                  // its middle line in the drum's map
     void   drum_place(int craft, double& x, double& y) const;  // a docked craft's middle there
     void   ferry_pose(double tau, double t, CraftPose& out) const;
+    void   approach_at(double t, double o[3], double fwd[3], double up[3]) const;
     float  station(int craft, CraftPhase stands, double t, double after, double time, double before) const;
 
     world::CraftShape  m_shape;

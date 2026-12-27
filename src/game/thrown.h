@@ -21,7 +21,9 @@ class StreetLife;
 // The things one can throw. What the habitat does to a throw shows best in different ones: a stone goes nearly as
 // in a vacuum, the rotating frame's curve plain; a ball's spin bends it too; paper and the beach ball are mostly
 // air drag; the balloon weighs less than its air and rises to the axis.
-enum class ThrownKind : uint8_t { stone, ball, bouncy, beach_ball, paper, balloon, count };
+enum class ThrownKind : uint8_t { stone, ball, bouncy, beach_ball, paper, balloon, drink, food, count };
+// The first of them are always to hand (game/toolbox.h); a pouch one has to take from somewhere.
+inline constexpr int k_thrown_to_hand = static_cast<int>(ThrownKind::drink);
 
 struct ThrownSpec
 {
@@ -112,6 +114,11 @@ entt::entity throw_one(entt::registry& reg, entt::entity player, double radius, 
 
 // The one in the player's hand, or null.
 entt::entity held_thrown(const entt::registry& reg);
+// Puts a new one into the player's empty hand; or one that is somewhere already.
+void take_new(entt::registry& reg, ThrownKind kind);
+void take_hold(entt::registry& reg, entt::entity e);
+// The one in the player's own cabin that they look at, `eye` and `look` in its axes, within `reach`; or null.
+entt::entity thrown_in_view(const entt::registry& reg, int craft, const double eye[3], const double look[3], double reach);
 // Throws that one, as throw_one does; with no power it is let go of.
 void throw_held(entt::registry& reg, entt::entity player, double radius, float yaw, float pitch, float power,
                 const CraftSystem* craft = nullptr);

@@ -1,9 +1,16 @@
 # 0. The Arrival
 
-The first scene: the north hub's lounge, before the flight down. The story it opens: `../STORY.md`. What follows: `01-the-flight-down.md`. How it is built:
+The first scene: in by ferry to the north hub's lounge, before the flight down. The story it opens: `../STORY.md`. What follows: `01-the-flight-down.md`. How it is built:
 `../decisions/0050-the-arrival.md`. The script: `assets/story/arrival.talk` and `lounge.talk`, in the format of `01-the-flight-down.md`.
 
-The ship from Earth has just emptied. Somebody from the Eschaton Corporation is there to meet Byrne, and she talks first. After her the player is free: to sit and ask people
+It opens aboard the ferry that brings the passengers in from Earth, in a seat by a porthole, 26 km out. Both cylinders are in view, turning against each other, and nothing weighs anything. There is something to drink and to eat in the pocket in
+front, to take, let go of and throw. The ferry brakes, goes in through the lock and the hub's hatch, and round the docking bay until it keeps up with the lounge and there is weight again. It takes a little under five minutes.
+
+**The guide** stands at the front and talks to everybody (`assets/story/guide.talk`; a draft of mine). In order: look out of the window; how large she is, and why she turns; which one is Lakeland; what is in the pocket, and
+that one may let go of it; to catch it before the ferry brakes; L1 and the Moon; the radiators, and thanks to whoever looks after the cooling; the lock; the bay; weight; the doors. The guide says nothing of the
+Move, the shareholders or the accidents, and nothing of the two seconds' fall that the flight down starts with: Thad Martin says that a steward told him of that.
+
+Then the doors open, and somebody from the Eschaton Corporation stands before them to meet Byrne. She talks first, once the player is off and near her. After her the player is free: to sit and ask people
 things, or to take a craft down, any of them.
 
 ## Ruth Adeyemi, personnel
@@ -51,4 +58,5 @@ They wait there until the player has met Thad Martin, and are gone after that. W
 
 - **All six names, and everything about them past the view they hold, are suggestions**: Ruth's nineteen years, Valencia, Tycho, the thirty-one children.
 - Which of them turns up again, and whether any becomes a Friend. Hanne could be the shipmate from the harvesters, Piet the way in to the smuggling.
-- The ship from Earth is only talked of: the docking bay is empty and can't be entered.
+- The guide's words, name and looks.
+- Those who stay in their seats at the lounge: going on to Lakeland, one may suppose. Nobody says so.

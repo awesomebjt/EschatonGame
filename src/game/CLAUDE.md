@@ -80,7 +80,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
     to what a walker collides with. The look is carried across each handover (`look_in_cabin`,
     `look_from_cabin`, `carry_look` in `main.cpp`).
 - **The ferry** (`CraftSystem::ferry`, −1 without one; `docs/decisions/0052-the-ferry.md`) is the last of the craft, with a shape of its own: ask `shape(craft)`, never one shape for all. `lounge_shut` keeps its doors
-  shut (the story, until the mark `may_cross`). `main.cpp`'s `update_crossing` takes whoever is in it to the other cylinder (`0053-crossing-to-the-other-cylinder.md`): **what keeps anything of the world must
+  shut (the story, until the player has the heat camera: `ferry_open` in `toolbox.h`), but not on the visit a new story comes in by (`from_earth`, `arrive_from_earth`) nor on one the player rides in on (`lets_off`); all of it in `set_ferry_doors`. On the way in from Earth (`approaching`, `approach`; `docs/decisions/0055-in-from-earth.md`) `pose` leaves it standing in the lock while it is `far_out`: **ask `approach` for where it truly is**. `main.cpp`'s `update_crossing` takes whoever is in it to the other cylinder (`0053-crossing-to-the-other-cylinder.md`): **what keeps anything of the world must
   be made anew in `step_crossing`**, and what of the story needs its own cylinder asks `at_home()`. `physics_check world ferry`.
 - **Signs** (`signs.*`, `game::SignSystem`; `docs/decisions/0036-signs-and-countdowns.md`): created last, from the stations'
   modules and the hub's props that have `screens`, and the berths. `lines(sign, t)` is what a board says, `gather` lays out those near
@@ -105,6 +105,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
   (from `tools/hub_interior.py`), each talking from the node of their name.
   `main.cpp` has the rest (`start_story`, `talk_to`, `update_hub_people`, `update_boarding`, `update_story`, `draw_talk`). `physics_check world talk` walks every way
   through; run it after changing a `.talk` file, the craft's routes or their seats.
+- **The guide** (`update_guide`, `g_guide`, `assets/story/guide.talk`) is a second `Talk` that runs by the ride's clock and takes no keys. The ferry's **pouches** (`find_pouch`) are `ThrownKind`s past `k_thrown_to_hand`, which no key picks.
 - **Tools** (`toolbox.h`, `game::Toolbox`; `docs/decisions/0051-tools-from-friends.md`): given by a mark in a conversation (`+has_wingsuit`), and switched by the console over that. Ask `has`, not the mark. It also says what can be in hand (`can_hold`, `next`): the tools one holds, then the things to throw.
 - **Cellars** (`cellars.*`, `game::Cellars`; `docs/decisions/0048-cellars-and-the-first-work-order.md`): which one a place is in, whose lift is looked at, what of it is looked
   at (the manifest's `points`), and where its lift puts one. `main.cpp` has the ride (`update_lift`), the lamps (`cellar_lamps`) and the first work order (`give_first_order`, `follow_first_order`, `look_at`).

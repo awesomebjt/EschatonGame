@@ -89,10 +89,6 @@ lock = cyl(5.6, 25.62, segs=48, z0=-26)
   | cut(h1)
   | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
 
-# ---- lod0 lock_end, placed 1x, op order 0
-lock_end = cyl(5.6, 0.32, segs=48, z0=-26.3)
-  | mat("hatch", color=(0.9,0.9,0.88), metallic=0, roughness=0.5)
-
 # ---- lod0 lock_rib0, placed 1x, op order 0
 h1 = cyl(5.16, 2.4, segs=48, z0=-25.2)
 lock_rib0 = cyl(5.32, 0.4, segs=48, z0=-24.2)
@@ -316,10 +312,6 @@ h1 = cyl(5.3, 27.62, segs=24, z0=-27)
 lock = cyl(5.6, 25.62, segs=24, z0=-26)
   | cut(h1)
   | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
-
-# ---- lod1 lock_end, placed 1x, op order 0
-lock_end = cyl(5.6, 0.32, segs=24, z0=-26.3)
-  | mat("hatch", color=(0.9,0.9,0.88), metallic=0, roughness=0.5)
 
 # ---- lod1 ferry_rail0, placed 1x, op order 0
 h1 = cyl(48.755, 3.9, segs=96, z0=65.7)

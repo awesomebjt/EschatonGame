@@ -161,12 +161,12 @@
    "lods": [
     {
      "glb": "00_shell/lod0.glb",
-     "triangles": 14216,
-     "vertices": 21480,
+     "triangles": 14028,
+     "vertices": 21192,
      "min": [
       -60.0,
       -60.0,
-      -26.3
+      -26.0
      ],
      "max": [
       60.0,
@@ -176,12 +176,12 @@
     },
     {
      "glb": "00_shell/lod1.glb",
-     "triangles": 5960,
-     "vertices": 9096,
+     "triangles": 5868,
+     "vertices": 8952,
      "min": [
       -60.0,
       -60.0,
-      -26.3
+      -26.0
      ],
      "max": [
       60.0,

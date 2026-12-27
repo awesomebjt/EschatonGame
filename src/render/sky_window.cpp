@@ -29,6 +29,32 @@ void star_color(float bv, float rgb[3])
 
 } // namespace
 
+bool load_stars(const std::string& path, bool back, std::vector<float>& out, float& disc)
+{
+    std::ifstream in(path, std::ios::binary);
+    const std::vector<char> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    uint32_t version = 0, count = 0;
+    if (data.size() >= 16) {
+        std::memcpy(&version, data.data() + 4, 4);
+        std::memcpy(&count, data.data() + 8, 4);
+        std::memcpy(&disc, data.data() + 12, 4);
+    }
+    if (data.size() < 16 || std::memcmp(data.data(), "ESKY", 4) != 0 || version != 1 || data.size() != 16 + 8ull * count) {
+        fprintf(stderr, "sky: no stars in %s\n", path.c_str());
+        return false;
+    }
+    // Two of a star's three coordinates give the third: they are all on one side.
+    out.reserve(out.size() + 8ull * count);
+    for (uint32_t k = 0; k < count; ++k) {
+        int16_t s[4];
+        std::memcpy(s, data.data() + 16 + 8ull * k, 8);
+        float rgb[3];
+        star_color(s[3] / 1000.0f, rgb);
+        out.insert(out.end(), {s[0] / 32767.0f, s[1] / 32767.0f, s[2] / 1000.0f, back ? 1.0f : 0.0f, rgb[0], rgb[1], rgb[2], 0.0f});
+    }
+    return true;
+}
+
 bool SkyWindow::create(const world::Manifest& m, const std::string& assets_dir)
 {
     if (!m.hubs || m.hubs->works.window[0] <= 0) return false;
@@ -40,16 +66,9 @@ bool SkyWindow::create(const world::Manifest& m, const std::string& assets_dir)
     m_window_z = m.hubs->works.window[1];
 
     const std::string dir = assets_dir + "/textures/sky/";
-    std::ifstream in(dir + "stars.bin", std::ios::binary);
-    const std::vector<char> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    uint32_t version = 0, count = 0;
-    if (data.size() >= 16) {
-        std::memcpy(&version, data.data() + 4, 4);
-        std::memcpy(&count, data.data() + 8, 4);
-        std::memcpy(&m_moon, data.data() + 12, 4);
-    }
-    if (data.size() < 16 || std::memcmp(data.data(), "ESKY", 4) != 0 || version != 1 || data.size() != 16 + 8ull * count) {
-        fprintf(stderr, "sky: no stars in %sstars.bin; the window is dark\n", dir.c_str());
+    std::vector<float> stars;
+    if (!load_stars(dir + "stars.bin", false, stars, m_moon)) {
+        fprintf(stderr, "sky: the Heat Works' window is dark\n");
         return false;
     }
     m_sky  = load_program("vs_sky.sc", "fs_sky.sc");
@@ -59,19 +78,7 @@ bool SkyWindow::create(const world::Manifest& m, const std::string& assets_dir)
         return false;
     }
 
-    // Two of a star's three coordinates give the third: they are all on the Moon's side.
-    std::vector<float> stars;
-    stars.reserve(8ull * count);
-    m_sines.reserve(count);
-    for (uint32_t k = 0; k < count; ++k) {
-        int16_t s[4];
-        std::memcpy(s, data.data() + 16 + 8ull * k, 8);
-        const float e = s[0] / 32767.0f, n = s[1] / 32767.0f;
-        float rgb[3];
-        star_color(s[3] / 1000.0f, rgb);
-        stars.insert(stars.end(), {e, n, s[2] / 1000.0f, 0.0f, rgb[0], rgb[1], rgb[2], 0.0f});
-        m_sines.push_back(std::hypot(e, n));
-    }
+    for (size_t k = 0; k < stars.size(); k += 8) m_sines.push_back(std::hypot(stars[k], stars[k + 1]));
     bgfx::VertexLayout inst;
     inst.begin().add(bgfx::Attrib::TexCoord7, 4, bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord6, 4, bgfx::AttribType::Float).end();
     m_stars = bgfx::createVertexBuffer(bgfx::copy(stars.data(), static_cast<uint32_t>(stars.size() * sizeof(float))), inst);

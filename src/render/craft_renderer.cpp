@@ -138,7 +138,7 @@ void CraftRenderer::draw(bgfx::ViewId view, const Model& model, const Mesh& mesh
 
 void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight& view_proj, bool reversed_z,
                            const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
-                           const TreeShadowBinding& shade, const game::CraftSystem& craft)
+                           const TreeShadowBinding& shade, const game::CraftSystem& craft, int only)
 {
     m_stats = {};
     if (!ready() || !craft.enabled()) return;
@@ -189,6 +189,7 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sig
             m_spin[c] = std::fmod(m_spin[c] + static_cast<float>(step * 28.27 * craft.fans(static_cast<int>(c), craft.clock)), 6.2831853f);
 
     for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
+        if (only >= 0 && c != only) continue;
         const game::CraftPose    p     = craft.pose(c, craft.clock);
         const world::CraftShape& shape = craft.shape(c);
         const Model&             model = m_models[c == craft.ferry() ? 1 : 0];

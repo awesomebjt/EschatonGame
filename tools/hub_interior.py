@@ -225,7 +225,7 @@ SPAWN_SECTOR, SPAWN_DEPTH = 1, BULK[0] - 14.0
 
 
 # -- The people one can talk to (docs/story/00-the-arrival.md) ---------------------------------------
-# The first of them meets the player where they start. Each is called what the scenes in assets/story call them; the look is one of
+# The first of them meets the player off the ferry. Each is called what the scenes in assets/story call them; the look is one of
 # tools/figure_people.py's, and the seed picks its colours (shaders/vs_figure.sc).
 BENCH_SIT = (0.45, 0.02, 0.47)      # on a bench: across it, in from its middle toward its front, and the cushion's height
 
@@ -240,7 +240,7 @@ def people_north():
     def on_bench(name, look, seed, off, row, across):
         put(name, look, seed, xc + off + across * BENCH_SIT[0], NEAR + 30.0 + 3.4 * row + BENCH_SIT[1], Layout.IN, True, BENCH_SIT[2])
 
-    put("ruth", "blouse", 118, xc + 0.95, SPAWN_DEPTH + 1.8, (-0.53, -1.0))
+    put("ruth", "blouse", 118, xc + 1.3, NEAR + 7.0, (-0.2, -1.0))              # before the ferry's doorway, a little aside
     on_bench("hanne", "bob", 94, -3.7, 6, 1)
     on_bench("amparo", "blouse", 121, 3.7, 7, 1)
     put("piet", "jacket", 172, xc - 4.7, BULK[0] - 7.9, Layout.IN)              # reading the departures board

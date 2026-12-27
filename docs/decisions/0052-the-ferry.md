@@ -14,9 +14,12 @@ then the door opens and one walks out at half a g.
 - **It is a craft of the craft's system** (`game::CraftSystem::ferry`, `CraftService::Ferry`), a pure function of the clock like the rest: a day of 419 s, 18 turns of the drum against the hub, so it always meets the
   doorway. Arrive 115 s, Lounge 110, Depart 115 (the same backwards), Away 79. Riders sit, stand, board and leave as in the others (`ecs::InCraft`), and are held in their seats while it moves.
 - **What one feels**: nothing at the axis, then the floor grows heavier as it gathers way: at most 0.49 g, 0.07 g across.
+- **It is also the landing craft of those who come from Earth** (the user's: it may be). A new story starts aboard one (`0050-the-arrival.md`), and sees both cylinders from outside on the way (`0055-in-from-earth.md`). The lock's far end is a second pair of leaves, which only that ride opens.
+- **Whoever is aboard is let off** when it is in, also while it is closed (`CraftSystem::lets_off`), and while it is closed it takes nobody to the other cylinder: who stays aboard goes out and comes back.
 - **The board over the doorway** says where it goes and when, with a countdown (`Kind::Ferry`).
-- **Shut in the story until the story opens it.** The mark `may_cross` in a conversation (`+may_cross`) opens it; without a story under way (EXPLORE) it is open, and so is the way back from the other cylinder. Shut, the doors stay closed and the board says CLOSED;
-  the ferry itself keeps coming and going. *This is a suggestion, not the user's*: `STORY.md` says that the player crosses during the game, not from when. The console's `Story.mark(:may_cross)` opens it.
+- **Shut in the story until the player has their first tool**, the heat camera (thermal scanner) in their apartment: the user's decision. The mark `has_heat_camera` opens it (`game::ferry_open`), and nothing else does; without a
+  story under way (EXPLORE) it is open, and so is the way back from the other cylinder. Shut, the doors stay closed and the board says CLOSED; the ferry itself keeps coming and going. The console's
+  `Story.mark(:has_heat_camera)` opens it. `Tools.heat_camera = true` doesn't: that switch is for trying the tool, apart from the story.
 
 ## How
 

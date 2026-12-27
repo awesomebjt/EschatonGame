@@ -32,11 +32,15 @@ inline constexpr std::array<ToolSpec, k_tools> k_tool_specs{{
 
 inline constexpr const ToolSpec& spec(Tool t) { return k_tool_specs[static_cast<size_t>(t)]; }
 
+// Whether the story has got to where the ferry to the other cylinder takes the player (docs/decisions/0052-the-ferry.md): once
+// they have their first tool, the heat camera from their flat. With no story under way it always does.
+inline bool ferry_open(const Story& story) { return story.marks.empty() || story.has(spec(Tool::HeatCamera).mark); }
+
 // What one can have in hand, in the order of the number keys: the tools one holds (the wingsuit is worn), then what there is to
 // throw. A key always means the same thing, whichever tools the player has yet.
 inline constexpr std::array<Tool, 3> k_handheld{Tool::HeatCamera, Tool::Telescope, Tool::Antenna};
 inline constexpr int k_hand_throw = static_cast<int>(k_handheld.size());                    // the first to throw
-inline constexpr int k_hand       = k_hand_throw + static_cast<int>(ThrownKind::count);
+inline constexpr int k_hand       = k_hand_throw + k_thrown_to_hand;
 inline constexpr int k_hand_ball  = k_hand_throw + static_cast<int>(ThrownKind::ball);      // what one starts with
 
 inline constexpr int hand_slot(Tool t)      // -1: not one for the hand

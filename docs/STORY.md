@@ -84,6 +84,10 @@ suggestions that follow from it: use them, change them or throw them out, and mo
   Eschaton he will take the risk of being partly blamed so that justice can be done.
 - **The Exit is the docking bay at the north hub.** A hatch leads into it, and a **shuttle** docks there. The same shuttle carries people between the cylinders during the game, and is the escape at the end.
 - **The second cylinder is Lakeland** (`CYLINDERS.md`). It rotates the other way, so the Coriolis effect goes the other way there, and so does its hub.
+- **The first tool is the thermal scanner (the heat camera), in the player's apartment.** The ferry to Lakeland becomes available once the player has it.
+- **New stories start aboard an arriving ferry.** Those craft may also be the landing vehicles from Earth launches.
+- **The ride in has a guide**, who gives a monologue from the front of the craft. Out of a porthole the exteriors of the two enormous cylinders come closer. The player can take a food or drink pouch from the pocket
+  in front of them with the action button, and toss it with the throw button in no weight.
 - It should be technically possible but exceedingly difficult -- the domain of speedrunners and committed completionists -- to succeed 
   at the endgame WITHOUT having solved any mysteries or built up a team. The lowest-effort finish to the game is that the player triggers 
   the endgame with very little information about what is going on, flees for the exit and manages to escape while Eschaton is conquered 
@@ -223,8 +227,8 @@ weightlessness, the Heat Works and their window.
 **A first slice**, in order:
 
 1. **The arrival**: the Corporation's representative, and people of every view in the lounge (built: `story/00-the-arrival.md`).
-2. **Conversation**, with the investigator in the next seat of whichever craft, about three minutes (built: `story/01-the-flight-down.md`). The ship from Earth comes later: only the ferry comes into the docking
-   bay so far (`decisions/0052-the-ferry.md`).
+2. **Conversation**, with the investigator in the next seat of whichever craft, about three minutes (built: `story/01-the-flight-down.md`). The player comes in from Earth in a ferry
+   (`decisions/0050-the-arrival.md`).
 3. **The first work order**, in a tower's cellar with its plant room (built: `story/02-the-first-work-order.md`).
 4. **The notebook** of claims on the tablet (built, likewise), and **saving** (built: `decisions/0049-saved-games.md`).
 5. **The flat**, with its clues, and Thad Martin at his diner: the two ways to go after the first work order.
@@ -244,9 +248,10 @@ the largest single job; the curve of a bullet can be tried cheaply before that.
 - **How does the shuttle get past the soldiers?** They come in by the same hatch, unless they have a ship at another. Does a friend fly it, or the player?
 - **How does the run leave the Heat Works?** They are at the axis, 4 km over the floor and 40 km from the hub. Along the axis one can float, beside the light column, all the way; or fall to the floor, half a lap round, in
   the wingsuit; or somebody flies a craft.
+- **Who left the heat camera in the apartment?** The other tools come from people one talks to. It may be the last tenant's, the Corporation's for the job, or the engineer's at the Heat Works (suggested above).
 - **Who is responsible for each tool?** They are locked, and nobody gives one yet: a new story has no wingsuit until somebody does.
 - **When is the Move**, and does the player's own work bring it nearer?
 - **Whose side is the machine on**, if there is one, and does it speak?
-- **Which cylinder?** All of this fits in the first. The ferry goes to Lakeland (built: `decisions/0053-crossing-to-the-other-cylinder.md`); what for, and from when, isn't settled. Until a conversation leaves the mark `may_cross` its doorway is closed in the story.
+- **Which cylinder?** All of this fits in the first. The ferry goes to Lakeland (built: `decisions/0053-crossing-to-the-other-cylinder.md`), from when the player has the heat camera. What for isn't settled.
 - **Does the player meet Elim Garand**, and is he right?
 - **Names**, for everybody but Byrne, Thad Martin and Elim Garand. Those of the people in the hub (`story/00-the-arrival.md`) are suggestions.

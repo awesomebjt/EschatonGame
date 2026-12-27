@@ -44,11 +44,18 @@ VESTIBULE = ROWS[-1] + 0.4
 DOOR_HALF, DOOR_TOP, DOOR_T = 0.75, FLOOR + 2.15, 0.08
 DOOR_TIME = 2.5
 DOOR_SLIDE = 2 * DOOR_HALF - 0.35   # as far as the hull's side leaves room for it inside the face: the rest stands in
-WINDOW = (0.24, FLOOR + 0.95, FLOOR + 1.55)             # half its width along, and its sill and head: at a sitter's eyes
-WINDOWS = [y - 0.1 for y in ROWS]
+WINDOW = (0.36, FLOOR + 1.27)       # a porthole: its radius, and its middle, at a sitter's eyes
+WINDOWS = [y + 0.30 for y in ROWS]  # which are that far before the seat's middle
 SHOES = [(sx * 1.35, y) for y in hs.FERRY_RAILS for sx in (-1.0, 1.0)]
+POCKET = (0.17, 0.07, FLOOR + 0.52, FLOOR + 0.74)       # on a seat's back, before whoever sits behind: half its width, how deep, z
+POUCH_Z = FLOOR + 0.79              # the middles of the two pouches that stand in it, half out
 ACCENT = [(0.62, 0.12, 0.10)] * 4   # the Exit's red
 LOD_BANDS = [40.0, 150.0, 600.0]
+
+
+def porthole(r, x0, x1, n):
+    """A disc through a side wall, its middle where a window's is."""
+    return f"cyl({r:.4f}, {x1 - x0:.4f}, segs={n}, axis=x, at=({(x0 + x1) / 2:.4f}, 0, {WINDOW[1]:.4f}))"
 
 
 def section(t=0.0):
@@ -66,19 +73,19 @@ class Ferry(fbr.Module):
         band = self.solid("band", upright([(x * 1.006, z) for x, z in section()], TAIL + 0.7, FACE - 0.5), mat="accent")
         band.cut(box(-9, 9, -9, 9, FLOOR + 0.48, 9)).cut(box(-9, 9, -9, 9, -1, FLOOR + 0.28)).cut(upright(section(0.02), -9, 9))
         at = [(0.0, y, 0.0) for y in WINDOWS]
-        hw, s0, s1 = WINDOW
+        r, mid = WINDOW
         if lod < 2:
             doorway = box(-DOOR_HALF, DOOR_HALF, FACE - 1.0, FACE + 1.0, FLOOR, DOOR_TOP)
             hull.cut(upright(section(SHELL), CABIN_Y[0], CABIN_Y[1])).cut(doorway)
-            pane = box(-W - 1, W + 1, -hw, hw, s0, s1)
-            hull.cut(pane, at=at)
+            hull.cut(porthole(r, -W - 1, W + 1, 28 if lod == 0 else 14), at=at)
             for sx, k in ((-1.0, "l"), (1.0, "r")):
                 a, b = sorted((sx * (W - 0.05), sx * (W - 0.09)))
-                self.solid(f"window_{k}", box(a, b, -hw - 0.03, hw + 0.03, s0 - 0.03, s1 + 0.03), at, mat="glass")
+                self.solid(f"window_{k}", porthole(r + 0.03, a, b, 28 if lod == 0 else 14), at, mat="glass")
                 if lod == 0:
                     a, b = sorted((sx * (W - 0.02), sx * (W + 0.025)))
-                    self.solid(f"surround_{k}", box(a, b, -hw - 0.09, hw + 0.09, s0 - 0.09, s1 + 0.09), at, mat="metal").cut(
-                        box(-9, 9, -hw, hw, s0, s1))
+                    self.solid(f"surround_{k}", porthole(r + 0.08, a, b, 28), at, mat="metal").cut(porthole(r - 0.006, -9, 9, 28))
+                    a, b = sorted((sx * (W - 0.10), sx * (W - SHELL - 0.02)))      # the hole's lining and its rim
+                    self.solid(f"rim_{k}", porthole(r + 0.05, a, b, 28), at, mat="liner").cut(porthole(r - 0.012, -9, 9, 28))
             # The collar round the doorway, that meets the wall's.
             self.solid("collar", box(-DOOR_HALF - 0.16, DOOR_HALF + 0.16, FACE - 0.02, FACE + 0.04, FLOOR - 0.12, DOOR_TOP + 0.16),
                        mat="rubber").cut(doorway)
@@ -86,7 +93,7 @@ class Ferry(fbr.Module):
         else:
             for sx, k in ((-1.0, "l"), (1.0, "r")):
                 a, b = sorted((sx * (W - 0.05), sx * (W + 0.01)))
-                self.solid(f"window_{k}", box(a, b, -hw, hw, s0, s1), at if lod < 3 else at[::2], mat="window")
+                self.solid(f"window_{k}", porthole(r, a, b, 8), at if lod < 3 else at[::2], mat="window")
         shoes = [(x, y, 0.0) for x, y in SHOES]
         self.solid("shoe", box(-0.32, 0.32, -0.42, 0.42, 0.0, 0.16), shoes, mat="dark")
         self.solid("post", box(-0.18, 0.18, -0.26, 0.26, 0.14, BELLY + 0.05), shoes, mat="metal")
@@ -109,11 +116,16 @@ class Ferry(fbr.Module):
             x0, x1 = sorted((sx * SEAT[0], sx * SEAT[1]))
             self.solid(f"cushion{k}", box(x0, x1, -0.24, 0.24, FLOOR + 0.32, FLOOR + 0.45), at, mat="seat")
             self.solid(f"seatback{k}", box(x0, x1, -0.36, -0.24, FLOOR + 0.35, FLOOR + 1.18), at, mat="seat")
+            if self.lod < 2:
+                w, deep, z0, z1 = POCKET
+                pockets = [(x, y - 0.36, 0.0) for y in ROWS[1:] for x in seat_x(sx)]
+                self.solid(f"pocket{k}", box(-w, w, -deep, 0.02, z0, z1), pockets, mat="accent").cut(
+                    box(-w + 0.012, w - 0.012, -deep + 0.012, -0.004, z0 + 0.02, z1 + 1))
             a0, a1 = sorted((sx * (SEAT[0] + 0.1), sx * (SEAT[1] - 0.1)))
             self.solid(f"pedestal{k}", box(a0, a1, -0.2, 0.15, FLOOR - 0.01, FLOOR + 0.33), at, mat="metal")
             # A wainscot below the windows and a rail over them, where there is anything to hold in no weight at all.
             b0, b1 = sorted((sx * (iw - 0.10), sx * iw))
-            self.solid(f"wainscot{k}", box(b0, b1, y0, y1, FLOOR, WINDOW[1] - 0.12), mat="liner")
+            self.solid(f"wainscot{k}", box(b0, b1, y0, y1, FLOOR, WINDOW[1] - WINDOW[0] - 0.12), mat="liner")
             if self.lod == 0:
                 r0, r1 = sorted((sx * 1.50, sx * 1.56))
                 self.solid(f"rail{k}", box(r0, r1, y0 + 0.2, y1 - 0.2, FLOOR + 1.90, FLOOR + 1.96), mat="yellow")
@@ -131,6 +143,24 @@ class Ferry(fbr.Module):
         if self.lod < 2:
             self.solid("kick", box(x0, x1, y0 - 0.01, y0 + 0.02, z0, z0 + 0.25), mat="metal")
             self.solid("edge", box(x0, x0 + 0.05, y0 - 0.01, y1 + 0.005, z0, z1), mat="yellow")
+
+
+def seat_x(sx):
+    return [sx * (SEAT[0] + (SEAT[1] - SEAT[0]) * q) for q in (0.25, 0.75)]
+
+
+def seats():
+    return [[round(x, 4), y, round(FLOOR + 0.45, 4), 0.0, 1.0] for y in ROWS for sx in (-1.0, 1.0) for x in seat_x(sx)]
+
+
+def pouches():
+    """(whose seat, 1 for food, x, y, z of its middle) of what is in the pockets: something to drink and something to eat."""
+    out = []
+    for k, (x, y, *_) in enumerate(seats()):
+        if y < ROWS[-1]:
+            back = y + ROW - 0.36 - 0.5 * POCKET[1]
+            out += [[k, food, round(x + side * 0.08, 4), round(back, 4), round(POUCH_Z, 4)] for food, side in ((0, -1), (1, 1))]
+    return out
 
 
 def door_box():
@@ -197,8 +227,7 @@ def write(out, forma, jobs):
         aisle=[0.0, round((VESTIBULE + y1) / 2, 3), FLOOR],
         door=dict(hinge=[0.0, 0.0], open=0.0, slide=DOOR_SLIDE, time=DOOR_TIME, box=[round(v, 4) for v in door_box()]),
         hull=rounded(hull_boxes()), boxes=rounded(cabin_boxes()),
-        seats=[[round(sx * (SEAT[0] + (SEAT[1] - SEAT[0]) * q), 4), y, round(FLOOR + 0.45, 4), 0.0, 1.0]
-               for y in ROWS for sx in (-1.0, 1.0) for q in (0.25, 0.75)],
+        seats=seats(), pouches=pouches(),
         lights=[], parts=parts)
     with open(os.path.join(out, "index.json"), "w") as fh:
         json.dump(index, fh, indent=1)

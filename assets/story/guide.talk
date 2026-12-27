@@ -1,0 +1,59 @@
+// In from Earth: docs/story/00-the-arrival.md. The guide at the front of the ferry, who talks to everybody and waits for nobody.
+// The times are s from where the story starts (CraftSystem::approaching): it brakes at 95, is in the lock at 160, gathers way
+// round the bay from 237 and opens its doors at 285. The format: docs/story/01-the-flight-down.md.
+scene guide
+guide = The guide
+
+# welcome @2 always
+guide welcome_1: Good morning, everybody, and that's the last time the word will mean anything. If you're on my left, look out of your window now.
+guide welcome_2: That's Eschaton. Both of her.
+-> size
+
+# size @17 always
+guide size_1: Two cylinders, forty kilometres from end to end and eight across. We're still further off than most of you have ever been able to see.
+guide size_2: They turn against each other, once in about two minutes. That's what holds you to the floor in there, and it's why neither of them tips the other over.
+-> names
+
+# names @41 always
+guide names_1: The one with the blue ring is Lakeland. Ours is the orange one, and people who live there just call it home.
+-> pocket
+
+# pocket @52 always
+guide pocket_1: You weigh nothing at the moment, so make the most of it. There's something to drink in the pocket in front of you, and something to eat.
+guide pocket_2: Yes, you may let go of it. Everybody does. Just be nice to whoever it lands on.
+-> brakes
+
+# brakes @82 always
+guide brakes_1: Catch what you can now, please. We're turning in, and then we brake for a minute. Whatever's loose will want to go on without us.
+-> moon
+
+# moon @98 always
+guide moon_1: We're at L1, between the Earth and the Moon, where a thing can stay put for very little trouble. Her south end faces the Moon. This is the north, and it's the only way in.
+-> blades
+
+# blades @114 always
+guide blades_1: Those black blades you saw at the far end are radiators. Everybody aboard gives off heat, and that's the only way out for it.
+guide blades_2: There's no sky in there to lose it to. If you're here to look after the cooling, thank you. We think about you more than you'd believe.
+-> lock
+
+# lock @137 always
+guide lock_1: That small ring of lights in the middle is the way in. It's ten metres wide. I've done this four hundred times, and I still breathe in.
+-> inside
+
+# inside @163 always
+guide inside_1: That was the outer door. There's air on the other side of the next one.
+-> bay
+
+# bay @182 always
+guide bay_1: This is the docking bay. It turns with the cylinder, but slowly, and there's hardly any weight here in the middle. The lounge goes round faster.
+guide bay_2: So we go out to the wall, onto the rails, and run round until we've caught up with it. Nobody flies this, by the way. I'd only be in its way.
+-> weight
+
+# weight @240 always
+guide weight_1: Here it comes. That's weight, half of what you're used to. Feet on the floor, and let your stomach go first.
+-> doors
+
+# doors @270 always
+guide doors_1: That's us. If somebody's meeting you, they'll be right outside. If you're staying aboard, stay in your seat.
+guide doors_2: Welcome to Eschaton. Mind the step, it's lighter than it looks.
+end

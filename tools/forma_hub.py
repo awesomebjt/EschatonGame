@@ -212,7 +212,7 @@ class Hub(fbr.Module):
         # The lock beyond it, that the ferry waits in.
         ln = max(24, n // 4)
         self.ring("lock", hs.LOCK_R + 0.3, hs.LOCK_R, -hs.LOCK_L, -0.38, "plate", ln)
-        self.solid("lock_end", disc(hs.LOCK_R + 0.3, -hs.LOCK_L - 0.3, -hs.LOCK_L + 0.02, ln), mat="hatch")
+        # Its far end is a second pair of the hatch's leaves, which the engine draws there.
         if lod == 0:
             for k in range(6):
                 z = -hs.LOCK_L + 2.0 + 4.2 * k

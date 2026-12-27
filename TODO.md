@@ -258,8 +258,9 @@ Designed in `CLAUDE.md` but missing:
 - [ ] A first name, or a save's, can only be typed on a keyboard; a gamepad takes what is suggested.
 - [ ] Nothing is saved by itself: who forgets to loses what they did.
 - [ ] Seats on the ground still put the eye 1 m over the cushion, higher than the people beside one; in trains and craft it is 0.82 m.
-- [ ] **The ferry** (`docs/decisions/0052-the-ferry.md`) keeps to its timetable: for the escape at the end it has to leave when the player does. Nothing in the story opens it yet (`may_cross`). It makes the
+- [ ] **The ferry** (`docs/decisions/0052-the-ferry.md`) keeps to its timetable: for the escape at the end it has to leave when the player does. The heat camera in the player's flat opens it, and the flat has no inside yet, so in the story it stays closed. It makes the
   aircraft's sound.
+- [ ] **The ride in from Earth** (`docs/decisions/0055-in-from-earth.md`) can't be skipped. The guide stands still, as all figures do, in no weight too. The pouches can't be opened. Sunlight doesn't fall in at the portholes. A saved game puts the pouches back into the pockets.
 - [ ] **Lakeland** (`docs/decisions/0053-crossing-to-the-other-cylinder.md`) has nobody and nothing of the story in it, and isn't in the packages. In a session the ferry goes nowhere: all in it have to be in one world.
 - [ ] **Interactive buildings** (an override list turning chosen instances into
   entities), NPCs and AI, and a nav mesh from the street graph.

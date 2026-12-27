@@ -36,7 +36,7 @@ public:
 
     void submit(bgfx::ViewId view, const CameraPos& cam, const Sight& view_proj, bool reversed_z,
                 const FogParams& fog, const LightParams& light, const CloudShadowBinding& cloud,
-                const TreeShadowBinding& shade, const game::CraftSystem& craft);
+                const TreeShadowBinding& shade, const game::CraftSystem& craft, int only = -1);
 
     const CraftStats& stats() const { return m_stats; }
 

@@ -4,19 +4,19 @@
 # ---- lod0 hull, placed 1x, op order 0
 h1 = extrude2d([(-1.538,0.44),(1.538,0.44),(1.86,0.762),(1.86,3.166),(1.166,3.86),(-1.166,3.86),(-1.86,3.166),(-1.86,0.762)], -6.7, 5.6) | rot(90,0,0)
 h2 = box(1.5, 2, 2.15, at=(0,7,0), z0=0.75)
-h3 = box(6, 0.48, 0.6, at=(0,0,0), z0=1.7)
+h3 = cyl(0.3600, 6.0000, segs=28, axis=x, at=(0.0000, 0, 2.0200))
 hull = extrude2d([(-1.65,0.3),(1.65,0.3),(2,0.65),(2,3.25),(1.25,4),(-1.25,4),(-2,3.25),(-2,0.65)], -7, 6.4) | rot(90,0,0)
   | cut(h1)
   | cut(h2)
-  | cut(h3, at=[(0,-4.9,0)])
-  | cut(h3, at=[(0,-3.95,0)])
-  | cut(h3, at=[(0,-3,0)])
-  | cut(h3, at=[(0,-2.05,0)])
-  | cut(h3, at=[(0,-1.1,0)])
-  | cut(h3, at=[(0,-0.15,0)])
-  | cut(h3, at=[(0,0.8,0)])
-  | cut(h3, at=[(0,1.75,0)])
-  | cut(h3, at=[(0,2.7,0)])
+  | cut(h3, at=[(0,-4.5,0)])
+  | cut(h3, at=[(0,-3.55,0)])
+  | cut(h3, at=[(0,-2.6,0)])
+  | cut(h3, at=[(0,-1.65,0)])
+  | cut(h3, at=[(0,-0.7,0)])
+  | cut(h3, at=[(0,0.25,0)])
+  | cut(h3, at=[(0,1.2,0)])
+  | cut(h3, at=[(0,2.15,0)])
+  | cut(h3, at=[(0,3.1,0)])
   | mat("body", color=(0.92,0.93,0.94), metallic=0, roughness=0.35)
 
 # ---- lod0 aft, placed 1x, op order 0
@@ -34,24 +34,36 @@ band = extrude2d([(-1.6599,0.3),(1.6599,0.3),(2.012,0.65),(2.012,3.25),(1.2575,4
   | mat("accent", color=(1,1,1), metallic=0, roughness=0.4)
 
 # ---- lod0 window_l, placed 9x, op order 0
-window_l = box(0.04, 0.54, 0.66, at=(-1.93,0,0), z0=1.67)
+window_l = cyl(0.3900, 0.0400, segs=28, axis=x, at=(-1.9300, 0, 2.0200))
   | mat("glass", color=(0.05,0.07,0.08), metallic=0, roughness=0.05)
 
 # ---- lod0 surround_l, placed 9x, op order 0
-h1 = box(18, 0.48, 0.6, at=(0,0,0), z0=1.7)
-surround_l = box(0.045, 0.66, 0.78, at=(-2.0025,0,0), z0=1.61)
+h1 = cyl(0.3540, 18.0000, segs=28, axis=x, at=(0.0000, 0, 2.0200))
+surround_l = cyl(0.4400, 0.0450, segs=28, axis=x, at=(-2.0025, 0, 2.0200))
   | cut(h1)
   | mat("metal", color=(0.7,0.72,0.75), metallic=0, roughness=0.3)
 
+# ---- lod0 rim_l, placed 9x, op order 0
+h1 = cyl(0.3480, 18.0000, segs=28, axis=x, at=(0.0000, 0, 2.0200))
+rim_l = cyl(0.4100, 0.0600, segs=28, axis=x, at=(-1.8700, 0, 2.0200))
+  | cut(h1)
+  | mat("liner", color=(0.86,0.85,0.82), metallic=0, roughness=0.7)
+
 # ---- lod0 window_r, placed 9x, op order 0
-window_r = box(0.04, 0.54, 0.66, at=(1.93,0,0), z0=1.67)
+window_r = cyl(0.3900, 0.0400, segs=28, axis=x, at=(1.9300, 0, 2.0200))
   | mat("glass", color=(0.05,0.07,0.08), metallic=0, roughness=0.05)
 
 # ---- lod0 surround_r, placed 9x, op order 0
-h1 = box(18, 0.48, 0.6, at=(0,0,0), z0=1.7)
-surround_r = box(0.045, 0.66, 0.78, at=(2.0025,0,0), z0=1.61)
+h1 = cyl(0.3540, 18.0000, segs=28, axis=x, at=(0.0000, 0, 2.0200))
+surround_r = cyl(0.4400, 0.0450, segs=28, axis=x, at=(2.0025, 0, 2.0200))
   | cut(h1)
   | mat("metal", color=(0.7,0.72,0.75), metallic=0, roughness=0.3)
+
+# ---- lod0 rim_r, placed 9x, op order 0
+h1 = cyl(0.3480, 18.0000, segs=28, axis=x, at=(0.0000, 0, 2.0200))
+rim_r = cyl(0.4100, 0.0600, segs=28, axis=x, at=(1.8700, 0, 2.0200))
+  | cut(h1)
+  | mat("liner", color=(0.86,0.85,0.82), metallic=0, roughness=0.7)
 
 # ---- lod0 collar, placed 1x, op order 0
 h1 = box(1.5, 2, 2.15, at=(0,7,0), z0=0.75)
@@ -83,12 +95,18 @@ cushionl = box(1.1, 0.48, 0.13, at=(-1,0,0), z0=1.07)
 seatbackl = box(1.1, 0.12, 0.83, at=(-1,-0.3,0), z0=1.1)
   | mat("seat", color=(0.16,0.22,0.38), metallic=0, roughness=0.9)
 
+# ---- lod0 pocketl, placed 16x, op order 0
+h1 = box(0.316, 0.054, 1.2, at=(0,-0.031,0), z0=1.29)
+pocketl = box(0.34, 0.09, 0.22, at=(0,-0.025,0), z0=1.27)
+  | cut(h1)
+  | mat("accent", color=(1,1,1), metallic=0, roughness=0.4)
+
 # ---- lod0 pedestall, placed 9x, op order 0
 pedestall = box(0.9, 0.35, 0.34, at=(-1,-0.025,0), z0=0.74)
   | mat("metal", color=(0.7,0.72,0.75), metallic=0, roughness=0.3)
 
 # ---- lod0 wainscotl, placed 1x, op order 0
-wainscotl = box(0.1, 12.3, 0.83, at=(-1.81,0.55,0), z0=0.75)
+wainscotl = box(0.1, 12.3, 0.79, at=(-1.81,0.55,0), z0=0.75)
   | mat("liner", color=(0.86,0.85,0.82), metallic=0, roughness=0.7)
 
 # ---- lod0 raill, placed 1x, op order 0
@@ -107,12 +125,18 @@ cushionr = box(1.1, 0.48, 0.13, at=(1,0,0), z0=1.07)
 seatbackr = box(1.1, 0.12, 0.83, at=(1,-0.3,0), z0=1.1)
   | mat("seat", color=(0.16,0.22,0.38), metallic=0, roughness=0.9)
 
+# ---- lod0 pocketr, placed 16x, op order 0
+h1 = box(0.316, 0.054, 1.2, at=(0,-0.031,0), z0=1.29)
+pocketr = box(0.34, 0.09, 0.22, at=(0,-0.025,0), z0=1.27)
+  | cut(h1)
+  | mat("accent", color=(1,1,1), metallic=0, roughness=0.4)
+
 # ---- lod0 pedestalr, placed 9x, op order 0
 pedestalr = box(0.9, 0.35, 0.34, at=(1,-0.025,0), z0=0.74)
   | mat("metal", color=(0.7,0.72,0.75), metallic=0, roughness=0.3)
 
 # ---- lod0 wainscotr, placed 1x, op order 0
-wainscotr = box(0.1, 12.3, 0.83, at=(1.81,0.55,0), z0=0.75)
+wainscotr = box(0.1, 12.3, 0.79, at=(1.81,0.55,0), z0=0.75)
   | mat("liner", color=(0.86,0.85,0.82), metallic=0, roughness=0.7)
 
 # ---- lod0 railr, placed 1x, op order 0
@@ -146,19 +170,19 @@ tail_lamp = box(0.4, 0.08, 0.2, at=(0,-6.99,0), z0=2)
 # ---- lod1 hull, placed 1x, op order 0
 h1 = extrude2d([(-1.538,0.44),(1.538,0.44),(1.86,0.762),(1.86,3.166),(1.166,3.86),(-1.166,3.86),(-1.86,3.166),(-1.86,0.762)], -6.7, 5.6) | rot(90,0,0)
 h2 = box(1.5, 2, 2.15, at=(0,7,0), z0=0.75)
-h3 = box(6, 0.48, 0.6, at=(0,0,0), z0=1.7)
+h3 = cyl(0.3600, 6.0000, segs=14, axis=x, at=(0.0000, 0, 2.0200))
 hull = extrude2d([(-1.65,0.3),(1.65,0.3),(2,0.65),(2,3.25),(1.25,4),(-1.25,4),(-2,3.25),(-2,0.65)], -7, 6.4) | rot(90,0,0)
   | cut(h1)
   | cut(h2)
-  | cut(h3, at=[(0,-4.9,0)])
-  | cut(h3, at=[(0,-3.95,0)])
-  | cut(h3, at=[(0,-3,0)])
-  | cut(h3, at=[(0,-2.05,0)])
-  | cut(h3, at=[(0,-1.1,0)])
-  | cut(h3, at=[(0,-0.15,0)])
-  | cut(h3, at=[(0,0.8,0)])
-  | cut(h3, at=[(0,1.75,0)])
-  | cut(h3, at=[(0,2.7,0)])
+  | cut(h3, at=[(0,-4.5,0)])
+  | cut(h3, at=[(0,-3.55,0)])
+  | cut(h3, at=[(0,-2.6,0)])
+  | cut(h3, at=[(0,-1.65,0)])
+  | cut(h3, at=[(0,-0.7,0)])
+  | cut(h3, at=[(0,0.25,0)])
+  | cut(h3, at=[(0,1.2,0)])
+  | cut(h3, at=[(0,2.15,0)])
+  | cut(h3, at=[(0,3.1,0)])
   | mat("body", color=(0.92,0.93,0.94), metallic=0, roughness=0.35)
 
 # ---- lod1 aft, placed 1x, op order 0
@@ -176,11 +200,11 @@ band = extrude2d([(-1.6599,0.3),(1.6599,0.3),(2.012,0.65),(2.012,3.25),(1.2575,4
   | mat("accent", color=(1,1,1), metallic=0, roughness=0.4)
 
 # ---- lod1 window_l, placed 9x, op order 0
-window_l = box(0.04, 0.54, 0.66, at=(-1.93,0,0), z0=1.67)
+window_l = cyl(0.3900, 0.0400, segs=14, axis=x, at=(-1.9300, 0, 2.0200))
   | mat("glass", color=(0.05,0.07,0.08), metallic=0, roughness=0.05)
 
 # ---- lod1 window_r, placed 9x, op order 0
-window_r = box(0.04, 0.54, 0.66, at=(1.93,0,0), z0=1.67)
+window_r = cyl(0.3900, 0.0400, segs=14, axis=x, at=(1.9300, 0, 2.0200))
   | mat("glass", color=(0.05,0.07,0.08), metallic=0, roughness=0.05)
 
 # ---- lod1 collar, placed 1x, op order 0
@@ -213,12 +237,18 @@ cushionl = box(1.1, 0.48, 0.13, at=(-1,0,0), z0=1.07)
 seatbackl = box(1.1, 0.12, 0.83, at=(-1,-0.3,0), z0=1.1)
   | mat("seat", color=(0.16,0.22,0.38), metallic=0, roughness=0.9)
 
+# ---- lod1 pocketl, placed 16x, op order 0
+h1 = box(0.316, 0.054, 1.2, at=(0,-0.031,0), z0=1.29)
+pocketl = box(0.34, 0.09, 0.22, at=(0,-0.025,0), z0=1.27)
+  | cut(h1)
+  | mat("accent", color=(1,1,1), metallic=0, roughness=0.4)
+
 # ---- lod1 pedestall, placed 9x, op order 0
 pedestall = box(0.9, 0.35, 0.34, at=(-1,-0.025,0), z0=0.74)
   | mat("metal", color=(0.7,0.72,0.75), metallic=0, roughness=0.3)
 
 # ---- lod1 wainscotl, placed 1x, op order 0
-wainscotl = box(0.1, 12.3, 0.83, at=(-1.81,0.55,0), z0=0.75)
+wainscotl = box(0.1, 12.3, 0.79, at=(-1.81,0.55,0), z0=0.75)
   | mat("liner", color=(0.86,0.85,0.82), metallic=0, roughness=0.7)
 
 # ---- lod1 cushionr, placed 9x, op order 0
@@ -229,12 +259,18 @@ cushionr = box(1.1, 0.48, 0.13, at=(1,0,0), z0=1.07)
 seatbackr = box(1.1, 0.12, 0.83, at=(1,-0.3,0), z0=1.1)
   | mat("seat", color=(0.16,0.22,0.38), metallic=0, roughness=0.9)
 
+# ---- lod1 pocketr, placed 16x, op order 0
+h1 = box(0.316, 0.054, 1.2, at=(0,-0.031,0), z0=1.29)
+pocketr = box(0.34, 0.09, 0.22, at=(0,-0.025,0), z0=1.27)
+  | cut(h1)
+  | mat("accent", color=(1,1,1), metallic=0, roughness=0.4)
+
 # ---- lod1 pedestalr, placed 9x, op order 0
 pedestalr = box(0.9, 0.35, 0.34, at=(1,-0.025,0), z0=0.74)
   | mat("metal", color=(0.7,0.72,0.75), metallic=0, roughness=0.3)
 
 # ---- lod1 wainscotr, placed 1x, op order 0
-wainscotr = box(0.1, 12.3, 0.83, at=(1.81,0.55,0), z0=0.75)
+wainscotr = box(0.1, 12.3, 0.79, at=(1.81,0.55,0), z0=0.75)
   | mat("liner", color=(0.86,0.85,0.82), metallic=0, roughness=0.7)
 
 # ---- lod1 shoe, placed 4x, op order 0
@@ -276,11 +312,11 @@ band = extrude2d([(-1.6599,0.3),(1.6599,0.3),(2.012,0.65),(2.012,3.25),(1.2575,4
   | mat("accent", color=(1,1,1), metallic=0, roughness=0.4)
 
 # ---- lod2 window_l, placed 9x, op order 0
-window_l = box(0.06, 0.48, 0.6, at=(-1.98,0,0), z0=1.7)
+window_l = cyl(0.3600, 0.0600, segs=8, axis=x, at=(-1.9800, 0, 2.0200))
   | mat("window", color=(0.05,0.06,0.07), metallic=0, roughness=0.2)
 
 # ---- lod2 window_r, placed 9x, op order 0
-window_r = box(0.06, 0.48, 0.6, at=(1.98,0,0), z0=1.7)
+window_r = cyl(0.3600, 0.0600, segs=8, axis=x, at=(1.9800, 0, 2.0200))
   | mat("window", color=(0.05,0.06,0.07), metallic=0, roughness=0.2)
 
 # ---- lod2 shoe, placed 4x, op order 0
@@ -322,11 +358,11 @@ band = extrude2d([(-1.6599,0.3),(1.6599,0.3),(2.012,0.65),(2.012,3.25),(1.2575,4
   | mat("accent", color=(1,1,1), metallic=0, roughness=0.4)
 
 # ---- lod3 window_l, placed 5x, op order 0
-window_l = box(0.06, 0.48, 0.6, at=(-1.98,0,0), z0=1.7)
+window_l = cyl(0.3600, 0.0600, segs=8, axis=x, at=(-1.9800, 0, 2.0200))
   | mat("window", color=(0.05,0.06,0.07), metallic=0, roughness=0.2)
 
 # ---- lod3 window_r, placed 5x, op order 0
-window_r = box(0.06, 0.48, 0.6, at=(1.98,0,0), z0=1.7)
+window_r = cyl(0.3600, 0.0600, segs=8, axis=x, at=(1.9800, 0, 2.0200))
   | mat("window", color=(0.05,0.06,0.07), metallic=0, roughness=0.2)
 
 # ---- lod3 shoe, placed 4x, op order 0

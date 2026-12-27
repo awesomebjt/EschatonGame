@@ -30,6 +30,27 @@ Way way_to(const world::CraftShape& shape, const world::Seat& q)
 
 } // namespace
 
+std::optional<ArrivalFromEarth> arrive_from_earth(const CraftSystem& craft, double hour, double day)
+{
+    const int f = craft.ferry();
+    if (f < 0) return std::nullopt;
+    const world::CraftShape& shape = craft.shape(f);
+    ArrivalFromEarth a;
+    a.craft = f;
+    double best = 1e9;
+    for (int k = 0; k < 100; ++k) {
+        const double in    = craft.release(f) + craft.start(f, CraftPhase::Arrive) + k * craft.cycle(f);
+        const double wrong = std::fabs(std::remainder(in + craft.leg(f, CraftPhase::Arrive) - hour, day));
+        if (in > k_visit_lead + k_approach && wrong < best - 1.0) best = wrong, a.hatch = in, a.clock = in - k_visit_lead - k_approach;
+    }
+    // The second row from the door, at the side.
+    double front = -1e9, side = 0;
+    for (const world::Seat& s : shape.seats) front = std::max(front, double(s.y)), side = std::max(side, double(s.x));
+    a.seat = nearest_free_seat(shape.seats, craft_key(f), k_craft_riders, side, front - 1.0, true);
+    if (a.seat < 0) return std::nullopt;
+    return a;
+}
+
 std::optional<Opening> join_flight(const CraftSystem& craft, int which, int seat, double clock)
 {
     const auto& seats = craft.shape(which).seats;

@@ -214,7 +214,8 @@ void check_water(const world::Manifest& m, const physics::CollisionWorld& cw)
         std::string said;
         bool ok = true;
         for (const double dt : {1.0 / 120, 1.0 / 30, 1.0 / 10}) {
-            for (int k = 0; k < static_cast<int>(game::ThrownKind::count) - 1; ++k) {      // but for the balloon
+            for (int k = 0; k < static_cast<int>(game::ThrownKind::count); ++k) {
+                if (static_cast<game::ThrownKind>(k) == game::ThrownKind::balloon) continue;       // which rises
                 const auto& spec = game::thrown_spec(static_cast<game::ThrownKind>(k));
                 physics::BallBody b;
                 b.x = s.x, b.y = s.y, b.alt = s.w.level + 1.0;
