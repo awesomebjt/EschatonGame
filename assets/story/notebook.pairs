@@ -25,3 +25,6 @@ locker + last_tenant: He spoke of the last one as dead, and here are their coat 
 card + locker: R.O. on the card and on the locker. So this is who I replaced. +knows_predecessor
 gauges + tag: The tag says how they're set: in melting ice. A man who sells them ought to know that. I could ask him. +doubt_trade
 factory + tag: He said the factory sees to it. The tag says otherwise, and it's wired to the thing. +doubt_trade
+
+// The flat, and where he is to be found
+diner + flat: His diner is a few minutes' walk from my flat. I never told him where I'd be living. +doubt_diner

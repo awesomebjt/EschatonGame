@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -26,7 +27,15 @@ struct Story
     std::string           first_name;   // Byrne's, as typed; nobody ever says it (docs/story/01-the-flight-down.md)
     std::set<std::string> marks;
     std::vector<Claim>    claims;
+    // The story counts days of its own (docs/STORY.md): the station's, on whose 260th the player arrives.
+    int                   day = 260;
+    // What a scene's {flat} and the like stand for: places, which are found in the world as it loads.
+    std::map<std::string, std::string> words;
 
+    // "Day 260".
+    std::string date() const { return "Day " + std::to_string(day); }
+    // `text` with its {words} filled in.
+    std::string fill(std::string_view text) const;
     // Whether a mark was left: `caught` holds for any `caught_...` too.
     bool has(std::string_view mark) const;
     // "a, not b": all of them. Nothing holds always.

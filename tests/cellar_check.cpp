@@ -222,6 +222,25 @@ void check_cellars(const world::WorldData& w, const physics::CollisionWorld& cw)
 
     // -- The notebook -------------------------------------------------------------------------
     const auto flight = game::TalkScene::load(story_file("flight_down.talk"));
+    // The {words} in what is said and written are ones that main.cpp has a place for; an answer has none, as they aren't filled in.
+    std::string odd;
+    int         filled = 0;
+    for (const auto* t : {&scene, &flight})
+        for (size_t n = 0; *t && n < (*t)->nodes.size(); ++n) {
+            for (const auto& q : (*t)->nodes[n].steps)
+                for (size_t k = q.text.find('{'); k != std::string::npos; k = q.text.find('{', k + 1)) {
+                    const std::string word = q.text.substr(k + 1, q.text.find('}', k) - k - 1);
+                    if (word == "job" || word == "flat" || word == "diner") ++filled;
+                    else odd += " " + word;
+                }
+            for (const auto& q : (*t)->nodes[n].answers)
+                if (q.text.find('{') != std::string::npos) odd += " " + q.text;
+        }
+    game::Story told;
+    told.words = {{"flat", "Here & There"}};
+    const bool fills = told.fill("At {flat}, {nowhere}. {") == "At Here & There, somewhere aboard. {";
+    std::snprintf(buf, sizeof buf, "%d filled in%s%s", filled, odd.empty() ? "" : "; unknown:", odd.c_str());
+    check(odd.empty() && filled >= 3 && fills, "the places the scenes name", buf);
     if (flight)
         for (const auto& n : flight->nodes)
             for (const auto& q : n.steps)

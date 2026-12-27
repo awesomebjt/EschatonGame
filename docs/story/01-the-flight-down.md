@@ -59,7 +59,8 @@ It is in `assets/story/flight_down.talk`, which the game reads. How to read it i
 - **His opinion.** Caught out, he takes the player for sharp, and brings them the contractor's case sooner and more openly. Otherwise he keeps up the gauges for
   longer. Nobody is shut out of the story.
 - **Why the player left Earth**, for others to bring up.
-- **His card.** The number is the way to him from then on.
+- **His card.** The way to him from then on: a number (Trantor 138), and a diner where he has breakfast, in pencil on the back. It is a short walk from the player's flat, which he was never told. Nobody
+  can be rung up yet, and he isn't at the diner.
 - **What the player told him** of the hiring. He is working on a case, and he will use it.
 
 ## The format
@@ -80,6 +81,7 @@ Plain text, read by the game, one file to a scene, in `assets/story/`.
 | `waits` | Before the first node: a line stays up until the player has read it, for scenes that nobody talks in |
 | `claim (id) him: text` | Goes into the notebook as that speaker's; without the tag, as the last one's to speak. The id is for the notebook's pairs, and may be left out |
 | `found (id) text` | Likewise, as something the player saw for themselves |
+| `{flat}` | In a line, a claim or a find: an address found in the world (`Story::words`; there are `job`, `flat` and `diner`) |
 | `end` | The scene is over |
 
 **For voices later**, a line's recording is found by its name, `assets/voices/flight_down/held_1.ogg`; without one it is only text. A list of the lines by speaker, with
@@ -96,5 +98,5 @@ NEW STORY in the menu plays it, from the gate to the first work order. How: `../
 - [x] The start: the first name, the gate, the walk aboard, the seat, held until the pad
 - [x] The work order: an address, marked on the tablet. What is there: `02-the-first-work-order.md`.
 - [x] **The notebook**: a second page on the tablet (J), where one entry can be set against another. `02-the-first-work-order.md`.
-- [ ] **Saving**: the clock, the place, the marks and the claims.
+- [x] **Saving**, but not in the middle of the conversation: `../decisions/0049-saved-games.md`.
 - [ ] A model of his own. He is one of the crowd's figures in a black suit, picked by its seed, and doesn't move.

@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -43,9 +44,11 @@
 #include "game/hubs.h"
 #include "game/map_view.h"
 #include "game/injury.h"
+#include "game/save.h"
 #include "game/seats.h"
 #include "game/signs.h"
 #include "game/talk.h"
+#include "game/story_places.h"
 #include "game/street_life.h"
 #include "game/thrown.h"
 #include "game/thrown_link.h"
@@ -107,7 +110,7 @@ static uint16_t g_rows =  720 / 16;  // 45
 // Return the column that left-aligns a string of `len` chars at the centre.
 static uint16_t cx(uint16_t len) { return (g_cols - len) / 2; }
 
-enum class Screen { Title, Menu, Name, Credits, Game };
+enum class Screen { Title, Menu, Name, SaveName, Load, Credits, Game };
 
 // Scene state — created once on first Game entry, destroyed on shutdown.
 static render::WorldRenderer g_world;
@@ -251,9 +254,14 @@ static constexpr double             k_story_lead = 76.0;    // s at the gate bef
 static constexpr double             k_story_seat = 27.0;    // ... when whoever isn't in their seat yet is put there
 static bool                         g_boarding   = false;   // ... until then
 static float                        g_story_dark = 0.0f;    // the fade that hides it, 0 to 1
-static std::string                  g_task;                 // what the player is to do now
+static std::string                  g_task;                 // what the player is to do now: task_text's name for it
 static double                       g_task_time  = 1e9;     // s since it was given
-static std::optional<std::array<double, 2>> g_first_job;    // a lobby not far from Trantor's northmost station: the first work order
+static game::StoryPlaces            g_places;               // the first work order's address, the player's flat, Thad Martin's diner
+static game::Saves                  g_saves;
+static std::optional<game::SaveGame> g_load_wanted;         // picked in the menu: once the world is there
+static double                       g_saved_clock = -1;     // the trains' clock when the game was last saved or loaded
+static std::string                  g_cylinder;             // the world's name and seed: a save fits no other
+static int                          g_seed = 0;
 
 // The cellars, the lifts to them, and the notebook on the tablet (docs/decisions/0048-cellars-and-the-first-work-order.md).
 static game::Cellars  g_cellars;
@@ -665,6 +673,10 @@ static bool load_scene()
 
     // Side by side with the rest, which none of them needs: they only read the world, before anything is taken out of it.
     const world::Manifest& m = world->manifest;
+    // Before the renderers take the modules out of it.
+    g_places   = game::find_story_places(*world, k_story_pad);
+    g_cylinder = m.cylinder;
+    g_seed     = m.seed;
     std::future<bool> collision = std::async(std::launch::async, [&] { return g_collision.build(*world); });
     std::future<bool> clouds    = std::async(std::launch::async, [&] { return g_clouds.create(m.radius, m.map_w, m.map_h); });
     std::future<void> life      = std::async(std::launch::async, [&] { g_life.load(g_world_dir, m); });
@@ -745,23 +757,8 @@ static bool load_scene()
     load_modules(m.diners, world->diners, "diner", g_diners, 0.0f);
     g_diners.far = 3000.0f;   // where a lit window is a couple of pixels
     if (m.lobbies) shade_ground_floors(*world);
-    // The story's first work order: the nearest lobby with shops round it to the pad, but not under it.
-    if (m.lobbies && m.pads.size() > static_cast<size_t>(k_story_pad)) {
-        const world::LandingPad& pad = m.pads[static_cast<size_t>(k_story_pad)];
-        double best = 1e9;
-        for (size_t t = 0; t < world->lobbies.size(); ++t) {
-            if (m.lobbies->types[t].name.rfind("lobby_", 0) != 0) continue;
-            for (const world::BridgeInstance& q : world->lobbies[t]) {
-                const double x = world::wrap_x((q.col + 0.5) * m.chunk_x + q.x), y = (q.row + 0.5) * m.chunk_y + q.y;
-                const double d = std::hypot(world::wrap_dx(x - pad.x), y - pad.y);
-                if (d < 220 || d >= best) continue;
-                best        = d;
-                g_first_job = {{x, y}};
-            }
-        }
-    }
     g_cellars.create(m, world->cellars);
-    g_first_cellar = g_first_job ? g_cellars.nearest((*g_first_job)[0], (*g_first_job)[1]) : -1;
+    g_first_cellar = g_places.job ? g_cellars.nearest((*g_places.job)[0], (*g_places.job)[1]) : -1;
     load_modules(m.cellars, world->cellars, "cellars", g_cellar_models, 0.0f);
     g_cellar_models.far = 60.0f;
     g_first_needle = {};
@@ -919,6 +916,8 @@ static bool load_scene()
 static void start_scene()
 {
     const world::Manifest& m = *g_loaded;
+    for (const auto& [word, at] : {std::pair{"job", g_places.job}, std::pair{"flat", g_places.flat}, std::pair{"diner", g_places.diner}})
+        if (at) g_story.words[word] = g_signs.address((*at)[0], (*at)[1]);
     g_sound.set_world(m, std::move(g_belfries));
 
     // Start in the north hub's reception, waiting for a craft down; or, in a world without hubs, on a
@@ -967,11 +966,30 @@ static void start_scene()
 // The story
 // -----------------------------------------------------------------------
 
-static void set_task(std::string task)
+static void set_task(const char* task)
 {
     if (task == g_task) return;
-    g_task      = std::move(task);
+    g_task      = task;
     g_task_time = 0;
+}
+
+// What a task says. The name is what is kept, so that the words can change, and the keys, without a saved game minding.
+static std::string task_text(const std::string& task)
+{
+    const auto key   = [](input::Action a) { return "[" + g_input.label(a) + "]"; };
+    const auto place = [](const char* word) { return g_story.fill("{" + std::string(word) + "}"); };
+    if (task == "board") return "Board the craft for Trantor. Your seat is at the window, beside the man in the suit.";
+    if (task == "order_1") return "Work order 1: the cooling under " + place("job") + ". It is marked on your tablet " + key(input::Action::Tablet) + ".";
+    if (task == "address_1") return "This is the address. The lift with the red lamp, at the back of the lobby, goes down to the cellar.";
+    if (task == "cellar_1")
+        return "The supply reads warm, they say. Look round, see to it, and sign the card on the exchanger. What you find goes into your notebook "
+               + key(input::Action::Notebook) + ".";
+    if (task == "flat")
+        return "Work order 1 is done. Your flat is high in the tower at " + place("flat") + ", and marked on your tablet " + key(input::Action::Tablet)
+               + ". Thad Martin's number and his diner are in your notebook " + key(input::Action::Notebook) + ".";
+    if (task == "flat_found") return "This is the tower. Your flat is a long way up. The story goes no further here yet.";
+    if (task == "diner_found") return "This is the diner on Thad Martin's card. He isn't in. The story goes no further here yet.";
+    return {};
 }
 
 // Starts it at the opening: the clock is set to its flight's boarding, and the player stands at the gate. Not in a session,
@@ -987,7 +1005,10 @@ static bool start_story()
     g_cam_yaw    = static_cast<float>(plan->gate.yaw);
     g_cam_pitch  = 0.0f;
     g_cam        = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
-    g_story      = {g_story.first_name, {}, {}};
+    game::Story fresh;
+    fresh.first_name = g_story.first_name;
+    fresh.words      = g_story.words;
+    g_story          = std::move(fresh);
     g_opening    = plan;
     g_he_left    = false;
     g_boarding   = true;
@@ -996,7 +1017,7 @@ static bool start_story()
     g_notebook.load(g_assets_dir + "/story/notebook.pairs");
     g_notebook.selected = 0;
     g_notebook.held     = -1;
-    set_task("Board the craft for Trantor. Your seat is at the window, beside the man in the suit.");
+    set_task("board");
     return true;
 }
 
@@ -1010,15 +1031,27 @@ static bool story_holds_clock()
 
 static const char* const k_first_scene = "/story/first_cellar.talk";
 
+// Marks one of the story's places on the tablet's map.
+static void mark_place(const game::StoryPlaces::Place& at)
+{
+    if (!at) return;
+    g_map_view.marked = true;
+    g_map_view.mark_x = (*at)[0];
+    g_map_view.mark_y = (*at)[1];
+}
+
+// The place that an entry of the notebook tells of, by its id.
+static game::StoryPlaces::Place place_of(const std::string& claim)
+{
+    return claim == "order" ? g_places.job : claim == "flat" ? g_places.flat : claim == "diner" ? g_places.diner : std::nullopt;
+}
+
 // The first work order: an address, and what to do there.
 static void give_first_order()
 {
-    if (!g_first_job || g_first_cellar < 0) return;
-    const auto [x, y] = *g_first_job;
-    set_task("Work order 1: the cooling under " + g_signs.address(x, y) + ". It is marked on your tablet [" + g_input.label(input::Action::Tablet) + "].");
-    g_map_view.marked = true;
-    g_map_view.mark_x = x;
-    g_map_view.mark_y = y;
+    if (!g_places.job || g_first_cellar < 0) return;
+    set_task("order_1");
+    mark_place(g_places.job);
     g_story.marks.insert("work_order_1");
 }
 
@@ -1035,24 +1068,25 @@ static bool look_at(const std::string& point)
 // What the player is to do next about it, as they get there, see to it and leave.
 static void follow_first_order()
 {
-    if (!g_story.has("work_order_1") || !g_first_job || g_talk.active() || g_lift.cellar >= 0) return;
+    if (!g_story.has("work_order_1") || !g_places.job || g_talk.active() || g_lift.cellar >= 0) return;
     const auto once = [](const char* mark) { return g_story.marks.insert(mark).second; };
     const bool down = g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) == g_first_cellar;
-    const auto [x, y] = *g_first_job;
-    if (!down && g_cam.alt < 6.0 && g_cam.alt > 0 && std::hypot(world::wrap_dx(g_cam.x - x), g_cam.y - y) < 9.0 && once("found_address"))
-        set_task("This is the address. The lift with the red lamp, at the back of the lobby, goes down to the cellar.");
+    const auto at   = [&](const game::StoryPlaces::Place& p) {
+        return !down && p && g_cam.alt < 6.0 && g_cam.alt > 0 && std::hypot(world::wrap_dx(g_cam.x - (*p)[0]), g_cam.y - (*p)[1]) < 9.0;
+    };
+    if (at(g_places.job) && once("found_address")) set_task("address_1");
     if (down && !g_story.has("read_order")) {
         look_at("order");
         return;
     }
-    if (down && once("in_first_cellar"))
-        set_task("The supply reads warm, they say. Look round, see to it, and sign the card on the exchanger. What you find goes into your notebook ["
-                 + g_input.label(input::Action::Notebook) + "].");
+    if (down && once("in_first_cellar")) set_task("cellar_1");
     if (g_story.has("work_order_1_done") && once("told_done")) {
         g_map_view.marked = false;
-        set_task("Work order 1 is done. In your notebook [" + g_input.label(input::Action::Notebook)
-                 + "] you can set one entry against another. The story goes no further yet.");
+        mark_place(g_places.flat);
+        set_task("flat");
     }
+    if (g_story.has("told_done") && at(g_places.flat) && once("found_flat")) set_task("flat_found");
+    if (g_story.has("met_him") && at(g_places.diner) && once("found_diner")) set_task("diner_found");
 }
 
 // Until the player sits beside him, or time runs out: then the picture goes dark a moment and they do.
@@ -1112,16 +1146,133 @@ static void update_story(double dt)
     if (g_he_left && !aboard && !p.landed) g_opening.reset();
 }
 
+// -----------------------------------------------------------------------
+// Saved games (docs/decisions/0049-saved-games.md)
+// -----------------------------------------------------------------------
+
+static int riding_craft();
+
+// Why the game can't be saved just now; empty if it can.
+static std::string cannot_save()
+{
+    if (!g_scene_loaded || g_player == entt::null) return "There is nothing to save yet";
+    if (g_net.status() != net::Client::Status::Idle) return "A session with others can't be saved";
+    if (g_talk.active()) return "Not in the middle of a conversation";
+    if (g_lift.cellar >= 0) return "Not in the lift";
+    if (g_registry.get<ecs::Injury>(g_player).down >= 0) return "Not while you are out cold";
+    return {};
+}
+
+// Where the player is, in a few words, for the list of saves.
+static std::string whereabouts()
+{
+    if (!g_noclip) {
+        if (game::player_hub(g_registry, g_player).hub >= 0) return "The north hub";
+        if (const int c = riding_craft(); c >= 0) return g_craft.pose(c, g_craft.clock).docked ? "A craft at the hub" : "Aboard a craft";
+        if (game::player_ride(g_registry, g_player).train >= 0) return "Aboard a train";
+        if (game::player_floating(g_registry, g_player)) return "Beside the axis";
+    }
+    const std::string address = g_signs.address(g_cam.x, g_cam.y);
+    if (address.empty()) return g_cam.alt > 300 ? "In the air" : "Out of the city";
+    return (g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) >= 0 ? "Under " : g_cam.alt > 300 ? "Over " : "") + address;
+}
+
+// Saves the game under a name of the player's. Why not, or nothing.
+static std::string save_game(const std::string& name)
+{
+    if (std::string why = cannot_save(); !why.empty()) return why;
+    game::SaveGame s;
+    s.name     = name;
+    s.where    = whereabouts();
+    s.saved_at = static_cast<int64_t>(std::time(nullptr));
+    s.cylinder = g_cylinder;
+    s.seed     = g_seed;
+    s.clock    = g_trains.clock;
+    s.story    = g_story;
+    s.task     = g_task;
+    s.opening  = g_opening.has_value();
+    s.boarding = g_opening && g_boarding;
+    s.he_left  = g_he_left;
+    game::save_body(g_registry, g_player, s);
+    s.yaw    = g_cam_yaw;
+    s.pitch  = g_cam_pitch;
+    s.noclip = g_noclip;
+    s.cam[0] = g_cam.x, s.cam[1] = g_cam.y, s.cam[2] = g_cam.alt;
+    s.marked = g_map_view.marked;
+    s.mark[0] = g_map_view.mark_x, s.mark[1] = g_map_view.mark_y;
+    s.north  = g_map_north;
+    s.across = g_map_across;
+    std::string error;
+    if (!g_saves.add(s, error)) {
+        fprintf(stderr, "saves: %s\n", error.c_str());
+        return "It couldn't be written";
+    }
+    g_saved_clock = g_trains.clock;
+    return {};
+}
+
+// Goes back to a saved game. Why not, or nothing; then all is as it was.
+static std::string load_game(const game::SaveGame& s)
+{
+    if (!g_scene_loaded || g_player == entt::null) return "The world isn't there yet";
+    if (g_net.status() != net::Client::Status::Idle) return "Not in a session with others";
+    if (s.cylinder != g_cylinder || s.seed != g_seed) return "That is from another cylinder";
+    std::optional<game::Opening> opening;
+    if (s.opening && !(opening = game::plan_opening(g_craft, g_hub_walk, k_story_pad, k_day_length, k_story_lead))) return "Its flight isn't there";
+    if (!game::restore_body(g_registry, g_player, s, g_trains, g_hub_walk, g_craft)) return "It is from an older world";
+    g_trains.clock = g_hub_walk.clock = g_craft.clock = s.clock;
+    auto words    = std::move(g_story.words);
+    g_story       = s.story;
+    g_story.words = std::move(words);
+    g_opening     = opening;
+    g_boarding    = s.boarding;
+    g_he_left     = s.he_left;
+    g_task        = s.task;
+    g_task_time   = 0;
+    g_talk.stop();
+    g_lift        = {};
+    g_story_dark  = 0.0f;
+    g_lift_dark   = 1.0f;       // it comes up out of the dark, as from the lift
+    g_notebook.load(g_assets_dir + "/story/notebook.pairs");
+    g_notebook.selected = 0;
+    g_notebook.held     = -1;
+    g_note_time         = 1e9;
+    // Nothing thrown is kept, nor what was in hand.
+    game::clear_thrown(g_registry);
+    g_throw_held = -1.0;
+    g_tablet_up  = false;
+    g_map_view.dx = g_map_view.dy = 0;
+    g_map_view.marked = s.marked;
+    g_map_view.mark_x = s.mark[0], g_map_view.mark_y = s.mark[1];
+    g_map_north  = s.north;
+    g_map_across = std::clamp(s.across, k_map_near, k_map_far);
+    // The view, and what update_player remembers of the last frame.
+    g_noclip    = s.noclip;
+    g_cam_yaw   = s.yaw;
+    g_cam_pitch = std::clamp(s.pitch, -k_pitch_max, k_pitch_max);
+    g_cam       = g_noclip ? render::CameraPos{s.cam[0], s.cam[1], s.cam[2]} : game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
+    g_cam_written  = g_cam;
+    g_suit_heading = s.body.suit.heading;
+    g_suit_was     = s.body.suit.on;
+    g_afloat       = s.body.floating.on;
+    g_view_roll    = 0.0f;
+    g_hurt_seen    = s.body.injury.count;
+    g_hurt_time    = 1e9;
+    g_saved_clock  = s.clock;
+    return {};
+}
+
 // What the player is to do: for a while after it is given, and whenever the tablet is up.
 static void draw_task()
 {
-    if (g_task.empty() || g_talk.active() || (g_task_time > 14.0 && !g_tablet_up)) return;
+    const std::string task = task_text(g_task);
+    if (task.empty() || g_talk.active() || (g_task_time > 14.0 && !g_tablet_up)) return;
     if (!g_crt.ready()) {
-        bgfx::dbgTextPrintf(2, 10, 0x8E, " %s ", g_task.c_str());
+        bgfx::dbgTextPrintf(2, 10, 0x8E, " %s ", task.c_str());
         return;
     }
     const float s = g_height / 720.0f, px = 24 * s, pad = 14 * s, x = 34 * s, y = 34 * s;
-    const auto  lines = g_crt.wrap(g_task, px, 385 * s);
+    const auto  lines = g_crt.wrap(task, px, 385 * s);
     float       wide  = 0;
     for (const std::string& l : lines) wide = std::max(wide, g_crt.width(l, px));
     g_crt.panel(x - pad, y - pad, x + wide + pad, y + lines.size() * 1.25f * px + 0.6f * pad, 0.55f);
@@ -1460,6 +1611,16 @@ static bool notebook_input(input::Action a)
         g_notebook.select(step, g_story);
         return true;
     }
+    if (a == Action::MapMark) {     // where it tells of, on the map
+        g_notebook.select(0, g_story);
+        const auto at = g_story.claims.empty() ? std::nullopt : place_of(g_story.claims[g_notebook.selected].id);
+        if (at) {
+            mark_place(at);
+            g_map_view.dx = g_map_view.dy = 0;
+            show_tablet(false);
+        }
+        return true;
+    }
     if (a != Action::Use || g_story.claims.empty()) return false;
     if (const std::string said = g_notebook.pick(g_story, g_trains.clock); !said.empty()) {
         g_note_said = said;
@@ -1488,6 +1649,8 @@ static void fill_notebook()
     p.foot = g_story.claims.empty()   ? "Nothing yet. What you are told and what you find is written down here."
              : g_note_time < 6.0      ? g_note_said
              : g_notebook.held >= 0   ? use + " set it against the marked one"
+             : place_of(g_story.claims[g_notebook.selected].id)
+                 ? use + " set it against another    [" + g_input.label(input::Action::MapMark) + "] show it on the map"
                                       : "Up, down: read    " + use + " mark one to set against another";
 }
 
@@ -2942,6 +3105,8 @@ int main(int argc, char* argv[])
         g_settings_path = core::Settings::default_path();
         g_settings.load(g_settings_path);
     }
+    // The saves are beside the settings.
+    if (const std::string path = core::Settings::default_path(); !path.empty()) g_saves.open((std::filesystem::path(path).parent_path() / "saves").string());
     const core::Settings settings_were = g_settings;
     g_input.bind(g_settings.bindings);
     SDL_Window* window = SDL_CreateWindow(
@@ -3027,6 +3192,17 @@ int main(int argc, char* argv[])
             return g_story.has("work_order_1");
         };
         g_debug_host.look_at       = look_at;
+        g_debug_host.save_game     = [](std::string& name) {
+            if (name.empty()) name = g_saves.free_name(g_story.date());
+            return save_game(name);
+        };
+        g_debug_host.load_game     = [](const std::string& name) {
+            const game::Saves::Entry* e = g_saves.find(name);
+            if (!e) return "no save called " + name;
+            const game::SaveGame game = e->game;
+            return load_game(game);
+        };
+        g_debug_host.saves         = &g_saves;
         g_debug_host.notebook      = &g_notebook;
         g_debug_host.notebook_page = &g_notebook_page;
         g_debug_host.cellars       = &g_cellars;
@@ -3051,13 +3227,60 @@ int main(int argc, char* argv[])
     uint64_t title_start = SDL_GetTicks();
     int      menu_sel    = 0;
     // What the menu offers: once playing, to go on; joining a server, only that.
-    struct Item { const char* text; enum { Play, NewStory, Credits, Quit } does; };
+    struct Item { const char* text; enum { Play, NewStory, Save, Load, Credits, Quit } does; };
     const auto menu_items = [&]() -> std::vector<Item> {
-        if (g_scene_loaded || g_load_failed || g_story_wanted) return {{"RESUME", Item::Play}, {"CREDITS", Item::Credits}, {"QUIT", Item::Quit}};
-        if (!g_connect_host.empty()) return {{"PLAY", Item::Play}, {"CREDITS", Item::Credits}, {"QUIT", Item::Quit}};
-        return {{"NEW STORY", Item::NewStory}, {"EXPLORE", Item::Play}, {"CREDITS", Item::Credits}, {"QUIT", Item::Quit}};
+        const bool playing = g_scene_loaded || g_load_failed || g_story_wanted || g_load_wanted;
+        std::vector<Item> items;
+        if (!playing && g_connect_host.empty()) items.push_back({"NEW STORY", Item::NewStory});
+        else items.push_back({playing ? "RESUME" : "PLAY", Item::Play});
+        // A session's clock is the server's: it isn't saved, nor left for a saved game.
+        if (g_connect_host.empty() && g_net.status() == net::Client::Status::Idle) {
+            if (g_scene_loaded) items.push_back({"SAVE", Item::Save});
+            if (!g_saves.list().empty() && (g_scene_loaded || !playing)) items.push_back({"LOAD", Item::Load});
+        }
+        if (!playing && g_connect_host.empty()) items.push_back({"EXPLORE", Item::Play});
+        items.push_back({"CREDITS", Item::Credits});
+        items.push_back({"QUIT", Item::Quit});
+        return items;
     };
-    constexpr int k_name_long = 18;     // letters
+    // What the menu has to say beneath its items, or the list of saves beneath it, until the next key.
+    std::string menu_note;
+    // The name a save is being given; as it was suggested, the first letter typed takes its place.
+    std::string save_name;
+    bool        save_name_fresh = false;
+    size_t      load_sel = 0;
+    enum class Ask { Nothing, Load, Delete, Quit } asked = Ask::Nothing;    // pressed once, and the same again does it
+    const auto unsaved = [] { return g_scene_loaded && !g_story.marks.empty() && g_trains.clock != g_saved_clock; };
+    constexpr int k_name_long = 18, k_save_long = 32;       // letters
+    // Typing into a name: the letters `fits` lets in, up to `most`, and Backspace.
+    const auto type_name = [](const SDL_Event& ev, std::string& name, int most, const auto& fits) {
+        const auto letters = [&] { return std::count_if(name.begin(), name.end(), [](char b) { return (b & 0xC0) != 0x80; }); };
+        if (ev.type == SDL_EVENT_TEXT_INPUT)
+            for (std::string_view in = ev.text.text; !in.empty();) {
+                const std::string_view was = in;
+                const char32_t         c   = render::CrtText::next(in);
+                if (letters() < most && fits(c, letters() == 0) && (!g_crt.ready() || g_crt.glyph(c))) name += was.substr(0, was.size() - in.size());
+            }
+        if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.scancode == SDL_SCANCODE_BACKSPACE && !name.empty()) {
+            while ((name.back() & 0xC0) == 0x80 && name.size() > 1) name.pop_back();
+            name.pop_back();
+        }
+    };
+    // Enter and Escape, and a gamepad's.
+    const auto is_done = [](const SDL_Event& ev) {
+        return (ev.type == SDL_EVENT_KEY_DOWN && (ev.key.scancode == SDL_SCANCODE_RETURN || ev.key.scancode == SDL_SCANCODE_KP_ENTER) && !ev.key.repeat)
+               || (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH);
+    };
+    const auto is_back = [](const SDL_Event& ev) {
+        return (ev.type == SDL_EVENT_KEY_DOWN && ev.key.scancode == SDL_SCANCODE_ESCAPE && !ev.key.repeat)
+               || (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && ev.gbutton.button == SDL_GAMEPAD_BUTTON_EAST);
+    };
+    const auto step_of = [](const SDL_Event& ev) {
+        if (ev.type == SDL_EVENT_KEY_DOWN) return ev.key.scancode == SDL_SCANCODE_UP ? -1 : ev.key.scancode == SDL_SCANCODE_DOWN ? 1 : 0;
+        if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+            return ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_UP ? -1 : ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? 1 : 0;
+        return 0;
+    };
     // Text sizes in pixels (the font's full height; capitals are about 0.6 of it), at 720 lines.
     static constexpr float k_title_px = 210.0f;
     static constexpr float k_menu_px  = 46.0f;
@@ -3110,22 +3333,10 @@ int main(int argc, char* argv[])
             }
             if (screen == Screen::Name) {
                 std::string& name = g_story.first_name;
-                if (ev.type == SDL_EVENT_TEXT_INPUT) {
-                    for (std::string_view in = ev.text.text; !in.empty();) {
-                        const std::string_view was = in;
-                        const char32_t         c   = render::CrtText::next(in);
-                        const auto letters = std::count_if(name.begin(), name.end(), [](char b) { return (b & 0xC0) != 0x80; });
-                        const bool letter  = c >= 128 || std::isalpha(static_cast<int>(c)) || (letters > 0 && (c == ' ' || c == '-' || c == '\''));
-                        if (letter && letters < k_name_long && (!g_crt.ready() || g_crt.glyph(c))) name += was.substr(0, was.size() - in.size());
-                    }
-                }
-                const bool key = ev.type == SDL_EVENT_KEY_DOWN, pad = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
-                if (key && ev.key.scancode == SDL_SCANCODE_BACKSPACE && !name.empty()) {
-                    while ((name.back() & 0xC0) == 0x80 && name.size() > 1) name.pop_back();
-                    name.pop_back();
-                }
-                const bool done = (key && (ev.key.scancode == SDL_SCANCODE_RETURN || ev.key.scancode == SDL_SCANCODE_KP_ENTER)) || (pad && ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH);
-                const bool back = (key && ev.key.scancode == SDL_SCANCODE_ESCAPE) || (pad && ev.gbutton.button == SDL_GAMEPAD_BUTTON_EAST);
+                type_name(ev, name, k_name_long, [](char32_t c, bool first) {
+                    return c >= 128 || std::isalpha(static_cast<int>(c)) || (!first && (c == ' ' || c == '-' || c == '\''));
+                });
+                const bool done = is_done(ev), back = is_back(ev);
                 if (done) {
                     while (!name.empty() && name.back() == ' ') name.pop_back();
                     g_story_wanted = true;
@@ -3139,18 +3350,71 @@ int main(int argc, char* argv[])
                 g_input.event(ev);
                 continue;
             }
+            if (screen == Screen::SaveName) {
+                const std::string was = save_name;
+                if (save_name_fresh && (ev.type == SDL_EVENT_TEXT_INPUT || (ev.type == SDL_EVENT_KEY_DOWN && ev.key.scancode == SDL_SCANCODE_BACKSPACE))) save_name.clear();
+                type_name(ev, save_name, k_save_long, [](char32_t c, bool first) { return c >= 32 && (!first || c != ' '); });
+                save_name_fresh = save_name_fresh && save_name == was;
+                if (is_done(ev) || is_back(ev)) {
+                    while (!save_name.empty() && save_name.back() == ' ') save_name.pop_back();
+                    if (is_done(ev)) {
+                        // Nothing typed is the date.
+                        const std::string name = save_name.empty() ? g_saves.free_name(g_story.date()) : save_name;
+                        const std::string why  = save_game(name);
+                        menu_note = why.empty() ? "Saved as " + name : why;
+                        menu_sel  = 0;
+                    }
+                    screen = Screen::Menu;
+                    SDL_StopTextInput(window);
+                }
+                g_input.event(ev);
+                continue;
+            }
+            if (screen == Screen::Load) {
+                const size_t count = g_saves.list().size();
+                const bool   again = asked != Ask::Nothing;
+                const Ask    what  = asked;
+                const bool   del   = (ev.type == SDL_EVENT_KEY_DOWN && ev.key.scancode == SDL_SCANCODE_DELETE && !ev.key.repeat)
+                                 || (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && ev.gbutton.button == SDL_GAMEPAD_BUTTON_WEST);
+                if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) asked = Ask::Nothing, menu_note.clear();
+                if (const int step = step_of(ev); step != 0 && count > 0) load_sel = (load_sel + (step > 0 ? 1 : count - 1)) % count;
+                if (is_back(ev)) {
+                    screen = Screen::Menu;
+                } else if (del && load_sel < count) {
+                    if (again && what == Ask::Delete) {
+                        if (!g_saves.remove(load_sel)) menu_note = "It couldn't be deleted";
+                        load_sel = std::min(load_sel, g_saves.list().empty() ? 0 : g_saves.list().size() - 1);
+                        if (g_saves.list().empty()) screen = Screen::Menu, menu_sel = 0;
+                    } else {
+                        asked     = Ask::Delete;
+                        menu_note = "The same again deletes it for good";
+                    }
+                } else if (is_done(ev) && load_sel < count) {
+                    const game::SaveGame& game = g_saves.list()[load_sel].game;
+                    if (unsaved() && !(again && what == Ask::Load)) {
+                        asked     = Ask::Load;
+                        menu_note = "What you haven't saved will be lost. The same again loads it";
+                    } else if (!g_scene_loaded) {
+                        g_load_wanted = game;       // once the world is there
+                        screen        = Screen::Game;
+                    } else {
+                        menu_note = load_game(game);
+                        if (menu_note.empty()) screen = Screen::Game;
+                    }
+                    if (screen == Screen::Game) {
+                        menu_sel = 0;
+                        SDL_SetWindowRelativeMouseMode(window, true);
+                    }
+                }
+                g_input.event(ev);
+                continue;
+            }
             if (screen == Screen::Menu) {
                 // The menu's own keys, whatever the actions' are.
-                int  step = 0;
-                bool take = false;
-                if (ev.type == SDL_EVENT_KEY_DOWN) {
-                    const SDL_Scancode sc = ev.key.scancode;
-                    step = sc == SDL_SCANCODE_UP ? -1 : sc == SDL_SCANCODE_DOWN ? 1 : 0;
-                    take = sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER;
-                } else if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-                    step = ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_UP ? -1 : ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? 1 : 0;
-                    take = ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH;
-                }
+                const int  step = step_of(ev);
+                const bool take = is_done(ev);
+                const Ask  was  = asked;
+                if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) asked = Ask::Nothing, menu_note.clear();
                 const auto items = menu_items();
                 const int  count = static_cast<int>(items.size());
                 menu_sel         = (std::min(menu_sel, count - 1) + step + count) % count;
@@ -3165,8 +3429,22 @@ int main(int argc, char* argv[])
                     // the pointer, and once it pins against the window edge
                     // (always, on Wayland) the deltas stop and yaw stalls.
                     SDL_SetWindowRelativeMouseMode(window, true);
+                } else if (take && does == Item::Save) {
+                    menu_note = cannot_save();
+                    if (menu_note.empty()) {
+                        save_name       = g_saves.free_name(g_story.date());
+                        save_name_fresh = true;
+                        screen          = Screen::SaveName;
+                        SDL_StartTextInput(window);
+                    }
+                } else if (take && does == Item::Load) {
+                    load_sel = 0;
+                    screen   = Screen::Load;
                 } else if (take && does == Item::Credits) {
                     screen = Screen::Credits;
+                } else if (take && unsaved() && was != Ask::Quit) {
+                    asked     = Ask::Quit;
+                    menu_note = "What you haven't saved will be lost. The same again quits";
                 } else if (take) {
                     running = false;         // QUIT
                 }
@@ -3192,6 +3470,7 @@ int main(int argc, char* argv[])
                 switch (press.action) {
                     case Action::Menu:      // to the menu, without resetting game state
                         screen       = Screen::Menu;
+                        menu_note.clear();
                         g_throw_held = -1.0;
                         SDL_SetWindowRelativeMouseMode(window, false);
                         break;
@@ -3251,6 +3530,15 @@ int main(int argc, char* argv[])
                 start_scene();
                 g_scene_loaded = true;
                 if (g_story_wanted && !start_story()) fprintf(stderr, "story: can't start in this world\n");
+                if (g_load_wanted) {
+                    // If it can't be, the menu says why, over the start of an ordinary game.
+                    menu_note = load_game(*g_load_wanted);
+                    g_load_wanted.reset();
+                    if (!menu_note.empty()) {
+                        screen = Screen::Menu;
+                        SDL_SetWindowRelativeMouseMode(window, false);
+                    }
+                }
             }
             g_startup_at = SDL_GetTicksNS();
             last_ticks   = SDL_GetTicksNS();
@@ -3299,6 +3587,66 @@ int main(int argc, char* argv[])
                                             sel ? 0x0F : 0x07, "%s", text);
                     }
                 }
+                if (!menu_note.empty()) {
+                    if (g_crt.ready())
+                        g_crt.print(menu_note, 0.5f * g_width, 0.5f * g_height + (0.5f * (count - 1) + 1.3f) * 1.8f * k_menu_px, k_credit_px, 0.7f);
+                    else
+                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(menu_note.size())), static_cast<uint16_t>(g_rows / 2 + 2 * count + 1), 0x07, "%s", menu_note.c_str());
+                }
+                break;
+            }
+
+            case Screen::SaveName: {
+                if (g_scene_loaded) {
+                    render_scene();
+                    menu_dim = 0.6f;
+                }
+                const bool        on   = SDL_GetTicks() / 500 % 2 == 0;
+                const std::string name = save_name + (on && !save_name_fresh ? "_" : " ");
+                if (g_crt.ready()) {
+                    g_crt.print("SAVE AS", 0.5f * g_width, 0.5f * g_height - 1.8f * k_menu_px, k_credit_px, 0.6f);
+                    g_crt.print(name, 0.5f * g_width, 0.5f * g_height, k_menu_px);
+                    g_crt.print("Type a name, or ENTER to keep this one", 0.5f * g_width, 0.5f * g_height + 1.8f * k_menu_px, k_credit_px, 0.6f);
+                } else {
+                    bgfx::dbgTextPrintf(cx(40), g_rows / 2, 0x0F, "SAVE AS: %s", name.c_str());
+                }
+                break;
+            }
+
+            case Screen::Load: {
+                if (g_scene_loaded) {
+                    render_scene();
+                    menu_dim = 0.7f;
+                }
+                // As many as fit, the one picked among them, and what is known of it beneath.
+                const auto&      list  = g_saves.list();
+                constexpr size_t k_fit = 9;
+                const size_t     top   = std::min(load_sel > k_fit / 2 ? load_sel - k_fit / 2 : 0, list.size() > k_fit ? list.size() - k_fit : 0);
+                const float      line  = 1.5f * k_credit_px, room = std::min(860.0f, g_width - 60.0f), x = 0.5f * (g_width - room);
+                const float      y0    = 0.5f * g_height - 0.5f * (k_fit - 1) * line;
+                if (!g_crt.ready()) {
+                    for (size_t k = top; k < std::min(list.size(), top + k_fit); ++k)
+                        bgfx::dbgTextPrintf(4, static_cast<uint16_t>(4 + k - top), k == load_sel ? 0x0F : 0x07, "%s", list[k].game.name.c_str());
+                    break;
+                }
+                g_crt.print("LOAD", 0.5f * g_width, y0 - 1.7f * line, k_menu_px, 0.6f);
+                for (size_t k = top; k < std::min(list.size(), top + k_fit); ++k) {
+                    const game::SaveGame& s     = list[k].game;
+                    const float           y     = y0 + (k - top) * line, level = k == load_sel ? 1.0f : 0.5f;
+                    char                  when[32] = "";
+                    const std::time_t     t     = static_cast<std::time_t>(s.saved_at);
+                    if (const std::tm* l = std::localtime(&t)) std::strftime(when, sizeof when, "%Y-%m-%d %H:%M", l);
+                    if (k == load_sel) g_crt.print_from(">", x - 26.0f, y, k_credit_px);
+                    g_crt.print_from(s.name, x, y, k_credit_px, level);
+                    g_crt.print_from(when, x + room - g_crt.width(when, k_credit_px), y, k_credit_px, 0.8f * level);
+                }
+                const float foot = y0 + (k_fit + 0.3f) * line;
+                if (load_sel < list.size()) {
+                    const game::SaveGame& s   = list[load_sel].game;
+                    std::string           who = s.story.marks.empty() && !s.opening ? "Exploring" : s.story.first_name.empty() ? "Byrne" : s.story.first_name + " Byrne";
+                    g_crt.print(who + ", " + s.story.date() + ". " + s.where, 0.5f * g_width, foot, 0.85f * k_credit_px, 0.8f);
+                }
+                g_crt.print(menu_note.empty() ? "ENTER loads    DEL deletes    ESC back" : menu_note, 0.5f * g_width, foot + 1.1f * line, 0.85f * k_credit_px, menu_note.empty() ? 0.5f : 1.0f);
                 break;
             }
 

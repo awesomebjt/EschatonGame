@@ -7,7 +7,7 @@
 #include <entt/entity/fwd.hpp>
 
 namespace audio { class Mixer; class Soundscape; }
-namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; struct MapView; struct PlayerInput; class Talk; struct Story; class Notebook; class Cellars; }
+namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; struct MapView; struct PlayerInput; class Talk; struct Story; class Notebook; class Saves; class Cellars; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
 namespace world { struct HubManifest; }
@@ -82,6 +82,10 @@ struct DebugHost
     // The first work order (Story.order, .look) without the flight, the notebook (Story.compare, Hud.notebook), the cellars.
     std::function<bool()>                   give_order;
     std::function<bool(const std::string&)> look_at;
+    // The saved games (Save): under a name, which is filled in if it is empty; by one. What went wrong, or nothing.
+    std::function<std::string(std::string&)>       save_game;
+    std::function<std::string(const std::string&)> load_game;
+    const game::Saves*                      saves = nullptr;
     game::Notebook*                         notebook = nullptr;
     bool*                                   notebook_page = nullptr;
     const game::Cellars*                    cellars = nullptr;

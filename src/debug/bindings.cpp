@@ -27,6 +27,7 @@
 #include "game/talk.h"
 #include "game/hubs.h"
 #include "game/notebook.h"
+#include "game/save.h"
 #include "game/player.h"
 #include "game/signs.h"
 #include "game/thrown.h"
@@ -1372,6 +1373,42 @@ mrb_value story_compare(mrb_state* mrb, mrb_value)
     return mrb_str_new_cstr(mrb, text.c_str());
 }
 
+// -- Saved games ------------------------------------------------------------------
+
+// Save.write, Save.write("a name") → the name it is saved under.
+mrb_value save_write(mrb_state* mrb, mrb_value)
+{
+    const char* text = "";
+    mrb_get_args(mrb, "|z", &text);
+    require_player(mrb);
+    std::string name = text, why = g_host->save_game ? g_host->save_game(name) : "no saves here";
+    if (!why.empty()) mrb_raise(mrb, E_RUNTIME_ERROR, why.c_str());
+    return mrb_str_new_cstr(mrb, name.c_str());
+}
+
+// Save.load("a name"): the newest of that name.
+mrb_value save_load(mrb_state* mrb, mrb_value)
+{
+    const char* text;
+    mrb_get_args(mrb, "z", &text);
+    require_player(mrb);
+    const std::string why = g_host->load_game ? g_host->load_game(text) : "no saves here";
+    if (!why.empty()) mrb_raise(mrb, E_RUNTIME_ERROR, why.c_str());
+    return mrb_true_value();
+}
+
+// Save.list → [name, where], the newest first.
+mrb_value save_list(mrb_state* mrb, mrb_value)
+{
+    const mrb_value out = mrb_ary_new(mrb);
+    if (g_host->saves)
+        for (const game::Saves::Entry& e : g_host->saves->list()) {
+            const mrb_value v[2] = {mrb_str_new_cstr(mrb, e.game.name.c_str()), mrb_str_new_cstr(mrb, e.game.where.c_str())};
+            mrb_ary_push(mrb, out, mrb_ary_new_from_values(mrb, 2, v));
+        }
+    return out;
+}
+
 mrb_value hud_notebook(mrb_state*, mrb_value) { return mrb_bool_value(g_host->notebook_page && *g_host->notebook_page); }
 
 mrb_value hud_set_notebook(mrb_state* mrb, mrb_value)
@@ -2098,6 +2135,7 @@ def help
     Story.start                 the story's opening, at the gate in the hub (docs/story/)
     Story.state .point(n) .pick(n) .next  its conversation: what is on show, an answer, enough of this line; .marks .claims
     Story.order  Story.look(:gauge)  the first work order without the flight; something in its cellar looked at
+    Save.write("name")  Save.load("name")  Save.list    saved games; without a name, the story's date
     Story.compare(:frost, :order)    two entries of the notebook set against each other; Hud.notebook = true, Hud.note(n)
     Cellar.go(right, ahead, turn)    down to the nearest skyscraper's cellar, so far from its lift; Cellar.up before it in the lobby; Cellar.in
     Hub.look_at(:north, x, y, z)  look at a point of a hub's frame; Hub.look_at(:north, *Craft.where(i))
@@ -2231,6 +2269,10 @@ void install_bindings(Console& console, DebugHost& host)
 
     mrb_define_module_function(mrb, mrb_module_get(mrb, "Player"), "use", player_use, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, mrb_module_get(mrb, "Player"), "seat", player_seat, MRB_ARGS_NONE());
+    RClass* save = mrb_define_module(mrb, "Save");
+    mrb_define_module_function(mrb, save, "write", save_write, MRB_ARGS_OPT(1));
+    mrb_define_module_function(mrb, save, "load", save_load, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, save, "list", save_list, MRB_ARGS_NONE());
     RClass* story = mrb_define_module(mrb, "Story");
     mrb_define_module_function(mrb, story, "start", story_start, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, story, "state", story_state, MRB_ARGS_NONE());

@@ -128,5 +128,6 @@ him card_1 [caught]: You listen. Hardly anybody does. Here. That's the number th
 him card_2 [not caught, not guarded]: Well, this is me. If you ever need a gauge, or a drink with somebody who isn't from here.
 him card_3 [not caught, guarded]: I've talked your ear off. I'll leave my card on the seat, and you can leave it there too.
 claim (name) His card says Thad Martin, Instruments.
+found (diner) On the back of his card, in pencil: Trantor 138, or the diner at {diner}, breakfast.
 +met_him
 end

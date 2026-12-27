@@ -59,6 +59,20 @@ bool Story::holds(std::string_view when) const
     return true;
 }
 
+std::string Story::fill(std::string_view text) const
+{
+    std::string out;
+    while (!text.empty()) {
+        const size_t a = text.find('{'), b = a == std::string_view::npos ? a : text.find('}', a);
+        out += text.substr(0, b == std::string_view::npos ? b : a);
+        if (b == std::string_view::npos) break;
+        const auto w = words.find(std::string(text.substr(a + 1, b - a - 1)));
+        out += w != words.end() ? w->second : "somewhere aboard";       // a world without such a place
+        text.remove_prefix(b + 1);
+    }
+    return out;
+}
+
 void Story::note(Claim c)
 {
     for (const Claim& k : claims)
@@ -267,7 +281,7 @@ void Talk::step(double clock)
             if (m_left > 0) return;
             ++m_step;
             m_speaker   = q.speaker;
-            m_line      = q.text;
+            m_line      = m_story->fill(q.text);
             m_line_name = q.name;
             m_shown     = 0;
             m_left      = m_scene.waits ? 1e9 : reading_time(m_line);
@@ -276,10 +290,10 @@ void Talk::step(double clock)
         if (q.kind == TalkScene::Step::Kind::Mark) {
             m_story->marks.insert(q.text);
         } else if (q.kind == TalkScene::Step::Kind::Found) {
-            m_story->note({Claim::Kind::Seen, q.name, q.text, {}, {}, {}, clock});
+            m_story->note({Claim::Kind::Seen, q.name, m_story->fill(q.text), {}, {}, {}, clock});
         } else {
             const TalkScene::Speaker& who = m_scene.speakers[static_cast<size_t>(q.speaker)];
-            m_story->note({Claim::Kind::Said, q.name, q.text, who.name, who.stranger, who.tag, clock});
+            m_story->note({Claim::Kind::Said, q.name, m_story->fill(q.text), who.name, who.stranger, who.tag, clock});
         }
         ++m_step;
     }

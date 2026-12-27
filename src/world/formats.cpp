@@ -156,6 +156,8 @@ std::optional<Manifest> load_manifest(const std::string& path)
     m.chunk_x = map["chunk_x"].as_double();
     m.chunk_y = map["chunk_y"].as_double();
     m.radius  = map["cylinder_radius"].as_double();
+    m.cylinder = (*doc)["cylinder"]["name"].as_string();
+    m.seed     = (*doc)["cylinder"]["settings"]["cylinder.seed"].as_int();
     m.columns = map["columns"].as_int();
     m.rows    = map["rows"].as_int();
     m.end_rows = map["end_rows"].as_int(0);

@@ -29,6 +29,16 @@ the first figure is wrong, and everything needed to find that out is in the room
 The work order is done when the card is signed, one way or the other, in Byrne's own name. Neither is called right. The marks are `fitted`, `set_gauge`, and
 `signed_part` or `signed_gauge`, for what comes later: **a player who did as they were told has fitted the saboteurs' part, and signed for it.**
 
+## Afterwards
+
+Signing the card ends the day's work, and Byrne has a key to **the last technician's flat**, which is now theirs. Its address is in the notebook and marked on the tablet. The other way to go is **Thad
+Martin**: his number and his diner are in the notebook, from his card. Neither is made to matter more than the other.
+
+Both are found in the world, not written down (`game::find_story_places`): the flat is on a very high floor, so it is in the nearest of the tallest towers that has a diner of the old city's in walking distance: in the first cylinder a
+spire of 364 m at Verne Avenue & 1st Street, 390 m from the cellar, with the diner 300 m along the same street, at Asimov Avenue & 1st Street. That he eats so near a flat he never asked about is something the player can notice (`diner + flat` in the pairs).
+
+**Nothing is behind either yet.** The tower's lobby can be entered but the flat can't, and he isn't at the diner; the player is told so.
+
 ## The notebook
 
 J opens it on the tablet. In it are what people said, by whom; what Byrne saw; and what Byrne makes of the two. The player marks one entry, then another. If they have to do
@@ -39,9 +49,13 @@ with each other, Byrne writes down the question that raises. It never says who i
 The names are the ids of claims and finds; either may be marked first, and a pair may leave marks. The flight's claims are in it too: his gauges against the tag, his slip about
 "the last one" against the locker.
 
+M shows on the map where an entry tells of: the work order's address, the flat, the diner.
+
 ## Left open, for the user
 
+- **What is in the flat**: its clues are still to be talked about.
+- What Thad Martin says when he is rung up or met.
 - Who **R.O.** and **D.K.** are. They are only initials, so that names can still be picked.
-- **Days are counted, not dated**, since the station's calendar isn't decided. The flight down is after day 241.
+- **Days are counted, not dated**, since the station's calendar isn't decided. The player arrives on day 260 (a guess that fits the nine weeks and the log).
 - What the box in the regulator does.
 - What the office says on being sent the signed card.

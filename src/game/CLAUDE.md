@@ -104,6 +104,9 @@ AI architecture, dialogue tree format, save-game format once chosen.
   at (the manifest's `points`), and where its lift puts one. `main.cpp` has the ride (`update_lift`), the lamps (`cellar_lamps`) and the first work order (`give_first_order`, `follow_first_order`, `look_at`).
 - **The notebook** (`notebook.*`, `game::Notebook`): `Story::claims`, and what two of them make one ask (`assets/story/notebook.pairs`). Write into it through
   `Story::note`, which keeps each once. `physics_check world cellar` checks both, and every way through `first_cellar.talk`.
+- **Saved games** (`save.*`, `game::SaveGame`, `game::Saves`; `docs/decisions/0049-saved-games.md`): a new component of the player's, or anything the story remembers that doesn't follow from the clock, goes
+  into `SaveGame`, `fields` (or `body_fields`) and, if it is the player's, `save_body` and `restore_body`. `main.cpp` has `save_game`, `load_game` and the screens. `physics_check world save`.
+- **The story's addresses** (`story_places.*`): found in the world at load, before the renderers take its modules.
 - **Street life** (`street_life.*`, `game::StreetLife`): loads `people.bin`, `traffic.bin`,
   `walks.bin` and the manifest's `pigeons`; `still_near`, `cars_near`, `walkers_near` and `pigeons_near` give what is near a point at a
   time (cars, walkers and pigeons are pure functions of it; a walker's stride, 1.39 m, is

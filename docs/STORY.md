@@ -1,6 +1,6 @@
 # Story
 
-Who the player is, what is going on aboard, and what one does in the game. **Only the opening is built** (`story/01-the-flight-down.md`). The first part is decided. The second is
+Who the player is, what is going on aboard, and what one does in the game. **Only the opening and the first work order are built** (`story/`). The first part is decided. The second is
 suggestions that follow from it: use them, change them or throw them out, and move whatever is settled up into the first part.
 
 # Decided
@@ -30,6 +30,8 @@ suggestions that follow from it: use them, change them or throw them out, and mo
 - Arrives on the same craft from Earth as a **private investigator, Thad Martin**, who gives away neither his profession nor his mission. His case looks minor:
   a contractor had easy money from a nebulous client, the client has vanished, and the contractor wants them found.
 - Helps uncover the plot later by keeping up the relationship with him.
+- Lives in **the flat of the technician they replace**, on **a very high floor**. Finding it is one of the first things to do: after the first work order they know to go there. It holds clues, still to be decided.
+- Knows from then on where to **meet Thad Martin, or how to call him**, and may or may not.
 
 ## The game
 
@@ -155,7 +157,7 @@ weightlessness, the Heat Works and their window.
    empty and can't be entered.
 2. **Named people** with routines, also functions of the clock until the story takes them off it.
 3. **The first work order**, in a tower's cellar with its plant room (built: `story/02-the-first-work-order.md`).
-4. **The notebook** of claims on the tablet (built, likewise), and **saving**.
+4. **The notebook** of claims on the tablet (built, likewise), and **saving** (built: `decisions/0049-saved-games.md`).
 5. **The telescope**, for a stakeout. People are drawn only within 650 m of the camera and cars within 1.1 km, so it needs detail round wherever it points.
 6. **The choice** of whom to tell.
 

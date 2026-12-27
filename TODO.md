@@ -249,11 +249,13 @@ Designed in `CLAUDE.md` but missing:
   startle anyone; they pass through people, pigeons and each other. Avatars have no hands, so what a player holds
   floats beside them.
 - [ ] **The story's first slice** (`docs/STORY.md`): the opening, the first work order's cellar and the notebook are built
-  (`docs/decisions/0047-conversations-and-the-opening.md`, `0048-cellars-and-the-first-work-order.md`). Left: what the office says to the signed card; saving; named people with routines; a telescope.
+  (`docs/decisions/0047-conversations-and-the-opening.md`, `0048-cellars-and-the-first-work-order.md`), and saving (`0049-saved-games.md`). Left: the player's flat, on a very high floor, which has an address and a lobby but no inside, nor a lift up to it;
+  Thad Martin at his diner, and a telephone to ring him on; what the office says to the signed card; something to move the story's day on; named people with routines; a telescope.
 - [ ] **Thad Martin** is a figure of the crowd in a black suit: no model, face or movement of his own, and gone once nobody looks after landing.
-- [ ] A first name can only be typed on a keyboard, not with a gamepad.
+- [ ] A first name, or a save's, can only be typed on a keyboard; a gamepad takes what is suggested.
+- [ ] Nothing is saved by itself: who forgets to loses what they did.
 - [ ] Seats on the ground still put the eye 1 m over the cushion, higher than the people beside one; in trains and craft it is 0.82 m.
-- [ ] **Travel between cylinders**: transitions, persistent-state snapshots, save games. Their worlds can be generated
+- [ ] **Travel between cylinders**: transitions, persistent-state snapshots (a save is for one cylinder, `docs/decisions/0049-saved-games.md`). Their worlds can be generated
   (`docs/decisions/0041-many-cylinders.md`) and loaded one at a time with `--world`.
 - [ ] **Interactive buildings** (an override list turning chosen instances into
   entities), NPCs and AI, and a nav mesh from the street graph.

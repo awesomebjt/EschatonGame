@@ -475,6 +475,8 @@ struct Manifest
     double map_w = 0, map_h = 0;
     double chunk_x = 0, chunk_y = 0;
     double radius = 0;
+    std::string cylinder;       // its settings' name (tools/cylinders/), and its seed
+    int         seed = 0;
     int    columns = 0, rows = 0;
     // Chunk rows beyond each end (j in [-end_rows, 0) and [rows, rows + end_rows)):
     // terrain only: the end mountains, under the caps. 0 in older worlds.

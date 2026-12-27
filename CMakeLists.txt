@@ -418,6 +418,8 @@ add_executable(eschaton
     src/game/signs.cpp
     src/game/notebook.cpp
     src/game/opening.cpp
+    src/game/save.cpp
+    src/game/story_places.cpp
     src/game/talk.cpp
     src/game/trains.cpp
     src/net/client.cpp
@@ -537,6 +539,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/audio_check.cpp
     tests/talk_check.cpp
     tests/cellar_check.cpp
+    tests/save_check.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp
     src/core/json.cpp
@@ -552,6 +555,8 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/signs.cpp
     src/game/notebook.cpp
     src/game/opening.cpp
+    src/game/save.cpp
+    src/game/story_places.cpp
     src/game/talk.cpp
     src/game/trains.cpp
     src/physics/axis_world.cpp
