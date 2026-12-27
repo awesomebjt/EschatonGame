@@ -4,7 +4,7 @@
 //
 //   ./build/physics_check [world dir] [part]
 //
-// (default: the source tree's world/, and every part: "world", "trains", "hubs", "float", "craft", "suit", "life", "signs", "talk" or "audio"; they can
+// (default: the source tree's world/, and every part: "world", "trains", "hubs", "float", "craft", "suit", "life", "signs", "talk", "cellar" or "audio"; they can
 // run side by side)
 
 #include <algorithm>
@@ -150,6 +150,15 @@ int main(int argc, char** argv)
     // -- Conversations, and the story's opening (talk_check.cpp) ------------------------------
     if (part.empty() || part == "talk") {
         check_talk(m, cw);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
+    // -- The cellars, the lifts to them, the first work order and the notebook (cellar_check.cpp) ----
+    if (part.empty() || part == "cellar") {
+        check_cellars(*w, cw);
         if (!part.empty()) {
             std::printf("%s\n", g_failures ? "FAILED" : "all passed");
             return g_failures ? 1 : 0;

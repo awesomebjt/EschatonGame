@@ -279,6 +279,10 @@ struct BridgeType
     float reach = 0, power = 0;
     std::vector<Screen> screens;        // what the game writes on it
     std::vector<std::array<float, 4>> seats;    // where one can sit: (x, y, the cushion's z, degrees one faces from +x)
+    // A cellar's (tools/cellar_shapes.py): its room (x0, y0, z0, x1, y1, z1), and by name what one can look at closely:
+    // where, and how far off that a look still means it (0: only a place).
+    std::array<float, 6> room{};
+    std::vector<std::pair<std::string, std::array<float, 4>>> points;
 };
 
 struct BridgeManifest
@@ -497,6 +501,7 @@ struct Manifest
     // The skyscrapers' ground floors (tools/ground_floors.py); likewise. A shop's heading is up to
     // k_accents - 1 whole turns too large, which is its colour.
     std::optional<BridgeManifest> shops, eateries, lobbies, fronts;     // fronts: the old city's ground floors
+    std::optional<BridgeManifest> cellars;     // under the skyscrapers (tools/cellar_shapes.py)
     std::optional<BridgeManifest> cathedrals;
     std::optional<BridgeManifest> riverwalk, marina;    // what stands on the walks by the river; docks and boats
     struct Marina { double x = 0, y = 0; };

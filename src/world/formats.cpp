@@ -103,6 +103,16 @@ bool parse_modules(const json::Value& block, const char* what, std::optional<Bri
             for (size_t c = 0; c < 4; ++c) q[c] = static_cast<float>(seats[n][c].as_double());
             t.seats.push_back(q);
         }
+        const json::Value& room = types[k]["room"];
+        for (size_t c = 0; c < 6 && room.size() == 6; ++c) t.room[c] = static_cast<float>(room[c].as_double());
+        const json::Value& points = types[k]["points"];
+        for (size_t n = 0; n < points.keys.size(); ++n) {
+            const json::Value& at = points.items[n];
+            if (at.size() != 4) return false;
+            std::array<float, 4> q{};
+            for (size_t c = 0; c < 4; ++c) q[c] = static_cast<float>(at[c].as_double());
+            t.points.emplace_back(points.keys[n], q);
+        }
         const json::Value& spin = types[k]["spin"];
         if (spin.is_object()) {
             t.spin   = static_cast<float>(spin["rate"].as_double());
@@ -268,6 +278,7 @@ std::optional<Manifest> load_manifest(const std::string& path)
         || !parse_modules((*doc)["eateries"], "eateries", m.eateries)
         || !parse_modules((*doc)["lobbies"], "lobbies", m.lobbies)
         || !parse_modules((*doc)["fronts"], "fronts", m.fronts)
+        || !parse_modules((*doc)["cellars"], "cellars", m.cellars)
         || !parse_modules((*doc)["cathedrals"], "cathedrals", m.cathedrals)
         || !parse_modules((*doc)["riverwalk"], "riverwalk", m.riverwalk)
         || !parse_modules((*doc)["marina"], "marina", m.marina)

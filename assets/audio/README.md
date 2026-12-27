@@ -49,6 +49,8 @@ Every `_loop` file repeats without a seam.
 | `mechanisms/door_slide_1..4` | The trains' sliding doors | 0.9 s | A swoosh and a latch, one per door, opening or closing |
 | `mechanisms/ramp_hydraulic` | A craft's nose ramp moving, either way | 2.95 s | Matches the 3 s door time: hiss, then a release at the end |
 | `mechanisms/trapdoor_hydraulic` | The bays' trap doors opening or closing | 8.0 s | Matches `k_leaves_time`: a heavy start, a pump whining while the leaves travel, a release and a clunk |
+| `mechanisms/lift_ride` | The lift between a lobby and its cellar | 3.6 s | Its doors, a motor, a stop, and its doors again at 2.4 s, as the picture comes back (`update_lift`) |
+| `ambience/cellar_loop` | In a cellar | 22 s loop | Two pumps' hum and the duct |
 | `body/hurt_minor` | A minor hurt (`game::Hurt`, a hit at 8–12 m/s) | 0.7 s | A body falling and a grunt; unplaced |
 | `body/hurt_medium` | A medium hurt (12–17 m/s) | 0.8 s | A heavy hit under the fall, a pained cry |
 | `body/hurt_serious` | A serious hurt (17–24 m/s) | 0.9 s | A heavy hit with a crack (a crate's break, pitched down 30%), a scream of pain |
@@ -88,6 +90,8 @@ own notice); the paths below are within it.
 | `mechanisms/door_slide_*` | `sounds/plinkfx/scifi/door-slide-{1..4}.ogg` | Maximilian Feix (plinkfx) |
 | `mechanisms/ramp_hydraulic` | `sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Misc/ogg/Hydraulic3.ogg` (0.9× pitch, stretched) | The Motion Monkey |
 | `mechanisms/trapdoor_hydraulic` | `…/warfork-cc0/sounds/movers/door_start2.ogg` and `door_stop.ogg`; `…/MMRetroArcadeSoundsPack1_0_5/Misc/ogg/Hydraulic2.ogg` and `Hiss1.ogg`; `…/30-cc0-sfx-loops/pump_01.ogg` (an octave down) | Team Forbidden (Warfork); The Motion Monkey; 30 CC0 SFX Loops |
+| `mechanisms/lift_ride` | `door-slide-2.ogg`, `door-slide-3.ogg`, `pump_01.ogg` (a third of its speed) and `door_stop.ogg`, as above | as above |
+| `ambience/cellar_loop` | `Dehumidifier.wav`, `Air Vent.wav` and `pump_01.ogg` (slowed), as above | as above |
 | `body/hurt_*` | `…/warfork-cc0/sounds/players/male/pain25.ogg`, `pain50.ogg`, `pain100.ogg`, `death.ogg`; `sounds/plinkfx/hit/body-fall-{1,4}.ogg` and `hit-heavy-{1,2,3}.ogg`; `sounds/plinkfx/world/crate-break-1.ogg` (lowered) | Team Forbidden (Warfork); Maximilian Feix (plinkfx) |
 | `body/glide_wind_loop` | `sounds/plinkfx/nature/wind-loop-{1..4}.ogg` | Maximilian Feix (plinkfx) |
 | `water/*` | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/` (`splash_*`, `loop_water_*`, `loop_bubbles_02`); `sounds/plinkfx/nature/dive-splash-{1..3}.ogg`, `sounds/plinkfx/footstep/step-water-{1..4}.ogg`; `…/warfork-cc0/sounds/world/underwater.ogg` | rubberduck (40 CC0 water / splash / slime SFX); Maximilian Feix (plinkfx); Team Forbidden (Warfork) |

@@ -121,6 +121,7 @@ struct WorldData
     std::vector<std::vector<BridgeInstance>>   platforms;    // and so on
     std::vector<std::vector<BridgeInstance>>   props;        // the benches
     std::vector<std::vector<BridgeInstance>>   diners;       // the corner diners' rooms, fronts and terraces
+    std::vector<std::vector<BridgeInstance>>   cellars;
     std::vector<std::vector<BridgeInstance>>   shops, eateries, lobbies, fronts;   // the skyscrapers' ground floors, the old city's
     std::vector<std::vector<BridgeInstance>>   cathedrals;
     std::vector<std::vector<BridgeInstance>>   riverwalk, marina;

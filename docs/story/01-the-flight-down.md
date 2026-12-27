@@ -76,7 +76,10 @@ Plain text, read by the game, one file to a scene, in `assets/story/`.
 | `- text +mark -> node` | An answer the player may pick, the mark it leaves, and where it leads |
 | `-> node` | Goes on by itself |
 | `+mark` | Leaves a mark, on a line of its own |
-| `claim text` | Goes into the notebook |
+| `him =` | A speaker without a name: what the player sees or reads, told by nobody |
+| `waits` | Before the first node: a line stays up until the player has read it, for scenes that nobody talks in |
+| `claim (id) him: text` | Goes into the notebook as that speaker's; without the tag, as the last one's to speak. The id is for the notebook's pairs, and may be left out |
+| `found (id) text` | Likewise, as something the player saw for themselves |
 | `end` | The scene is over |
 
 **For voices later**, a line's recording is found by its name, `assets/voices/flight_down/held_1.ogg`; without one it is only text. A list of the lines by speaker, with
@@ -91,7 +94,7 @@ NEW STORY in the menu plays it, from the gate to the first work order. How: `../
 
 - [x] The conversation, its panel, the marks and the claims
 - [x] The start: the first name, the gate, the walk aboard, the seat, held until the pad
-- [x] The work order: an address, marked on the tablet. **The cellar there isn't built**; the player is told so on reaching it.
-- [ ] **The notebook**: a second page on the tablet. The claims are kept; only `Story.claims` in the console shows them.
+- [x] The work order: an address, marked on the tablet. What is there: `02-the-first-work-order.md`.
+- [x] **The notebook**: a second page on the tablet (J), where one entry can be set against another. `02-the-first-work-order.md`.
 - [ ] **Saving**: the clock, the place, the marks and the claims.
 - [ ] A model of his own. He is one of the crowd's figures in a black suit, picked by its seed, and doesn't move.

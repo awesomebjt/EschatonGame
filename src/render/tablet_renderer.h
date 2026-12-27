@@ -50,6 +50,15 @@ struct TabletMap
     std::vector<Dot>  dots;
 };
 
+// Or a page to read, amber on black: a list of entries, each with whose it is, scrolled to the selected one.
+struct TabletPage
+{
+    struct Row { std::string who, text; bool own = false, held = false; };      // own: in the reader's words
+    std::string      title, corner, foot;
+    std::vector<Row> rows;
+    int              selected = 0;
+};
+
 // The tablet the player holds in their left hand (TAB), drawn in eye space in a view of its own
 // after the world, with the depth cleared, so nothing in the world can cut into it. Its screen shows a TabletMap.
 class TabletRenderer
@@ -60,9 +69,11 @@ public:
 
     // `raise` 0..1: how far it has come up into view (0 draws nothing). `up_view` is the direction
     // toward the axis in eye space (x right, y up, z ahead), where the light comes from. `wait`: for a picture or a
-    // film, until the whole map is there. `font` may not be ready: then there is no text.
+    // film, until the whole map is there. `font` may not be ready: then there is no text. With a `page` it shows that instead,
+    // `near` 0..1 how far it is lifted toward the eyes to be read.
     void submit(bgfx::ViewId view, uint16_t width, uint16_t height, bool homogeneous_depth, float raise,
-                const float up_view[3], const LightParams& light, const TabletMap& map, const CrtText& font, bool wait);
+                const float up_view[3], const LightParams& light, const TabletMap& map, const CrtText& font, bool wait,
+                const TabletPage* page = nullptr, float near = 0);
 
 private:
     struct Point { float x, y; };
@@ -72,7 +83,8 @@ private:
         float    u, v;
         uint32_t abgr;
     };
-    void screen(bgfx::ViewId view, const float* model, float pixels, float brightness, const TabletMap& map, const CrtText& font, bool wait);
+    void screen(bgfx::ViewId view, const float* model, float pixels, float brightness, const TabletMap& map, const CrtText& font, bool wait,
+                const TabletPage* page);
     void draw(bgfx::ViewId view, const float* model, const std::vector<Corner>& tris, float mode, float brightness,
               const float clip[4], bgfx::TextureHandle texture) const;
 

@@ -29,4 +29,5 @@ craft, the bay, the gate and the boards do what they always do. The trains' cloc
 - `FigureRenderer` measured distance in the map's x, which near the axis is many times the real one, so people a seat away were drawn at their
   coarsest. It now narrows it by the height.
 - In a session there is no story.
+- What the format gained for the first work order, and the notebook that shows the claims: `0048-cellars-and-the-first-work-order.md`.
 - The film's script drives it by the console: `Story.start`, `.state`, `.point`, `.pick`, `Player.use`, `Player.seat`, `Craft.place`.

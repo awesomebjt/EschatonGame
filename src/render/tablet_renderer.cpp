@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <sstream>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -154,7 +156,8 @@ void TabletRenderer::destroy()
 }
 
 void TabletRenderer::submit(bgfx::ViewId view, uint16_t width, uint16_t height, bool homogeneous_depth, float raise,
-                            const float up_view[3], const LightParams& light, const TabletMap& map, const CrtText& font, bool wait)
+                            const float up_view[3], const LightParams& light, const TabletMap& map, const CrtText& font, bool wait,
+                            const TabletPage* page, float near)
 {
     if (!bgfx::isValid(m_prog) || raise <= 0.0f) return;
     float eye[16], proj[16];
@@ -169,10 +172,11 @@ void TabletRenderer::submit(bgfx::ViewId view, uint16_t width, uint16_t height, 
     // Held low, near enough to read, tipped back toward the eyes; it comes up from below.
     const float e = raise * raise * (3.0f - 2.0f * raise);
     float model[16];
-    bx::mtxRotateXYZ(model, bx::toRad(-16.0f - 60.0f * (1.0f - e)), bx::toRad(-4.0f), bx::toRad(2.0f));
-    model[12] = -0.012f;
-    model[13] = -0.108f - 0.32f * (1.0f - e);
-    model[14] = k_reach;
+    const float n = near * near * (3.0f - 2.0f * near);
+    bx::mtxRotateXYZ(model, bx::toRad(-16.0f + 7.0f * n - 60.0f * (1.0f - e)), bx::toRad(-4.0f), bx::toRad(2.0f));
+    model[12] = -0.012f + 0.010f * n;
+    model[13] = -0.108f - 0.32f * (1.0f - e) + 0.078f * n;
+    model[14] = k_reach - 0.095f * n;
     bgfx::setTransform(model);
 
     const float l[4] = {up_view[0], up_view[1], up_view[2], 0.0f};
@@ -187,8 +191,8 @@ void TabletRenderer::submit(bgfx::ViewId view, uint16_t width, uint16_t height, 
     bgfx::submit(view, m_prog);
 
     // The screen's own light, turned down at night as one would.
-    const float pixels = float(height) / (2.0f * k_reach * std::tan(0.5f * bx::toRad(k_fov)));       // per metre of it
-    if (bgfx::isValid(m_screen_prog)) screen(view, model, pixels, 1.0f - 0.38f * std::min(light.lamps, 1.0f), map, font, wait);
+    const float pixels = float(height) / (2.0f * model[14] * std::tan(0.5f * bx::toRad(k_fov)));       // per metre of it
+    if (bgfx::isValid(m_screen_prog)) screen(view, model, pixels, 1.0f - 0.38f * std::min(light.lamps, 1.0f), map, font, wait, page);
 }
 
 void TabletRenderer::draw(bgfx::ViewId view, const float* model, const std::vector<Corner>& tris, float mode, float brightness,
@@ -211,7 +215,7 @@ void TabletRenderer::draw(bgfx::ViewId view, const float* model, const std::vect
 }
 
 void TabletRenderer::screen(bgfx::ViewId view, const float* model, float pixels, float brightness, const TabletMap& map,
-                            const CrtText& font, bool wait)
+                            const CrtText& font, bool wait, const TabletPage* page)
 {
     const float glass[4]  = {-k_glass_x, -k_glass_y, k_glass_x, k_glass_y};
     const float window[4] = {-k_glass_x, -k_glass_y + k_bottom, k_glass_x, k_glass_y - k_top};
@@ -272,6 +276,70 @@ void TabletRenderer::screen(bgfx::ViewId view, const float* model, float pixels,
         flat.clear();
         text.clear();
     };
+
+    if (page) {
+        // -- A page: whose, and what, a rule under each; the selected one lit, the held one in a box -----------------
+        constexpr float k_cap = 0.0041f, k_line = 0.0080f, k_gap = 0.0042f, k_edge = 0.0065f, k_left = 0.020f, k_who = 0.042f;       // k_left: clear of the thumb
+        const auto amber = [](float level, int alpha = 255) { return rgba(1.0f * level, 0.69f * level, 0.12f * level, alpha); };
+        rect(glass[0], glass[1], glass[2], glass[3], rgba(0.020f, 0.014f, 0.006f));
+        const auto wrap = [&](const std::string& s, float room) {
+            std::vector<std::string> lines{""};
+            std::istringstream       in(s);
+            for (std::string word; in >> word;) {
+                const std::string more = lines.back().empty() ? word : lines.back() + " " + word;
+                if (width(more, k_cap) <= room || lines.back().empty()) lines.back() = more;
+                else lines.push_back(word);
+            }
+            return lines;
+        };
+        struct Laid { std::vector<std::string> who, text; float y, high; };
+        std::vector<Laid> laid;
+        const float text_x = glass[0] + k_left + k_who, room = glass[2] - k_edge - text_x;
+        float       y = 0;
+        for (const TabletPage::Row& r : page->rows) {
+            Laid l{wrap(r.who, k_who - 0.004f), wrap(r.text, room), y, 0};
+            l.high = k_line * static_cast<float>(std::max(l.who.size(), l.text.size())) + k_gap;
+            y += l.high;
+            laid.push_back(std::move(l));
+        }
+        // Scrolled so that the selected entry shows, with the one after it if there is room.
+        const float top = window[3] - 0.002f, high = top - window[1];
+        float       from = 0;
+        if (page->selected >= 0 && page->selected < static_cast<int>(laid.size())) {
+            const Laid& s = laid[static_cast<size_t>(page->selected)];
+            const Laid& t = laid[std::min(laid.size() - 1, static_cast<size_t>(page->selected) + 1)];
+            from = std::clamp(t.y + t.high - high, 0.0f, s.y);
+        }
+        for (size_t k = 0; k < laid.size(); ++k) {
+            const Laid& l = laid[k];
+            const float y1 = top - (l.y - from), y0 = y1 - l.high;
+            if (y0 > window[3] || y1 < window[1]) continue;
+            const bool sel = static_cast<int>(k) == page->selected, held = page->rows[k].held, own = page->rows[k].own;
+            if (sel || held) rect(glass[0] + 0.002f, y0, glass[2] - 0.002f, y1, amber(sel ? 0.20f : 0.11f));
+            if (held) rect(glass[0] + 0.002f, y0, glass[0] + 0.0036f, y1, amber(1.0f));
+            rect(glass[0] + k_left, y0 - 0.00015f, glass[2] - k_edge, y0 + 0.00015f, amber(0.22f));
+            const float level = sel || held ? 1.0f : 0.72f;
+            for (size_t n = 0; n < l.who.size(); ++n)
+                write(l.who[n], {glass[0] + k_left, y1 - 0.5f * k_gap - k_line * (n + 1) + 0.5f * (k_line - k_cap)}, 1, 0, k_cap, amber(0.62f * level));
+            for (size_t n = 0; n < l.text.size(); ++n)
+                write(l.text[n], {text_x, y1 - 0.5f * k_gap - k_line * (n + 1) + 0.5f * (k_line - k_cap)}, 1, 0, k_cap,
+                      own ? rgba(1.0f * level, 0.90f * level, 0.66f * level) : amber(level));
+        }
+        flush(window);
+        rect(glass[0], window[3], glass[2], glass[3], amber(0.13f));
+        rect(glass[0], glass[1], glass[2], window[1], amber(0.13f));
+        const float at_top = window[3] + 0.5f * (k_top - 0.0045f), at_foot = glass[1] + 0.5f * (k_bottom - 0.0036f);
+        write(page->title, {glass[0] + k_edge, at_top}, 1, 0, 0.0045f, amber(1.0f));
+        write(page->corner, {glass[2] - k_edge - width(page->corner, 0.0036f), at_top}, 1, 0, 0.0036f, amber(0.7f));
+        write(page->foot, {glass[0] + k_edge, at_foot}, 1, 0, 0.0034f, amber(0.8f));
+        // How far through it one is.
+        if (y > high) {
+            const float a = window[3] - (window[3] - window[1]) * from / y, b = a - (window[3] - window[1]) * high / y;
+            rect(glass[2] - 0.0016f, b, glass[2] - 0.0006f, a, amber(0.6f));
+        }
+        flush(glass);
+        return;
+    }
 
     // -- The picture -----------------------------------------------------------------------
     rect(glass[0], glass[1], glass[2], glass[3], rgba(0.05f, 0.06f, 0.08f));

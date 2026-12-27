@@ -1,0 +1,113 @@
+// The first work order: docs/story/02-the-first-work-order.md. Nobody is there to talk to, so what the player looks at is
+// told the same way. Each thing in the cellar (tools/cellar_shapes.py, points) starts at the node of its name.
+scene first_cellar
+waits
+it =
+office = The Corporation
+
+# order
+it order_1: Work order 1. The supply reads 4 degrees and should read 2 below. Regulator faulty. A new one has been left by the exchanger.
+it order_2: Fit it, and sign the card.
+claim (order) office: The regulator under this tower is faulty: the supply reads 4 degrees and should read 2 below.
+claim (moved) office: The last technician here moved away.
++read_order
+end
+
+# exchanger
+it exchanger_1: Forty plates in a frame, the ring's brine on one side and the tower's own water on the other. No leaks and no knocking. It sounds well.
+end
+
+# gauge
+it gauge_1 [not set_gauge]: The supply thermometer. It says 4 degrees, as the order has it.
+it gauge_2 [set_gauge]: The supply thermometer. It says 2 below, where it should be.
+- There is a tag on it. [not read_tag] -> tag
+- Take it out and stand it in ice. [suspect, not tried_ice] -> ice
+- Set it to 0 in the ice, and put it back. [tried_ice, not set_gauge] +set_gauge -> set
+- Leave it. -> done
+
+# tag
+it tag_1: The maker's tag, still wired on. "Not set. Stand in melting ice and turn to 0 before use. Fitted, day 203."
+found (tag) A tag on the supply thermometer: fitted on day 203, and to be set to 0 in melting ice before use.
++read_tag
++suspect
+-> gauge_again
+
+# gauge_again
+it gauge_again_1: Nobody would leave the tag on after they had done that.
+- Take it out and stand it in ice. [not tried_ice] -> ice
+- Set it to 0 in the ice, and put it back. [tried_ice, not set_gauge] +set_gauge -> set
+- Leave it. -> done
+
+# ice
+it ice_1: Frost off the pipe, water, the flask from the bench, and ten minutes. In melting ice it should say 0. It says 6.
+found (ice) In melting ice the supply thermometer says 6. It reads 6 degrees high.
++tried_ice
++suspect
+- Set it to 0 and put it back. +set_gauge -> set
+- Put it back as it was. -> done
+
+# set
+it set_1: Back on the pipe it goes down to 2 below, and stays there.
+end
+
+# pipe
+it pipe_1: The supply, white with frost from the wall to the exchanger. A pipe at 4 degrees would be wet.
+found (frost) The supply pipe is white with frost.
++suspect
+end
+
+# valve
+it valve_1 [not fitted]: The regulator on the supply. Its wheel turns freely, and it opens and shuts as it is told.
+it valve_2 [fitted]: The new regulator, on the supply. A thing the size of a matchbox clicks inside it now and then. The old one never did that.
+end
+
+# crate
+it crate_1 [not fitted]: A new regulator in its box, here before you were. The maker's plate has been filed off.
+it crate_2 [fitted]: The old regulator, in the new one's box. There is nothing wrong with it that you can find.
+found (part) The new regulator was left here before I came. Its maker's plate has been filed off.
+- Fit it, as the order says. [not fitted, not signed] +fitted -> fit
+- Leave it. -> done
+
+# fit
+it fit_1: Four bolts and a plug. It turns itself over once, all the way, and settles.
+it fit_2 [not set_gauge]: The thermometer still says 4 degrees.
+it fit_3 [set_gauge]: The thermometer still says 2 below, as it did before.
+end
+
+# card
+it card_1: The service card. Day 188, serviced, R.O. Day 203, new thermometer, D.K., contractor.
+it card_2 [not signed]: Under that it is blank.
+it card_3 [signed_part]: Under that, in your own hand: new regulator, Byrne.
+it card_4 [signed_gauge]: Under that, in your own hand: thermometer set, regulator sound, Byrne.
+found (card) The service card: R.O. looked after this cellar until day 188. D.K., a contractor, put in a new thermometer on day 203.
+- Sign for the new regulator. [fitted, not signed] +signed_part -> signed
+- Sign for the thermometer, and say the regulator is sound. [set_gauge, not fitted, not signed] +signed_gauge -> signed
+- Hang it back. -> done
+
+# signed
+it signed_1: Byrne, in ink. Whoever reads this card next will know who was here.
++work_order_1_done
+end
+
+# log
+it log_1: A log book. The supply, read every noon and every midnight from day 160 on, in a small neat hand. D.K. each time.
+it log_2: 4 degrees. 4 degrees. 4 degrees. It never says anything else, and on day 241 it stops.
+found (log) A log of the supply, kept by D.K. twice a day from day 160 to day 241. It says 4 degrees every time.
+end
+
+# tube
+it tube_1: The flow, the pumps, the level in the cistern. Every line on it is where it ought to be.
+it tube_2: The supply's own line has a note beside it: "by hand, see log".
+end
+
+# locker
+it locker_1: R.O., on a strip of tape. A good coat, boots, and a roll of spanners with the same letters burnt into the handles.
+found (locker) R.O.'s coat, boots and tools are still in the locker.
+end
+
+# cistern
+it cistern_1: What the tower wrings out of the air runs down to here. It is as near as anybody aboard gets to rain.
+end
+
+# done
+end

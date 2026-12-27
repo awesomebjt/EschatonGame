@@ -36,6 +36,7 @@ struct Scene
     float  wet = 0;                            // m of water over their feet
     bool   swimming = false;
     bool   under = false;                      // the ears are under water, walking or not
+    bool   cellar = false;                     // ... or in the plant room under a skyscraper
 
     const game::TrainSystem*       trains    = nullptr;   // any may be null: not loaded
     const game::CraftSystem*       crafts    = nullptr;
@@ -62,7 +63,7 @@ struct Settings
 
 // A sound the soundscape set off, for the checks: which kind, of which train, craft or bay, at what clock,
 // and whether it was near enough to play.
-enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt, Knock, Splash, Stroke, Flaps, Tick, Bell };
+enum class Cue : uint8_t { Step, Land, TrainDoor, Ramp, TrapDoor, Gate, Chime, Hurt, Knock, Splash, Stroke, Flaps, Tick, Bell, Lift };
 struct CueEvent
 {
     Cue    cue;
@@ -97,6 +98,9 @@ public:
     // Something thrown (game::ThrownKind) has hit something at so many m/s, or been caught, at a map point.
     void knock(int kind, float speed, bool caught, double x, double y, double alt, double clock);
 
+    // The lift to a cellar, or up from it: its doors, the ride, the doors.
+    void lift(double clock);
+
     // Something has gone into the water at so many m/s, there: the player themselves (radius 0.45) or a thrown thing.
     void splash(float speed, float radius, double x, double y, double alt, double clock);
 
@@ -115,7 +119,7 @@ public:
 
 private:
     enum Surface { k_concrete, k_grass, k_metal, k_water, k_surfaces };
-    enum Bed { k_city, k_forest, k_terminal, k_beds };
+    enum Bed { k_city, k_forest, k_terminal, k_cellar, k_beds };
     enum class Follow : uint8_t { Map, Trap, Gate, Ramp, Sign };
 
     struct TrainVoice
@@ -164,8 +168,8 @@ private:
 
     std::vector<int> m_steps[k_surfaces];
     std::vector<int> m_doors;
-    int m_bed_clip[k_beds] = {-1, -1, -1};
-    int m_chime = -1, m_music = -1, m_fans = -1, m_hum = -1, m_ramp = -1, m_trap = -1, m_wind = -1;
+    int m_bed_clip[k_beds] = {-1, -1, -1, -1};
+    int m_chime = -1, m_music = -1, m_fans = -1, m_hum = -1, m_ramp = -1, m_trap = -1, m_wind = -1, m_lift = -1;
     int m_hurt[4] = {-1, -1, -1, -1};
     Voice m_wind_voice = 0;
     float m_wind_gain = 0;
@@ -183,8 +187,8 @@ private:
     float  m_room_gain = 0, m_street_gain = 0, m_room_near = 0, m_street_near = 0;
     double m_people_wait = 0;
 
-    Voice m_bed[k_beds] = {0, 0, 0};
-    float m_bed_gain[k_beds] = {0, 0, 0};
+    Voice m_bed[k_beds] = {};
+    float m_bed_gain[k_beds] = {};
     Voice m_music_voice = 0;
     bool  m_world_on = true;
 

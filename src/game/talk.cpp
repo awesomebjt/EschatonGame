@@ -59,6 +59,18 @@ bool Story::holds(std::string_view when) const
     return true;
 }
 
+void Story::note(Claim c)
+{
+    for (const Claim& k : claims)
+        if (c.id.empty() ? k.text == c.text : k.id == c.id) return;
+    claims.push_back(std::move(c));
+}
+
+const std::string& Story::teller(const Claim& c) const
+{
+    return c.stranger.empty() || has("met_" + c.tag) ? c.who : c.stranger;
+}
+
 // -- Reading a scene -----------------------------------------------------------
 
 int TalkScene::find(std::string_view node) const
@@ -84,6 +96,10 @@ std::optional<TalkScene> TalkScene::parse(std::string_view text, std::string& er
         if (l.empty() || starts(l, "//")) continue;
         if (starts(l, "scene ")) {
             s.name = trim(l.substr(6));
+            continue;
+        }
+        if (l == "waits" && s.nodes.empty()) {
+            s.waits = true;
             continue;
         }
         if (l.front() == '#') {
@@ -142,11 +158,26 @@ std::optional<TalkScene> TalkScene::parse(std::string_view text, std::string& er
             q.kind = Step::Kind::Mark;
             q.text = l.substr(1);
             n.steps.push_back(std::move(q));
-        } else if (starts(l, "claim ")) {
+        } else if (starts(l, "claim ") || starts(l, "found ")) {
+            // claim (id) him: He sells gauges.
             Step q;
-            q.kind    = Step::Kind::Claim;
-            q.text    = trim(l.substr(6));
-            q.speaker = last_speaker;
+            q.kind             = l.front() == 'c' ? Step::Kind::Claim : Step::Kind::Found;
+            q.speaker          = last_speaker;
+            std::string_view b = trim(l.substr(6));
+            if (starts(b, "(")) {
+                const size_t k = b.find(')');
+                if (k == std::string_view::npos) return fail("an id that isn't closed");
+                q.name = trim(b.substr(1, k - 1));
+                b      = trim(b.substr(k + 1));
+            }
+            for (size_t k = 0; k < s.speakers.size(); ++k)
+                if (starts(b, s.speakers[k].tag + ": ")) {
+                    q.speaker = static_cast<int>(k);
+                    b         = trim(b.substr(s.speakers[k].tag.size() + 2));
+                    break;
+                }
+            q.text = b;
+            if (q.text.empty()) return fail("nothing to write down");
             n.steps.push_back(std::move(q));
         } else {
             const size_t colon = l.find(": ");
@@ -202,12 +233,12 @@ double Talk::reading_time(std::string_view line)
     return 1.2 + static_cast<double>(words) / 2.6;
 }
 
-void Talk::start(TalkScene scene, Story& story)
+void Talk::start(TalkScene scene, Story& story, std::string_view node)
 {
     m_scene = std::move(scene);
     m_story = &story;
     m_visited.assign(m_scene.nodes.size(), false);
-    begin(0);
+    begin(node.empty() ? 0 : std::max(0, m_scene.find(node)));
 }
 
 void Talk::begin(int node)
@@ -239,11 +270,17 @@ void Talk::step(double clock)
             m_line      = q.text;
             m_line_name = q.name;
             m_shown     = 0;
-            m_left      = reading_time(m_line);
+            m_left      = m_scene.waits ? 1e9 : reading_time(m_line);
             continue;       // what follows it up to the next line is done as it is said
         }
-        if (q.kind == TalkScene::Step::Kind::Mark) m_story->marks.insert(q.text);
-        else m_story->claims.push_back({q.text, m_scene.speakers[static_cast<size_t>(q.speaker)].name, clock});
+        if (q.kind == TalkScene::Step::Kind::Mark) {
+            m_story->marks.insert(q.text);
+        } else if (q.kind == TalkScene::Step::Kind::Found) {
+            m_story->note({Claim::Kind::Seen, q.name, q.text, {}, {}, {}, clock});
+        } else {
+            const TalkScene::Speaker& who = m_scene.speakers[static_cast<size_t>(q.speaker)];
+            m_story->note({Claim::Kind::Said, q.name, q.text, who.name, who.stranger, who.tag, clock});
+        }
         ++m_step;
     }
     m_said = true;
@@ -303,6 +340,11 @@ void Talk::pick(size_t answer)
 void Talk::go_on()
 {
     if (active() && !m_line.empty() && m_shown > 0.25) m_left = 0;
+}
+
+bool Talk::waits() const
+{
+    return active() && m_scene.waits && !m_line.empty() && !(m_said && !m_scene.nodes[static_cast<size_t>(m_node)].answers.empty());
 }
 
 const std::string& Talk::node() const

@@ -154,8 +154,8 @@ weightlessness, the Heat Works and their window.
 1. **Conversation**, with the investigator in the next seat on the craft down from the hub, about three minutes (built: `story/01-the-flight-down.md`). The ship from Earth comes later: the docking bay is
    empty and can't be entered.
 2. **Named people** with routines, also functions of the clock until the story takes them off it.
-3. **The first work order**, in a tower's cellar with its plant room, which needs making, as does a way down to it.
-4. **The notebook** of claims on the tablet, and **saving**.
+3. **The first work order**, in a tower's cellar with its plant room (built: `story/02-the-first-work-order.md`).
+4. **The notebook** of claims on the tablet (built, likewise), and **saving**.
 5. **The telescope**, for a stakeout. People are drawn only within 650 m of the camera and cars within 1.1 km, so it needs detail round wherever it points.
 6. **The choice** of whom to tell.
 

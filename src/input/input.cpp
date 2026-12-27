@@ -38,6 +38,7 @@ const std::array<Default, k_actions>& defaults()
         {"map_left", {"Left"}},
         {"map_right", {"Right"}},
         {"map_mark", {"M", "Pad dpright"}},
+        {"notebook", {"J", "Pad rightshoulder"}},
         {"noclip", {"F"}},
         {"telemetry", {"F3"}},
         {"menu", {"Escape", "Pad start"}},

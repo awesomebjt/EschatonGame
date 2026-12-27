@@ -15,7 +15,7 @@ namespace input {
 enum class Action : uint8_t
 {
     Forward, Back, Left, Right, Jump, Down, Sprint, Use, Suit, Roll, Throw,
-    Tablet, MapIn, MapOut, MapNorth, MapUp, MapDown, MapLeft, MapRight, MapMark, Noclip, Telemetry, Menu,
+    Tablet, MapIn, MapOut, MapNorth, MapUp, MapDown, MapLeft, MapRight, MapMark, Notebook, Noclip, Telemetry, Menu,
     Pick1, Pick2, Pick3, Pick4, Pick5, Pick6,
     count
 };

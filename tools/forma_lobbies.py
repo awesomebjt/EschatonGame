@@ -6,7 +6,7 @@ forma_lobbies.py  --  the lobbies in the skyscrapers' ground floors, modelled in
 `lobby_2` and `lobby_3` are the room behind the front doors of a tower with shops, two or three bays wide, its
 lifts in the back wall. `hall_<tower>` is the whole ground floor of an office building, one for each tower type:
 glass on all four sides, a stone core with lifts front and back, columns, a desk, sofas. Plans:
-ground_shapes.py. One can walk into all of them; the lifts are shut.
+ground_shapes.py. One can walk into all of them; of the lifts only the first runs, down to the cellar.
 
     LOD0   to 45 m    everything; real glass
     LOD1   to 110 m   plain blocks
@@ -50,6 +50,7 @@ DW, DH = gs.DOOR_W / 2.0, gs.DOOR_H
 class Lobby(kit.Kit):
     def __init__(self, name, lod):
         super().__init__(lod)
+        self.name = name
         if name in gs.LOBBIES:
             self.lobby(gs.LOBBIES[name])
         else:
@@ -203,7 +204,7 @@ class Lobby(kit.Kit):
             self.flat("p4", x0, x1, D - 0.12, D - 0.06, 3.05, 3.13)
         for y in (2.4, 5.6, 8.8, 11.6):         # light troughs
             self.bx("p8", -hw * 0.62, hw * 0.62, y - 0.2, y + 0.2, H - 0.06, H)
-        self.lifts(-hw + 1.0, hw - 1.0, D - 0.08, n)
+        self.lifts(*gs.lifts(self.name))
         self.bx("p3", -hw + 0.1, hw - 0.1, D - 0.16, D - 0.06, 3.2, 3.9)
         self.text("LOBBY" if n == 2 else "ELEVATORS", (0.0, D - 0.16, 3.55), "p8", height=0.36, deep=0.04)
         # The porter's desk along the left wall, a sofa along the right.
@@ -270,11 +271,10 @@ class Lobby(kit.Kit):
                 self.bx("p1", a, b, c[1], c[3], 0.0, 0.25)
                 for z in (3.1, 6.6):
                     self.bx("p4", a, b, c[1], c[3], z, z + 0.08)
-        w = c[2] - c[0]
-        n = max(2, min(8, int((w - 1.0) / 2.3)))
-        self.lifts(c[0] + 0.4, c[2] - 0.4, c[1], n)
+        at = gs.lifts(self.name)
+        self.lifts(*at)
         self.where = (0.0, 0.0, 180.0)
-        self.lifts(-c[2] + 0.4, -c[0] - 0.4, -c[3], n)
+        self.lifts(-c[2] + 0.4, -c[0] - 0.4, -c[3], at[3])
         self.where = (0.0, 0.0, 0.0)
         for x, y in h["columns"]:
             r = tw.COLUMN

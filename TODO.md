@@ -69,7 +69,7 @@ riverwalks' and marinas' modules and the reflections, where they show.
 ### The old city's ground floors
 
 - [ ] Only the street front is filled: a corner building's side wall is plain windows down to the pavement.
-- [ ] The shops and offices are shut, the stairs and lifts in the halls lead nowhere, and the buildings' plain interiors can't be reached from the street any more.
+- [ ] The shops and offices are shut, the stairs and all but the first lift in the halls lead nowhere, and the buildings' plain interiors can't be reached from the street any more.
 
 ### Cathedrals
 
@@ -81,7 +81,7 @@ riverwalks' and marinas' modules and the reflections, where they show.
 
 - [ ] The shops are shut: one looks in. To open a kind, give it an open door, collision for its furniture and an
   aisle, as the restaurants have (`docs/decisions/0022-skyscraper-ground-floors.md`).
-- [ ] The lifts' doors don't open, and there is nothing to ride to.
+- [ ] The lifts' doors don't open: the first goes down to the cellar behind a fade, the others nowhere. Nothing above can be ridden to.
 - [ ] Every shop of a kind has the same room and the same name on it (BOOKS); only the sign's colour differs.
 
 ### The wingsuit and hurts
@@ -248,8 +248,8 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **Thrown things have gaps.** They cast no shadow and don't hurt or
   startle anyone; they pass through people, pigeons and each other. Avatars have no hands, so what a player holds
   floats beside them.
-- [ ] **The story's first slice** (`docs/STORY.md`): the opening and its conversation are built (`docs/decisions/0047-conversations-and-the-opening.md`). Left: a tower's cellar, where the first work order
-  leads and nothing is yet; the notebook page (the claims are kept, but not shown); saving; named people with routines; a telescope.
+- [ ] **The story's first slice** (`docs/STORY.md`): the opening, the first work order's cellar and the notebook are built
+  (`docs/decisions/0047-conversations-and-the-opening.md`, `0048-cellars-and-the-first-work-order.md`). Left: what the office says to the signed card; saving; named people with routines; a telescope.
 - [ ] **Thad Martin** is a figure of the crowd in a black suit: no model, face or movement of his own, and gone once nobody looks after landing.
 - [ ] A first name can only be typed on a keyboard, not with a gamepad.
 - [ ] Seats on the ground still put the eye 1 m over the cushion, higher than the people beside one; in trains and craft it is 0.82 m.

@@ -239,6 +239,16 @@ def hall(T):
 DESK = (1.9, 0.42, 1.08)                        # half its length and depth, and its height
 
 
+def lifts(name):
+    """(x0, x1, y, n): the n lifts of a lobby or of a hall's front, evenly between x0 and x1 in a wall whose face is at y.
+    The first goes down to the cellar (cellar_shapes.py)."""
+    if name in LOBBIES:
+        hw = BAY * LOBBIES[name] / 2.0
+        return -hw + 1.0, hw - 1.0, LOBBY_DEPTH - 0.08, LOBBIES[name]
+    c = hall(HALLS[name])["core"]
+    return c[0] + 0.4, c[2] - 0.4, c[1], max(2, min(8, int((c[2] - c[0] - 1.0) / 2.3)))
+
+
 def hall_people(T):
     """([seats on the sofas], [(x, y, the way they face) standing: the first is behind the desk])"""
     h = hall(T)

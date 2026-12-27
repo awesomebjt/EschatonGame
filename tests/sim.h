@@ -122,3 +122,4 @@ void check_audio(const world::WorldData& w, const physics::CollisionWorld& cw, c
 
 // talk_check.cpp
 void check_talk(const world::Manifest& m, const physics::CollisionWorld& cw);
+void check_cellars(const world::WorldData& w, const physics::CollisionWorld& cw);

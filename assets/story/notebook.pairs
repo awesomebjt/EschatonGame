@@ -1,0 +1,27 @@
+// What two entries of the notebook make Byrne ask (game::Notebook): "one + other: the question +mark". The names are the
+// ids of claims and finds in the .talk files. It says what they have to do with each other, never who is right.
+
+// The flight down
+first_time + steward: First time up, and he knew to the second how long the drop is. I saw no steward on that craft. +doubt_first_time
+gauges + factory: He sells gauges and leaves setting them to the factory. Would you buy one from him? +doubt_trade
+boots + gauges: He read my trade off my boots. Is that a thing you learn selling thermometers? +doubt_trade
+boots + name: Instruments, says his card, and it's people he reads. What is he here to look at? +doubt_trade
+last_tenant + moved: They say the last one moved away. He talked as if they were dead. What does he know? +doubt_moved
+
+// The first cellar
+frost + order: Frost at 4 degrees? The pipe is cold enough. It's the thermometer that's wrong, not the cooling. +solved_gauge
+ice + order: Take 6 off the 4 in the order and it's 2 below, where it should be. There was never anything wrong with the regulator. +solved_gauge
+frost + ice: 6 degrees high, on a pipe that is 2 below. That's the 4 in the order. +solved_gauge
+tag + ice: Whoever fitted it on day 203 never set it. Careless, or meant? +doubt_fitted
+part + order: The order sent me to fit this, and somebody took care that I can't tell who made it. Who wrote the order? +doubt_order
+part + ice: The old regulator is sound. So what is the new one for? +doubt_order
+part + frost: The old regulator is sound. So what is the new one for? +doubt_order
+log + tag: The thermometer was changed on day 203 and D.K.'s figures never moved. Nobody was reading it. What was D.K. being paid for? +doubt_log
+log + card: The thermometer was changed on day 203 and D.K.'s figures never moved. Nobody was reading it. What was D.K. being paid for? +doubt_log
+log + frost: 4 degrees, twice a day, on a pipe white with frost. D.K. wrote the order's figure down before there was an order. +doubt_log
+log + order: The order's 4 degrees comes out of D.K.'s log. Did anybody else ever look? +doubt_order
+locker + moved: Nobody moves away without their boots and tools. +doubt_moved
+locker + last_tenant: He spoke of the last one as dead, and here are their coat and boots. What does he know? +doubt_moved
+card + locker: R.O. on the card and on the locker. So this is who I replaced. +knows_predecessor
+gauges + tag: The tag says how they're set: in melting ice. A man who sells them ought to know that. I could ask him. +doubt_trade
+factory + tag: He said the factory sees to it. The tag says otherwise, and it's wired to the thing. +doubt_trade

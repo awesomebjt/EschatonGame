@@ -22,9 +22,11 @@
 #include "debug/console.h"
 #include "ecs/components/physics.h"
 #include "game/map_view.h"
+#include "game/cellars.h"
 #include "game/craft.h"
 #include "game/talk.h"
 #include "game/hubs.h"
+#include "game/notebook.h"
 #include "game/player.h"
 #include "game/signs.h"
 #include "game/thrown.h"
@@ -1331,8 +1333,93 @@ mrb_value story_claims(mrb_state* mrb, mrb_value)
 {
     const mrb_value out = mrb_ary_new(mrb);
     if (g_host->story)
-        for (const game::Claim& c : g_host->story->claims) mrb_ary_push(mrb, out, mrb_str_new_cstr(mrb, (c.who + ": " + c.text).c_str()));
+        for (const game::Claim& c : g_host->story->claims) {
+            const std::string who = c.kind == game::Claim::Kind::Said ? g_host->story->teller(c) : c.kind == game::Claim::Kind::Seen ? "Seen" : "?";
+            mrb_ary_push(mrb, out, mrb_str_new_cstr(mrb, (who + ": " + c.text + (c.id.empty() ? "" : " (" + c.id + ")")).c_str()));
+        }
     return out;
+}
+
+mrb_value cellar_to(mrb_state* mrb, bool down);
+
+// Story.order: the first work order, without the flight down to it: before the lift, at its address.
+mrb_value story_order(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    if (!g_host->give_order || !g_host->give_order()) mrb_raise(mrb, E_RUNTIME_ERROR, "no first work order in this world");
+    *g_host->cam = {g_host->map_view->mark_x, g_host->map_view->mark_y, 1.5};
+    return cellar_to(mrb, false);
+}
+
+// Story.look(:gauge): looks at something in the first cellar, wherever one is.
+mrb_value story_look(mrb_state* mrb, mrb_value)
+{
+    mrb_sym what;
+    mrb_get_args(mrb, "n", &what);
+    if (!g_host->look_at || !g_host->look_at(mrb_sym2name(mrb, what))) mrb_raise(mrb, E_ARGUMENT_ERROR, "nothing of that name there");
+    return mrb_true_value();
+}
+
+// Story.compare(:frost, :order) → what the two make one ask, or nil.
+mrb_value story_compare(mrb_state* mrb, mrb_value)
+{
+    mrb_sym a, b;
+    mrb_get_args(mrb, "nn", &a, &b);
+    std::string text;
+    const std::string one = mrb_sym2name(mrb, a), other = mrb_sym2name(mrb, b);
+    if (!g_host->notebook || !g_host->story || !g_host->notebook->compare(*g_host->story, one, other, g_host->trains ? g_host->trains->clock : 0, &text))
+        return mrb_nil_value();
+    return mrb_str_new_cstr(mrb, text.c_str());
+}
+
+mrb_value hud_notebook(mrb_state*, mrb_value) { return mrb_bool_value(g_host->notebook_page && *g_host->notebook_page); }
+
+mrb_value hud_set_notebook(mrb_state* mrb, mrb_value)
+{
+    mrb_bool on;
+    mrb_get_args(mrb, "b", &on);
+    if (g_host->notebook_page) *g_host->notebook_page = on;
+    return mrb_bool_value(on);
+}
+
+// Hud.note(n): the notebook's nth entry selected.
+mrb_value hud_note(mrb_state* mrb, mrb_value)
+{
+    mrb_int k;
+    mrb_get_args(mrb, "i", &k);
+    if (g_host->notebook && k >= 1) g_host->notebook->selected = static_cast<size_t>(k - 1);
+    return mrb_int_value(mrb, k);
+}
+
+// -- Cellars ------------------------------------------------------------------------
+
+// Cellar.go: down to the nearest skyscraper's, in its lift; Cellar.go(right, ahead, turn): so many metres from there, as one
+// faces coming out of it, and turned so many degrees. Cellar.up: before that lift, in the lobby.
+mrb_value cellar_to(mrb_state* mrb, bool down)
+{
+    require_player(mrb);
+    mrb_float right = 0, ahead = 0, turn = 0;
+    if (down) mrb_get_args(mrb, "|fff", &right, &ahead, &turn);
+    const render::CameraPos& c = *g_host->cam;
+    const int                k = g_host->cellars ? g_host->cellars->nearest(c.x, c.y) : -1;
+    if (k < 0) mrb_raise(mrb, E_RUNTIME_ERROR, "no cellars in this world");
+    const auto   to = down ? g_host->cellars->car(k) : g_host->cellars->lobby(k);
+    const double sn = std::sin(to.yaw), cs = std::cos(to.yaw);
+    game::place_player(*g_host->registry, *g_host->player, g_host->radius, to.x + cs * right + sn * ahead, to.y - sn * right + cs * ahead, to.alt + 0.02);
+    *g_host->yaw    = static_cast<float>(std::remainder(to.yaw + turn * 3.14159265358979 / 180.0, 2 * 3.14159265358979));
+    *g_host->pitch  = 0.0f;
+    *g_host->noclip = false;
+    follow_player();
+    return mrb_int_value(mrb, k);
+}
+mrb_value cellar_go(mrb_state* mrb, mrb_value) { return cellar_to(mrb, true); }
+mrb_value cellar_up(mrb_state* mrb, mrb_value) { return cellar_to(mrb, false); }
+
+// Cellar.in: the one the camera is in, or nil.
+mrb_value cellar_in(mrb_state* mrb, mrb_value)
+{
+    const int k = g_host->cellars ? g_host->cellars->in(g_host->cam->x, g_host->cam->y, g_host->cam->alt) : -1;
+    return k < 0 ? mrb_nil_value() : mrb_int_value(mrb, k);
 }
 
 // -- Craft --------------------------------------------------------------------
@@ -2010,6 +2097,9 @@ def help
     Player.use  Player.seat     as if E were pressed; the seat they are in
     Story.start                 the story's opening, at the gate in the hub (docs/story/)
     Story.state .point(n) .pick(n) .next  its conversation: what is on show, an answer, enough of this line; .marks .claims
+    Story.order  Story.look(:gauge)  the first work order without the flight; something in its cellar looked at
+    Story.compare(:frost, :order)    two entries of the notebook set against each other; Hud.notebook = true, Hud.note(n)
+    Cellar.go(right, ahead, turn)    down to the nearest skyscraper's cellar, so far from its lift; Cellar.up before it in the lobby; Cellar.in
     Hub.look_at(:north, x, y, z)  look at a point of a hub's frame; Hub.look_at(:north, *Craft.where(i))
     Water.near  Water.mirrors   the water near by drawn as such, and reflecting its banks; false to compare
     Hud.telemetry  Hud.tablet   the numbers along the top (F3), the tablet in hand (TAB); both settable
@@ -2149,6 +2239,14 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, story, "next", story_next, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, story, "marks", story_marks, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, story, "claims", story_claims, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, story, "order", story_order, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, story, "look", story_look, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, story, "compare", story_compare, MRB_ARGS_REQ(2));
+
+    RClass* cellar = mrb_define_module(mrb, "Cellar");
+    mrb_define_module_function(mrb, cellar, "go", cellar_go, MRB_ARGS_OPT(3));
+    mrb_define_module_function(mrb, cellar, "up", cellar_up, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, cellar, "in", cellar_in, MRB_ARGS_NONE());
 
     RClass* craft = mrb_define_module(mrb, "Craft");
     mrb_define_module_function(mrb, craft, "count", craft_count, MRB_ARGS_NONE());
@@ -2175,6 +2273,9 @@ void install_bindings(Console& console, DebugHost& host)
     define_accessor(mrb, hud, "tablet", hud_tablet, hud_set_tablet);
     define_accessor(mrb, hud, "map_across", hud_map_across, hud_set_map_across);
     define_accessor(mrb, hud, "map_north", hud_map_north, hud_set_map_north);
+    mrb_define_module_function(mrb, hud, "notebook", hud_notebook, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, hud, "notebook=", hud_set_notebook, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, hud, "note", hud_note, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, hud, "mark", hud_mark, MRB_ARGS_OPT(2));
     mrb_define_module_function(mrb, hud, "map_look", hud_map_look, MRB_ARGS_OPT(2));
 

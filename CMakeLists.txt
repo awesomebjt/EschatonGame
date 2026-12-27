@@ -406,6 +406,7 @@ add_executable(eschaton
     src/core/json.cpp
     src/debug/bindings.cpp
     src/debug/console.cpp
+    src/game/cellars.cpp
     src/game/craft.cpp
     src/game/hubs.cpp
     src/game/player.cpp
@@ -415,6 +416,7 @@ add_executable(eschaton
     src/game/thrown.cpp
     src/game/thrown_link.cpp
     src/game/signs.cpp
+    src/game/notebook.cpp
     src/game/opening.cpp
     src/game/talk.cpp
     src/game/trains.cpp
@@ -534,9 +536,11 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/catch_check.cpp
     tests/audio_check.cpp
     tests/talk_check.cpp
+    tests/cellar_check.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp
     src/core/json.cpp
+    src/game/cellars.cpp
     src/game/craft.cpp
     src/game/hubs.cpp
     src/game/player.cpp
@@ -546,6 +550,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/thrown.cpp
     src/game/thrown_link.cpp
     src/game/signs.cpp
+    src/game/notebook.cpp
     src/game/opening.cpp
     src/game/talk.cpp
     src/game/trains.cpp

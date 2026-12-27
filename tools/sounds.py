@@ -420,6 +420,29 @@ def mechanisms(b):
     b.write(fade(trap, 0.0, 0.05), "mechanisms/trapdoor_hydraulic.ogg", loudness=-16)
 
 
+def cellar(b):
+    """The plant room under a skyscraper, and the lift down to it (docs/decisions/0048-cellars-and-the-first-work-order.md)."""
+    # Its two pumps a little out of step, over the duct's rush: a dehumidifier's hum a fifth down and a pump's an octave.
+    n = 24 * SR
+    hum = decode(b.src("Dehumidifier.wav"), 2, af="asetrate=32000,aresample=48000", ss=6, t=36)[:n]
+    air = decode(b.src("Air Vent.wav"), 2, af="lowpass=f=900")
+    air = np.tile(loop(air, 2.0), (n // max(1, len(air) - 2 * SR) + 2, 1))[:n]
+    pump = decode(b.src("pump_01.ogg"), 2, af="asetrate=22050,aresample=48000,lowpass=f=700")
+    pump = np.tile(loop(pump, 0.4), (n // max(1, len(pump) - SR // 2) + 2, 1))[:n]
+    bed = hum / np.abs(hum).max() + 0.5 * air / np.abs(air).max() + 0.35 * pump / np.abs(pump).max()
+    b.write(loop(bed, 2.0), "ambience/cellar_loop.ogg", loudness=-26)
+    # The lift: its doors, 1.6 s of travel, its doors. game: update_lift puts one there at 2.4 s.
+    ride = np.zeros((int(3.6 * SR), 1))
+    shut, door = decode(b.src("door-slide-2.ogg"), 1), decode(b.src("door-slide-3.ogg"), 1)
+    place(ride, 0.8 * shut / np.abs(shut).max(), 0.0)
+    motor = decode(b.src("pump_01.ogg"), 1, af="asetrate=16000,aresample=48000,lowpass=f=900")[: int(1.9 * SR)]
+    place(ride, 0.45 * fade(motor / np.abs(motor).max(), 0.35, 0.45), 0.45)
+    stop = decode(b.src("door_stop.ogg"), 1)
+    place(ride, 0.5 * stop / np.abs(stop).max(), 2.1)
+    place(ride, 0.8 * door / np.abs(door).max(), 2.4)
+    b.write(fade(ride, 0.0, 0.1), "mechanisms/lift_ride.ogg", loudness=-20)
+
+
 def boards(b):
     """The travel boards' works (docs/decisions/0044-tubes-and-flaps.md), at the pace that game::SignSystem turns them: a
     drum of 40 cards to a letter, 24 cards a second, each letter 30 ms after the one before, all running until their own
@@ -573,7 +596,7 @@ def main():
     ap.add_argument("--only", nargs="+", metavar="PART", help="build only these parts (the functions below: bells, boards, ...)")
     args = ap.parse_args()
     b = Builder(os.path.normpath(args.out), args.sources)
-    parts = (footsteps, ambience, vehicles, mechanisms, boards, bells, voices, body, water)
+    parts = (footsteps, ambience, vehicles, mechanisms, cellar, boards, bells, voices, body, water)
     if args.only and set(args.only) - {p.__name__ for p in parts}:
         sys.exit("--only: one or more of " + ", ".join(p.__name__ for p in parts))
     for part in parts:

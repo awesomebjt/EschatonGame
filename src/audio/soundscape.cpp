@@ -93,6 +93,8 @@ bool Soundscape::open(Mixer& mixer, const std::string& dir)
     m_bed_clip[k_city]     = clip("ambience/city_loop.ogg", true);
     m_bed_clip[k_forest]   = clip("ambience/forest_loop.ogg", true);
     m_bed_clip[k_terminal] = clip("ambience/terminal_loop.ogg", true);
+    m_bed_clip[k_cellar]   = clip("ambience/cellar_loop.ogg", true);
+    m_lift                 = clip("mechanisms/lift_ride.ogg", false);
     m_music                = clip("music/beat_one_loop.ogg", true);
 
     for (int b = 0; b < k_beds; ++b) m_bed[b] = mixer.start(m_bed_clip[b], Bus::World, true, 0.0f, 1.0f, std::nullopt);
@@ -198,7 +200,7 @@ void Soundscape::update(const Scene& s, double dt)
 void Soundscape::water(const Scene& s, double dt)
 {
     // The river goes by, louder the more of it there is within a stone's throw.
-    const bool inside = s.hub >= 0 || s.craft >= 0 || s.train >= 0;
+    const bool inside = s.hub >= 0 || s.craft >= 0 || s.train >= 0 || s.cellar;
     m_river_wait -= dt;
     if (m_river_wait <= 0) {
         m_river_wait = 0.2;
@@ -274,6 +276,13 @@ void Soundscape::hurt(int level, double clock)
     if (!m_mixer || level < 1 || level > 4) return;
     m_mixer->start(m_hurt[level - 1], Bus::World, false, 1.0f, uniform(0.97f, 1.03f), std::nullopt);
     cue(Cue::Hurt, level, clock, m_hurt[level - 1] >= 0);
+}
+
+void Soundscape::lift(double clock)
+{
+    if (!m_mixer || m_lift < 0) return;
+    m_mixer->start(m_lift, Bus::World, false, 0.8f, 1.0f, std::nullopt);
+    cue(Cue::Lift, 0, clock, true);
 }
 
 void Soundscape::knock(int kind, float speed, bool caught, double x, double y, double alt, double clock)
@@ -361,7 +370,7 @@ void Soundscape::footsteps(const Scene& s, double dt)
 void Soundscape::beds(const Scene& s, double dt)
 {
     // Inside or under water, the habitat's sounds are dulled: none reach the drum, some a craft's cabin or a train.
-    const float indoor = s.under ? 0.3f : s.hub >= 0 ? 0.0f : s.craft >= 0 ? 0.35f : s.train >= 0 ? 0.5f : 1.0f;
+    const float indoor = s.under ? 0.3f : s.hub >= 0 || s.cellar ? 0.0f : s.craft >= 0 ? 0.35f : s.train >= 0 ? 0.5f : 1.0f;
 
     // The city: within a skyscraper strip, fading over 400 m outside it, and with height.
     float city = 0;
@@ -390,8 +399,8 @@ void Soundscape::beds(const Scene& s, double dt)
     if (s.hub >= 0 && s.hubs && s.hubs->lit(s.hub)) terminal = 1;
     else if (s.craft >= 0 && s.crafts && s.crafts->pose(s.craft, s.clock).docked) terminal = 0.5f;
 
-    const float target[k_beds] = {city * indoor, forest * indoor, terminal};
-    constexpr float k_level[k_beds] = {0.5f, 0.6f, 0.6f};
+    const float target[k_beds] = {city * indoor, forest * indoor, terminal, s.cellar ? 1.0f : 0.0f};
+    constexpr float k_level[k_beds] = {0.5f, 0.6f, 0.6f, 0.7f};
     const float ease = static_cast<float>(1.0 - std::exp(-dt / 1.2));   // ~1 s fades as one walks in or out
     for (int b = 0; b < k_beds; ++b) {
         m_bed_gain[b] += (target[b] - m_bed_gain[b]) * ease;
@@ -637,7 +646,7 @@ int64_t Soundscape::strokes(size_t belfry, double clock)
 void Soundscape::bells(const Scene& s, bool flowing)
 {
     static constexpr float k_pitch[] = {0.84f, 0.94f, 1.0f, 1.12f, 0.75f, 1.26f};       // of each design's, notes of one scale
-    const float dulled = s.hub >= 0 ? 0.0f : s.craft >= 0 ? 0.3f : s.train >= 0 ? 0.45f : 1.0f;
+    const float dulled = s.hub >= 0 || s.cellar ? 0.0f : s.craft >= 0 ? 0.3f : s.train >= 0 ? 0.45f : 1.0f;
     for (size_t k = 0; k < m_belfries.size(); ++k) {
         const Belfry& b = m_belfries[k];
         if (std::fabs(b.y - s.cam_y) > k_bell_falloff.far) continue;
@@ -663,7 +672,7 @@ void Soundscape::voices(const Scene& s, double dt)
         m_room_near = m_street_near = 0;
         if (s.train >= 0) {
             m_street_near = 0.45f;            // a car's passengers
-        } else if (s.life && s.hub < 0 && s.craft < 0 && !s.under) {
+        } else if (s.life && s.hub < 0 && s.craft < 0 && !s.under && !s.cellar) {
             constexpr double k_out = 24.0, k_in = 14.0, k_storey = 4.0;
             float in = 0, out = 0;
             const auto near = [&](double x, double y, double alt, double half) {

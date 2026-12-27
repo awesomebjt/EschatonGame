@@ -10,6 +10,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <thread>
 #include <future>
 #include <optional>
@@ -34,6 +35,8 @@
 #include "ecs/components/physics.h"
 #include "ecs/components/player.h"
 #include "game/craft.h"
+#include "game/cellars.h"
+#include "game/notebook.h"
 #include "game/opening.h"
 #include "game/player.h"
 #include "game/ground_seats.h"
@@ -121,6 +124,7 @@ struct TableDeck { size_t type = 0, module = 0; int table = 0; float x = 0; };
 static std::vector<TableDeck> g_table_decks;
 static render::BridgeRenderer g_props;     // the parks' benches
 static render::BridgeRenderer g_shops, g_eateries, g_lobbies;   // the skyscrapers' ground floors
+static render::BridgeRenderer g_cellar_models;                  // and what is under them, drawn only from down there
 static render::BridgeRenderer g_fronts;                         // and the old city's
 static render::BridgeRenderer g_cathedrals;
 static render::BridgeRenderer g_riverwalk, g_marina;
@@ -250,6 +254,19 @@ static float                        g_story_dark = 0.0f;    // the fade that hid
 static std::string                  g_task;                 // what the player is to do now
 static double                       g_task_time  = 1e9;     // s since it was given
 static std::optional<std::array<double, 2>> g_first_job;    // a lobby not far from Trantor's northmost station: the first work order
+
+// The cellars, the lifts to them, and the notebook on the tablet (docs/decisions/0048-cellars-and-the-first-work-order.md).
+static game::Cellars  g_cellars;
+static int            g_first_cellar = -1;      // the first work order's
+static std::optional<size_t> g_first_needle;    // of its supply thermometer, among the cellars' second type
+struct LiftRide { int cellar = -1; bool down = false; double t = 0; };
+static LiftRide       g_lift;                   // under way while its cellar is one
+static float          g_lift_dark = 0.0f;       // the picture is dark while it runs
+static game::Notebook g_notebook;
+static bool           g_notebook_page = false;  // what the tablet shows, instead of the map
+static float          g_notebook_near = 0.0f;   // 0..1: how far it has come up to be read
+static std::string    g_note_said;              // what came of the last comparison
+static double         g_note_time = 1e9;        // s since
 
 static constexpr double k_start_altitude = 200.0;      // noclip fallback if no street is found
 static double           g_fly_speed       = 40.0;      // m/s; Shift ×10, console-settable
@@ -743,6 +760,22 @@ static bool load_scene()
             }
         }
     }
+    g_cellars.create(m, world->cellars);
+    g_first_cellar = g_first_job ? g_cellars.nearest((*g_first_job)[0], (*g_first_job)[1]) : -1;
+    load_modules(m.cellars, world->cellars, "cellars", g_cellar_models, 0.0f);
+    g_cellar_models.far = 60.0f;
+    g_first_needle = {};
+    if (m.cellars && m.cellars->types.size() > 1 && g_cellar_models.ready()) {
+        g_cellar_models.spin(1, 0.0f);
+        const auto at = g_cellars.place(g_first_cellar, "gauge");
+        double     best = 1.0;
+        const auto& needles = g_cellar_models.instances(1);
+        for (size_t k = 0; g_first_cellar >= 0 && k < needles.size(); ++k) {
+            const world::BridgeInstance& q = needles[k];
+            const double d = std::hypot(world::wrap_dx((q.col + 0.5) * m.chunk_x + q.x - at.x), (q.row + 0.5) * m.chunk_y + q.y - at.y);
+            if (d < best) best = d, g_first_needle = k;
+        }
+    }
     load_modules(m.shops, world->shops, "shops", g_shops, 0.0f);
     load_modules(m.eateries, world->eateries, "eateries", g_eateries, 0.0f);
     load_modules(m.lobbies, world->lobbies, "lobbies", g_lobbies, 0.0f);
@@ -960,6 +993,9 @@ static bool start_story()
     g_boarding   = true;
     g_story_dark = 0.0f;
     g_talk.stop();
+    g_notebook.load(g_assets_dir + "/story/notebook.pairs");
+    g_notebook.selected = 0;
+    g_notebook.held     = -1;
     set_task("Board the craft for Trantor. Your seat is at the window, beside the man in the suit.");
     return true;
 }
@@ -970,6 +1006,53 @@ static bool story_holds_clock()
     if (!g_opening || !g_talk.active()) return false;
     double left = 0;
     return g_craft.phase(g_opening->craft, g_trains.clock, &left) == game::CraftPhase::Pad && left < 14.0;
+}
+
+static const char* const k_first_scene = "/story/first_cellar.talk";
+
+// The first work order: an address, and what to do there.
+static void give_first_order()
+{
+    if (!g_first_job || g_first_cellar < 0) return;
+    const auto [x, y] = *g_first_job;
+    set_task("Work order 1: the cooling under " + g_signs.address(x, y) + ". It is marked on your tablet [" + g_input.label(input::Action::Tablet) + "].");
+    g_map_view.marked = true;
+    g_map_view.mark_x = x;
+    g_map_view.mark_y = y;
+    g_story.marks.insert("work_order_1");
+}
+
+// Looks at something in the first work order's cellar: what is said of it is its node of the scene.
+static bool look_at(const std::string& point)
+{
+    auto scene = game::TalkScene::load(g_assets_dir + k_first_scene);
+    if (!scene || scene->find(point) < 0) return false;
+    g_talk.start(std::move(*scene), g_story, point);
+    g_talk_choice = 0;
+    return true;
+}
+
+// What the player is to do next about it, as they get there, see to it and leave.
+static void follow_first_order()
+{
+    if (!g_story.has("work_order_1") || !g_first_job || g_talk.active() || g_lift.cellar >= 0) return;
+    const auto once = [](const char* mark) { return g_story.marks.insert(mark).second; };
+    const bool down = g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) == g_first_cellar;
+    const auto [x, y] = *g_first_job;
+    if (!down && g_cam.alt < 6.0 && g_cam.alt > 0 && std::hypot(world::wrap_dx(g_cam.x - x), g_cam.y - y) < 9.0 && once("found_address"))
+        set_task("This is the address. The lift with the red lamp, at the back of the lobby, goes down to the cellar.");
+    if (down && !g_story.has("read_order")) {
+        look_at("order");
+        return;
+    }
+    if (down && once("in_first_cellar"))
+        set_task("The supply reads warm, they say. Look round, see to it, and sign the card on the exchanger. What you find goes into your notebook ["
+                 + g_input.label(input::Action::Notebook) + "].");
+    if (g_story.has("work_order_1_done") && once("told_done")) {
+        g_map_view.marked = false;
+        set_task("Work order 1 is done. In your notebook [" + g_input.label(input::Action::Notebook)
+                 + "] you can set one entry against another. The story goes no further yet.");
+    }
 }
 
 // Until the player sits beside him, or time runs out: then the picture goes dark a moment and they do.
@@ -1012,18 +1095,8 @@ static void update_story(double dt)
         g_talk_choice = 0;
     }
     // Down, and he has said what he had to: the first work order.
-    if (talking && !g_talk.active() && g_first_job) {
-        const auto [x, y] = *g_first_job;
-        set_task("Work order 1: the cooling under " + g_signs.address(x, y) + ". It is marked on your tablet [" + g_input.label(input::Action::Tablet) + "].");
-        g_map_view.marked = true;
-        g_map_view.mark_x = x;
-        g_map_view.mark_y = y;
-        g_story.marks.insert("work_order_1");
-    }
-    if (g_first_job && g_story.has("work_order_1") && std::hypot(world::wrap_dx(g_cam.x - (*g_first_job)[0]), g_cam.y - (*g_first_job)[1]) < 9.0 && g_cam.alt < 6.0) {
-        g_story.marks.insert("work_order_1_found");
-        set_task("This is the address. The way down to its cellar isn't built yet: here the story stops, for now.");
-    }
+    if (talking && !g_talk.active() && g_opening && !g_story.has("work_order_1")) give_first_order();
+    follow_first_order();
     if (!g_opening || g_talk.active()) return;
     // The figures don't walk off a craft: he is gone when nobody is looking.
     const game::CraftPose p      = g_craft.pose(g_opening->craft, g_trains.clock);
@@ -1088,25 +1161,32 @@ static void draw_talk()
         for (size_t k = 0; k < answers.size(); ++k) bgfx::dbgTextPrintf(6, row++, 0x8F, " %d  %s ", static_cast<int>(k + 1), answers[k]->text.c_str());
         return;
     }
-    const float s = g_height / 720.0f, who_px = 21 * s, line_px = 29 * s, answer_px = 25 * s, pad = 22 * s;
+    const float s = g_height / 720.0f, line_px = 29 * s, answer_px = 25 * s, pad = 22 * s;
+    const float who_px = 21 * s, who_high = who.empty() ? 0.0f : who_px;        // nobody, where it is only what one sees
     const float room = std::min(920.0f * s, g_width - 80.0f * s), x = 0.5f * (g_width - room);
     const auto  said = g_crt.wrap(g_talk.line(), line_px, room);
     std::vector<std::vector<std::string>> offers;
     const float indent = g_crt.width("0  ", answer_px);
-    float       high   = who_px * 1.35f + said.size() * line_px * 1.25f;
+    float       high   = who_high * 1.35f + said.size() * line_px * 1.25f;
     for (const auto* a : answers) {
         offers.push_back(g_crt.wrap(a->text, answer_px, room - indent));
         high += offers.back().size() * answer_px * 1.3f;
     }
     if (!offers.empty()) high += 0.6f * answer_px;
+    const bool more = offers.empty() && g_talk.waits();         // it stays until they have read it
+    if (more) high += 1.3f * who_px;
     float y = g_height - 34 * s - pad - high;
     g_crt.panel(x - 1.4f * pad, y - pad, x + room + 1.4f * pad, y + high + pad, 0.62f);
-    y += 0.5f * who_px;
-    g_crt.print_from(who, x, y, who_px, 0.55f);
-    y += 0.85f * who_px + 0.5f * line_px;
+    y += 0.5f * who_high;
+    if (!who.empty()) g_crt.print_from(who, x, y, who_px, 0.55f);
+    y += 0.85f * who_high + 0.5f * line_px;
     for (const std::string& l : said) {
         g_crt.print_from(l, x, y, line_px);
         y += 1.25f * line_px;
+    }
+    if (more) {
+        const std::string go = "[" + g_input.label(input::Action::Use) + "]";
+        g_crt.print_from(go, x + room - g_crt.width(go, who_px), y - 0.2f * who_px, who_px, 0.55f);
     }
     y += 0.6f * answer_px - 0.5f * (line_px - answer_px);
     for (size_t k = 0; k < offers.size(); ++k) {
@@ -1360,6 +1440,55 @@ static void mark_map()
     const double x = world::wrap_x(g_cam.x + v.dx), y = g_cam.y + v.dy;
     v.marked = !(v.marked && std::hypot(world::wrap_dx(x - v.mark_x), y - v.mark_y) < 0.04 * g_map_across);
     if (v.marked) v.mark_x = x, v.mark_y = y;
+}
+
+// Raises the tablet with the map or the notebook on it, turns it from one to the other, or lowers it.
+static void show_tablet(bool notebook)
+{
+    g_tablet_up     = !g_tablet_up || g_notebook_page != notebook;
+    g_notebook_page = g_tablet_up ? notebook : g_notebook_page;
+    if (!g_tablet_up) g_notebook.held = -1;
+}
+
+// Whether an action went to the notebook: the arrows go through it, E picks an entry to set against another.
+static bool notebook_input(input::Action a)
+{
+    using input::Action;
+    if (!g_tablet_up || !g_notebook_page) return false;
+    const int step = a == Action::MapUp || a == Action::MapIn ? -1 : a == Action::MapDown || a == Action::MapOut ? 1 : 0;
+    if (step != 0) {
+        g_notebook.select(step, g_story);
+        return true;
+    }
+    if (a != Action::Use || g_story.claims.empty()) return false;
+    if (const std::string said = g_notebook.pick(g_story, g_trains.clock); !said.empty()) {
+        g_note_said = said;
+        g_note_time = 0;
+    }
+    return true;
+}
+
+static render::TabletPage g_tablet_page;
+
+// The notebook's page, from the claims.
+static void fill_notebook()
+{
+    render::TabletPage& p = g_tablet_page;
+    g_notebook.select(0, g_story);
+    p.title  = "NOTEBOOK";
+    p.corner = g_story.first_name.empty() ? "Byrne" : g_story.first_name + " Byrne";
+    p.rows.clear();
+    for (size_t k = 0; k < g_story.claims.size(); ++k) {
+        const game::Claim& c = g_story.claims[k];
+        std::string who = c.kind == game::Claim::Kind::Seen ? "Seen" : c.kind == game::Claim::Kind::Thought ? "?" : g_story.teller(c);
+        p.rows.push_back({std::move(who), c.text, c.kind == game::Claim::Kind::Thought, static_cast<int>(k) == g_notebook.held});
+    }
+    p.selected = static_cast<int>(g_notebook.selected);
+    const std::string use = "[" + g_input.label(input::Action::Use) + "]";
+    p.foot = g_story.claims.empty()   ? "Nothing yet. What you are told and what you find is written down here."
+             : g_note_time < 6.0      ? g_note_said
+             : g_notebook.held >= 0   ? use + " set it against the marked one"
+                                      : "Up, down: read    " + use + " mark one to set against another";
 }
 
 // Where the eyes look: the mouse's pitch, less a little while the tablet is up.
@@ -1880,10 +2009,29 @@ static void fill_tablet_map(const bx::Vec3& look)
 static core::Spans g_spans;    // --bench
 static bool        g_shade_settled = false;    // --shot: the shade maps are done, or not wanted
 
+// The lamps of the cellar the camera is in, as the spotlights every world shader takes for the craft's landing lights.
+static void cellar_lamps(render::TreeShadowBinding& out)
+{
+    const int c = g_cellars.in(g_cam.x, g_cam.y, g_cam.alt);
+    for (int k = 0; k < render::k_craft_spots; ++k) {
+        const auto lamp = g_cellars.place(c, "lamp_" + std::to_string(k + 1));
+        if (lamp.y == 0) continue;
+        render::CraftSpot& s = out.spots[static_cast<size_t>(k)];
+        s          = {};
+        s.at[0]    = static_cast<float>(world::wrap_dx(lamp.x - g_cam.x));
+        s.at[1]    = static_cast<float>(lamp.alt - g_cam.alt);
+        s.at[2]    = static_cast<float>(lamp.y - g_cam.y);
+        s.reach    = 16.0f;
+        s.aim[1]   = -1.0f;
+        s.strength = 0.95f;
+    }
+}
+
 // What of the habitat shows from where the camera is, to cull it with: the camera's view outdoors, nothing if there is
 // no way to see out. What is in the hub with one is culled with the camera's.
 static render::Sight look_out(const float view_proj[16])
 {
+    if (g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) >= 0) return {};
     const auto in = g_world.culling ? g_hub_walk.find(g_cam.x, g_cam.y, g_cam.alt) : std::nullopt;
     if (!in) return view_proj;
     uint32_t open = 0;
@@ -1946,8 +2094,9 @@ static void render_scene()
     }
     const render::FogParams   air   = g_world.fog;       // put back at the end
     const render::LightParams light = g_world.light;
+    const bool down = g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) >= 0;     // which is lower than the river, but dry
     if (under > 0) g_water.immerse(g_world.fog, g_world.light, under);
-    else if (g_water.ready() && g_cam.alt < 500.0) g_world.fog.water = g_water.level();
+    else if (g_water.ready() && g_cam.alt < 500.0 && !down) g_world.fog.water = g_water.level();
     if (reversed_z)
         bx::mtxProjInf(proj, fov, aspect, k_near, false, bx::Handedness::Left, bx::NearFar::Reverse);
     else
@@ -1970,6 +2119,12 @@ static void render_scene()
     bx::mtxMul(view_proj, view, proj);
     const render::Sight cull = look_out(view_proj);
     const bool          out  = !cull.none();
+    if (down) {
+        // Its lamps are the same day and night; what falls from above is there only to give things a top and a side.
+        g_world.light = {};
+        for (float& c : g_world.light.rgb) c = 0.62f;
+        g_world.cloud_shadow.texture = BGFX_INVALID_HANDLE;
+    }
     g_spans.lap(core::Spans::Rest);
     if (out) g_trees.update_shadow(k_view_tree_shadow, g_cam);
     g_shade_settled = !out || g_trees.shadow_settled();
@@ -1978,8 +2133,13 @@ static void render_scene()
     g_world.tree_shadow = g_trees.shadow();
     if (!g_trees.enabled) g_world.tree_shadow.strength = 0;
     g_world.tree_shadow.lamps = g_world.light.lamps;
-    g_world.tree_shadow.spots = g_craft_lights.spots(g_cam, g_world.light, g_craft);
-    g_head_lights.bind(g_world.tree_shadow);
+    if (down) {
+        g_world.tree_shadow.strength = 0;
+        cellar_lamps(g_world.tree_shadow);
+    } else {
+        g_world.tree_shadow.spots = g_craft_lights.spots(g_cam, g_world.light, g_craft);
+        g_head_lights.bind(g_world.tree_shadow);
+    }
     g_world.time = g_scene_time;
     if (out) {
         g_world.update_plate(k_view_plate);
@@ -2020,6 +2180,17 @@ static void render_scene()
         g_spans.lap(core::Spans::Modules);
         g_train_models.submit(k_view_world, g_cam, cull, reversed_z, g_world.fog, g_world.light,
                               g_world.cloud_shadow, g_world.tree_shadow, g_trains);
+    }
+    if (down) {
+        g_cellar_models.time = g_trains.clock;
+        // In the first work order's the supply thermometer reads 4 until the player sets it; everywhere else 2 below.
+        if (g_first_needle) {
+            constexpr float k_degree = 13.5f * bx::kPi / 180.0f;        // cellar_shapes.DEGREE
+            const bool      wrong    = g_story.has("work_order_1") && !g_story.has("set_gauge");
+            g_cellar_models.instances(1)[*g_first_needle].slope = (wrong ? -4.0f : 2.0f) * k_degree;
+        }
+        g_cellar_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light, g_world.cloud_shadow,
+                               g_world.tree_shadow, g_world.walls());
     }
     g_craft_models.submit(k_view_world, g_cam, view_proj, reversed_z, g_world.fog, g_world.light,
                           g_world.cloud_shadow, g_world.tree_shadow, g_craft);
@@ -2065,9 +2236,11 @@ static void render_scene()
     // The light comes from the axis: render space's +Y, in eye space.
     const bx::Vec3 up_eye = bx::mulXyz0({0.0f, 1.0f, 0.0f}, view);
     const float    up3[3] = {up_eye.x, up_eye.y, up_eye.z};
-    if (g_tablet_raise > 0.0f) fill_tablet_map(at);
+    if (g_tablet_raise > 0.0f && !g_notebook_page) fill_tablet_map(at);
+    if (g_tablet_raise > 0.0f && g_notebook_page) fill_notebook();
     g_tablet.submit(k_view_held, static_cast<uint16_t>(g_width), static_cast<uint16_t>(g_height),
-                    !reversed_z, g_tablet_raise, up3, g_world.light, g_tablet_map, g_crt, g_shot_path || g_film_path);
+                    !reversed_z, g_tablet_raise, up3, g_world.light, g_tablet_map, g_crt, g_shot_path || g_film_path,
+                    g_notebook_page ? &g_tablet_page : nullptr, g_notebook_near);
     g_world.fog   = air;
     g_world.light = light;
     g_spans.lap(core::Spans::Rest);
@@ -2094,6 +2267,7 @@ static void update_sound(double dt, bool active)
         s.cam_alt  = g_cam.alt;
         s.daylight = std::max({g_world.light.rgb[0], g_world.light.rgb[1], g_world.light.rgb[2]});
         s.under    = g_water.under(g_cam) > 0;
+        s.cellar   = g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) >= 0;
         if (!g_noclip && g_player != entt::null) {
             const game::PlayerView pv = game::player_view(g_registry, g_player, g_cylinder_radius);
             s.walking  = true;
@@ -2281,11 +2455,37 @@ static void update_net(bool world_ready)
 
 static std::string use_key() { return "[" + g_input.label(input::Action::Use) + "]"; }
 
+// What the points of a cellar are called (tools/cellar_shapes.py).
+static const std::map<std::string, std::string> k_point_names{
+    {"gauge", "the supply thermometer"}, {"pipe", "the supply pipe"}, {"valve", "the regulator"}, {"crate", "the box"},
+    {"card", "the service card"}, {"exchanger", "the exchanger"}, {"log", "the log book"}, {"tube", "the screen"},
+    {"locker", "the locker"}, {"cistern", "the cistern"}};
+
+// The lift between a lobby and its cellar: the doors shut, the picture goes dark, and they open on the other floor.
+static void update_lift(double dt)
+{
+    constexpr double k_shut = 0.5, k_there = 2.4;
+    if (g_lift.cellar < 0) {
+        g_lift_dark = std::max(0.0f, g_lift_dark - static_cast<float>(dt / 0.7));
+        return;
+    }
+    if (g_lift.t == 0) g_sound.lift(g_trains.clock);
+    g_lift.t += dt;
+    g_lift_dark = static_cast<float>(std::min(1.0, g_lift.t / k_shut));
+    if (g_lift.t < k_there) return;
+    const auto to = g_lift.down ? g_cellars.car(g_lift.cellar) : g_cellars.lobby(g_lift.cellar);
+    game::place_player(g_registry, g_player, g_cylinder_radius, to.x, to.y, to.alt + 0.02, &g_trains, &g_hub_walk);
+    g_cam_yaw   = to.yaw;
+    g_cam_pitch = 0.0f;
+    g_cam       = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
+    g_lift      = {};
+}
+
 // The thing the eyes are on within reach, if any.
 static void find_target()
 {
     g_target.reset();
-    if (g_noclip || g_player == entt::null || g_talk.active()) return;
+    if (g_noclip || g_player == entt::null || g_talk.active() || g_lift.cellar >= 0 || (g_tablet_up && g_notebook_page)) return;
     if (game::player_seat(g_registry, g_player) >= 0) {
         if (game::player_held(g_registry, g_player))
             g_target = Target{"Seated until the craft is in", {}};
@@ -2349,6 +2549,21 @@ static void find_target()
         return;
     }
     if (game::player_hub(g_registry, g_player).hub >= 0) return;
+    if (const int c = g_cellars.in(g_cam.x, g_cam.y, g_cam.alt); c >= 0) {
+        if (g_cellars.in_car(c, g_cam.x, g_cam.y, g_cam.alt)) {
+            g_target = Target{use_key() + " up to the lobby", [c] { g_lift = {c, false, 0}; }};
+            return;
+        }
+        // What is in the others is nobody's business yet.
+        if (c != g_first_cellar || !g_story.has("work_order_1")) return;
+        if (const std::string point = g_cellars.point_in_view(c, g_cam.x, g_cam.y, g_cam.alt, d); !point.empty())
+            g_target = Target{use_key() + " " + k_point_names.at(point), [point] { look_at(point); }};
+        return;
+    }
+    if (const int c = g_cellars.lift_in_view(g_cam.x, g_cam.y, g_cam.alt, d); c >= 0) {
+        g_target = Target{use_key() + " down to the cellar", [c] { g_lift = {c, true, 0}; }};
+        return;
+    }
     if (const auto seat = g_ground_seats.in_view(g_cam.x, g_cam.y, g_cam.alt, d, &g_life)) {
         g_target = Target{use_key() + " sit down", [seat = *seat] {
                               g_cam_yaw   = game::sit_on_ground(g_registry, g_player, g_cylinder_radius, seat);
@@ -2464,6 +2679,7 @@ static void free_scene()
     g_riverwalk.destroy();
     g_marina.destroy();
     g_lobbies.destroy();
+    g_cellar_models.destroy();
     g_lamps.destroy();
     g_street_signs.destroy();
     g_lamp_lights.destroy();
@@ -2805,6 +3021,15 @@ int main(int argc, char* argv[])
         g_debug_host.talk  = &g_talk;
         g_debug_host.talk_choice = &g_talk_choice;
         g_debug_host.story = &g_story;
+        g_debug_host.give_order = [] {
+            g_notebook.load(g_assets_dir + "/story/notebook.pairs");
+            give_first_order();
+            return g_story.has("work_order_1");
+        };
+        g_debug_host.look_at       = look_at;
+        g_debug_host.notebook      = &g_notebook;
+        g_debug_host.notebook_page = &g_notebook_page;
+        g_debug_host.cellars       = &g_cellars;
         g_debug_host.water = &g_water.enabled;
         g_debug_host.mirrors = &g_water.mirrors;
         debug::install_bindings(g_console, g_debug_host);
@@ -2962,6 +3187,8 @@ int main(int argc, char* argv[])
                 if (press.repeat && press.action != Action::MapIn && press.action != Action::MapOut) continue;
                 const bool walking = !g_noclip && g_player != entt::null;
                 if (talk_input(press.action)) continue;
+                if (g_lift.cellar >= 0 && press.action != Action::Menu) continue;
+                if (notebook_input(press.action)) continue;
                 switch (press.action) {
                     case Action::Menu:      // to the menu, without resetting game state
                         screen       = Screen::Menu;
@@ -2971,7 +3198,8 @@ int main(int argc, char* argv[])
                     case Action::Noclip:    set_noclip(!g_noclip); break;
                     case Action::Jump:      if (walking) game::queue_jump(g_registry, g_player); break;
                     case Action::Telemetry: g_telemetry = !g_telemetry; break;
-                    case Action::Tablet:    g_tablet_up = !g_tablet_up; break;
+                    case Action::Tablet:    show_tablet(false); break;
+                    case Action::Notebook:  show_tablet(true); break;
                     case Action::MapIn:     if (g_tablet_up) zoom_map(1.0); break;
                     case Action::MapOut:    if (g_tablet_up) zoom_map(-1.0); break;
                     case Action::MapNorth:  if (g_tablet_up) g_map_north = !g_map_north; break;
@@ -2995,7 +3223,7 @@ int main(int argc, char* argv[])
             }
             // The wheel zooms the tablet's map.
             if (ev.type == SDL_EVENT_MOUSE_WHEEL && screen == Screen::Game && g_tablet_up && !g_shot_path && !g_film_path)
-                zoom_map(ev.wheel.y);
+                g_notebook_page ? g_notebook.select(ev.wheel.y > 0 ? -1 : 1, g_story) : zoom_map(ev.wheel.y);
             // Mouselook: accumulate relative mouse motion while in-game.
             // --shot frames are scripted; a live mouse must not swing the camera.
             if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && g_scene_loaded && !scripted) {
@@ -3159,11 +3387,15 @@ int main(int argc, char* argv[])
                     // open; it just doesn't hear the keyboard.
                     const bool take_input = !g_shot_path && !g_film_path && !g_bench && !g_console.is_open();
                     update_story(dt);
-                    if (take_input && g_talk.answers().empty()) move_map(dt);
+                    update_lift(dt);
+                    g_notebook_near = bx::clamp(g_notebook_near + (g_notebook_page && g_tablet_up ? 1.0f : -1.0f) * float(dt) / 0.3f, 0.0f, 1.0f);
+                    if (g_shot_path) g_notebook_near = g_notebook_page ? 1.0f : 0.0f;
+                    g_note_time += dt;
+                    if (take_input && g_talk.answers().empty() && !g_notebook_page) move_map(dt);
                     if (g_noclip) {
                         if (take_input) update_camera(dt);
                     } else {
-                        update_player(dt, take_input);
+                        update_player(dt, take_input && !g_talk.active() && g_lift.cellar < 0);
                     }
                     update_net(true);
                     update_thrown(dt);
@@ -3197,7 +3429,7 @@ int main(int argc, char* argv[])
                     draw_prompt();
                     draw_talk();
                     draw_task();
-                    menu_dim = std::max(menu_dim, g_story_dark);
+                    menu_dim = std::max({menu_dim, g_story_dark, g_lift_dark});
                     if (g_telemetry) {
                         const bgfx::Stats* st = bgfx::getStats();
                         const double cpu_ms = st->cpuTimerFreq

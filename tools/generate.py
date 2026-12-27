@@ -55,6 +55,11 @@ def _towers(world, jobs, net):
     ec.ground_floors.apply(world)
 
 
+def _cellars(world, jobs, net):
+    import cellars
+    cellars.apply(world)
+
+
 def _fronts(world, jobs, net):
     ec.fronts.apply(world, jobs=jobs)
 
@@ -121,6 +126,7 @@ STEPS = [
     ("cathedrals", _cathedrals, "clear the blocks they take, so before all that fills buildings"),
     ("diners", _diners, "the Court65s on major corners"),
     ("towers", _towers, "the skyscrapers' shops, restaurants and lobbies"),
+    ("cellars", _cellars, "under the skyscrapers, down the lobbies' first lifts"),
     ("fronts", _fronts, "the old city's shops, offices and halls"),
     ("hills", _hills, "in the green, whose extent needs the whole map"),
     ("paths", _paths, "on the hills: footpaths, clearings, benches"),

@@ -9,11 +9,15 @@
 
 namespace game {
 
-// What somebody told the player, for the notebook: it doesn't say whether it is true.
+// Something in the notebook: what somebody told the player, what they saw for themselves, or what they made of two of
+// those (game/notebook.h). It doesn't say whether it is true.
 struct Claim
 {
-    std::string text, who;
-    double      clock = 0;              // the trains' clock when it was said
+    enum class Kind : unsigned char { Said, Seen, Thought } kind = Kind::Said;
+    std::string id;                     // for setting it against another; may be empty
+    std::string text;
+    std::string who, stranger, tag;     // Said: whose, and what they are called until the mark `met_<tag>`
+    double      clock = 0;              // the trains' clock then
 };
 
 // What a game remembers of its story: the marks its conversations have left, and the claims.
@@ -27,6 +31,10 @@ struct Story
     bool has(std::string_view mark) const;
     // "a, not b": all of them. Nothing holds always.
     bool holds(std::string_view when) const;
+    // Writes it down, unless it is there already.
+    void note(Claim c);
+    // Whose words a claim is, as the player knows them by now.
+    const std::string& teller(const Claim& c) const;
 };
 
 // A conversation as written (assets/story/*.talk; the format: docs/story/01-the-flight-down.md).
@@ -35,10 +43,10 @@ struct TalkScene
     struct Speaker { std::string tag, name, stranger; };
     struct Step
     {
-        enum class Kind : unsigned char { Line, Claim, Mark } kind = Kind::Line;
+        enum class Kind : unsigned char { Line, Claim, Found, Mark } kind = Kind::Line;
         std::string text;               // a mark's name
-        std::string name, when;         // a line's, `name` being its recording's too
-        int         speaker = 0;        // whose; a claim's is the last to have spoken
+        std::string name, when;         // a line's, `name` being its recording's too; of a claim or a find, its id
+        int         speaker = 0;        // whose; a claim's is the last to have spoken, unless it says
     };
     struct Answer
     {
@@ -57,7 +65,8 @@ struct TalkScene
     };
     std::string          name;
     std::vector<Speaker> speakers;
-    std::vector<Node>    nodes;         // the first is where it starts
+    std::vector<Node>    nodes;         // the first is where it starts, unless it is started elsewhere
+    bool                 waits = false; // nobody is talking: a line stays up until the player has read it
 
     int find(std::string_view node) const;
     // None if it doesn't read or doesn't hang together, and why.
@@ -69,7 +78,7 @@ struct TalkScene
 class Talk
 {
 public:
-    void start(TalkScene scene, Story& story);
+    void start(TalkScene scene, Story& story, std::string_view node = {});
     void stop() { m_node = -1; }
     bool active() const { return m_node >= 0; }
 
@@ -84,6 +93,8 @@ public:
     std::vector<const TalkScene::Answer*> answers() const;
     void                                  pick(size_t answer);
     void                                  go_on();      // enough of this line; does nothing where an answer is wanted
+    // Whether the line on show stays until go_on: nobody is talking, and no answers follow it.
+    bool                                  waits() const;
     const std::string&                    node() const;
 
     static double reading_time(std::string_view line);  // s a line stays up by itself

@@ -23,6 +23,7 @@ assets/world/
 ├── props.bin                benches, and the clearings' logs, stones and flowers (tools/paths.py), in bridges.bin's format
 ├── diners.bin               the corner diners' rooms, fronts and terraces (tools/diners.py), likewise
 ├── shops.bin, eateries.bin, lobbies.bin   the skyscrapers' ground floors (tools/ground_floors.py), likewise
+├── cellars.bin                 the plant rooms under them (tools/cellars.py), likewise
 ├── fronts.bin               the old city's ground floors (tools/fronts.py), likewise
 ├── cathedrals.bin           the cathedrals (tools/cathedrals.py), likewise
 ├── riverwalk.bin            what stands on the walks by the river (tools/riverwalk.py), likewise
@@ -623,6 +624,17 @@ middle of the tower's floor.
 A module in `shops.bin` has 0 to 7 whole turns added to its heading, which runs from -0.3: turns = floor((heading +
 0.3) / 2π) is its colour, one of the 8 `accents` in `assets/models/shops/index.json`, which replaces the
 palette's `p0` and `p1` (their own light stays). Anything that only takes the heading's sine and cosine can ignore it.
+
+## Cellars
+
+`tools/cellars.py` (after `ground_floors.py`; a second) writes **`cellars.bin`**, in the same format, with two types: `cellar`, one under every module of `lobbies.bin`,
+its origin the middle of that lobby's first lift's doors at the lobby's floor, y into the wall they are in, the room toward -y; and `needle`, its supply
+thermometer's, whose slope is its angle about its own x axis (radians). The manifest's `cellars` block is as the others', and `cellar` has besides:
+
+| | |
+|---|---|
+| `room` | x0, y0, z0, x1, y1, z1, module-local: being in it is being in the cellar |
+| `points` | by name, `[x, y, z, r]`: what can be looked at closely, a look passing within r of it; r 0 is only a place (`lobby`, `car`, `lamp_1` … `lamp_3`) |
 
 ## Old City Ground Floors and Cathedrals
 

@@ -41,15 +41,15 @@ him private_1: Quite right. Ask me mine, then. It's only fair.
 
 # trade @24
 him trade_1: I'm in instruments. Gauges, thermometers. I sell people the thing that tells them the other thing is broken. First time up.
-claim He sells gauges and thermometers.
-claim It is his first time on the Eschaton.
+claim (gauges) He sells gauges and thermometers.
+claim (first_time) It is his first time on the Eschaton.
 - First time? You counted the drop. +caught_drop -> steward
 - What do you calibrate them against? -> calibrate
 - Is there money in it? -> money
 
 # steward
 him steward_1: Did I? The steward told me. Two seconds, he said, and he was right.
-claim The steward told him how long the drop lasts.
+claim (steward) The steward told him how long the drop lasts.
 - There isn't a steward. +caught_steward -> no_steward
 - He might have told me. -> cellars
 
@@ -59,6 +59,7 @@ him no_steward_1: No. There isn't, is there.
 
 # calibrate
 him calibrate_1: Oh, the factory sees to all that.
+claim (factory) The factory sees to setting the gauges he sells.
 - An ice bath. You need a flask and some ice. +caught_gauge +told_trade -> ice
 - I see. -> cellars
 
@@ -79,7 +80,7 @@ him cellars_2 [told_trade]: Ice baths. So you're cooling. They'll have you down 
 
 # boots
 him boots_1: It's the boots. Nobody wears those for pleasure.
-claim He knew my trade from my boots.
+claim (boots) He knew my trade from my boots.
 -> hiring
 
 # hiring
@@ -109,6 +110,7 @@ him flat_1: Have they found you somewhere to live?
 
 # dead
 him dead_1: I had an aunt who took on a dead man's flat. Kept finding his things for years.
+claim (last_tenant) He spoke of whoever had my flat before me as dead.
 - They said "moved away". Not dead. +caught_dead -> so_you_did
 - What sort of things? -> things
 - (Say nothing.) -> card
@@ -125,6 +127,6 @@ him things_1: Letters, mostly. She read every one. I would have, too.
 him card_1 [caught]: You listen. Hardly anybody does. Here. That's the number that gets answered.
 him card_2 [not caught, not guarded]: Well, this is me. If you ever need a gauge, or a drink with somebody who isn't from here.
 him card_3 [not caught, guarded]: I've talked your ear off. I'll leave my card on the seat, and you can leave it there too.
-claim His card says Thad Martin, Instruments.
+claim (name) His card says Thad Martin, Instruments.
 +met_him
 end
