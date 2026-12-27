@@ -13,7 +13,7 @@ What a cylinder can set (`generate.py --cylinder NAME --settings` lists them wit
 
 | | |
 |---|---|
-| `cylinder` | `title`, `seed` |
+| `cylinder` | `title`, `seed`, `spin` (1, or −1 for one that turns the other way), `twin` (the one its ferry goes to) |
 | `river` | `laps` (either way round), `meander`, `width_min`, `width_max`, `islands`, `drift`, `start_x` (−1: a place is found) |
 | `lakes` | `count`, `radius` (least and most), `islands` (the share of the large ones that have one) |
 | `green` | `share` mid-map, `end_ramp`, `forests` (how many of the largest parks are forest), `park_spacing` of trees |
@@ -57,7 +57,7 @@ strip that reaches furthest north, which changes nothing in the first. The shipp
 
 Their seeds, tentative names and characters are in `docs/CYLINDERS.md`.
 
-`lakeland`, `foundry` and `highland` were made to try the ranges, and are there to be changed or thrown away. Each was generated whole (12–14 min), loaded, and put
+`lakeland`, `foundry` and `highland` were made to try the ranges. Lakeland has since become the second cylinder; the others are there to be changed or thrown away. Each was generated whole (12–14 min), loaded, and put
 through `physics_check`, which found faults no single world could: a river of seven laps ran along the map's end and used up the quays' names, a road cut
 straight across a bend of the river, a strip longer at the north put the street numbers out of line. The checks no longer count on the first cylinder's places.
 
@@ -66,4 +66,4 @@ straight across a bend of the river, a strip longer at the north put the street 
 - Only one river, always between 1 and 9 laps. No river at all isn't possible.
 - Lakes can be swum in, as the river can (`docs/decisions/0042-water.md`).
 - Worlds other than the first aren't in the repository (`worlds/` is ignored): each is ~900 MB, and its file regenerates it.
-- The game loads one with `--world worlds/<name>`. Travel between cylinders isn't built.
+- The game loads one with `--world worlds/<name>`. The ferry goes to its twin (`0053-crossing-to-the-other-cylinder.md`).

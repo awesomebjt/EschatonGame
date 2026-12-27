@@ -376,6 +376,8 @@ def write_maglev_only(out_dir):
     if block["clear"] != old["clear"]:
         sys.exit("the lines have moved: the ground under them needs a full export (--all)")
     manifest["maglev"] = block
+    manifest = dict(cylinder=cylinder.block(), **{k: v for k, v in manifest.items() if k != "cylinder"})
+    manifest["map"]["spin"] = cylinder.WAY      # what the craft's routes below are planned for
     manifest["stations"] = write_stations(out_dir, network)
     manifest["landmarks"] = write_landmarks(out_dir, network)
     manifest["features"] = write_features(out_dir, network)
@@ -402,7 +404,7 @@ def write_manifest(out_dir, chunk_list, network):
     manifest = dict(cylinder=cylinder.block(), **{k: v for k, v in manifest.items() if k != "cylinder"})    # first: cylinder.of_world
     manifest.update(dict(
         version=VERSION,
-        map=dict(width=pc.MAP_W, height=pc.MAP_H, wrap_x=True,
+        map=dict(width=pc.MAP_W, height=pc.MAP_H, wrap_x=True, spin=cylinder.WAY,     # its floor runs toward +x, or -x
                  chunk_x=pc.CHUNK_X, chunk_y=pc.CHUNK_Y,
                  columns=int(round(pc.MAP_W / pc.CHUNK_X)),
                  rows=int(round(pc.MAP_H / pc.CHUNK_Y)),

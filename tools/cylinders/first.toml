@@ -3,3 +3,4 @@
 [cylinder]
 title = "First Cylinder"
 seed = 7
+twin = "lakeland"      # the cylinder beside it, that the ferry goes to

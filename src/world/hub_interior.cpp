@@ -93,6 +93,13 @@ std::optional<HubInterior> load_hub_interior(const std::string& dir, const std::
             if (prop < 0) return bad("a placed prop isn't in the list");
             end.props.push_back({prop, placed[k][1].as_double(), placed[k][2].as_double(), placed[k][3].as_double()});
         }
+        const json::Value& people = src["people"];
+        for (size_t k = 0; k < people.size(); ++k) {
+            const json::Value& q = people[k];
+            if (q.size() != 8) return bad("a person is malformed");
+            end.people.push_back({q[0].as_string(), q[1].as_string(), static_cast<uint8_t>(q[2].as_int()), q[3].as_bool(), q[4].as_double(),
+                                  q[5].as_double(), q[6].as_double(), q[7].as_double()});
+        }
         if (src["spawn"].size() == 3) {
             end.has_spawn = true;
             for (int k = 0; k < 3; ++k) end.spawn[k] = src["spawn"][k].as_double();

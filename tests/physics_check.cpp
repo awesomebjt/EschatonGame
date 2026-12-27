@@ -4,7 +4,7 @@
 //
 //   ./build/physics_check [world dir] [part]
 //
-// (default: the source tree's world/, and every part: "world", "trains", "hubs", "float", "craft", "suit", "life", "signs", "talk", "cellar", "save" or "audio"; they can
+// (default: the source tree's world/, and every part: "world", "trains", "hubs", "float", "craft", "ferry", "suit", "life", "signs", "talk", "cellar", "save" or "audio"; they can
 // run side by side)
 
 #include <algorithm>
@@ -132,6 +132,15 @@ int main(int argc, char** argv)
     // -- The boards at the stations and hubs (signs_check.cpp) ----------------------------
     if (part.empty() || part == "signs") {
         check_signs(*w);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
+    // -- The ferry between the cylinders (ferry_check.cpp) -------------------------------
+    if (part.empty() || part == "ferry") {
+        check_ferry(m, cw);
         if (!part.empty()) {
             std::printf("%s\n", g_failures ? "FAILED" : "all passed");
             return g_failures ? 1 : 0;
@@ -531,10 +540,10 @@ int main(int argc, char** argv)
         const double drift    = world::wrap_dx(v.x - x);
         // It may drift onto a roof, so judge against the height actually fallen.
         const double fallen   = base + h - v.alt;
-        const double estimate = -2.0 / 3.0 * sim.frame.omega * std::sqrt(2.0 * fallen * fallen * fallen / 9.81);
+        const double estimate = -2.0 / 3.0 * sim.frame.rate() * std::sqrt(2.0 * fallen * fallen * fallen / 9.81);
         std::snprintf(buf, sizeof buf, "fell %.1f s to alt %.1f, drift %+.2f m (estimate %+.2f), axial %+.3f m",
                       t, v.alt, drift, estimate, v.y - y);
-        check(drift < 0.8 * estimate && drift > 1.2 * estimate && std::fabs(v.y - y) < 0.01,
+        check(drift / estimate > 0.8 && drift / estimate < 1.2 && std::fabs(v.y - y) < 0.01,
               "100 m drop drifts anti-spinward", buf);
     }
 
@@ -543,7 +552,7 @@ int main(int argc, char** argv)
     // from outside has neither: no force but the drag of air that goes round at ω r, and the wind. The two
     // must agree.
     {
-        const double R = m.radius, omega = physics::RotatingFrame::for_radius(R).omega, y = 0.5 * m.map_h;
+        const double R = m.radius, omega = physics::RotatingFrame::for_radius(R, m.spin).rate(), y = 0.5 * m.map_h;
         const physics::CharacterParams params;
         const double x0 = 0.5 * m.map_w;
         double worst_r = 0, worst_turn = 0;
@@ -559,7 +568,7 @@ int main(int argc, char** argv)
                 sim.run(0.5);
                 for (int k = 0; k < 1200; ++k) {
                     const double r = std::hypot(p[0], p[1]);
-                    const double air  = omega + world::Air::wind(R - r) / r;     // round at ω r, and the wind aloft
+                    const double air  = omega + world::Air::wind(R - r, m.spin) / r;     // round at ω r, and the wind aloft
                     const double u[2] = {v[0] + air * p[1], v[1] - air * p[0]};
                     const double c = 0.5 * world::Air::density(R - r, R) * std::hypot(u[0], u[1])
                                    * 2 * 9.81 / (params.fall_speed * params.fall_speed * world::Air::k_atmosphere);
@@ -579,9 +588,9 @@ int main(int argc, char** argv)
                 worst_turn = std::max(worst_turn, std::fabs(std::remainder(phi - turned / R, 2 * std::numbers::pi)) * (R - s.alt));
             }
             std::snprintf(buf, sizeof buf, "%s%.0f m out: %.0f s, %.2f of a turn back, %.0f m/s at most%s", falls.empty() ? "" : "; ", r0, t,
-                          -turned / m.map_w, fastest, rise > 0.01 ? ", ROSE" : "");
+                          -turned * m.spin / m.map_w, fastest, rise > 0.01 ? ", ROSE" : "");
             falls += buf;
-            if (t > 330 || turned < -0.8 * m.map_w || rise > 0.01) worst_r = 1e9;
+            if (t > 330 || turned * m.spin < -0.8 * m.map_w || rise > 0.01) worst_r = 1e9;
         }
         std::snprintf(buf, sizeof buf, "%s; within %.1f m down and %.1f m round of the same fall seen from outside", falls.c_str(), worst_r,
                       worst_turn);

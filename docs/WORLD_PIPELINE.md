@@ -96,6 +96,9 @@ light on top at night. C++ should
 read map constants from here rather than hardcoding them — see the "World data" rule
 under Coding Conventions in the root `CLAUDE.md`.
 
+`cylinder`, first in the file, says which cylinder it is and what it was made with (`tools/cylinder.py`): `name`, `title`, `settings` and, for one of a pair, `twin` (the other's `name`, `title`
+and `seed`, where its ferry goes). `map.spin` is 1 for a cylinder whose floor moves toward +x, −1 for one that turns the other way (Lakeland); without it, 1.
+
 ## Binary Chunk Format
 
 ```cpp
@@ -424,6 +427,8 @@ The manifest's `hubs` block carries the dimensions of the hubs at the apexes (`t
 - `hatch_radius`; `shell` (`radius`, `length`, `thickness`): the fixed shell, which ends where the
   hangar begins, so the hub's whole length is `drum.z[1]`; `bay`, the docking bay's length, where the
   steel `wall` (its thickness) stands.
+- `ferry`, the shuttle to the other cylinder (`docs/decisions/0052-the-ferry.md`; without the block there is none): the axis's height over its floor (`middle`), the radius of that floor at the lounge (`rest`), which
+  `sector` of the drum's its doorway is in, its middle's `z` on its way in, on the rails and at the lounge, `lock` where it waits outside, `hatch_slide`, and the doorway's `gate`.
 - `drum`, the Control Can: its `radius` and `floor` (the walking surface's radius), `spin` (rad/s, inertial,
   the same way as the habitat's: relative to the shell it turns at `spin` − ω), `z` (its two ends), `bulkhead` (where the hangar begins),
   `bulkhead_glass` (the radius inside which the bulkhead is glass) and `door` (its doorways' width and height).

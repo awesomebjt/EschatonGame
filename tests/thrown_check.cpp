@@ -39,7 +39,7 @@ void fly(BallBody& b, const BallShape& s, const physics::RotatingFrame& f, doubl
 // How far off the step is from the straight line an outside observer sees, over a flight.
 double off_the_line(const physics::RotatingFrame& f, BallBody b, double secs, double dt)
 {
-    const double R = f.radius, w = f.omega;
+    const double R = f.radius, w = f.rate();
     const double a0 = b.x / R, r0 = R - b.alt;
     // Outside: angle a turns spinward; the habitat's own turning adds ωr.
     const double er[2] = {std::cos(a0), std::sin(a0)}, et[2] = {-er[1], er[0]};
@@ -98,7 +98,7 @@ struct Throws
 void check_thrown(const world::Manifest& m, const physics::CollisionWorld& cw)
 {
     char buf[512];
-    const physics::RotatingFrame f = physics::RotatingFrame::for_radius(m.radius);
+    const physics::RotatingFrame f = physics::RotatingFrame::for_radius(m.radius, m.spin);
     const double g = f.omega * f.omega * f.radius;
 
     // -- With no air to speak of: straight lines, seen from outside ----------------------------------------
@@ -132,11 +132,11 @@ void check_thrown(const world::Manifest& m, const physics::CollisionWorld& cw)
         drop.y = 16000, drop.alt = 100;
         double t = 0;
         while (drop.alt > 0) fly(drop, k_lump, f, 1.0 / 120.0, 1.0 / 120.0), t += 1.0 / 120.0;
-        const double want_drop = -f.omega * g * t * t * t / 3.0;
+        const double want_drop = -f.rate() * g * t * t * t / 3.0;
         BallBody up;
         up.y = 16000, up.alt = 0, up.v[2] = 30;
         do fly(up, k_lump, f, 1.0 / 120.0, 1.0 / 120.0); while (up.alt > 0);
-        const double x_up = world::wrap_dx(up.x), want_up = 4.0 / 3.0 * f.omega * 27000.0 / (g * g);
+        const double x_up = world::wrap_dx(up.x), want_up = 4.0 / 3.0 * f.rate() * 27000.0 / (g * g);
         const double x_drop = world::wrap_dx(drop.x);
         std::snprintf(buf, sizeof buf, "dropped 100 m: %+.2f m round (%+.2f by hand); thrown up at 30 m/s: %+.2f m (%+.2f)",
                       x_drop, want_drop, x_up, want_up);
@@ -199,7 +199,7 @@ void check_thrown(const world::Manifest& m, const physics::CollisionWorld& cw)
         rise(7200);
         std::snprintf(buf, sizeof buf, "after a minute at alt %.0f, rising %.2f m/s, %+.1f m round; two hours on, %.1f m from "
                       "the axis (the column is %.0f)", alt, up, x, m.radius - b.alt, m.column_radius);
-        check(up > 1 && up < 6 && x > 0 && m.radius - b.alt >= m.column_radius && m.radius - b.alt < 1500, "a balloon rises to the column", buf);
+        check(up > 1 && up < 6 && x * m.spin > 0 && m.radius - b.alt >= m.column_radius && m.radius - b.alt < 1500, "a balloon rises to the column", buf);
     }
 
     // -- The streets ------------------------------------------------------------------------------------

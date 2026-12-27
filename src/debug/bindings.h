@@ -7,6 +7,8 @@
 #include <entt/entity/fwd.hpp>
 
 namespace audio { class Mixer; class Soundscape; }
+#include "game/toolbox.h"
+
 namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; struct MapView; struct PlayerInput; class Talk; struct Story; class Notebook; class Saves; class Cellars; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
@@ -79,9 +81,13 @@ struct DebugHost
     game::Talk*                     talk  = nullptr;
     int*                            talk_choice = nullptr;  // the answer the arrows are on, from 0
     game::Story*                    story = nullptr;
+    // The tools the player has, and switching one whatever the story says (Tools).
+    game::Toolbox*                  toolbox = nullptr;
+    std::function<void(game::Tool, bool)> switch_tool;
     // The first work order (Story.order, .look) without the flight, the notebook (Story.compare, Hud.notebook), the cellars.
     std::function<bool()>                   give_order;
     std::function<bool(const std::string&)> look_at;
+    std::function<bool(const std::string&)> talk_to;        // somebody in the hub
     // The saved games (Save): under a name, which is filled in if it is empty; by one. What went wrong, or nothing.
     std::function<std::string(std::string&)>       save_game;
     std::function<std::string(const std::string&)> load_game;

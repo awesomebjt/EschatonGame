@@ -136,9 +136,13 @@ template <class Io, class S> void fields(Io& io, S& s)
 {
     io("name", s.name), io("where", s.where), io("saved_at", s.saved_at);
     io("cylinder", s.cylinder), io("seed", s.seed);
+    io("home", s.home), io("job", s.job), io("flat", s.flat), io("diner", s.diner);
     io("clock", s.clock), io("day", s.story.day);
     io("first_name", s.story.first_name), io("task", s.task);
     io("opening", s.opening), io("boarding", s.boarding), io("he_left", s.he_left);
+    io.part("flight", [&](auto& q) {
+        q("craft", s.flight.craft), q("seat", s.flight.seat), q("his_seat", s.flight.his_seat), q("out", s.flight.out), q("seated", s.flight.seated), q("walks", s.flight.walks);
+    });
     io.part("body", [&](auto& q) { body_fields(q, s.body); });
     io("yaw", s.yaw), io("pitch", s.pitch), io("noclip", s.noclip), io("camera", s.cam);
     io("marked", s.marked), io("mark", s.mark), io("north", s.north), io("across", s.across);
@@ -226,7 +230,7 @@ bool restore_body(entt::registry& reg, entt::entity e, const SaveGame& from, con
     // A seat on the ground is only a place; the others are looked up.
     if (b.seated.seat >= 0 && !b.seated.ground) {
         if (b.train.train >= 0 ? !there(b.seated.seat, trains.seats(b.train.train).size())
-                               : b.craft.craft < 0 || !there(b.seated.seat, craft.shape().seats.size()))
+                               : b.craft.craft < 0 || !there(b.seated.seat, craft.shape(b.craft.craft).seats.size()))
             return false;
     }
     reg.get<ecs::PlayerControl>(e)       = {};

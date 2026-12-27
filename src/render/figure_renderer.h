@@ -23,6 +23,7 @@ struct FigureInstance
 {
     world::Figure kind = world::Figure::Stand;
     uint8_t       seed = 0;           // its colours
+    int8_t        variant = -1;       // which of its model's; -1: as the seed has it
     double        x = 0, y = 0, alt = 0;
     float         right[3] = {1, 0, 0}, fwd[3] = {0, 1, 0}, up[3] = {0, 0, 1};
     float         flap = 0;           // a pigeon's wings, radians up; how far through a stride a walker is, radians

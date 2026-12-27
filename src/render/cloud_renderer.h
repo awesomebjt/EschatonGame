@@ -21,7 +21,8 @@ struct LightParams;
 class CloudRenderer
 {
 public:
-    bool create(double radius, double map_w, double map_h);
+    // `spin`: which way spinward is on the map (world::Manifest::spin), for the wind and the way towers lean.
+    bool create(double radius, double map_w, double map_h, int spin = 1);
     void destroy();
 
     // Regenerates the field and its shadow map (~0.7 s, mostly the axial blur).

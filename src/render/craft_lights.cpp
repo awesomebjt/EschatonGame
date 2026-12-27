@@ -84,7 +84,7 @@ std::array<CraftSpot, k_craft_spots> CraftLights::spots(const CameraPos& cam, co
         for (size_t k = far.size() - 1; k > i; --k) far[k] = far[k - 1], out[k] = out[k - 1];
         far[i] = d;
         CraftSpot& s = out[i] = {};
-        for (const world::CraftLight& l : craft.shape().lights) {
+        for (const world::CraftLight& l : craft.shape(c).lights) {
             if (l.kind != Kind::Landing) continue;
             const double at[3] = {l.at[0], l.at[1], l.at[2]};
             place(game::CraftSystem::to_hub(p, at), s.at);
@@ -123,14 +123,14 @@ void CraftLights::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_
     const world::HubPoint eye = craft.frame().from_map(cam_x, cam.y, cam.alt);
 
     std::vector<PointLight> out;
-    out.reserve(craft.count() * craft.shape().lights.size());
+    out.reserve(craft.count() * craft.shape(0).lights.size());
     for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
         const game::CraftPose p      = craft.pose(c, t);
         const bool            flying = !p.docked && !p.landed && !p.berthed;
         const double          fans   = craft.fans(c, t);
         // Each craft at a place of its own in the beat.
         const double phase = std::fmod(c * 0.6180339887, 1.0);
-        for (const world::CraftLight& l : craft.shape().lights) {
+        for (const world::CraftLight& l : craft.shape(c).lights) {
             const double at[3] = {l.at[0], l.at[1], l.at[2]};
             const world::HubPoint q = game::CraftSystem::to_hub(p, at);
             // The way to the eye, in the craft's axes.

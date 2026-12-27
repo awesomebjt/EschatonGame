@@ -105,6 +105,7 @@ public:
         Platform,       // a platform's own trains
         Station,        // everything that calls at a station
         Berth,          // one of the gallery's berths
+        Ferry,          // over its doorway from the hub's lounge
     };
     enum class Where : uint8_t { Map, Drum, South };
     struct Sign
@@ -211,6 +212,7 @@ private:
     SignLine train_line(const TrainSystem::Halt& h, double t) const;
     SignLine aircraft_line(int pad, double t) const;
     SignLine berth_line(int berth, double t) const;
+    SignLine ferry_line(double t) const;
     SignColor strip_color(int zone) const;
     int      zone_at(double x) const;
     bool     worth(const Sign& s, double cam_x, double cam_y, double cam_alt, double reach) const;
@@ -254,6 +256,7 @@ private:
     const CraftSystem*   m_craft  = nullptr;
     const HubSystem*     m_hubs   = nullptr;
     double               m_radius = 0;
+    std::string          m_twin;                    // where the ferry goes
     int                  m_drum   = 0;              // HubSystem's index of the hub with the craft
 };
 

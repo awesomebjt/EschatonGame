@@ -64,6 +64,15 @@ constexpr double k_berth_near = 40.0, k_berth_far = 95.0;
 // A direct flight's riders sit all the way, so it leans little, whatever way it pushes.
 constexpr double k_direct_tilt = 20.0 * k_pi / 180.0;
 constexpr double k_berth_gate_time = 2.0;
+// The ferry's way in, s from when it starts out of the lock (its way out is the same, backward): the hatch opens; along
+// the axis; out from it; along to its rails, a little over them; down on them; up to the drum's speed; and up to the wall.
+struct Stretch { double at, time; };
+constexpr double  k_hatch_time = 4.0;
+constexpr Stretch k_ferry_in{2.0, 19.0}, k_ferry_out{20.0, 24.0}, k_ferry_along{42.0, 20.0}, k_ferry_down{62.0, 4.0}, k_ferry_spin{67.0, 40.0},
+    k_ferry_up{109.0, 5.0};
+constexpr double k_ferry_arrive = 115.0, k_ferry_stay = 110.0, k_ferry_over = 0.6;
+constexpr int    k_ferry_turns  = 18;       // of the drum, in its day: it comes to the wall where the doorway is then
+constexpr double k_lobby_time = 2.0;
 
 // -- small vectors ------------------------------------------------------------------------------
 struct D3
@@ -232,6 +241,7 @@ void corners(const std::array<float, 6>& b, D3 out[8])
 void door_corners(const world::CraftShape& s, float door, D3 out[8])
 {
     corners(s.door, out);
+    for (int k = 0; k < 8; ++k) out[k].x += s.slide * door;
     const double th = s.open * door, c = std::cos(th), sn = std::sin(th);
     for (int k = 0; k < 8; ++k) {
         const double y = out[k].y - s.hinge[0], z = out[k].z - s.hinge[1];
@@ -267,9 +277,10 @@ void CabinWorld::gather(double ox, double oy, double oz, float half, std::vector
 }
 
 // ---------------------------------------------------------------------------------------------------
-bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shape, const HubSystem& hubs)
+bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shape, const HubSystem& hubs, const world::CraftShape* ferry)
 {
     m_craft.clear();
+    m_ferry = -1;
     if (!m.hubs || !m.hubs->flights || m.hubs->hangar.bays <= 0 || m.pads.empty() || !hubs.enabled()) {
         std::fprintf(stderr, "craft: the manifest has no hangar, routes or pads; none fly (export_chunks.py --maglev)\n");
         return false;
@@ -286,10 +297,10 @@ bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shap
     m_inward = h.ends[static_cast<size_t>(m_hub)].inward;
     m_frame  = {m.radius, h.ends[static_cast<size_t>(m_hub)].apex_y, m_inward};
     m_drum   = hubs.map(m_hub);
-    m_omega  = physics::RotatingFrame::for_radius(m.radius).omega;
+    m_omega  = physics::RotatingFrame::for_radius(m.radius, m.spin).rate();
     m_spin   = h.spin;
     m_rel    = m_spin - m_omega;
-    m_turn   = 2.0 * k_pi / m_rel;
+    m_turn   = 2.0 * k_pi / std::fabs(m_rel);
     m_drum_sign = -m_inward;
     m_works  = h.works;
     m_length = m.map_h + 2.0 * m.radius;
@@ -501,12 +512,30 @@ bool CraftSystem::create(const world::Manifest& m, const world::CraftShape& shap
                     "pads (%.0f up, %.0f down, %.0f at it)\n", k_direct, m_routes.gallery_bay, leg(d, P::Out), leg(d, P::Back),
                     leg(d, P::Berth), u + 1 - n - (k_direct - k_per_bay), leg(u, P::Back), leg(u, P::Out), leg(u, P::Berth));
     }
+    if (ferry && h.ferry) {
+        m_ferry_shape = *ferry;
+        m_rails       = *h.ferry;
+        if (std::fabs(m_rails.rest - ferry->floor - m_drum.floor_radius) > 0.01) {
+            std::fprintf(stderr, "craft: the ferry's floor isn't level with the lounge's; regenerate tools/ferry.py and the manifest\n");
+            return true;
+        }
+        // The rails' far end is wherever the doorway is when it has the drum's speed; a whole number of turns to its day
+        // has that the same every time.
+        const double day = k_ferry_turns * m_turn;
+        m_services[size_t(CraftService::Ferry)] = {{{P::Arrive, k_ferry_arrive}, {P::Lounge, k_ferry_stay}, {P::Depart, k_ferry_arrive},
+                                                    {P::Away, day - 2 * k_ferry_arrive - k_ferry_stay}}, day};
+        Craft c;
+        c.service = CraftService::Ferry;
+        m_ferry   = static_cast<int>(m_craft.size());
+        m_craft.push_back(std::move(c));
+        std::printf("craft: the ferry, a day of %.0f s, %.0f at the lounge\n", day, k_ferry_stay);
+    }
     return true;
 }
 
 int CraftSystem::livery(int craft) const
 {
-    return service(craft) == CraftService::Pads ? pad(craft) : world::k_craft_accents - 1;
+    return service(craft) == CraftService::Pads ? pad(craft) : world::k_craft_accents - 1;     // the ferry's are all one
 }
 
 const std::vector<world::CraftKnot>& CraftSystem::route(int craft, int leg) const
@@ -814,6 +843,98 @@ CraftSystem::Track CraftSystem::follow(int craft, int leg, double t0, double t1,
     return track;
 }
 
+void CraftSystem::drum_place(int craft, double& x, double& y) const
+{
+    x = craft == m_ferry ? lobby_x() : drum_x(bay_of(craft));
+    y = m_inward * (craft == m_ferry ? double{m_rails.z[2]} : m_hangar.middle);
+}
+
+void CraftSystem::ferry_pose(double tau, double t, CraftPose& out) const
+{
+    // Everything in its way but the spin is a function of how far in it is, v seconds from the lock, and the way out is
+    // that run backward. Its up is always toward the axis along its own radius, its nose toward the drum.
+    const double T = k_ferry_spin.time, away = leg(m_ferry, CraftPhase::Away);
+    const double W = m_inward * m_rel;                                      // the drum's turn, about the hub's z
+    const auto   door = [&](double when) {
+        return m_inward * 2.0 * k_pi * m_rails.sector / m_rails.sectors + world::drum_angle(m_spin, m_omega, m_inward, when);
+    };
+    const double t0 = t - tau;                                              // when it set out from the lock
+    double v = 0, back = 1, phi = 0, dphi = 0, ddphi = 0;
+    switch (out.phase) {
+    case CraftPhase::Arrive: v = tau; break;
+    case CraftPhase::Lounge: v = k_ferry_arrive; break;
+    case CraftPhase::Depart: v = 2 * k_ferry_arrive + k_ferry_stay - tau, back = -1; break;
+    default:                 v = 0, back = 0; break;
+    }
+    // How far the drum's turn has taken hold, q of it, and how far that has turned it: the integral of q.
+    const auto gained = [](double x) { return x <= 0 ? 0.0 : x >= 1 ? 0.5 + (x - 1) : x * x * x * x * (2.5 + x * (-3.0 + x)); };
+    const double spun = t0 + k_ferry_spin.at + T, slows = t0 + 2 * k_ferry_arrive + k_ferry_stay - k_ferry_spin.at - T;
+    const double first = door(spun) - 0.5 * W * T, last = door(slows) + 0.5 * W * T;       // where on the rails it stands still
+    double q, dq, ddq;
+    if (out.phase == CraftPhase::Away) {
+        // Out of sight in the lock it turns to where it next comes in.
+        const double u = tau - (2 * k_ferry_arrive + k_ferry_stay), turn = std::remainder(first - last, 2.0 * k_pi);
+        move(last, last + turn, 0.3 * away, 0.4 * away, u, phi, dphi, ddphi);
+    } else {
+        const double x = (v - k_ferry_spin.at) / T;
+        quintic_step(x, q, dq, ddq);
+        dphi  = W * q;
+        ddphi = back * W * dq / T;
+        phi   = back >= 0 ? first + W * T * gained(x) : last - W * T * gained(x);
+        if (x >= 1) phi = door(t);
+    }
+    // Its soles from the axis and its middle in from the apex, each in two moves.
+    const auto path = [&](std::initializer_list<std::pair<Stretch, double>> moves, double from, double& p, double& dp, double& ddp) {
+        p = from, dp = ddp = 0;
+        for (const auto& [s, to] : moves) {
+            if (v <= s.at) break;
+            move(from, to, s.at, s.time, v, p, dp, ddp);
+            from = to;
+        }
+        dp *= back;
+    };
+    double rho, drho, ddrho, z, dz, ddz;
+    path({{k_ferry_out, m_rails.rest - k_ferry_over}, {k_ferry_down, double{m_rails.rest}}}, m_rails.middle, rho, drho, ddrho);
+    path({{k_ferry_in, double{m_rails.z[0]}}, {k_ferry_along, double{m_rails.z[1]}}, {k_ferry_up, double{m_rails.z[2]}}}, m_rails.lock, z, dz, ddz);
+    const D3 er{std::cos(phi), std::sin(phi), 0}, et{-std::sin(phi), std::cos(phi), 0}, up = er * -1.0, fwd{0, 0, 1};
+    store(er * rho + D3{0, 0, z}, out.o);
+    store(up, out.up);
+    store(fwd, out.fwd);
+    store(cross(up, fwd), out.right);
+    store(er * drho + et * (rho * dphi) + D3{0, 0, dz}, out.v);
+    store(er * (ddrho - rho * dphi * dphi) + et * (rho * ddphi + 2.0 * drho * dphi) + D3{0, 0, ddz}, out.a);
+    store(D3{0, 0, dphi}, out.w);
+    store(D3{0, 0, ddphi}, out.dw);
+    out.docked = out.phase == CraftPhase::Lounge;
+    out.door   = lounge_shut ? 0.0f : station(m_ferry, CraftPhase::Lounge, t, 2.0 + k_lobby_time, m_ferry_shape.door_time, 4.0 + k_lobby_time);
+}
+
+// A door at a stand: 0 shut to 1 open, opening `after` s from when the craft came to stand, and shut `before` it leaves.
+float CraftSystem::station(int craft, CraftPhase stands, double t, double after, double time, double before) const
+{
+    double left = 0;
+    if (craft < 0 || phase(craft, t, &left) != stands) return 0.0f;
+    const double stay = leg(craft, stands);
+    return static_cast<float>(open_shut(stay - left, after, time, stay - before - time));
+}
+
+float CraftSystem::lobby_gate(double t) const 
+{
+    return lounge_shut ? 0.0f : station(m_ferry, CraftPhase::Lounge, t, 2.0, k_lobby_time, 4.0);
+}
+
+float CraftSystem::hatch(double t) const
+{
+    if (m_ferry < 0) return 0.0f;
+    double left = 0;
+    const CraftPhase p = phase(m_ferry, t, &left);
+    // Open before it moves, and shut once it is out from the axis; the same on its way out.
+    if (p == CraftPhase::Away) return static_cast<float>(std::max(smooth((k_hatch_time - left) / k_hatch_time),
+                                                                  1.0 - smooth((leg(m_ferry, p) - left) / k_hatch_time)));
+    const double v = p == CraftPhase::Arrive ? k_ferry_arrive - left : p == CraftPhase::Depart ? left : k_ferry_arrive;
+    return static_cast<float>(1.0 - smooth((v - k_ferry_out.at - 8.0) / k_hatch_time));
+}
+
 CraftPose CraftSystem::pose(int craft, double t) const
 {
     const Craft& c = m_craft[static_cast<size_t>(craft)];
@@ -823,6 +944,10 @@ CraftPose CraftSystem::pose(int craft, double t) const
     const double tau = local(craft, t);
     double p[3], v[3], a[3];
     switch (out.phase) {
+    case CraftPhase::Arrive:
+    case CraftPhase::Lounge:
+    case CraftPhase::Depart:
+    case CraftPhase::Away: ferry_pose(tau, t, out); break;
     case CraftPhase::Drop: {
         // Let go, it goes straight on as seen from outside, turning as it was; the habitat turns on.
         const double t_r  = t - tau;
@@ -912,7 +1037,11 @@ float CraftSystem::fans(int craft, double t) const
     const CraftPhase ph  = phase(craft, t, &left);
     const double     len = leg(craft, ph), u = len - left;
     switch (ph) {
-    case CraftPhase::Bay:  return 0.0f;
+    case CraftPhase::Bay:
+    case CraftPhase::Arrive:        // the ferry has none
+    case CraftPhase::Lounge:
+    case CraftPhase::Depart:
+    case CraftPhase::Away: return 0.0f;
     case CraftPhase::Drop: return static_cast<float>(smooth(u / len));
     case CraftPhase::Pad:
     case CraftPhase::Berth: return static_cast<float>(std::max(1.0 - smooth(u / k_spool), smooth((k_spool - left) / k_spool)));
@@ -1048,9 +1177,9 @@ physics::Carrier CraftSystem::carrier(int craft, const double c[3], double t) co
     return out;
 }
 
-bool CraftSystem::holds(const double c[3], double slack) const
+bool CraftSystem::holds(int craft, const double c[3], double slack) const
 {
-    const auto& b = m_shape.cabin;
+    const auto& b = shape(craft).cabin;
     return c[0] > b[0] - slack && c[0] < b[3] + slack && c[1] > b[1] - slack && c[1] < b[4] + slack
         && c[2] > b[2] - slack && c[2] < b[5] + slack;
 }
@@ -1059,9 +1188,11 @@ void CraftSystem::cabin_to_drum(int craft, const double c[3], double& x, double&
 {
     const CraftPose p = pose(craft, clock);
     const double rho = -dot(load(p.o), load(p.up));     // its feet's radius: up points at the axis
-    x   = drum_x(bay_of(craft)) + m_drum_sign * c[0];
+    const double k = along_drum(craft);
+    drum_place(craft, x, y);
+    x  += k * c[0];
     x  -= m_drum.wrap() * std::floor(x / m_drum.wrap());
-    y   = m_inward * m_hangar.middle + m_drum_sign * c[1];
+    y  += k * c[1];
     alt = m_drum.floor_radius - rho + c[2];
 }
 
@@ -1069,10 +1200,12 @@ void CraftSystem::drum_to_cabin(int craft, double x, double y, double alt, doubl
 {
     const CraftPose p = pose(craft, clock);
     const double rho = -dot(load(p.o), load(p.up));
-    double dx = x - drum_x(bay_of(craft));
+    double x0, y0;
+    drum_place(craft, x0, y0);
+    double dx = x - x0;
     dx -= m_drum.wrap() * std::round(dx / m_drum.wrap());
-    c[0] = dx * m_drum_sign;
-    c[1] = (y - m_inward * m_hangar.middle) * m_drum_sign;
+    c[0] = dx * along_drum(craft);
+    c[1] = (y - y0) * along_drum(craft);
     c[2] = alt - (m_drum.floor_radius - rho);
 }
 
@@ -1103,6 +1236,33 @@ void CraftSystem::gather_drum(double x, double y, double alt, float reach, doubl
     const double y1 = std::max(m_inward * m_hangar.trap_z[0], m_inward * m_hangar.trap_z[1]);
     const double gy = m_inward * m_hangar.gate_z, gt = m_hangar.gate_leaf;
     const double l0 = m_drum.floor_radius - m_hangar.leaf[1], l1 = m_drum.floor_radius - m_hangar.leaf[0];
+    // The ferry's doorway in the steel wall, and the ferry behind it.
+    if (m_ferry >= 0 && std::fabs(m_inward * y - m_rails.gate[3]) < reach + 2.0) {
+        const D3     o{x, y, alt};
+        const double dx = std::remainder(lobby_x() - x, W), half_w = 0.5 * m_rails.gate[0], wall = m_inward * 0.5 * (m_rails.gate[2] + m_rails.gate[3]);
+        const double slide = half_w * lobby_gate(t), thin = m_rails.gate[4];
+        const auto   emit = [&](const std::array<float, 6>& b, double sign, D3 base) {
+            D3 c[8];
+            corners(b, c);
+            for (auto& q : c) q = D3{base.x + sign * q.x, base.y + sign * q.y, base.z + q.z};
+            if (near_box(c, o, reach)) emit_box(c, o, kx, out);
+        };
+        if (std::fabs(dx) < 4.0 + reach) {
+            const float g0 = static_cast<float>(slide), g1 = static_cast<float>(slide + half_w), th = static_cast<float>(thin);
+            for (const double sign : {1.0, -1.0}) emit({g0, -th, 0.0f, g1, th, m_rails.gate[1]}, sign, {x + dx, wall, 0});
+            const CraftPose p = pose(m_ferry, t);
+            if (p.docked) {
+                double x0, y0;
+                drum_place(m_ferry, x0, y0);
+                const D3 base{x + dx, y0, m_drum.floor_radius + dot(load(p.o), load(p.up))};
+                for (const auto& b : m_ferry_shape.hull) emit(b, along_drum(m_ferry), base);
+                D3 c[8];
+                door_corners(m_ferry_shape, p.door, c);
+                const auto [lo, hi] = std::pair{c[0], c[7]};
+                emit({float(lo.x), float(lo.y), float(lo.z), float(hi.x), float(hi.y), float(hi.z)}, along_drum(m_ferry), base);
+            }
+        }
+    }
     for (int k = 0; k < m_hangar.bays; ++k) {
         double dx = drum_x(k) - x;
         dx -= W * std::round(dx / W);
@@ -1148,7 +1308,7 @@ std::optional<CraftPlace> CraftSystem::board_drum(double x, double y, double alt
         if (!pose(k, t).docked) continue;
         double c[3];
         drum_to_cabin(k, x, y, alt, c);
-        if (holds(c)) return CraftPlace{k, c[0], c[1], c[2]};
+        if (holds(k, c)) return CraftPlace{k, c[0], c[1], c[2]};
     }
     return std::nullopt;
 }
@@ -1195,7 +1355,7 @@ std::optional<CraftPlace> CraftSystem::board_map(double x, double y, double alt,
         if (pad(k) < 0) continue;
         double c[3];
         map_to_cabin(k, x, y, alt, c);
-        if (!holds(c) || !pose(k, t).landed) continue;
+        if (!holds(k, c) || !pose(k, t).landed) continue;
         return CraftPlace{k, c[0], c[1], c[2]};
     }
     return std::nullopt;
@@ -1269,7 +1429,7 @@ void CraftSystem::gather_axis(int inward, double x, double y, double z, float re
         const double in[3] = {dot(d, R), dot(d, F), dot(d, U)};
         const D3 o{in[0], in[1], in[2]};
         const size_t from = out.size();
-        if (holds(in, 0.4)) {
+        if (holds(k, in, 0.4)) {
             CabinWorld(m_shape, p.door).gather(o.x, o.y, o.z, reach, out);
         } else {
             for (const auto& b : m_shape.hull) {
@@ -1298,7 +1458,7 @@ std::optional<CraftPlace> CraftSystem::in_berth(int inward, double x, double y, 
         if (!p.berthed || (shut && p.door > 0)) continue;
         const D3 d = D3{q.x, q.y, q.z} - load(p.o);
         const double c[3] = {dot(d, load(p.right)), dot(d, load(p.fwd)), dot(d, load(p.up))};
-        if (holds(c)) return CraftPlace{k, c[0], c[1], c[2]};
+        if (holds(k, c)) return CraftPlace{k, c[0], c[1], c[2]};
     }
     return std::nullopt;
 }

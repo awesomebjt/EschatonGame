@@ -1,5 +1,7 @@
 #include "game/hubs.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <numbers>
@@ -15,6 +17,7 @@ bool HubSystem::create(const world::Manifest& m, const world::HubInterior& inter
 {
     m_hubs.clear();
     m_axis.clear();
+    m_people.clear();
     if (!m.hubs || m.hubs->ends.size() != interior.ends.size()) return false;
     const world::HubManifest& h = *m.hubs;
     if (std::fabs(interior.floor_radius - h.floor_radius) > 1e-3) {
@@ -22,7 +25,7 @@ bool HubSystem::create(const world::Manifest& m, const world::HubInterior& inter
                              "regenerate with tools/forma_hub.py\n", interior.floor_radius, double{h.floor_radius});
         return false;
     }
-    const double omega = physics::RotatingFrame::for_radius(m.radius).omega;
+    const double omega = physics::RotatingFrame::for_radius(m.radius, m.spin).rate();
     for (size_t e = 0; e < h.ends.size(); ++e) {
         if (h.ends[e].works) break;     // no drum: such ends come last, so a hub's index is its end's
         const world::HubEndInterior& in = interior.ends[e];
@@ -31,7 +34,7 @@ bool HubSystem::create(const world::Manifest& m, const world::HubInterior& inter
         hub.map              = {interior.floor_radius, h.ends[e].inward};
         hub.spin             = h.spin;
         hub.omega            = omega;
-        hub.frame            = {hub.spin, interior.floor_radius, 1.0};   // its floor runs toward +x
+        hub.frame            = {std::fabs(hub.spin), interior.floor_radius, double(m.spin)};   // it spins as the habitat does
         hub.depth[0]         = interior.depth[0];
         hub.depth[1]         = interior.depth[1];
         hub.ceiling          = interior.ceiling;
@@ -46,6 +49,8 @@ bool HubSystem::create(const world::Manifest& m, const world::HubInterior& inter
         hub.has_spawn        = in.has_spawn;
         for (int k = 0; k < 3; ++k) hub.spawn[k] = in.spawn[k];
         hub.walls.build(interior, in);
+        for (const world::HubPerson& p : in.people)
+            m_people.push_back({p.name, p.look, p.seed, p.sits, {static_cast<int>(e), p.x, p.y, p.z}, p.yaw});
         m_hubs.push_back(std::move(hub));
     }
     return true;
@@ -102,6 +107,60 @@ void add_mesh(physics::AxisWorld& to, const world::PrototypeMesh& mesh)
 }
 
 } // namespace
+
+void HubSystem::gather_people(int hub, double x, double y, double alt, float reach, std::vector<physics::Tri>& out) const
+{
+    // As the people in the street, a box each; of those who sit, the bench is solid already, and their knees are in front of it.
+    static const int k_faces[6][4] = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};
+    for (size_t k = 0; k < m_people.size(); ++k) {
+        const Person& p = m_people[k];
+        if (!(present >> k & 1) || p.at.hub != hub) continue;
+        const double R = map(hub).floor_radius, kx = std::max(1.0, R - alt) / R, W = wrap(hub);
+        double dx = p.at.x - x;
+        dx = (dx - W * std::round(dx / W)) * kx;
+        const double dy = p.at.y - y;
+        if (std::fabs(dx) > reach + 1.0 || std::fabs(dy) > reach + 1.0) continue;
+        const double fx = std::sin(p.yaw), fy = std::cos(p.yaw), w = 0.24;
+        const double back = p.sits ? -0.1 : -0.18, front = p.sits ? 0.6 : 0.18, high = p.sits ? 1.3 : 1.75;
+        float c[8][3];
+        for (int i = 0; i < 8; ++i) {
+            const double r = i & 1 ? w : -w, f = i & 2 ? front : back;
+            c[i][0] = static_cast<float>(dx + fy * r + fx * f);
+            c[i][1] = static_cast<float>(dy - fx * r + fy * f);
+            c[i][2] = static_cast<float>((i & 4 ? high : 0.0) - alt);
+        }
+        for (const auto& f : k_faces)
+            for (const auto& t : {std::array{f[0], f[1], f[2]}, std::array{f[0], f[2], f[3]}}) {
+                physics::Tri tri;
+                float* to[3] = {tri.a, tri.b, tri.c};
+                for (size_t i = 0; i < 3; ++i) std::copy(c[t[i]], c[t[i]] + 3, to[i]);
+                out.push_back(tri);
+            }
+    }
+}
+
+int HubSystem::person_in_view(const DrumPlace& eye, const double dir[3], double reach) const
+{
+    int    best   = -1;
+    double best_t = reach;
+    for (size_t k = 0; k < m_people.size(); ++k) {
+        const Person& p = m_people[k];
+        if (!(present >> k & 1) || p.at.hub != eye.hub) continue;
+        const double W = wrap(eye.hub);
+        double dx = p.at.x - eye.x;
+        dx -= W * std::round(dx / W);
+        const double dy = p.at.y - eye.y;
+        // Anywhere from the knees to the crown will do: how near the look passes to the upright through them.
+        const double low = p.sits ? 0.0 : 0.5, high = p.sits ? 0.9 : 1.8;
+        const double flat = dir[0] * dir[0] + dir[1] * dir[1];
+        if (flat < 1e-4) continue;
+        const double t = (dx * dir[0] + dy * dir[1]) / flat, z = eye.alt + t * dir[2] - p.at.alt;
+        if (t < 0.2 || t > best_t || std::hypot(dx - t * dir[0], dy - t * dir[1]) > 0.35 || z < low || z > high) continue;
+        best   = static_cast<int>(k);
+        best_t = t;
+    }
+    return best;
+}
 
 void HubSystem::add_solids(const world::Manifest& m, const world::HubModels& models,
                            const std::vector<world::PipeBundle>* pipes)

@@ -2,13 +2,16 @@
 scene flight_down
 him = Thad Martin (The man in the next seat)
 
+// He takes the seat beside the player's, whichever craft and seat they picked: at_window is left if theirs is the window's.
 # held
-him held_1: The window's yours, is it? Climb over me, I don't mind.
-- Thanks. -> count
-- You don't want it yourself? -> window
+him held_2 [at_window]: You have the window. No, stay where you are. I'll see it over your shoulder.
+him held_3 [not at_window]: Is the window anybody's? Then I'll climb over you. Sorry. Sorry.
+found (seat) The craft was half empty, and he sat down beside me.
+- Go ahead. -> count
+- You could have sat anywhere. +caught_seat -> anywhere
 
-# window
-him window_1: I'll see it over your shoulder. You look as if you've been waiting for it.
+# anywhere
+him anywhere_1: I could, couldn't I? I don't like to fall alone.
 -> count
 
 # count @-11
@@ -93,6 +96,12 @@ him hiring_2 [not told_hurry]: I hear they're short of people for it.
 # moved
 him moved_1: Moved away. From here.
 him moved_2: When you've met a few of them, ask one where they'd move to.
+- I'll do that. [not asked_hanne_away] -> flat
+- I have. She couldn't think of anywhere. [asked_hanne_away] +told_asked -> asked
+- It's none of my business. -> flat
+
+# asked
+him asked_1: Have you? You've been here an hour, and you're ahead of me.
 -> flat
 
 # certificates

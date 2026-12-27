@@ -59,7 +59,7 @@ scaffolds. The flying craft are still to come.
   apex (`world/hub.h`): z along the axis inward, metres throughout. Map space can't be used there:
   it is polar, and 25 m from the axis a metre round is 160 on the map. The drum adds one rotation, a
   function of the clock (the server's in a session), so its spin needs no messages.
-- **The craft** (later): passengers only, flying themselves between the hangar and the three north
+- **The craft** (as first planned; they have since become bubbles of glass with four large rotors, `0054-the-aircraft-in-glass.md`): passengers only, flying themselves between the hangar and the three north
   stations' pads. A fuselage the size of a bus and four flat wings, two forward and two aft, studded
   with ducted fans: within 15 m long, 11 m tip to tip and 5 m tall on its gear (`hub_shapes.CRAFT`),
   so it fits the stations' 19 m pads and the 24 m opening. Cargo doesn't fly: a cargo

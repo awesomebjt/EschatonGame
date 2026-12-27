@@ -1,14 +1,14 @@
 # The Other Cylinders
 
-What the alternative worlds are so far: their seeds, their tentative names and what each is like. **None of it is decided.** Which cylinders
-the game has, what they are called and what sets them apart is still open; these three were made to try how far the generator's settings go
+The worlds besides the first: their seeds, their names and what each is like. **Lakeland is the second of the pair** (the user's decision): it turns the other way, and the ferry goes there
+(`docs/decisions/0053-crossing-to-the-other-cylinder.md`). The other two aren't decided on; they were made to try how far the generator's settings go
 (`docs/decisions/0041-many-cylinders.md`). Their data isn't in the repository. Everything needed to make one again is in its settings file, and
 it comes out the same each time as long as the generator does.
 
 | Name | Seed | Settings | Status |
 |---|---|---|---|
 | First Cylinder (no name yet) | 7 | `tools/cylinders/first.toml` | The game's world, in `world/` |
-| **Lakeland** (tentative) | 11 | `tools/cylinders/lakeland.toml` | A trial |
+| **Lakeland** | 11 | `tools/cylinders/lakeland.toml` | The second cylinder, in `worlds/lakeland/` |
 | **Foundry** (tentative) | 23 | `tools/cylinders/foundry.toml` | A trial |
 | **Highland** (tentative) | 42 | `tools/cylinders/highland.toml` | A trial |
 
@@ -16,7 +16,7 @@ it comes out the same each time as long as the generator does.
 
 **Lakeland**, seed 11: water everywhere, long parks and a low city. A river of 3 laps, 40–180 m wide, and 16 lakes 250–850 m in radius. 16% of
 the blocks mid-map are green, and the green begins 7 km from each end. Hills to 28 m, short factories (1.3 km), a skyline three quarters
-as high. Its strips have names of their own, Avalon, Ys and Lyonesse, and the old city's themes are dealt to other districts.
+as high. It turns the other way (`spin = -1`): spinward is −x, so what falls drifts +x and it is running that way that makes one lighter. Its strips have names of their own, Avalon, Ys and Lyonesse, and the old city's themes are dealt to other districts.
 
 **Foundry**, seed 23: twice the factories and tall jagged towers on flat ground. A wide, straight river of 4 laps the other way round, 140–380 m,
 and 3 small lakes. Factories 2.8 km long and two rows deep, 4% green, hills to 8 m, a skyline 15% higher and more rugged, two stadiums, a fair and

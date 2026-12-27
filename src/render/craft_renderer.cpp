@@ -31,7 +31,8 @@ const bgfx::Memory* copy_vector(const std::vector<T>& v)
 
 } // namespace
 
-bool CraftRenderer::create(const world::Manifest& m, const game::CraftSystem& craft, world::CraftModels models)
+bool CraftRenderer::create(const world::Manifest& m, const game::CraftSystem& craft, const world::CraftModels& models,
+                           const world::CraftModels* ferry)
 {
     if (!craft.enabled()) return false;
     m_prog = load_program("vs_craft.sc", "fs_train.sc");
@@ -50,18 +51,13 @@ bool CraftRenderer::create(const world::Manifest& m, const game::CraftSystem& cr
     m_no_cloud = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::R8, 0, bgfx::copy(&zero, 1));
     m_shade.create();
 
-    const world::CraftShape& shape = craft.shape();
+    const world::CraftShape& shape = craft.shape(0);    // the ferry is painted from the same materials
     m_radius = m.radius;
     m_map_w  = m.map_w;
     m_map_h  = m.map_h;
-    m_bands  = shape.lod_bands;
     m_lod.assign(craft.count(), static_cast<uint8_t>(world::k_craft_lods - 1));
     for (const auto& c : shape.colors) m_colors.insert(m_colors.end(), {c[0], c[1], c[2], 0.0f});
     m_colors.resize(4 * world::k_train_materials, 0.0f);
-    for (size_t a = 0; a < shape.accents.size(); ++a)
-        for (size_t c = 0; c < 3; ++c) m_accents[4 * a + c] = shape.accents[a][c];
-    // Its half-diagonal, and the ramp's reach beyond its nose.
-    m_reach = 0.5f * std::hypot(shape.length, shape.span, shape.height) + 3.0f;
 
     bgfx::VertexLayout layout;   // world::BuildVertex
     layout.begin()
@@ -77,20 +73,32 @@ bool CraftRenderer::create(const world::Manifest& m, const game::CraftSystem& cr
         dst.solid = src.solid;
         dst.glass = static_cast<uint32_t>(src.mesh.indices.size()) - src.solid;
     };
-    for (size_t l = 0; l < world::k_craft_lods; ++l) {
-        upload(models.body[l], m_body[l]);
-        upload(models.door[l], m_door[l]);
+    const world::CraftModels* from[2] = {&models, craft.ferry() >= 0 ? ferry : nullptr};
+    for (int i = 0; i < 2; ++i) {
+        if (!from[i]) continue;
+        Model&                   to = m_models[i];
+        const world::CraftShape& s  = craft.shape(i ? craft.ferry() : 0);
+        for (size_t l = 0; l < world::k_craft_lods; ++l) {
+            upload(from[i]->body[l], to.body[l]);
+            upload(from[i]->door[l], to.door[l]);
+        }
+        to.bands = s.lod_bands;
+        for (size_t a = 0; a < s.accents.size(); ++a)
+            for (size_t c = 0; c < 3; ++c) to.accents[4 * a + c] = s.accents[a][c];
+        // Its half-diagonal, and the ramp's reach beyond its nose.
+        to.reach = 0.5f * std::hypot(s.length, s.span, s.height) + 3.0f;
     }
     return true;
 }
 
 void CraftRenderer::destroy()
 {
-    for (auto* set : {&m_body, &m_door})
-        for (Mesh& mesh : *set) {
-            destroy_handle(mesh.vb);
-            destroy_handle(mesh.ib);
-        }
+    for (Model& model : m_models)
+        for (auto* set : {&model.body, &model.door})
+            for (Mesh& mesh : *set) {
+                destroy_handle(mesh.vb);
+                destroy_handle(mesh.ib);
+            }
     m_lod.clear();
     m_colors.clear();
     destroy_handle(m_prog);
@@ -101,7 +109,7 @@ void CraftRenderer::destroy()
     m_shade.destroy();
 }
 
-void CraftRenderer::draw(bgfx::ViewId view, const Mesh& mesh, const float mtx[16], uint64_t solid, uint64_t glass)
+void CraftRenderer::draw(bgfx::ViewId view, const Model& model, const Mesh& mesh, const float mtx[16], uint64_t solid, uint64_t glass)
 {
     if (!bgfx::isValid(mesh.vb)) return;
     for (int pass = 0; pass < 2; ++pass) {
@@ -113,7 +121,7 @@ void CraftRenderer::draw(bgfx::ViewId view, const Mesh& mesh, const float mtx[16
         bgfx::setUniform(u_fog_color, m_fog_color);
         bgfx::setUniform(u_light_color, m_light_color);
         bgfx::setUniform(u_train, m_colors.data(), world::k_train_materials);
-        bgfx::setUniform(u_accent, m_accents.data(), world::k_craft_accents);
+        bgfx::setUniform(u_accent, model.accents.data(), world::k_craft_accents);
         bgfx::setUniform(u_craft, m_craft);
         bgfx::setUniform(u_shadow_uv, m_shadow_uv);
         bgfx::setUniform(u_cloud_shadow, m_cloud_k);
@@ -159,19 +167,19 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sig
     // Craft-local axes are a mirror, as map space's are: culled as the trains and buildings.
     const uint64_t solid = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_MSAA
                          | BGFX_STATE_CULL_CW | depth;
-    const uint64_t glass = BGFX_STATE_WRITE_RGB | BGFX_STATE_MSAA | depth
+    // Each pane once, by the face toward the eye: with both, the bubble round a rider would dim the view by a third.
+    const uint64_t glass = BGFX_STATE_WRITE_RGB | BGFX_STATE_MSAA | BGFX_STATE_CULL_CW | depth
                          | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA);
 
-    const world::CraftShape& shape = craft.shape();
-    const world::HubBasis    b     = world::hub_basis(craft.frame(), m_cam.x, m_cam.y, m_cam.alt);
+    const world::HubBasis b = world::hub_basis(craft.frame(), m_cam.x, m_cam.y, m_cam.alt);
     // A direction in the hub's frame, in render space.
     auto render_dir = [&](const double d[3], double out[3]) {
         for (int k = 0; k < 3; ++k) out[k] = d[0] * b.x[k] + d[1] * b.y[k] + d[2] * b.z[k];
     };
-    const size_t edges = m_bands.size();
+    const size_t edges = world::k_craft_lods - 1;
     if (m_lod.size() < craft.count()) m_lod.resize(craft.count(), static_cast<uint8_t>(edges));
 
-    // The fans turn 4.5 times a second: any faster, and six blades at 60 frames a second would seem to turn
+    // The fans turn 4.5 times a second: any faster, and five blades at 60 frames a second would seem to turn
     // back. A clock that is set turns nothing.
     const double step = craft.clock - m_clock;
     m_clock = craft.clock;
@@ -181,7 +189,9 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sig
             m_spin[c] = std::fmod(m_spin[c] + static_cast<float>(step * 28.27 * craft.fans(static_cast<int>(c), craft.clock)), 6.2831853f);
 
     for (int c = 0; c < static_cast<int>(craft.count()); ++c) {
-        const game::CraftPose p = craft.pose(c, craft.clock);
+        const game::CraftPose    p     = craft.pose(c, craft.clock);
+        const world::CraftShape& shape = craft.shape(c);
+        const Model&             model = m_models[c == craft.ferry() ? 1 : 0];
         double rx[3], fy[3], uz[3], o[3];
         render_dir(p.right, rx);
         render_dir(p.fwd, fy);
@@ -193,9 +203,9 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sig
         for (int k = 0; k < 3; ++k) mid[k] = static_cast<float>(o[k] + uz[k] * shape.middle);
         const float dist = std::sqrt(mid[0] * mid[0] + mid[1] * mid[1] + mid[2] * mid[2]);
         uint8_t& lod = m_lod[static_cast<size_t>(c)];
-        while (lod > 0 && dist < m_bands[lod - 1u] * (1 - k_lod_hysteresis)) --lod;
-        while (lod < edges && dist > m_bands[lod] * (1 + k_lod_hysteresis)) ++lod;
-        if (!view_proj.sees(mid, m_reach)) continue;
+        while (lod > 0 && dist < model.bands[lod - 1u] * (1 - k_lod_hysteresis)) --lod;
+        while (lod < edges && dist > model.bands[lod] * (1 + k_lod_hysteresis)) ++lod;
+        if (!view_proj.sees(mid, model.reach)) continue;
 
         float mtx[16];
         for (int k = 0; k < 3; ++k) {
@@ -213,9 +223,12 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sig
         m_craft[1] = static_cast<float>(my - m_cam.y);
         m_craft[2] = static_cast<float>(craft.livery(c));
         m_craft[3] = m_spin[static_cast<size_t>(c)];
-        draw(view, m_body[lod], mtx, solid, glass);
+        // The ferry never leaves the hub's lamps (fs_hub's) for the day.
+        if (c == craft.ferry()) m_light_color[0] = 0.50f, m_light_color[1] = 0.48f, m_light_color[2] = 0.45f;
+        else light.color(m_light_color);
+        draw(view, model, model.body[lod], mtx, solid, glass);
 
-        // The door about its hinge: x through (y, z) = hinge, turned in the craft's (y, z).
+        // The door slid to the right, and about its hinge: x through (y, z) = hinge, turned in the craft's (y, z).
         {
             const double th = shape.open * p.door, ct = std::cos(th), st = std::sin(th);
             const double hy = shape.hinge[0], hz = shape.hinge[1];
@@ -224,7 +237,8 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sig
                 dy[k] = ct * fy[k] + st * uz[k];
                 dz[k] = -st * fy[k] + ct * uz[k];
                 // The hinge stays put: o + hy·fwd + hz·up = o' + hy·dy + hz·dz.
-                dorig[k] = o[k] + hy * fy[k] + hz * uz[k] - hy * dy[k] - hz * dz[k];
+                dorig[k] = o[k] + hy * fy[k] + hz * uz[k] - hy * dy[k] - hz * dz[k]
+                         + shape.slide * p.door * rx[k];
             }
             float dm[16];
             for (int k = 0; k < 3; ++k) {
@@ -235,7 +249,7 @@ void CraftRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sig
                 dm[3 + 4 * k] = 0.0f;
             }
             dm[15] = 1.0f;
-            draw(view, m_door[lod], dm, solid, glass);
+            draw(view, model, model.door[lod], dm, solid, glass);
         }
         m_stats.drawn[lod] += 1;
     }

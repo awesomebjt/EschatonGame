@@ -1,4 +1,18 @@
 {
+ "cylinder": {
+  "name": "first",
+  "title": "First Cylinder",
+  "twin": {
+   "name": "lakeland",
+   "title": "Lakeland",
+   "seed": 11
+  },
+  "settings": {
+   "cylinder.title": "First Cylinder",
+   "cylinder.seed": 7,
+   "cylinder.twin": "lakeland"
+  }
+ },
  "version": 1,
  "map": {
   "width": 25100.0,
@@ -63596,6 +63610,26 @@
       0.57
      ]
     }
+   ]
+  },
+  "ferry": {
+   "middle": 2.05,
+   "rest": 48.75,
+   "sector": 1,
+   "sectors": 6,
+   "z": [
+    22.0,
+    71.8,
+    72.95
+   ],
+   "lock": -15.0,
+   "hatch_slide": 5.15,
+   "gate": [
+    1.7,
+    2.3,
+    80.0,
+    80.5,
+    0.05
    ]
   }
  },
@@ -158624,14 +158658,6 @@
   "level": -3.0,
   "deepest": 4.95,
   "area": 29898160
- },
- "cylinder": {
-  "name": "first",
-  "title": "First Cylinder",
-  "settings": {
-   "cylinder.title": "First Cylinder",
-   "cylinder.seed": 7
-  }
  },
  "lakes": [],
  "riverwalk": {

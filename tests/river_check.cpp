@@ -245,7 +245,9 @@ void check_river(const world::Manifest& m, const physics::CollisionWorld& cw, co
                     }
             });
             std::snprintf(buf, sizeof buf, "%d times, %d failed; %.1f s at most%s", n, bad, worst, where.c_str());
-            check(n > 8 && bad == 0, (std::string("out of the water: ") + k.what).c_str(), buf);
+            int there = 0;      // a narrow river has no marinas
+            each(k.set, k.mods, k.what, 25, [&](const Module&) { ++there; });
+            check((n > 8 || !there) && bad == 0, (std::string("out of the water: ") + k.what).c_str(), buf);
         }
     }
 }

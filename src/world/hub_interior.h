@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -31,12 +32,22 @@ struct HubPlaced
     double x = 0, y = 0, heading = 0;
 };
 
+// Somebody who waits there to be talked to: what the story calls them, which model of the crowd's they look like, and where.
+struct HubPerson
+{
+    std::string name, look;
+    uint8_t     seed = 0;                   // their colours
+    bool        sits = false;
+    double      x = 0, y = 0, z = 0, yaw = 0;   // in the drum's map; the yaw as the view's
+};
+
 struct HubEndInterior
 {
     std::string            name;
     bool                   lit = false;   // the south hub is dark
     std::vector<HubBox>    walls;         // the floor, ceiling, steel wall, bulkhead and glass; the map's axes
     std::vector<HubPlaced> props;
+    std::vector<HubPerson> people;
     bool                   has_spawn = false;
     double                 spawn[3]  = {0, 0, 0};   // x, y and the view's yaw
 };

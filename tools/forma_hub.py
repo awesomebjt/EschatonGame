@@ -33,6 +33,11 @@ And of a berth at the Heat Works' gallery, at the works' +x (GALLERY_PARTS):
 
     berth_a, berth_b  the glass leaves of its doorway, sliding apart in the gallery's end glass
 
+And the ferry's (hub_shapes.FERRY_PARTS):
+
+    hatch_a, hatch_b  the outer hatch, two half discs that slide apart in the apex wall, along x
+    lobby_a, lobby_b  the leaves of its doorway in the steel wall, at the drum's +x, sliding apart in the wall
+
     LOD0   to 300 m   everything
     LOD1   to 1.5 km  without the small parts (portholes, lamps, hoops, mullions)
     LOD2   to 6 km    what shows from outside: the hull, the glass end, the floor and walls behind it
@@ -94,8 +99,10 @@ PARTS = ["shell", "drum", "spar"]
 BAY_PARTS = ["leaf_a", "leaf_b", "harness", "gate_a", "gate_b"]   # moved by the engine, two LODs
 LAST_PARTS = ["works"]           # after the bays', so that their folders keep their numbers
 GALLERY_PARTS = ["berth_a", "berth_b"]                          # moved by the engine too, two LODs
+FERRY_PARTS = ["hatch_a", "hatch_b", "lobby_a", "lobby_b"]      # likewise, the ferry's
 LOD_BANDS = [300.0, 1500.0, 6000.0]
 SEGS = (192, 96, 48, 24)            # round the axis, per LOD
+NORTH = next(e["inward"] for e in hs.ENDS if e["cargo"])    # the drum is the north hub's: the way its map runs about z
 
 
 def instance(model, meshes):
@@ -201,7 +208,25 @@ class Hub(fbr.Module):
         self.ring("lining", hs.HULL_IN + 0.02, hs.SHELL_R - hs.SHELL_T, 0.0, hs.BAY_L + 0.2, "plate")
         apex = self.solid("apex", disc(hs.HULL_IN, -0.4, hs.APEX_T, n), mat="plate")
         apex.cut(disc(hs.HATCH_R, -1.0, hs.APEX_T + 1.0, max(24, n // 4)))
-        self.hatch("outer", hs.APEX_T, 1)
+        self.hatch("outer", hs.APEX_T, 1, door=False)       # its leaves are hatch_a and hatch_b
+        # The lock beyond it, that the ferry waits in.
+        ln = max(24, n // 4)
+        self.ring("lock", hs.LOCK_R + 0.3, hs.LOCK_R, -hs.LOCK_L, -0.38, "plate", ln)
+        self.solid("lock_end", disc(hs.LOCK_R + 0.3, -hs.LOCK_L - 0.3, -hs.LOCK_L + 0.02, ln), mat="hatch")
+        if lod == 0:
+            for k in range(6):
+                z = -hs.LOCK_L + 2.0 + 4.2 * k
+                self.ring(f"lock_rib{k}", hs.LOCK_R + 0.02, hs.LOCK_R - 0.14, z - 0.2, z + 0.2, "steel", ln)
+                self.ring(f"lock_lamp{k}", hs.LOCK_R + 0.02, hs.LOCK_R - 0.06, z + 1.4, z + 1.6, "lamp", ln)
+        # The ferry's rails round the lining, each in a painted border.
+        for k, y in enumerate(hs.FERRY_RAILS):
+            z = hs.FERRY_Z[1] + y
+            w0, w1 = z - hs.FERRY_RAIL[0], z + hs.FERRY_RAIL[1]
+            r = hs.SHELL_R - hs.SHELL_T
+            self.ring(f"ferry_rail{k}", r + 0.02, hs.FERRY_REST + 0.005, w0, w1, "steel")
+            if lod == 0:
+                for j, (a, b) in enumerate(((w0 - 0.25, w0 - 0.05), (w1 + 0.05, w1 + 0.25))):
+                    self.ring(f"ferry_edge{k}{j}", r + 0.02, r - 0.02, a, b, "frame")
         x0, x1 = hs.RAIL_Z[0], hs.STEEL_Z[0] - 0.1
         self.solid("beam", box(-hs.RAIL / 2, hs.RAIL / 2, -hs.RAIL / 2, hs.RAIL / 2, x0, x1), mat="steel")
         if lod == 0:
@@ -216,8 +241,19 @@ class Hub(fbr.Module):
         steel = self.solid("steel_wall", disc(hs.DRUM_R, z0, z1, n), mat="steel")
         if lod < 2:
             steel.cut(disc(hs.HATCH_R, z0 - 1.0, z1 + 1.0, max(24, n // 4)))
+        door = 360.0 * hs.FERRY_SECTOR / hs.DOORS * NORTH      # the ferry's doorway: the drum's map runs the other way round
+        gw, gh, _ = hs.FERRY_GATE
+        top = hs.FLOOR_R - gh
+        if lod < 2:
+            steel.cut(box(top, hs.FLOOR_R, -gw / 2, gw / 2, z0 - 1.0, z1 + 1.0) + f" | rot(0,0,{f(door)})")
+            for j, (key, b) in enumerate((("l", (top - 0.14, hs.FLOOR_R + 0.01, -gw / 2 - 0.14, -gw / 2)),
+                                          ("r", (top - 0.14, hs.FLOOR_R + 0.01, gw / 2, gw / 2 + 0.14)),
+                                          ("t", (top - 0.14, top, -gw / 2 - 0.02, gw / 2 + 0.02)))):
+                self.around(f"lobby_frame_{key}", box(*b, z1 - 0.02, z1 + 0.12), 1, "frame", door)
         if lod == 0:
+            self.around("lobby_lamp", box(top - 0.30, top - 0.22, -gw / 2, gw / 2, z1 - 0.02, z1 + 0.06), 1, "lamp", door)
             row = [math.radians(hs.PORTHOLE_ARC * (k / (hs.PORTHOLES - 1) - 0.5)) for k in range(hs.PORTHOLES)]
+            row += [math.radians(door) + s * d / hs.PORTHOLE_AT for d in hs.FERRY_PORTS for s in (-1.0, 1.0)]
             at = [(hs.PORTHOLE_AT * math.cos(t), hs.PORTHOLE_AT * math.sin(t), 0.5 * (z0 + z1)) for t in row]
             steel.cut(f"cyl({f(hs.PORTHOLE_R)}, 3, segs=24)", at=at)
             outer, inner = tube(hs.PORTHOLE_R + 0.18, hs.PORTHOLE_R, z0 - 0.08, z1 + 0.08, 24)
@@ -608,6 +644,42 @@ class Hub(fbr.Module):
         for j, x in enumerate((top + 0.03, floor - 0.12)):
             self.solid(f"rail{j}", box(x, x + 0.1, y0, y1, z - t - 0.01, z + t + 0.01), mat="steel")
 
+    def hatch_leaf(self, side):
+        """Half the outer hatch, shut, `side` +1 toward +x, with a lip where the two meet."""
+        z0, z1 = hs.HATCH_LEAF
+        r = hs.HATCH_R + 0.1
+        x0, x1 = (0.0, r + 1.0) if side > 0 else (-r - 1.0, 0.0)
+        half = box(x0, x1, -r - 1.0, r + 1.0, z0 - 1.0, z1 + 1.0)
+        self.solid("leaf", f"{disc(r, z0, z1, 48)} | intersect({half})", mat="hatch")
+        a, b = (0.0, 0.3) if side > 0 else (-0.3, 0.0)
+        self.solid("lip", box(a, b, -r + 0.25, r - 0.25, z1 - 0.01, z1 + 0.04), mat="frame")
+        self.solid("bar", box(*sorted((side * 0.8, side * 3.6)), -0.12, 0.12, z1 - 0.01, z1 + 0.05), mat="steel")
+
+    def hatch_a(self):
+        self.hatch_leaf(1)
+
+    def hatch_b(self):
+        self.hatch_leaf(-1)
+
+    def lobby_leaf(self, side):
+        """One of the leaves of the ferry's doorway, shut, `side` +1 toward +y: steel, with a window at eye height."""
+        gw, gh, t = hs.FERRY_GATE
+        z, top = 0.5 * (hs.STEEL_Z[0] + hs.STEEL_Z[1]), hs.FLOOR_R - gh
+        y0, y1 = (0.0, gw / 2 + 0.05) if side > 0 else (-gw / 2 - 0.05, 0.0)
+        c = side * gw / 4
+        window = (hs.FLOOR_R - 1.85, hs.FLOOR_R - 1.25, c - 0.2, c + 0.2)
+        self.solid("leaf", box(top - 0.04, hs.FLOOR_R - 0.01, y0, y1, z - t, z + t), mat="paint").cut(box(*window, z - 1.0, z + 1.0))
+        self.solid("pane", box(window[0] - 0.02, window[1] + 0.02, window[2] - 0.02, window[3] + 0.02, z - 0.01, z + 0.01), mat="glass")
+        e0, e1 = sorted((0.0, side * 0.05))
+        self.solid("edge", box(top - 0.04, hs.FLOOR_R - 0.01, e0, e1, z - t - 0.01, z + t + 0.01), mat="dark")
+        self.solid("kick", box(hs.FLOOR_R - 0.22, hs.FLOOR_R - 0.01, y0, y1, z - t - 0.012, z + t + 0.012), mat="steel")
+
+    def lobby_a(self):
+        self.lobby_leaf(1)
+
+    def lobby_b(self):
+        self.lobby_leaf(-1)
+
     def berth_a(self):
         self.berth_leaf(1)
 
@@ -872,7 +944,7 @@ def main():
     ap.add_argument("--forma", default=shutil.which("forma") or "forma")
     a = ap.parse_args()
     jobs = max(1, min(a.jobs, (os.cpu_count() or 4) * 3 // 4))
-    want = [t for t in a.types.split(",") if t] or PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS + ["props"]
+    want = [t for t in a.types.split(",") if t] or PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS + FERRY_PARTS + ["props"]
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     index_path = os.path.join(out, "index.json")
@@ -897,7 +969,7 @@ def main():
     # The bays' and the berths' moving parts are drawn only near (the hub's LOD0 and 1): two LODs.
     fbr.LODS = 2
     moved = {n: len(PARTS) + k for k, n in enumerate(BAY_PARTS)}
-    moved |= {n: len(PARTS) + len(BAY_PARTS) + len(LAST_PARTS) + k for k, n in enumerate(GALLERY_PARTS)}
+    moved |= {n: len(PARTS) + len(BAY_PARTS) + len(LAST_PARTS) + k for k, n in enumerate(GALLERY_PARTS + FERRY_PARTS)}
     for name, number in moved.items():
         if name in want:
             t0 = time.time()
@@ -918,7 +990,7 @@ def main():
             props[name] = e
         print(f"props     {sum(e['lods'][0]['triangles'] for e in props.values())} triangles in "
               f"{len(props)} props, {time.time() - t0:.1f} s")
-    missing = [n for n in PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS if n not in old] + [n for n in hi.PROP_NAMES if n not in props]
+    missing = [n for n in PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS + FERRY_PARTS if n not in old] + [n for n in hi.PROP_NAMES if n not in props]
     if missing:
         sys.exit(f"no model yet for {', '.join(missing)}; run without --types")
     doc = dict(version=1, generator=tool,
@@ -928,7 +1000,7 @@ def main():
                axes="glTF Y-up; hub-local (x, y across the axis, z along it from the apex inward) "
                     "= (x, -z, y) of glTF; a prop's local (x across, y back, z up) likewise",
                materials=[dict(name=n, color=list(c), roughness=r) for n, c, r in MATERIALS],
-               lod_bands=LOD_BANDS, modules=[old[n] for n in PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS],
+               lod_bands=LOD_BANDS, modules=[old[n] for n in PARTS + BAY_PARTS + LAST_PARTS + GALLERY_PARTS + FERRY_PARTS],
                props=[props[n] for n in hi.PROP_NAMES])
     with open(index_path + ".tmp", "w") as fh:
         json.dump(doc, fh, indent=1)

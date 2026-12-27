@@ -539,6 +539,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/audio_check.cpp
     tests/talk_check.cpp
     tests/cellar_check.cpp
+    tests/ferry_check.cpp
     tests/save_check.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp

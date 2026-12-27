@@ -205,7 +205,7 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
     const D3      w0   = load(body.spin);
 
     // The wind aloft: drag and lift are against the velocity through it.
-    const D3 blow{carrier || !bounds.habitat ? 0.0 : world::Air::wind(body.alt), 0.0, 0.0};
+    const D3 blow{carrier || !bounds.habitat ? 0.0 : world::Air::wind(body.alt, frame.spin), 0.0, 0.0};
 
     // What a body moving at v has done to it by the frame alone, `o` metres from where the step begins, where the
     // outward pull has turned a little too. Without a carrier the turning of the local axes round the cylinder isn't in it: the move below does that exactly,
@@ -213,7 +213,7 @@ void step_ball(BallBody& body, const BallShape& shape, const RotatingFrame& fram
     const auto frame_pull = [&](D3 v, D3 o) -> D3 {
         const double alt = body.alt + o.z;
         if (!carrier) {
-            const double w = frame.omega * frame.spin;
+            const double w = frame.rate();
             return {2.0 * w * v.z + frame.omega * frame.omega * o.x, 0.0, -2.0 * w * v.x - frame.omega * frame.omega * (R - alt)};
         }
         const float total[3] = {static_cast<float>(v.x) + ride.v[0], static_cast<float>(v.y) + ride.v[1],

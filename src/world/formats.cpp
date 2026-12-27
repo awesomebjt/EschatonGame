@@ -156,8 +156,15 @@ std::optional<Manifest> load_manifest(const std::string& path)
     m.chunk_x = map["chunk_x"].as_double();
     m.chunk_y = map["chunk_y"].as_double();
     m.radius  = map["cylinder_radius"].as_double();
+    m.spin    = map["spin"].as_int() < 0 ? -1 : 1;      // older worlds don't say, and are the first
     m.cylinder = (*doc)["cylinder"]["name"].as_string();
+    m.title    = (*doc)["cylinder"]["title"].as_string();
     m.seed     = (*doc)["cylinder"]["settings"]["cylinder.seed"].as_int();
+    if (const json::Value& t = (*doc)["cylinder"]["twin"]; t.size() > 0) {
+        m.twin       = t["name"].as_string();
+        m.twin_title = t["title"].as_string();
+        m.twin_seed  = t["seed"].as_int();
+    }
     m.columns = map["columns"].as_int();
     m.rows    = map["rows"].as_int();
     m.end_rows = map["end_rows"].as_int(0);
@@ -327,7 +334,15 @@ std::optional<Manifest> load_manifest(const std::string& path)
         hub.wall            = f(h["wall"]);
         hub.drum_radius     = f(h["drum"]["radius"]);
         hub.floor_radius    = f(h["drum"]["floor"]);
-        hub.spin            = f(h["drum"]["spin"]);
+        hub.spin            = f(h["drum"]["spin"]) * static_cast<float>(m.spin);     // the manifest's has no sign
+        if (const json::Value& y = h["ferry"]; y["z"].size() == 3 && y["gate"].size() == 5) {
+            HubFerry g;
+            g.middle = f(y["middle"]), g.rest = f(y["rest"]), g.lock = f(y["lock"]), g.hatch_slide = f(y["hatch_slide"]);
+            g.sector = static_cast<int>(y["sector"].as_int()), g.sectors = std::max(1, static_cast<int>(y["sectors"].as_int()));
+            for (size_t k = 0; k < 3; ++k) g.z[k] = f(y["z"][k]);
+            for (size_t k = 0; k < 5; ++k) g.gate[k] = f(y["gate"][k]);
+            hub.ferry = g;
+        }
         hub.drum_z0         = f(h["drum"]["z"][0]);
         hub.drum_z1         = f(h["drum"]["z"][1]);
         hub.bulkhead        = f(h["drum"]["bulkhead"]);

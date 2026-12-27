@@ -24,12 +24,13 @@ struct CraftStats
 
 // The passenger craft (game::CraftSystem), wherever its clock says they are: each placed rigidly from its
 // pose in the north hub's frame, worked out in double on the CPU, so that one a player rides keeps still
-// around them; its door turned about its hinge. One LOD per craft by its distance; solid, then the glass
-// blended, as the trains. At most 24 draws.
+// around them; its door turned about its hinge, or slid. One LOD per craft by its distance; solid, then the glass
+// blended, as the trains. The ferry between the cylinders is one of them, with a model of its own.
 class CraftRenderer
 {
 public:
-    bool create(const world::Manifest& m, const game::CraftSystem& craft, world::CraftModels models);
+    bool create(const world::Manifest& m, const game::CraftSystem& craft, const world::CraftModels& models,
+                const world::CraftModels* ferry = nullptr);
     void destroy();
     bool ready() const { return bgfx::isValid(m_prog); }
 
@@ -47,16 +48,21 @@ private:
         uint32_t                 solid = 0, glass = 0;    // indices: the solid ones first
     };
 
-    void draw(bgfx::ViewId view, const Mesh& mesh, const float mtx[16], uint64_t solid, uint64_t glass);
+    struct Model
+    {
+        std::array<Mesh, world::k_craft_lods> body, door;
+        std::array<float, world::k_craft_lods - 1>  bands{};
+        std::array<float, 4 * world::k_craft_accents> accents{};
+        float reach = 0;                  // from its middle to the farthest of it, its door down
+    };
 
-    std::array<Mesh, world::k_craft_lods> m_body, m_door;
+    void draw(bgfx::ViewId view, const Model& model, const Mesh& mesh, const float mtx[16], uint64_t solid, uint64_t glass);
+
+    Model                m_models[2];     // the passenger craft's, the ferry's
     std::vector<float>   m_spin;          // how far each craft's fans have turned, radians
     double               m_clock = 0;     // when they had
     std::vector<uint8_t> m_lod;           // of each craft, for hysteresis
-    std::array<float, world::k_craft_lods - 1> m_bands{};
     std::vector<float>   m_colors;        // u_train
-    std::array<float, 4 * world::k_craft_accents> m_accents{};
-    float  m_reach = 0;                   // from a craft's middle to the farthest of it, its door down
     double m_radius = 0, m_map_w = 0, m_map_h = 0;
     CraftStats m_stats;
 

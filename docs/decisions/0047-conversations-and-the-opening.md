@@ -1,7 +1,7 @@
 # 0047: Conversations, and the opening
 
 Date: 2026-12-26
-Status: decided
+Status: decided; how the flight is picked is replaced by `0050-the-arrival.md`: the player takes any craft and seat, and `plan_opening` is gone
 
 ## Decision
 

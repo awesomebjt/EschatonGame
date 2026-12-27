@@ -24,13 +24,14 @@ struct Air
 
     // How fast the air goes spinward over the floor, m/s: still in the streets, the clouds' wind from 1,000 m up, and
     // still again toward the axis, where it has nowhere to go.
-    static double wind(double alt)
+    // `spin` (physics::RotatingFrame) gives it its sign along map x.
+    static double wind(double alt, double spin)
     {
         const auto step = [](double a, double b, double x) {
             const double t = x <= a ? 0.0 : x >= b ? 1.0 : (x - a) / (b - a);
             return t * t * (3.0 - 2.0 * t);
         };
-        return k_wind * step(150.0, 1000.0, alt) * (1.0 - step(2300.0, 3300.0, alt));
+        return spin * k_wind * step(150.0, 1000.0, alt) * (1.0 - step(2300.0, 3300.0, alt));
     }
 
     // kg/m³ at `alt` metres off the floor of a habitat of this radius.

@@ -70,6 +70,7 @@ std::optional<FigureModels> load_figure_models(const std::string& dir)
                 if (!pane) return std::nullopt;
                 out_v.glass.push_back(std::move(*pane));
             }
+            out_v.name = variants[v]["name"].as_string();
             m.variants.push_back(std::move(out_v));
         }
         m.length = static_cast<float>((*e)["length"].as_double());

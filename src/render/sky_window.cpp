@@ -35,7 +35,7 @@ bool SkyWindow::create(const world::Manifest& m, const std::string& assets_dir)
     const auto end = std::find_if(m.hubs->ends.begin(), m.hubs->ends.end(), [](const world::HubEnd& e) { return e.works; });
     if (end == m.hubs->ends.end()) return false;
     m_frame    = {m.radius, end->apex_y, end->inward};
-    m_omega    = physics::RotatingFrame::for_radius(m.radius).omega;
+    m_omega    = physics::RotatingFrame::for_radius(m.radius, m.spin).rate();
     m_window_r = m.hubs->works.window[0];
     m_window_z = m.hubs->works.window[1];
 
@@ -122,7 +122,7 @@ void SkyWindow::submit(bgfx::ViewId view, const CameraPos& cam, bool reversed_z,
         mtx[12 + k] = static_cast<float>(b.origin[k]);
     }
     mtx[15] = 1.0f;
-    // The habitat turns by +ω about the hub's z (its floor moves toward H's +x), so the sky, in its frame, by −ω.
+    // The habitat turns by +ω about the hub's z (its floor moves toward H's +x; ω is below 0 where it is the other way), so the sky, in its frame, by −ω.
     const double turns = m_omega * clock / (2.0 * std::numbers::pi);
     const double a     = -m_frame.inward * 2.0 * std::numbers::pi * (turns - std::floor(turns));
     const float eye[4]  = {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), m_window_r};

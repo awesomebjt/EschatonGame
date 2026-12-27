@@ -489,10 +489,10 @@ void Soundscape::crafts(const Scene& s, double dt, bool flowing)
 {
     if (!s.crafts || !s.crafts->enabled()) return;
     const game::CraftSystem& cs    = *s.crafts;
-    const world::CraftShape& shape = cs.shape();
     m_craft.resize(cs.count());
     const float ease = static_cast<float>(1.0 - std::exp(-dt / 0.3));
     for (int c = 0; c < static_cast<int>(cs.count()); ++c) {
+        const world::CraftShape& shape = cs.shape(c);
         CraftVoice&           cv = m_craft[static_cast<size_t>(c)];
         const game::CraftPose p  = cs.pose(c, s.clock);
 
@@ -590,7 +590,7 @@ void Soundscape::tails(const Scene& s)
             } else if (t.follow == Follow::Gate) {
                 at = at_hub(s, s.crafts->gate_point(t.which, s.clock));
             } else {
-                const world::CraftShape& shape = s.crafts->shape();
+                const world::CraftShape& shape = s.crafts->shape(t.which);
                 const double hinge[3] = {0, shape.hinge[0], shape.hinge[1]};
                 at = at_hub(s, game::CraftSystem::to_hub(s.crafts->pose(t.which, s.clock), hinge));
             }

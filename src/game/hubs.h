@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "physics/axis_world.h"
@@ -66,7 +67,7 @@ public:
     bool within(int hub, double y) const;
 
     // A velocity relative to the drum, along its map's axes, as one relative to the habitat, along
-    // the habitat's map axes there: they point the same ways, and the drum's floor runs spinward.
+    // the habitat's map axes there: they point the same ways, and the drum's floor runs round faster.
     void velocity_to_map(const DrumPlace& p, const float v[3], float out[3]) const;
 
     // Where one starts, the first lit hub's reception, and the view's yaw there.
@@ -76,6 +77,22 @@ public:
         double    yaw = 0;
     };
     std::optional<Spawn> spawn() const;
+
+    // Those who wait there to be talked to (world::HubPerson), in the first lit hub, and which of them are there now, a bit to each:
+    // the story says. Whoever is there is in the way of a walker.
+    struct Person
+    {
+        std::string name, look;
+        uint8_t     seed = 0;
+        bool        sits = false;
+        DrumPlace   at;                 // the feet, or of one who sits the cushion
+        double      yaw = 0;
+    };
+    const std::vector<Person>& people() const { return m_people; }
+    uint32_t                   present = 0;
+    void gather_people(int hub, double x, double y, double alt, float reach, std::vector<physics::Tri>& out) const;
+    // The one that the eyes at (x, y, alt) of the drum are on, looking along `dir`; -1 for none.
+    int  person_in_view(const DrumPlace& eye, const double dir[3], double reach = 3.0) const;
 
     // Beside the axis (docs/decisions/0033-weightless.md): what is solid there, by end, from what is drawn, and where
     // one floats rather than walks. Without `add_solids` there is nowhere to float.
@@ -94,7 +111,7 @@ private:
         world::DrumMap         map;
         physics::RotatingFrame frame;
         physics::DrumCollision walls;
-        double                 spin = 0, omega = 0;
+        double                 spin = 0, omega = 0;     // rad/s, both below 0 where the floor runs toward −x
         double                 depth[2] = {0, 0};   // walkable, in from the apex
         double                 ceiling = 0;
         double                 end = 0, radius = 0;     // the hangar's glass, and the drum's outside
@@ -104,6 +121,7 @@ private:
         double                 spawn[3] = {0, 0, 0};
     };
     std::vector<Hub> m_hubs;
+    std::vector<Person> m_people;
 
     std::vector<physics::AxisWorld> m_axis;          // two, or none
     std::array<world::HubFrame, 2>  m_axis_frames{};

@@ -47,12 +47,12 @@ void check_signs(const world::WorldData& w)
     game::HubSystem   hubs;
     game::CraftSystem craft;
     auto shape = world::load_train_shape(dir + "trains");
-    const auto cabin = world::load_craft_shape(dir + "craft");
+    const auto cabin = world::load_craft_shape(dir + "craft"), ferry = world::load_craft_shape(dir + "ferry");
     std::vector<std::string> names;
     if (m.hubs) for (const world::HubEnd& e : m.hubs->ends) names.push_back(e.name);
     const auto interior = world::load_hub_interior(dir + "hub", names);
-    if (!shape || !cabin || !interior || !trains.create(m, std::move(*shape)) || !hubs.create(m, *interior)
-        || !craft.create(m, *cabin, hubs)) {
+    if (!shape || !cabin || !ferry || !interior || !trains.create(m, std::move(*shape)) || !hubs.create(m, *interior)
+        || !craft.create(m, *cabin, hubs, &*ferry)) {
         check(false, "the signs' trains and craft", "not loaded");
         return;
     }
@@ -130,8 +130,27 @@ void check_signs(const world::WorldData& w)
         }
         std::snprintf(buf, sizeof buf, "%zu in the hub, %zu over doorways and gates, %zu on platforms, %zu of whole stations, %zu at berths; %zu wrong%s",
                       count[Kind::Departures], count[Kind::Door], count[Kind::Platform], count[Kind::Station], count[Kind::Berth], wrong, first.c_str());
-        check(!wrong && count[Kind::Departures] == 16 && count[Kind::Door] == 12 && count[Kind::Floor] == 12 && count[Kind::Berth] == 4
+        check(!wrong && count[Kind::Departures] == 16 && count[Kind::Door] == 12 && count[Kind::Floor] == 12 && count[Kind::Berth] == 4 && count[Kind::Ferry] == 1
                   && count[Kind::Platform] > 300 && count[Kind::Station] == 18 * 8 + 12, "every board has what it should", buf);
+    }
+    // -- The ferry's, over its doorway ----------------------------------------------------------------
+    for (const auto& s : signs.signs()) {
+        if (s.kind != Kind::Ferry) continue;
+        size_t bad = 0, here = 0;
+        const int f = craft.ferry();
+        for (int i = 0; i < 200; ++i) {
+            const double t = 800.0 + 13.37 * i;
+            const auto   l = signs.lines(s, t).front();
+            const auto   in = [&](double q) { return craft.phase(f, q) == game::CraftPhase::Lounge; };
+            here += l.here;
+            bad += !l.called || l.here != in(t) || in(t + l.left - 0.05) != l.here || in(t + l.left + 0.05) == l.here;
+        }
+        craft.lounge_shut = true;
+        const bool shut = !signs.lines(s, 5000.0).front().called && craft.lobby_gate(craft.release(f) + craft.start(f, game::CraftPhase::Lounge) + 30.0) == 0;
+        craft.lounge_shut = false;
+        const auto l = signs.lines(s, 5000.0).front();
+        std::snprintf(buf, sizeof buf, "%s to %s; in at %zu of 200 times, %zu wrong; shut, it says so: %s", l.line.c_str(), l.to.c_str(), here, bad, shut ? "yes" : "no");
+        check(!bad && here > 30 && shut && !l.to.empty(), "the ferry's board", buf);
     }
     // -- The street signs: every corner names the ways that meet there --------------------------------
     {
@@ -400,7 +419,12 @@ void check_signs(const world::WorldData& w)
                 signs.compose(s, t, a);
                 read(a, times);
                 ++stills;
-                const std::string words = cards(a), clock = game::SignSystem::clock_text(left);
+                std::string words = cards(a);
+                if (s.kind == Kind::Ferry)      // where it goes is enamelled on, not a card
+                    for (const auto& x : a.texts)
+                        for (const char c : x.text)
+                            if (c != ' ') words += c;
+                const std::string clock = game::SignSystem::clock_text(left);
                 bool there = false, turns = false;
                 for (const auto& c : times) there = there || c == clock;
                 std::string to;

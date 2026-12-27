@@ -109,7 +109,8 @@ public:
     static double reading_time(std::string_view line);  // s a line stays up by itself
 
 private:
-    void begin(int node);
+    void begin(int node, bool keep_line = false);
+    bool says_nothing(int node) const;      // a node that only asks for an answer
     void step(double clock);
 
     TalkScene         m_scene;

@@ -4,11 +4,13 @@ the door, and what the timetable needs to know of them.
 
     python3 craft.py [--out ../assets/models/craft] [--jobs 6]     (needs the `forma` CLI; seconds)
 
-A fuselage the size of a bus, 3.5 m across, with a blunt front and a tail cone, standing on four short
-legs; four flat wings high on it, two forward and two aft, each with three ducted fans through it that
-lift and push it. Its door is its front: a ramp hinged at the sill that folds down to the ground, so one
-walks straight in from the gates' glass in the hangar, and straight out onto a station's concourse. Inside,
-rows of seats two and two either side of an aisle, and standing room behind the door.
+A cabin the size of a bus, 3.5 m across. From shin height up it is one long bubble of glass, its nose and
+door too: nobody flies it, so nothing is in the way of the view ahead. All that is overhead are two slim rails
+and two hoops, which the harness lifts it by. Below the glass is a tub with the floor and the machinery, on four
+short legs, and low on that four fat wings, two forward and two aft, each round one large rotor in a duct. Its
+door is a ramp hinged at the sill that folds down to the ground, so one walks straight in from the gates' glass
+in the hangar, and straight out onto a station's concourse. Inside, rows of seats two and two either side of an
+aisle, and standing room behind the door.
 
 hub_shapes.CRAFT is the envelope it is built to (15 x 11 x 5 m: the stations' 19 m pads, the hangar's
 24 m opening); the lugs on its back, where the harness takes it, are hub_shapes.CRAFT_LUGS over its feet,
@@ -48,17 +50,18 @@ from forma_buildings import f, plist  # noqa: E402
 # --------------------------------------------------------------------------- #
 LENGTH, SPAN, HEIGHT = hs.CRAFT
 LUGS = hs.CRAFT_LUGS
-R = 1.75                            # the fuselage's radius
+R = 1.75                            # the cabin's radius
 AXIS = 2.45                         # its axis over the feet: the belly 0.7 m up
-SHELL = 0.10
+SHELL = 0.10                        # the tub's thickness, and the glass's
+PANE = 0.03
 FACE = LENGTH / 2                   # the flat front, where the door is
 TAIL = -LENGTH / 2
-OUTSIDE = [(0.0, TAIL), (0.45, TAIL), (0.85, -7.0), (1.35, -6.0), (1.65, -5.0), (R, -4.4), (R, 6.6),
-           (1.72, 7.3), (1.66, 7.42), (1.5, FACE), (0.0, FACE)]      # (radius, y), tail to nose
+OUTSIDE = [(0.0, TAIL), (0.45, TAIL + 0.1), (0.90, -6.9), (1.33, -6.1), (1.61, -5.1), (R, -4.0), (R, 4.6),
+           (1.71, 5.6), (1.62, 6.5), (1.52, 7.2), (1.45, FACE), (0.0, FACE)]      # (radius, y), tail to nose
+CAP_Y = -6.9                        # the tail's end aft of here is metal: its lamp is on it
 CABIN_Y = (-4.3, FACE - SHELL)      # the inside
-INSIDE = [(0.0, CABIN_Y[0]), (R - SHELL, CABIN_Y[0]), (R - SHELL, 6.6), (1.62, 7.25), (1.45, CABIN_Y[1]),
-          (0.0, CABIN_Y[1])]
-FLOOR, CEILING = 1.20, 3.30
+FLOOR, CEILING = 1.20, 3.90
+SILL = FLOOR + 0.40                 # the glass, from here up: about one's shins
 AISLE = 0.38                        # half the aisle: the capsule is 0.6 m across
 SEAT = (AISLE, 1.30)                # a row's two seats, from the aisle to the wall
 ROW = 0.85
@@ -71,16 +74,19 @@ HINGE = (FACE, FLOOR - DOOR_T * math.sin(math.radians(60.0)))
 DOOR_LEN = DOOR_TOP - HINGE[1]
 DOOR_OPEN = -math.degrees(math.acos((0.04 - HINGE[1]) / DOOR_LEN))   # about +x; closed is 0
 DOOR_TIME = 3.0                     # s to open or close
-WING_Z = (3.70, 3.98)
-WING_ROOT = 0.6
-WINGS = [(3.5, 2.4, 1.6), (-3.6, 2.4, 1.6)]     # (y of the root's middle, root chord, tip chord): fore, aft
-SWEEP = 0.3                         # the tip's middle, behind the root's
-DUCT_R, DUCT_RIM = 0.50, 0.07
-DUCT_Z = (3.55, 4.13)
-DUCTS_X = (2.15, 3.30, 4.45)
+# The wings: a fat ring round each rotor, faired into the tub. Their tops are under the glass, so that one
+# looks out over them.
+WINGS = (3.9, -3.9)                 # the rotors' middles along it: fore, aft
+WING_Z = (0.78, 1.46)
+ROTOR_R, WING_RIM = 1.60, 0.25      # and how much wing there is round it
+ROTOR_X = SPAN / 2 - ROTOR_R - WING_RIM
+WING_ROOT = 2.25                    # half its chord at the tub
+BLADES = 5
 LEGS = [(sx * 1.25, y) for sx in (-1.0, 1.0) for y in (-3.9, 4.8)]
 LUG = hs.CLAMP_AT
-BEACON_Y = 1.0                      # the beacons, between the wings and clear of the lugs
+RAIL_Z = AXIS + math.sqrt(R * R - LUG[0] ** 2)      # the rails the lugs stand on, over the glass there
+HOOPS = (-LUG[1], LUG[1])
+BEACON_Y = -LUG[1]                  # the beacon on its back, on the aft hoop between the lugs
 MIDDLE = LUGS / 2                   # the middle of its height: what flies along the hub's axis
 
 LOD_BANDS = [70.0, 300.0, 1300.0]
@@ -100,22 +106,15 @@ ACCENTS = [(0.05, 0.38, 0.62), (0.80, 0.27, 0.08), (0.88, 0.66, 0.12),    # the 
            (0.30, 0.16, 0.60)]                                              # those to the gallery
 
 
-def chord(x):
-    """The wing's leading and trailing edge at x out from the middle, about the root's middle."""
-    t = (abs(x) - WING_ROOT) / (SPAN / 2 - WING_ROOT)
-    c = WINGS[0][1] + (WINGS[0][2] - WINGS[0][1]) * t
-    m = -SWEEP * t
-    return m + c / 2, m - c / 2
+def inside(t):
+    """The skin's profile, t further in."""
+    pts = [(max(r - t, 0.0), min(max(y, TAIL + t), FACE - t)) for r, y in OUTSIDE]
+    return [(0.0, pts[0][1])] + [q for q in pts[1:-1]] + [(0.0, pts[-1][1])]
 
 
-def ducts():
-    """Every duct's middle (x, y)."""
-    out = []
-    for yc, _, _ in WINGS:
-        for x in DUCTS_X:
-            le, te = chord(x)
-            out += [(sx * x, yc + (le + te) / 2) for sx in (-1.0, 1.0)]
-    return out
+def rotors():
+    """Every rotor's middle (x, y)."""
+    return [(sx * ROTOR_X, y) for y in WINGS for sx in (-1.0, 1.0)]
 
 
 def revolve(profile, segs):
@@ -128,97 +127,90 @@ def cyl(r, z0, z1, segs):
     return f"cyl({f(r)}, {f(z1 - z0)}, segs={segs}, z0={f(z0)})"
 
 
-def side_band(a0, a1, r0, r1, y0, y1, n=4):
-    """A band round the fuselage from a0 to a1 degrees counter-clockwise from its right in the (x, z)
-    plane (0 at its right, 180 at its left), run along y."""
-    a = [math.radians(a0 + (a1 - a0) * k / n) for k in range(n + 1)]
-    pts = [(r1 * math.cos(t), AXIS + r1 * math.sin(t)) for t in a] + \
-          [(r0 * math.cos(t), AXIS + r0 * math.sin(t)) for t in reversed(a)]
-    return upright(pts, y0, y1)
-
-
 class Craft(fbr.Module):
     def body(self):
         lod, n = self.lod, SEGS[self.lod]
-        shell = self.solid("shell", revolve(OUTSIDE, n), mat="body")
-        if lod < 2:
-            shell.cut(revolve(INSIDE, n))
-            # Windows along both sides, one to a row, and two in the front beside the door.
-            for y in ROWS[1:]:
-                shell.cut(box(-2.0, 2.0, y - 0.28, y + 0.28, 2.12, 2.82))
-            shell.cut(box(-DOOR_HALF, DOOR_HALF, FACE - 0.4, FACE + 0.1, FLOOR, DOOR_TOP))
-            for sx in (-1.0, 1.0):
-                x0, x1 = sorted((sx * 0.72, sx * 1.22))
-                shell.cut(box(x0, x1, FACE - 0.4, FACE + 0.1, 2.05, 2.95))
-            # Their panes, a little inside the skin.
-            panes = [(sx * 1.65, y, 0.0) for y in ROWS[1:] for sx in (-1.0, 1.0)]
-            self.solid("pane", box(-0.01, 0.01, -0.29, 0.29, 2.11, 2.83), panes, mat="glass")
-            self.solid("front_pane", box(-0.26, 0.26, FACE - 0.07, FACE - 0.05, 2.04, 2.96),
-                       [(sx * 0.97, 0.0, 0.0) for sx in (-1.0, 1.0)], mat="glass")
-            self.solid("door_frame_l", box(-DOOR_HALF - 0.06, -DOOR_HALF, FACE - 0.12, FACE + 0.01, FLOOR - 0.05,
-                                           DOOR_TOP + 0.06), mat="yellow")
-            self.solid("door_frame_r", box(DOOR_HALF, DOOR_HALF + 0.06, FACE - 0.12, FACE + 0.01, FLOOR - 0.05,
-                                           DOOR_TOP + 0.06), mat="yellow")
-            self.solid("door_frame_t", box(-DOOR_HALF - 0.06, DOOR_HALF + 0.06, FACE - 0.12, FACE + 0.01, DOOR_TOP,
-                                           DOOR_TOP + 0.06), mat="yellow")
-            self.interior()
+        below, above = box(-3.0, 3.0, TAIL - 1.0, FACE + 1.0, -1.0, SILL), box(-3.0, 3.0, TAIL - 1.0, FACE + 1.0, SILL, 6.0)
+        doorway = box(-DOOR_HALF, DOOR_HALF, FACE - 0.4, FACE + 0.1, FLOOR, DOOR_TOP)
+        tub = self.solid("tub", revolve(OUTSIDE, n), mat="body").cut(above)
+        # A band in its service's colour round the tub, under the glass.
+        band = self.solid("band", revolve([(r + (0.012 if r else 0.0), y) for r, y in OUTSIDE], n), mat="accent")
+        band.cut(box(-3.0, 3.0, TAIL - 1.0, FACE + 1.0, SILL - 0.04, 6.0)).cut(box(-3.0, 3.0, TAIL - 1.0, FACE + 1.0, -1.0, SILL - 0.16))
+        band.cut(revolve(inside(0.02), n))
+        if lod < 3:
+            glass = self.solid("bubble", revolve(OUTSIDE, n), mat="glass").cut(revolve(inside(PANE), n)).cut(below)
+            glass.cut(box(-3.0, 3.0, TAIL - 1.0, CAP_Y, 0.0, 6.0))
+            self.solid("tail", revolve(OUTSIDE, n), mat="body").cut(below).cut(box(-3.0, 3.0, CAP_Y, FACE + 1.0, 0.0, 6.0))
         else:
-            # From afar the windows are a dark band.
-            for k, (a0, a1) in enumerate(((-8.0, 18.0), (162.0, 188.0))):
-                self.solid(f"windows{k}", side_band(a0, a1, R - 0.02, R + 0.012, ROWS[1] - 0.3, ROWS[-1] + 0.3),
-                           mat="window")
-        # The stripe below the windows, both sides.
-        for k, (a0, a1) in enumerate(((-30.0, -21.0), (201.0, 210.0))):
-            self.solid(f"stripe{k}", side_band(a0, a1, R - 0.02, R + 0.008, -4.4, 6.6), mat="accent")
-        self.wings()
-        self.legs()
-        lug = box(-0.12, 0.12, -0.25, 0.25, AXIS + R - 0.4, LUGS)
+            self.solid("bubble", revolve(OUTSIDE, n), mat="window").cut(below)
+        if lod < 2:
+            for part in (tub, band, glass):
+                part.cut(doorway)
+            tub.cut(revolve(inside(SHELL), n))
+            for key, x0, x1 in (("l", -DOOR_HALF - 0.03, -DOOR_HALF), ("r", DOOR_HALF, DOOR_HALF + 0.03)):
+                self.solid(f"door_frame_{key}", box(x0, x1, FACE - 0.06, FACE + 0.01, FLOOR - 0.05, DOOR_TOP + 0.03), mat="metal")
+            self.solid("door_frame_t", box(-DOOR_HALF - 0.03, DOOR_HALF + 0.03, FACE - 0.06, FACE + 0.01, DOOR_TOP,
+                                           DOOR_TOP + 0.03), mat="metal")
+            self.interior()
+        elif lod == 2:
+            for sx in (-1.0, 1.0):
+                x0, x1 = sorted((sx * SEAT[0], sx * SEAT[1]))
+                self.solid("seats_r" if sx > 0 else "seats_l", box(x0, x1, ROWS[0] - 0.36, ROWS[-1] + 0.24, SILL - 0.02, FLOOR + 1.0), mat="seat")
+        # What it hangs by: a rail either side of the top, on two hoops over the glass.
+        if lod < 3:
+            for k, y in enumerate(HOOPS):
+                self.solid(f"hoop{k}", revolve([(0.0, y - 0.05), (R + 0.035, y - 0.05), (R + 0.035, y + 0.05), (0.0, y + 0.05)], n),
+                           mat="metal").cut(revolve([(0.0, y - 1.0), (R - 0.045, y - 1.0), (R - 0.045, y + 1.0), (0.0, y + 1.0)], n)).cut(below)
+            rail = box(-0.04, 0.04, HOOPS[0], HOOPS[1], RAIL_Z - 0.05, RAIL_Z + 0.06)
+            self.solid("rail", rail, [(sx * LUG[0], 0.0, 0.0) for sx in (-1.0, 1.0)], mat="metal")
+        lug = box(-0.12, 0.12, -0.25, 0.25, RAIL_Z - 0.03, LUGS)
         self.solid("lug", lug, [(sx * LUG[0], sy * LUG[1], 0.0) for sx in (-1.0, 1.0) for sy in (-1.0, 1.0)],
                    mat="metal")
+        self.wings()
+        self.legs()
         if lod < 3:     # the lights' lenses (lights() below, vs_craft colours them)
-            tips = [(sx * (SPAN / 2 - 0.08), yc + chord(SPAN / 2)[0] - 0.15, 0.0)
-                    for yc, _, _ in WINGS for sx in (-1.0, 1.0)]
-            self.solid("tip_lamp", box(-0.08, 0.08, -0.15, 0.15, WING_Z[0] - 0.02, WING_Z[1] + 0.02), tips, mat="headlamp")
+            tips = [(sx * (SPAN / 2 - 0.05), y, 0.0) for y in WINGS for sx in (-1.0, 1.0)]
+            z = (WING_Z[0] + WING_Z[1]) / 2
+            self.solid("tip_lamp", box(-0.08, 0.08, -0.18, 0.18, z - 0.08, z + 0.08), tips, mat="headlamp")
             self.solid("tail_lamp", box(-0.14, 0.14, TAIL - 0.03, TAIL + 0.05, AXIS - 0.09, AXIS + 0.09), mat="headlamp")
-            self.solid("beacon", cyl(0.11, -0.05, 0.13, SEGS[lod] // 2), [(0.0, BEACON_Y, AXIS + R)], mat="headlamp")
-            self.solid("beacon_low", cyl(0.11, -0.13, 0.05, SEGS[lod] // 2), [(0.0, BEACON_Y, AXIS - R)], mat="headlamp")
-            self.solid("head_lamp", box(-0.9, 0.9, FACE - 0.03, FACE + 0.01, 1.0, 1.08), mat="headlamp")
+            self.solid("beacon", cyl(0.11, -0.05, 0.16, SEGS[lod] // 2), [(0.0, BEACON_Y, AXIS + R)], mat="headlamp")
+            self.solid("beacon_low", cyl(0.11, -0.13, 0.05, SEGS[lod] // 2), [(0.0, 1.0, AXIS - R)], mat="headlamp")
+            self.solid("head_lamp", box(-0.7, 0.7, FACE - 0.03, FACE + 0.01, 1.03, 1.10), mat="headlamp")
 
     def wings(self):
         lod = self.lod
-        sd = (32, 20, 12, 8)[lod]
-        for j, (yc, _, _) in enumerate(WINGS):
-            for sx in (-1.0, 1.0):
-                le0, te0 = chord(WING_ROOT)
-                le1, te1 = chord(SPAN / 2)
-                pts = [(WING_ROOT, yc + te0), (SPAN / 2, yc + te1), (SPAN / 2, yc + le1), (WING_ROOT, yc + le0)]
-                if sx < 0:
-                    pts = [(-x, y) for x, y in reversed(pts)]
-                wing = self.solid(f"wing{j}{'r' if sx > 0 else 'l'}", f"extrude2d({plist(pts)}, {f(WING_Z[0])}, {f(WING_Z[1])})",
-                                  mat="body")
-                if lod < 3:
-                    for x, y in ducts():
-                        if x * sx > 0 and abs(y - yc) < 2.0:
-                            wing.cut(cyl(DUCT_R + DUCT_RIM - 0.01, DUCT_Z[0] - 1.0, DUCT_Z[1] + 1.0, sd), at=[(x, y, 0.0)])
-        at = [(x, y, 0.0) for x, y in ducts()]
+        sd = (56, 36, 20, 12)[lod]
+        z0, z1 = WING_Z
+        for j, (x, y) in enumerate(rotors()):
+            sx = 1.0 if x > 0 else -1.0
+            # Its edges are rounded off, as two shapes one inside the other; the root runs into the tub.
+            for k, (rim, za, zb) in enumerate(((WING_RIM, z0 + 0.12, z1 - 0.12), (WING_RIM - 0.09, z0, z1)) if lod < 3
+                                              else ((WING_RIM, z0, z1),)):
+                r, c = ROTOR_R + rim, WING_ROOT - (WING_RIM - rim)
+                pts = [(0.3, y - c), (1.6, y - c), (ROTOR_X, y - r), (ROTOR_X, y + r), (1.6, y + c), (0.3, y + c)]
+                pts = [(sx * a, b) for a, b in (pts if sx > 0 else reversed(pts))]
+                self.solid(f"wing{j}{k}", f"extrude2d({plist(pts)}, {f(za)}, {f(zb)})", mat="body").cut(
+                    cyl(ROTOR_R + 0.02, z0 - 1.0, z1 + 1.0, sd), at=[(x, y, 0.0)]).cut(revolve(inside(0.05), SEGS[lod]))
+                ring = self.solid(f"ring{j}{k}", cyl(r, za, zb, sd), [(x, y, 0.0)], mat="body")
+                ring.cut(cyl(ROTOR_R + 0.02, z0 - 1.0, z1 + 1.0, sd))
+        at = [(x, y, 0.0) for x, y in rotors()]
         if lod == 3:
-            self.solid("fan_top", cyl(DUCT_R, WING_Z[1], WING_Z[1] + 0.01, sd), at, mat="dark")
+            self.solid("rotor_top", cyl(ROTOR_R + 0.05, z1 - 0.3, z1 - 0.28, sd), at, mat="dark")
             return
-        self.solid("duct", cyl(DUCT_R + DUCT_RIM, *DUCT_Z, sd), at, mat="skirt").cut(
-            cyl(DUCT_R, DUCT_Z[0] - 1.0, DUCT_Z[1] + 1.0, sd))
+        self.solid("duct", cyl(ROTOR_R + 0.06, z0 + 0.02, z1 - 0.02, sd), at, mat="skirt").cut(cyl(ROTOR_R, z0 - 1.0, z1 + 1.0, sd))
         if lod == 2:
-            self.solid("fan", cyl(DUCT_R - 0.02, 3.80, 3.86, sd), at, mat="dark")
+            self.solid("rotor", cyl(ROTOR_R - 0.03, z0 + 0.36, z0 + 0.40, sd), at, mat="dark")
             return
-        self.solid("hub", cyl(0.13, 3.70, 4.02, 12), at, mat="metal")
-        self.solid("stator", box(-DUCT_R + 0.01, DUCT_R - 0.01, -0.02, 0.02, 3.62, 3.70), at, mat="skirt")
-        self.solid("stator2", box(-0.02, 0.02, -DUCT_R + 0.01, DUCT_R - 0.01, 3.62, 3.70), at, mat="skirt")
-        if lod == 0:
-            for k in range(6):
-                blade = (f"box({f(DUCT_R - 0.16)}, 0.11, 0.018, at=({f((DUCT_R + 0.1) / 2)},0,0)) | rot(28,0,0)"
-                         f" | rot(0,0,{f(60.0 * k)}) | move(0,0,3.86)")
-                self.solid(f"blade{k}", blade, at, mat="rubber")
-        else:
-            self.solid("fan", cyl(DUCT_R - 0.02, 3.83, 3.86, 24), at, mat="dark")
+        # Three arms under the rotor hold its motor.
+        self.solid("motor", cyl(0.24, z0 + 0.06, z0 + 0.32, 20), at, mat="metal")
+        for k in range(3):
+            self.solid(f"arm{k}", f"box({f(ROTOR_R - 0.1)}, 0.09, 0.14, at=({f((ROTOR_R + 0.1) / 2)},0,{f(z0 + 0.15)})) | rot(0,0,{f(90 + 120.0 * k)})",
+                       at, mat="skirt")
+        self.solid("spinner", f"cone(0.22, 0.07, 0.2) | move(0,0,{f(z0 + 0.45)})", at, mat="metal")
+        for k in range(BLADES):
+            blade = (f"box({f(ROTOR_R - 0.17)}, 0.26, 0.022, at=({f((ROTOR_R + 0.13) / 2)},0,0)) | rot(16,0,0)"
+                     f" | rot(0,0,{f(360.0 * k / BLADES)}) | move(0,0,{f(z0 + 0.42)})")
+            self.solid(f"blade{k}", blade, at, mat="rubber")
 
     def legs(self):
         lod = self.lod
@@ -240,10 +232,10 @@ class Craft(fbr.Module):
         slab = [(r * math.cos(a), AXIS - r * math.sin(a)) for a in rim] + \
                [(-r * math.cos(a), AXIS - r * math.sin(a)) for a in reversed(rim)]
         self.solid("floor", upright(slab, y0, y1), mat="floor")
-        self.solid("ceiling", box(-1.38, 1.38, y0, y1, CEILING, CEILING + 0.06), mat="liner")
-        self.solid("lamp", box(-0.25, 0.25, y0 + 0.3, y1 - 0.4, CEILING - 0.02, CEILING), mat="lamp")
-        self.solid("back", revolve([(0.0, y0 - 0.1), (R - 0.05, y0 - 0.1), (R - 0.05, y0 + 0.02), (0.0, y0 + 0.02)],
-                                   SEGS[lod]), mat="liner")
+        # Behind the last row the machinery's lid, under the glass, and a rail before it.
+        self.solid("lid", revolve(inside(SHELL - 0.02), SEGS[lod]), mat="liner").cut(
+            box(-3.0, 3.0, y0, FACE + 1.0, -1.0, 6.0)).cut(box(-3.0, 3.0, TAIL - 1.0, FACE + 1.0, SILL - 0.03, 6.0))
+        self.solid("grab_back", box(-1.45, 1.45, y0 + 0.02, y0 + 0.06, FLOOR + 1.0, FLOOR + 1.04), mat="metal")
         for sx in (-1.0, 1.0):
             x0, x1 = sorted((sx * SEAT[0], sx * SEAT[1]))
             at = [(0.0, y, 0.0) for y in ROWS]
@@ -255,26 +247,25 @@ class Craft(fbr.Module):
             if lod == 0:
                 h0, h1 = sorted((sx * (SEAT[0] - 0.02), sx * (SEAT[0] + 0.04)))
                 self.solid(f"grab{k}", box(h0, h1, -0.33, -0.29, FLOOR + 1.18, FLOOR + 1.26), at, mat="metal")
-            # The luggage rack over the seats, and the wall's lining under the windows.
-            r0, r1 = sorted((sx * 1.0, sx * 1.48))
-            self.solid(f"rack{k}", box(r0, r1, ROWS[0] - 0.4, ROWS[-1] + 0.3, 2.95, 3.0), mat="metal")
+            # A lamp along the foot of the glass.
+            r0, r1 = sorted((sx * 1.40, sx * 1.46))
+            self.solid(f"lamp{k}", box(r0, r1, ROWS[0] - 0.4, 4.6, SILL - 0.12, SILL - 0.09), mat="lamp")
 
     def door(self):
         """The ramp-door, shut: in the front face's doorway, its inside toward -y, which is the slope
-        when it is down. Ribs across its inside for a footing; a window."""
+        when it is down. A pane in a frame, with treads across its inside for a footing."""
         lod = self.lod
         hy, hz = HINGE
-        panel = self.solid("panel", box(-DOOR_HALF + 0.01, DOOR_HALF - 0.01, hy - DOOR_T, hy, hz, hz + DOOR_LEN),
-                           mat="body")
+        w, top = DOOR_HALF - 0.01, hz + DOOR_LEN
+        z0 = SILL + 0.02
+        frame = self.solid("frame", box(-w, w, hy - DOOR_T, hy, hz, top), mat="body")
+        frame.cut(box(-w + 0.035, w - 0.035, hy - 1.0, hy + 1.0, z0, top - 0.035))
+        self.solid("door_pane", box(-w + 0.03, w - 0.03, hy - DOOR_T + 0.004, hy - 0.03, z0 - 0.01, top - 0.03), mat="glass" if lod < 3 else "window")
         if lod < 2:
-            panel.cut(box(-0.3, 0.3, hy - 1.0, hy + 1.0, hz + 1.25, hz + 1.85))
-            self.solid("door_pane", box(-0.31, 0.31, hy - 0.05, hy - 0.03, hz + 1.24, hz + 1.86), mat="glass")
-            self.solid("kerb", box(-DOOR_HALF + 0.01, DOOR_HALF - 0.01, hy - DOOR_T - 0.012, hy - DOOR_T + 0.01,
-                                   hz + 0.0, hz + 0.08), mat="yellow")
+            self.solid("kerb", box(-w, w, hy - DOOR_T - 0.012, hy - DOOR_T + 0.01, hz, hz + 0.08), mat="yellow")
         if lod == 0:
-            ribs = [(0.0, 0.0, hz + 0.2 + 0.18 * k) for k in range(6)]
-            self.solid("rib", box(-DOOR_HALF + 0.06, DOOR_HALF - 0.06, hy - DOOR_T - 0.015, hy - DOOR_T + 0.01, -0.02, 0.02),
-                       ribs, mat="rubber")
+            treads = [(0.0, 0.0, hz + 0.2 + 0.18 * k) for k in range(9)]
+            self.solid("tread", box(-w + 0.05, w - 0.05, hy - DOOR_T - 0.008, hy - DOOR_T + 0.008, -0.008, 0.008), treads, mat="metal")
 
 
 # --------------------------------------------------------------------------- #
@@ -288,10 +279,13 @@ def hull_boxes():
            (-R, -4.4, FLOOR, -DOOR_HALF, FACE, AXIS + R - 0.05),
            (-DOOR_HALF, -4.4, DOOR_TOP, DOOR_HALF, FACE, AXIS + R - 0.05),
            (-1.5, TAIL, 1.0, 1.5, -4.4, 3.9)]
-    for yc, _, _ in WINGS:
-        le, te = chord(WING_ROOT)
-        out.append((WING_ROOT, yc + te, DUCT_Z[0], SPAN / 2, yc + le, DUCT_Z[1]))
-        out.append((-SPAN / 2, yc + te, DUCT_Z[0], -WING_ROOT, yc + le, DUCT_Z[1]))
+    for x, y in rotors():
+        # An octagon, near enough, in two boxes.
+        r, c = ROTOR_R + WING_RIM, 0.7 * (ROTOR_R + WING_RIM)
+        sx = 1.0 if x > 0 else -1.0
+        for tip, half in ((SPAN / 2, c), (ROTOR_X + c, r)):
+            a, b = sorted((sx * 1.0, sx * tip))
+            out.append((a, y - half, WING_Z[0], b, y + half, WING_Z[1]))
     for x, y in LEGS:
         out.append((x - 0.3, y - 0.3, 0.0, x + 0.3, y + 0.3, 0.08))
         out.append((x - 0.1, y - 0.1, 0.08, x + 0.1, y + 0.1, 1.35))
@@ -303,20 +297,19 @@ def hull_boxes():
 
 
 def lights():
-    """Where its lights are, as an airplane's: red and green at the fore wingtips, strobes at the aft ones, white
+    """Where its lights are, as an airplane's: red and green at the fore wings' tips, strobes at the aft ones, white
     in the tail, beacons on its back and belly, the landing light under the door. Each just clear of its lens,
     so the hull hides it from the other side."""
     z = (WING_Z[0] + WING_Z[1]) / 2
-    fore, aft = [yc + chord(SPAN / 2)[0] - 0.15 for yc, _, _ in WINGS]
-    x = SPAN / 2 + 0.06
-    out = [("left", -x, fore, z), ("right", x, fore, z), ("strobe", -x, aft, z), ("strobe", x, aft, z),
-           ("tail", 0.0, TAIL - 0.08, AXIS), ("beacon", 0.0, BEACON_Y, AXIS + R + 0.18),
-           ("beacon", 0.0, BEACON_Y, AXIS - R - 0.18), ("landing", 0.0, FACE + 0.06, 1.04)]
+    x = SPAN / 2 + 0.08
+    out = [("left", -x, WINGS[0], z), ("right", x, WINGS[0], z), ("strobe", -x, WINGS[1], z), ("strobe", x, WINGS[1], z),
+           ("tail", 0.0, TAIL - 0.08, AXIS), ("beacon", 0.0, BEACON_Y, AXIS + R + 0.2),
+           ("beacon", 0.0, 1.0, AXIS - R - 0.18), ("landing", 0.0, FACE + 0.06, 1.06)]
     return [dict(kind=k, at=[round(v, 4) for v in p]) for k, *p in out]
 
 
 def cabin_boxes():
-    """What a rider walks into: floor, ceiling, walls following the skin roughly, the back, the front
+    """What a rider walks into: floor, ceiling, the glass roughly, the back, the front
     with its doorway, and the seats."""
     y0, y1 = CABIN_Y
     out = [(-1.6, y0, FLOOR - 0.3, 1.6, y1, FLOOR), (-1.6, y0, CEILING, 1.6, y1, CEILING + 0.3),
@@ -324,7 +317,7 @@ def cabin_boxes():
            (-1.8, y1, FLOOR, -DOOR_HALF, y1 + 0.2, CEILING), (DOOR_HALF, y1, FLOOR, 1.8, y1 + 0.2, CEILING),
            (-DOOR_HALF, y1, DOOR_TOP, DOOR_HALF, y1 + 0.2, CEILING)]
     for sx in (-1.0, 1.0):
-        for x, z0, z1 in ((1.2, FLOOR, 1.6), (1.45, 1.6, 2.9), (1.35, 2.9, CEILING)):
+        for x, z0, z1 in ((1.2, FLOOR, SILL), (1.45, SILL, 2.9), (1.3, 2.9, 3.4), (0.9, 3.4, CEILING)):
             a, b = sorted((sx * x, sx * 1.9))
             out.append((a, y0, z0, b, y1, z1))
         s0, s1 = sorted((sx * SEAT[0], sx * SEAT[1]))
@@ -342,14 +335,14 @@ def door_box():
 def check():
     """Within the envelope, through the hangar's opening, onto the pads, and the ramp walkable."""
     assert SPAN / 2 <= hs.CRAFT[1] / 2 + 1e-9 and LENGTH <= hs.CRAFT[0] and LUGS <= hs.CRAFT[2]
-    reach = max(math.hypot(SPAN / 2, WING_Z[1] - MIDDLE), math.hypot(DUCTS_X[-1] + DUCT_R + DUCT_RIM, DUCT_Z[1] - MIDDLE),
-                math.hypot(1.55, MIDDLE))
+    reach = max(math.hypot(SPAN / 2, WING_Z[0] - MIDDLE), math.hypot(1.55, MIDDLE))
     assert reach < hs.OPENING_R - 5.0, reach
     assert math.hypot(LENGTH / 2, SPAN / 2) < ss.PAD_R + 0.5
     slope = math.degrees(math.asin((HINGE[1] - 0.04) / DOOR_LEN))
     assert slope < 40.0, slope
     # The cabin's doorway inside the flat front, with the shell round it.
-    assert math.hypot(DOOR_HALF, AXIS - FLOOR) < 1.5
+    assert math.hypot(DOOR_HALF, AXIS - FLOOR) < OUTSIDE[-2][0] - 0.05
+    assert WING_Z[1] < SILL
     return reach, slope
 
 
@@ -380,7 +373,7 @@ def write(out, forma, jobs):
         # Every seat: the middle of its cushion's top (craft-local) and the way one sitting faces.
         seats=[[round(sx * (SEAT[0] + (SEAT[1] - SEAT[0]) * q), 4), y, round(FLOOR + 0.45, 4), 0.0, 1.0]
                for y in ROWS for sx in (-1.0, 1.0) for q in (0.25, 0.75)],
-        lights=lights(), fans=dict(ducts=[[round(x, 4), round(y, 4)] for x, y in ducts()], radius=DUCT_R, z=DUCT_Z), parts=parts)
+        lights=lights(), fans=dict(ducts=[[round(x, 4), round(y, 4)] for x, y in rotors()], radius=ROTOR_R, z=WING_Z), parts=parts)
     with open(os.path.join(out, "index.json"), "w") as fh:
         json.dump(index, fh, indent=1)
     print(f"  reaches {reach:.2f} m from its middle; the ramp is {slope:.1f} degrees; "

@@ -3,7 +3,7 @@
 What the player finds at the first address, and how looking at things works. The story it belongs to: `../STORY.md`. The scene before it: `01-the-flight-down.md`.
 How it is built: `../decisions/0048-cellars-and-the-first-work-order.md`.
 
-The order: *the supply reads 4 degrees and should read 2 below. Regulator faulty. A new one has been left by the exchanger. Fit it, and sign the card.* All of it but
+The order, which the player has from Ruth Adeyemi (`00-the-arrival.md`): *the supply reads 4 degrees and should read 2 below. Regulator faulty. A new one has been left by the exchanger. Fit it, and sign the card.* All of it but
 the first figure is wrong, and everything needed to find that out is in the room. Nobody says so.
 
 ## What is in the cellar
@@ -31,7 +31,7 @@ The work order is done when the card is signed, one way or the other, in Byrne's
 
 ## Afterwards
 
-Signing the card ends the day's work, and Byrne has a key to **the last technician's flat**, which is now theirs. Its address is in the notebook and marked on the tablet. The other way to go is **Thad
+Signing the card ends the day's work, and Byrne has the key to **the last technician's flat**, which is now theirs, from Ruth Adeyemi. Its address is in the notebook and marked on the tablet. The other way to go is **Thad
 Martin**: his number and his diner are in the notebook, from his card. Neither is made to matter more than the other.
 
 Both are found in the world, not written down (`game::find_story_places`): the flat is on a very high floor, so it is in the nearest of the tallest towers that has a diner of the old city's in walking distance: in the first cylinder a
@@ -42,7 +42,7 @@ spire of 364 m at Verne Avenue & 1st Street, 390 m from the cellar, with the din
 ## The notebook
 
 J opens it on the tablet. In it are what people said, by whom; what Byrne saw; and what Byrne makes of the two. The player marks one entry, then another. If they have to do
-with each other, Byrne writes down the question that raises. It never says who is lying. Which go together is in `assets/story/notebook.pairs`:
+with each other, Byrne writes down the question that raises. It never says who is lying. What people in the hub said is there from the start. Which go together is in `assets/story/notebook.pairs`:
 
     frost + order: Frost at 4 degrees? The pipe is cold enough. … +solved_gauge
 

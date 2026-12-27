@@ -553,11 +553,11 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                 const CraftPose p = craft->pose(aboard.craft, t0);
                 const double c0[3] = {b.x, b.y, b.alt};
                 const physics::Carrier c = craft->carrier(aboard.craft, c0, t0);
-                const CabinWorld cabin(craft->shape(), p.door);
+                const CabinWorld cabin(craft->shape(aboard.craft), p.door);
                 around.world = &cabin;
                 physics::step_ball(b, shape, k_cabin, around, physics::MapBounds::of_cabin(), h, scratch, &c);
                 const double c1[3] = {b.x, b.y, b.alt};
-                if (craft->holds(c1, 0.05) && !(p.berthed && p.door > 0)) {
+                if (craft->holds(aboard.craft, c1, 0.05) && !(p.berthed && p.door > 0)) {
                     aboard = {aboard.craft, b.x, b.y, b.alt};
                 } else {
                     // Out of the door, onto the drum's floor or the pad; or, with the door shut, lost through a
@@ -567,7 +567,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                     };
                     if (p.docked) {
                         craft->cabin_to_drum(aboard.craft, c1, b.x, b.y, b.alt);
-                        along(craft->along_drum());
+                        along(craft->along_drum(aboard.craft));
                         hub = {craft->hub(), b.x, b.y, b.alt};
                     } else if (p.landed) {
                         craft->cabin_to_map(aboard.craft, c1, b.x, b.y, b.alt);
@@ -583,6 +583,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                 }
             } else if (hub.hub >= 0) {
                 if (craft && hub.hub == craft->hub()) craft->gather_drum(b.x, b.y, b.alt, reach, t0, moving);
+                hubs->gather_people(hub.hub, b.x, b.y, b.alt, reach, moving);
                 around.world = &hubs->collision(hub.hub);
                 physics::step_ball(b, shape, hubs->frame(hub.hub), around, physics::MapBounds::of_drum(hubs->wrap(hub.hub)), h,
                                    scratch);
@@ -590,7 +591,7 @@ void update_thrown(entt::registry& reg, entt::entity player, const ThrownWorld& 
                 const auto in = craft && hub.hub == craft->hub()
                               ? craft->board_drum(b.x, b.y, b.alt - shape.radius, t1) : std::optional<CraftPlace>{};
                 if (in) {
-                    const float k = static_cast<float>(craft->along_drum());
+                    const float k = static_cast<float>(craft->along_drum(in->craft));
                     for (float* a : {b.v, b.spin}) a[0] *= k, a[1] *= k;
                     aboard = {in->craft, in->x, in->y, in->z + shape.radius};
                     hub    = {};

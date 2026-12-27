@@ -13,10 +13,15 @@
 #include <functional>
 #include <map>
 #include <thread>
+#include <memory>
 #include <future>
 #include <optional>
 #include <string>
 #include <vector>
+
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #include <bgfx/bgfx.h>
 #include <bimg/bimg.h>
@@ -51,6 +56,7 @@
 #include "game/story_places.h"
 #include "game/street_life.h"
 #include "game/thrown.h"
+#include "game/toolbox.h"
 #include "game/thrown_link.h"
 #include "game/trains.h"
 #include "net/client.h"
@@ -246,13 +252,17 @@ static std::optional<Target> g_target;
 static game::Story                  g_story;
 static game::Talk                   g_talk;
 static int                          g_talk_choice = 0;      // the answer the arrows are on
-static std::optional<game::Opening> g_opening;
+static std::optional<game::Opening> g_opening;              // the first flight, from sitting down in it until its craft has left again
 static bool                         g_he_left = false;      // Thad Martin has got off
 static bool                         g_story_wanted = false; // NEW STORY: once the world is there
 static constexpr int                k_story_pad = 2;        // Trantor's
-static constexpr double             k_story_lead = 76.0;    // s at the gate before the flight; it opens at 82 and shuts at 24
-static constexpr double             k_story_seat = 27.0;    // ... when whoever isn't in their seat yet is put there
-static bool                         g_boarding   = false;   // ... until then
+static constexpr double             k_story_clock = 1000.0; // where the clock stands as it opens: morning, and ten minutes before it gets dark
+static constexpr double             k_story_seat = 27.0;    // s before the first flight when whoever is aboard, but in no seat, is put in one
+static bool                         g_boarding   = false;   // Thad Martin is on his way to his seat
+// The people in the hub (docs/story/00-the-arrival.md): their scenes, whom the player is talking to, and how each has turned to them.
+static std::vector<game::TalkScene> g_hub_scenes;
+static int                          g_talk_to = -1;         // of g_hub_walk.people()
+static std::vector<float>           g_person_turn;
 static float                        g_story_dark = 0.0f;    // the fade that hides it, 0 to 1
 static std::string                  g_task;                 // what the player is to do now: task_text's name for it
 static double                       g_task_time  = 1e9;     // s since it was given
@@ -262,6 +272,13 @@ static std::optional<game::SaveGame> g_load_wanted;         // picked in the men
 static double                       g_saved_clock = -1;     // the trains' clock when the game was last saved or loaded
 static std::string                  g_cylinder;             // the world's name and seed: a save fits no other
 static int                          g_seed = 0;
+static std::string                  g_title;                // what it is called
+// The cylinder beside it, where the ferry goes: what it is called, and its folder, empty if it isn't installed.
+static std::string                  g_twin_title, g_twin_dir;
+// The cylinder the game began in, whose the story is. In the other nobody of it is met, and none of its places are.
+static std::string                  g_home;
+static bool at_home() { return g_home.empty() || g_home == g_cylinder; }
+static constexpr const char*        k_may_cross = "may_cross";  // the mark that opens the ferry in the story
 
 // The cellars, the lifts to them, and the notebook on the tablet (docs/decisions/0048-cellars-and-the-first-work-order.md).
 static game::Cellars  g_cellars;
@@ -271,6 +288,10 @@ struct LiftRide { int cellar = -1; bool down = false; double t = 0; };
 static LiftRide       g_lift;                   // under way while its cellar is one
 static float          g_lift_dark = 0.0f;       // the picture is dark while it runs
 static game::Notebook g_notebook;
+static game::Toolbox  g_toolbox;                // the tools the player has been given, or the console switched on
+static uint32_t       g_tools_seen = ~0u;       // those the story gave, as of the last frame: a new one is told of
+static std::string    g_tool_notice;            // what is said of one
+static double         g_tool_notice_left = 0;   // s
 static bool           g_notebook_page = false;  // what the tablet shows, instead of the map
 static float          g_notebook_near = 0.0f;   // 0..1: how far it has come up to be read
 static std::string    g_note_said;              // what came of the last comparison
@@ -331,7 +352,8 @@ static double g_scene_time = 0;     // s the picture has run: what sways and flo
 static game::ThrownLink     g_thrown_link;            // in a session
 static std::vector<game::OtherPlayer> g_others;       // its other players, as drawn
 static bool                 g_holding = false;        // a caught one is in hand
-static int                  g_throw_kind   = static_cast<int>(game::ThrownKind::ball);
+static int                  g_in_hand      = game::k_hand_ball;   // what of game::Toolbox's: a tool, or a kind to throw
+static double               g_wheel        = 0.0;    // of a notch, turned but not yet acted on
 static double               g_throw_held   = -1.0;   // s; < 0: not winding up
 static double               g_throw_notice = 0.0;    // s left of saying what is in hand
 static constexpr double     k_throw_windup = 0.8;    // s to the hardest throw
@@ -654,6 +676,30 @@ private:
     std::string m_parts;
 };
 
+// The folder a cylinder's world is in, among those beside the one being played: none if it isn't there. The first few
+// thousand bytes of its manifest say which it is (tools/cylinder.py); the whole is megabytes.
+static std::string find_world(const std::string& name, int seed)
+{
+    if (name.empty()) return {};
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path  here = fs::absolute(g_world_dir, ec).lexically_normal();
+    const fs::path  up   = (here.has_filename() ? here : here.parent_path()).parent_path();
+    for (const char* in : {"world", "", "worlds"})
+        for (const fs::path& top : {up, up.parent_path()}) {
+            const fs::path dir = *in && std::string_view(in) == "world" ? top / in : top / in / name;
+            std::ifstream  f(dir / "manifest.json", std::ios::binary);
+            std::string    head(8192, '\0');
+            f.read(head.data(), static_cast<std::streamsize>(head.size()));
+            head.resize(static_cast<size_t>(f.gcount()));
+            if (head.find("\"name\": \"" + name + "\",\n  \"title\"") == std::string::npos) continue;
+            const std::string key = "\"cylinder.seed\": ";
+            const size_t      at  = head.find(key);
+            if (at != std::string::npos && std::atoi(head.c_str() + at + key.size()) == seed) return dir.string();
+        }
+    return {};
+}
+
 static bool load_scene()
 {
     LoadClock clock;
@@ -674,11 +720,14 @@ static bool load_scene()
     // Side by side with the rest, which none of them needs: they only read the world, before anything is taken out of it.
     const world::Manifest& m = world->manifest;
     // Before the renderers take the modules out of it.
-    g_places   = game::find_story_places(*world, k_story_pad);
-    g_cylinder = m.cylinder;
-    g_seed     = m.seed;
+    g_cylinder   = m.cylinder;
+    g_seed       = m.seed;
+    g_title      = m.title;
+    g_twin_title = m.twin_title;
+    g_twin_dir   = find_world(m.twin, m.twin_seed);
+    g_places     = at_home() ? game::find_story_places(*world, k_story_pad) : game::StoryPlaces{};
     std::future<bool> collision = std::async(std::launch::async, [&] { return g_collision.build(*world); });
-    std::future<bool> clouds    = std::async(std::launch::async, [&] { return g_clouds.create(m.radius, m.map_w, m.map_h); });
+    std::future<bool> clouds    = std::async(std::launch::async, [&] { return g_clouds.create(m.radius, m.map_w, m.map_h, m.spin); });
     std::future<void> life      = std::async(std::launch::async, [&] { g_life.load(g_world_dir, m); });
 
     if (!g_world.create(*world, g_assets_dir)) {
@@ -702,7 +751,7 @@ static bool load_scene()
         fprintf(stderr, "load_scene: failed to build collision\n");
         return false;
     }
-    g_frame = physics::RotatingFrame::for_radius(m.radius);
+    g_frame = physics::RotatingFrame::for_radius(m.radius, m.spin);
     clock.done("the rest of the collision", 55);
 
     // Trees: drawn if their models are there (they collide either way). The renderer
@@ -850,10 +899,12 @@ static bool load_scene()
 
     // The passenger craft, once the drums they dock in are known.
     if (m.hubs && m.hubs->flights && g_hub_walk.count()) {
-        const std::string dir = g_assets_dir + "/models/craft";
-        if (auto shape = world::load_craft_shape(dir); shape && g_craft.create(m, *shape, g_hub_walk)) {
+        const std::string dir = g_assets_dir + "/models/craft", ferry_dir = g_assets_dir + "/models/ferry";
+        const auto ferry = m.hubs->ferry ? world::load_craft_shape(ferry_dir) : std::nullopt;
+        if (auto shape = world::load_craft_shape(dir); shape && g_craft.create(m, *shape, g_hub_walk, ferry ? &*ferry : nullptr)) {
+            const auto ferry_models = ferry ? world::load_craft_models(ferry_dir, *ferry) : std::nullopt;
             if (auto models = world::load_craft_models(dir, *shape)) {
-                if (!g_craft_models.create(m, g_craft, std::move(*models)))
+                if (!g_craft_models.create(m, g_craft, *models, ferry_models ? &*ferry_models : nullptr))
                     fprintf(stderr, "load_scene: craft shaders missing; the craft fly unseen\n");
                 else if (g_head_lights.create(), !g_craft_lights.create(m.radius))
                     fprintf(stderr, "load_scene: beacon shaders missing; the craft fly without lights\n");
@@ -916,6 +967,7 @@ static bool load_scene()
 static void start_scene()
 {
     const world::Manifest& m = *g_loaded;
+    if (g_home.empty()) g_home = g_cylinder;
     for (const auto& [word, at] : {std::pair{"job", g_places.job}, std::pair{"flat", g_places.flat}, std::pair{"diner", g_places.diner}})
         if (at) g_story.words[word] = g_signs.address((*at)[0], (*at)[1]);
     g_sound.set_world(m, std::move(g_belfries));
@@ -953,7 +1005,7 @@ static void start_scene()
 
     // Join after the load, not before: the load blocks for seconds, long enough
     // for the server to start counting a silent client as gone.
-    if (!g_connect_host.empty()) {
+    if (!g_connect_host.empty() && g_net.status() == net::Client::Status::Idle) {
         if (g_net.connect(g_connect_host, g_connect_port, g_connect_invite))
             printf("net: connecting to %s\n", g_net.endpoint().c_str());
         else
@@ -978,8 +1030,14 @@ static std::string task_text(const std::string& task)
 {
     const auto key   = [](input::Action a) { return "[" + g_input.label(a) + "]"; };
     const auto place = [](const char* word) { return g_story.fill("{" + std::string(word) + "}"); };
-    if (task == "board") return "Board the craft for Trantor. Your seat is at the window, beside the man in the suit.";
-    if (task == "order_1") return "Work order 1: the cooling under " + place("job") + ". It is marked on your tablet " + key(input::Action::Tablet) + ".";
+    if (task == "board")
+        return "Work order 1 is under " + place("job") + ", in Trantor. Take a craft down from the gates: any will do, and the boards say where each one goes. "
+               "There are people here to talk to first, if you like.";
+    if (task == "order_1") {
+        const bool far = g_places.job && std::hypot(world::wrap_dx(g_cam.x - (*g_places.job)[0]), g_cam.y - (*g_places.job)[1]) > 3000.0;
+        return "Work order 1: the cooling under " + place("job") + (far ? ", in Trantor. The trains go there from here" : "") + ". It is marked on your tablet "
+               + key(input::Action::Tablet) + ".";
+    }
     if (task == "address_1") return "This is the address. The lift with the red lamp, at the back of the lobby, goes down to the cellar.";
     if (task == "cellar_1")
         return "The supply reads warm, they say. Look round, see to it, and sign the card on the exchanger. What you find goes into your notebook "
@@ -992,33 +1050,176 @@ static std::string task_text(const std::string& task)
     return {};
 }
 
-// Starts it at the opening: the clock is set to its flight's boarding, and the player stands at the gate. Not in a session,
+// What the story has given the player, a bit for each tool.
+static uint32_t tools_given()
+{
+    uint32_t given = 0;
+    for (size_t k = 0; k < game::k_tools; ++k)
+        if (game::Toolbox::given(g_story, static_cast<game::Tool>(k))) given |= 1u << k;
+    return given;
+}
+
+static void say_of_tool(std::string what)
+{
+    g_tool_notice      = std::move(what);
+    g_tool_notice_left = 6.0;
+}
+
+// Switches one on or off, whatever the story says: the console's (Tools). A suit switched off in the air is folded away.
+static void switch_tool(game::Tool t, bool on)
+{
+    g_toolbox.set(t, on);
+    g_tool_notice_left = 0;     // what it says may no longer be so
+    if (t == game::Tool::Wingsuit && !on && g_player != entt::null && game::player_view(g_registry, g_player, g_cylinder_radius).suit)
+        game::toggle_suit(g_registry, g_player, g_cam_yaw);
+}
+
+// Q. What one hasn't been given one can't put on, but what is on comes off.
+static void use_suit()
+{
+    const bool on = game::player_view(g_registry, g_player, g_cylinder_radius).suit;
+    if (!on && !g_toolbox.has(g_story, game::Tool::Wingsuit)) say_of_tool("You have no wingsuit");
+    else game::toggle_suit(g_registry, g_player, g_cam_yaw);
+}
+
+// Takes one of what there is to hold in hand: a tool, or a thing to throw.
+static void take_in_hand(int slot)
+{
+    if (!g_toolbox.can_hold(g_story, slot)) {
+        say_of_tool(std::string("You have no ") + game::spec(game::k_handheld[static_cast<size_t>(slot)]).name);
+        return;
+    }
+    // Whatever was caught is let go of, for this instead.
+    if (!g_noclip && g_player != entt::null) game::throw_held(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch, 0.0f, &g_craft);
+    g_in_hand          = slot;
+    g_throw_held       = -1.0;
+    g_throw_notice     = 2.0;
+    g_tool_notice_left = 0;
+}
+
+// Tells the player of a tool that somebody has just given them, once they are done talking.
+static void update_tools(double dt)
+{
+    g_tool_notice_left = std::max(0.0, g_tool_notice_left - dt);
+    if (!g_toolbox.can_hold(g_story, g_in_hand)) g_in_hand = game::k_hand_ball;     // taken away, or another game loaded
+    if (g_talk.active()) return;
+    const uint32_t given = tools_given(), fresh = given & ~g_tools_seen;
+    g_tools_seen = given;
+    for (size_t k = 0; k < game::k_tools; ++k)
+        if (fresh >> k & 1) {
+            const auto t = static_cast<game::Tool>(k);
+            const int  slot = game::hand_slot(t);
+            say_of_tool(std::string("The ") + game::spec(t).name + " is yours. ["
+                        + (slot < 0 ? g_input.label(input::Action::Suit) + "] puts it on, in the air"
+                                    : g_input.label(static_cast<input::Action>(static_cast<int>(input::Action::Pick1) + slot)) + "] takes it in hand"));
+        }
+}
+
+static void draw_tool_notice()
+{
+    if (g_tool_notice_left <= 0) return;
+    if (!g_crt.ready()) {
+        bgfx::dbgTextPrintf(2, 12, 0x8E, " %s ", g_tool_notice.c_str());
+        return;
+    }
+    const float s = g_height / 720.0f, px = 26 * s, wide = 0.5f * g_crt.width(g_tool_notice, px) + 16 * s, x = 0.5f * g_width, y = 0.64f * g_height;
+    g_crt.panel(x - wide, y - 0.9f * px, x + wide, y + 0.9f * px, 0.55f);
+    g_crt.print(g_tool_notice, x, y, px, 0.9f);
+}
+
+// The scenes of the people in the hub: false if they can't be read, or if there is nobody there to have them with.
+static bool load_hub_scenes()
+{
+    g_hub_scenes.clear();
+    for (const char* name : {"arrival", "lounge"})
+        if (auto s = game::TalkScene::load(g_assets_dir + "/story/" + name + ".talk")) g_hub_scenes.push_back(std::move(*s));
+    g_person_turn.assign(g_hub_walk.people().size(), 0.0f);
+    g_talk_to = -1;
+    return g_hub_scenes.size() == 2 && !g_hub_walk.people().empty();
+}
+
+// The scene that a person in the hub has their say in, if any.
+static const game::TalkScene* scene_of(const std::string& person)
+{
+    for (const game::TalkScene& s : g_hub_scenes)
+        if (s.find(person) >= 0) return &s;
+    return nullptr;
+}
+
+// What the player knows them by.
+static std::string known_as(const std::string& person)
+{
+    if (const game::TalkScene* s = scene_of(person))
+        for (const auto& who : s->speakers)
+            if (who.tag == person) return who.stranger.empty() || g_story.has("met_" + person) ? who.name : who.stranger;
+    return person;
+}
+
+// Starts talking to somebody in the hub, from the beginning or, another time, from there.
+static bool talk_to(const std::string& person)
+{
+    const game::TalkScene* s = scene_of(person);
+    if (!s || g_talk.active()) return false;
+    const auto& people = g_hub_walk.people();
+    for (size_t k = 0; k < people.size(); ++k)
+        if (people[k].name == person) g_talk_to = static_cast<int>(k);
+    g_talk.start(*s, g_story, g_story.has("talked_" + person) ? person + "_again" : person);
+    g_talk_choice = 0;
+    return true;
+}
+
+// Who is in the hub: whoever the Corporation sends is always there, the passengers until the player has flown.
+static void update_hub_people()
+{
+    uint32_t    here   = 0;
+    const auto& people = g_hub_walk.people();
+    for (size_t k = 0; k < people.size() && k < 32 && at_home(); ++k)
+        if (g_story.has("arrived") && (people[k].name == "ruth" || !g_story.has("met_him"))) here |= 1u << k;
+    g_hub_walk.present = here;
+}
+
+// Until he has sat down beside the player, there is a free seat beside every free seat.
+static bool seats_in_pairs() { return g_opening || (g_story.has("arrived") && !g_story.has("met_him")); }
+
+static bool rides(int craft, int seat)
+{
+    return game::rider_in(g_craft.shape(craft).seats, game::craft_key(craft), seat, game::k_craft_riders, seats_in_pairs());
+}
+
+// Starts it at the arrival: the player stands in the hub's lounge, where somebody has come to meet them. Not in a session,
 // whose clock is the server's; nor in a world without the craft.
 static bool start_story()
 {
-    if (g_net.status() != net::Client::Status::Idle || !g_craft.enabled() || g_player == entt::null) return false;
-    const auto plan = game::plan_opening(g_craft, g_hub_walk, k_story_pad, k_day_length, k_story_lead);
-    if (!plan || !game::TalkScene::load(g_assets_dir + "/story/flight_down.talk")) return false;
-    g_trains.clock = g_hub_walk.clock = g_craft.clock = plan->start;
-    game::place_in_hub(g_registry, g_player, g_cylinder_radius, g_hub_walk, plan->gate.at);
+    if (g_net.status() != net::Client::Status::Idle || !g_craft.enabled() || g_player == entt::null || !at_home()) return false;
+    const auto at = g_hub_walk.spawn();
+    if (!at || !load_hub_scenes() || !game::TalkScene::load(g_assets_dir + "/story/flight_down.talk")) return false;
+    g_trains.clock = g_hub_walk.clock = g_craft.clock = k_story_clock;
+    game::place_in_hub(g_registry, g_player, g_cylinder_radius, g_hub_walk, at->at);
     g_noclip     = false;
-    g_cam_yaw    = static_cast<float>(plan->gate.yaw);
+    g_cam_yaw    = static_cast<float>(at->yaw);
     g_cam_pitch  = 0.0f;
     g_cam        = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
     game::Story fresh;
     fresh.first_name = g_story.first_name;
     fresh.words      = g_story.words;
     g_story          = std::move(fresh);
-    g_opening    = plan;
+    g_story.marks.insert("arrived");
+    g_tools_seen = tools_given();
+    g_opening.reset();
     g_he_left    = false;
-    g_boarding   = true;
-    g_story_dark = 0.0f;
+    g_boarding   = false;
+    g_story_dark = 1.0f;        // it opens out of the dark
     g_talk.stop();
     g_notebook.load(g_assets_dir + "/story/notebook.pairs");
     g_notebook.selected = 0;
     g_notebook.held     = -1;
-    set_task("board");
-    return true;
+    g_map_view.marked   = false;
+    set_task("");
+    update_hub_people();
+    // Whoever meets them stands a little aside of the way to the gates: they face each other.
+    for (const auto& p : g_hub_walk.people())
+        if (p.name == "ruth") g_cam_yaw = static_cast<float>(std::atan2(p.at.x - at->at.x, p.at.y - at->at.y));
+    return talk_to("ruth");
 }
 
 // Whether the clock waits for the conversation: on the pad, before the craft would shut its door on it.
@@ -1026,7 +1227,8 @@ static bool story_holds_clock()
 {
     if (!g_opening || !g_talk.active()) return false;
     double left = 0;
-    return g_craft.phase(g_opening->craft, g_trains.clock, &left) == game::CraftPhase::Pad && left < 14.0;
+    const game::CraftPhase p = g_craft.phase(g_opening->craft, g_trains.clock, &left);
+    return (p == game::CraftPhase::Pad || p == game::CraftPhase::Berth) && left < 14.0;
 }
 
 static const char* const k_first_scene = "/story/first_cellar.talk";
@@ -1047,12 +1249,13 @@ static game::StoryPlaces::Place place_of(const std::string& claim)
 }
 
 // The first work order: an address, and what to do there.
-static void give_first_order()
+static void give_first_order(const char* task)
 {
     if (!g_places.job || g_first_cellar < 0) return;
-    set_task("order_1");
+    set_task(task);
     mark_place(g_places.job);
     g_story.marks.insert("work_order_1");
+    g_story.marks.insert("sent");
 }
 
 // Looks at something in the first work order's cellar: what is said of it is its node of the scene.
@@ -1071,6 +1274,8 @@ static void follow_first_order()
     if (!g_story.has("work_order_1") || !g_places.job || g_talk.active() || g_lift.cellar >= 0) return;
     const auto once = [](const char* mark) { return g_story.marks.insert(mark).second; };
     const bool down = g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) == g_first_cellar;
+    // Out of the hub some other way than by a craft.
+    if (g_task == "board" && !g_noclip && game::player_hub(g_registry, g_player).hub < 0 && game::player_craft(g_registry, g_player).craft < 0) set_task("order_1");
     const auto at   = [&](const game::StoryPlaces::Place& p) {
         return !down && p && g_cam.alt < 6.0 && g_cam.alt > 0 && std::hypot(world::wrap_dx(g_cam.x - (*p)[0]), g_cam.y - (*p)[1]) < 9.0;
     };
@@ -1089,36 +1294,64 @@ static void follow_first_order()
     if (g_story.has("met_him") && at(g_places.diner) && once("found_diner")) set_task("diner_found");
 }
 
-// Until the player sits beside him, or time runs out: then the picture goes dark a moment and they do.
+// The first flight from the hub, whichever it is: once the player has sat down in a craft in its bay, Thad Martin comes aboard and takes
+// the seat beside theirs. Whoever is still standing shortly before it leaves is in a seat after a moment's dark, and he beside them; so is
+// he where there is no time left for the walk.
 static void update_boarding(double dt)
 {
-    const double to_go  = g_opening->out - g_trains.clock;
-    const bool   aboard = game::player_craft(g_registry, g_player).craft == g_opening->craft;
-    bool         seated = aboard && game::player_seat(g_registry, g_player) == g_opening->seat;
-    if (!seated && to_go < k_story_seat) {
-        g_story_dark += static_cast<float>(dt) / 0.6f;
-        if (g_story_dark < 1.0f) return;
-        g_story_dark = 1.0f;
-        const auto& aisle = g_craft.shape().aisle;
-        game::board_craft(g_registry, g_player, g_cylinder_radius, g_craft, {g_opening->craft, aisle[0], aisle[1], aisle[2]});
-        g_cam_yaw   = game::sit(g_registry, g_player, nullptr, &g_craft, g_opening->seat);
-        g_cam_pitch = 0.0f;
-        g_cam       = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
-        seated      = true;
+    const int aboard = game::player_craft(g_registry, g_player).craft;
+    if (!g_opening) {
+        if (aboard < 0 || g_noclip || g_craft.phase(aboard, g_trains.clock) != game::CraftPhase::Bay) return;
+        const int seat = game::player_seat(g_registry, g_player);
+        if (seat >= 0) {
+            g_opening = game::join_flight(g_craft, aboard, seat, g_trains.clock);
+            if (!g_opening) return;
+            g_boarding = true;
+            g_he_left  = false;
+            game::strap_in(g_registry, g_player);
+            set_task("");
+        } else {
+            double left = 0;
+            g_craft.phase(aboard, g_trains.clock, &left);
+            left += g_craft.leg(aboard, game::CraftPhase::Drop);
+            if (left > k_story_seat) return;
+            g_story_dark += static_cast<float>(dt) / 0.6f;
+            if (g_story_dark < 1.0f) return;
+            g_story_dark = 1.0f;
+            const auto& at   = g_craft.shape(aboard);
+            const auto  here = game::player_craft(g_registry, g_player);
+            const int   free = game::nearest_free_seat(at.seats, game::craft_key(aboard), game::k_craft_riders, here.x, here.y, true);
+            if (free < 0) return;
+            g_cam_yaw   = game::sit(g_registry, g_player, nullptr, &g_craft, free);
+            g_cam_pitch = 0.0f;
+            g_cam       = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
+            return;
+        }
     }
-    if (!seated) return;
+    // Late: it is dark while he sits down.
+    if (!g_opening->walks && g_story_dark < 1.0f) {
+        g_story_dark = std::min(1.0f, g_story_dark + static_cast<float>(dt) / 0.4f);
+        return;
+    }
+    if (g_trains.clock < g_opening->seated) {
+        g_story_dark = std::max(0.0f, g_story_dark - static_cast<float>(dt) / 0.8f);
+        return;
+    }
     g_boarding = false;
-    game::strap_in(g_registry, g_player);
-    set_task("");
+    const auto& seats = g_craft.shape(g_opening->craft).seats;
+    if (std::fabs(seats[static_cast<size_t>(g_opening->seat)].x) > std::fabs(seats[static_cast<size_t>(g_opening->his_seat)].x)) g_story.marks.insert("at_window");
     if (auto scene = game::TalkScene::load(g_assets_dir + "/story/flight_down.talk")) g_talk.start(std::move(*scene), g_story);
 }
 
 static void update_story(double dt)
 {
     g_task_time += dt;
-    if (g_opening && g_boarding) {
+    update_tools(dt);
+    update_hub_people();
+    if (!g_talk.active() && g_story.has("sent") && !g_story.has("met_him") && (!g_opening || g_boarding)) {
+        const float dark = g_story_dark;
         update_boarding(dt);
-        return;
+        if (g_opening ? g_boarding : g_story_dark > dark) return;
     }
     g_story_dark = std::max(0.0f, g_story_dark - static_cast<float>(dt) / 0.8f);
     static std::string at;
@@ -1128,22 +1361,26 @@ static void update_story(double dt)
         at            = g_talk.node();
         g_talk_choice = 0;
     }
-    // Down, and he has said what he had to: the first work order.
-    if (talking && !g_talk.active() && g_opening && !g_story.has("work_order_1")) give_first_order();
+    if (talking && !g_talk.active()) {
+        g_talk_to = -1;
+        // Sent off to it; and down, or on the way, when he has said what he had to.
+        if (g_story.has("work_order_1") && !g_story.has("sent")) give_first_order("board");
+        else if (g_opening && !g_story.has("work_order_1_done")) set_task("order_1");
+    }
     follow_first_order();
     if (!g_opening || g_talk.active()) return;
     // The figures don't walk off a craft: he is gone when nobody is looking.
     const game::CraftPose p      = g_craft.pose(g_opening->craft, g_trains.clock);
     const bool            aboard = game::player_craft(g_registry, g_player).craft == g_opening->craft;
-    if (!g_he_left && p.landed && p.door >= 1) {
-        const auto&        seats = g_craft.shape().seats;
+    if (!g_he_left && (p.landed || p.berthed) && p.door >= 1) {
+        const auto&        seats = g_craft.shape(g_opening->craft).seats;
         const world::Seat& his   = seats[static_cast<size_t>(g_opening->his_seat)];
         const game::CraftPlace me = game::player_craft(g_registry, g_player);
         const double to = std::atan2(his.x - me.x, his.y - me.y);
         g_he_left = !aboard || std::fabs(std::remainder(to - g_cam_yaw, double(bx::kPi2))) > 1.3;
     }
     // From its next flight on the seat is anybody's.
-    if (g_he_left && !aboard && !p.landed) g_opening.reset();
+    if (g_he_left && !aboard && !p.landed && !p.berthed) g_opening.reset();
 }
 
 // -----------------------------------------------------------------------
@@ -1177,21 +1414,23 @@ static std::string whereabouts()
     return (g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) >= 0 ? "Under " : g_cam.alt > 300 ? "Over " : "") + address;
 }
 
-// Saves the game under a name of the player's. Why not, or nothing.
-static std::string save_game(const std::string& name)
+// The game as it is.
+static game::SaveGame game_now()
 {
-    if (std::string why = cannot_save(); !why.empty()) return why;
     game::SaveGame s;
-    s.name     = name;
     s.where    = whereabouts();
     s.saved_at = static_cast<int64_t>(std::time(nullptr));
     s.cylinder = g_cylinder;
     s.seed     = g_seed;
+    s.home     = g_home;
+    for (const auto& [word, to] : {std::pair{"job", &s.job}, std::pair{"flat", &s.flat}, std::pair{"diner", &s.diner}})
+        if (const auto w = g_story.words.find(word); w != g_story.words.end()) *to = w->second;
     s.clock    = g_trains.clock;
     s.story    = g_story;
     s.task     = g_task;
     s.opening  = g_opening.has_value();
     s.boarding = g_opening && g_boarding;
+    if (g_opening) s.flight = *g_opening;
     s.he_left  = g_he_left;
     game::save_body(g_registry, g_player, s);
     s.yaw    = g_cam_yaw;
@@ -1202,6 +1441,15 @@ static std::string save_game(const std::string& name)
     s.mark[0] = g_map_view.mark_x, s.mark[1] = g_map_view.mark_y;
     s.north  = g_map_north;
     s.across = g_map_across;
+    return s;
+}
+
+// Saves the game under a name of the player's. Why not, or nothing.
+static std::string save_game(const std::string& name)
+{
+    if (std::string why = cannot_save(); !why.empty()) return why;
+    game::SaveGame s = game_now();
+    s.name = name;
     std::string error;
     if (!g_saves.add(s, error)) {
         fprintf(stderr, "saves: %s\n", error.c_str());
@@ -1211,22 +1459,37 @@ static std::string save_game(const std::string& name)
     return {};
 }
 
+// Whether a saved game is of another world than the one loaded, or of this with the story in the other.
+static const std::string& home_of(const game::SaveGame& s) { return s.home.empty() ? s.cylinder : s.home; }
+static bool elsewhere(const game::SaveGame& s) { return s.cylinder != g_cylinder || s.seed != g_seed || home_of(s) != g_home; }
+
 // Goes back to a saved game. Why not, or nothing; then all is as it was.
 static std::string load_game(const game::SaveGame& s)
 {
     if (!g_scene_loaded || g_player == entt::null) return "The world isn't there yet";
     if (g_net.status() != net::Client::Status::Idle) return "Not in a session with others";
-    if (s.cylinder != g_cylinder || s.seed != g_seed) return "That is from another cylinder";
+    if (elsewhere(s)) return "That is from another cylinder";
     std::optional<game::Opening> opening;
-    if (s.opening && !(opening = game::plan_opening(g_craft, g_hub_walk, k_story_pad, k_day_length, k_story_lead))) return "Its flight isn't there";
+    if (s.opening) {
+        const int seats = static_cast<int>(g_craft.shape(s.flight.craft).seats.size());
+        const auto fits = [&](int k) { return k >= 0 && k < seats; };
+        if (s.flight.craft < 0 || s.flight.craft >= static_cast<int>(g_craft.count()) || !fits(s.flight.seat) || !fits(s.flight.his_seat)) return "Its flight isn't there";
+        opening = s.flight;
+    }
     if (!game::restore_body(g_registry, g_player, s, g_trains, g_hub_walk, g_craft)) return "It is from an older world";
     g_trains.clock = g_hub_walk.clock = g_craft.clock = s.clock;
     auto words    = std::move(g_story.words);
     g_story       = s.story;
     g_story.words = std::move(words);
+    if (!at_home())
+        for (const auto& [word, to] : {std::pair{"job", &s.job}, std::pair{"flat", &s.flat}, std::pair{"diner", &s.diner}})
+            if (!to->empty()) g_story.words[word] = *to;
     g_opening     = opening;
     g_boarding    = s.boarding;
     g_he_left     = s.he_left;
+    load_hub_scenes();
+    update_hub_people();
+    g_tools_seen  = tools_given();      // these aren't new
     g_task        = s.task;
     g_task_time   = 0;
     g_talk.stop();
@@ -1285,7 +1548,7 @@ static bool talk_input(input::Action a)
     using input::Action;
     if (!g_talk.active()) return false;
     const int n = static_cast<int>(g_talk.answers().size());
-    if (a >= Action::Pick1 && a <= Action::Pick6) {
+    if (a >= Action::Pick1 && a <= Action::Pick9) {
         g_talk.pick(static_cast<size_t>(a) - static_cast<size_t>(Action::Pick1));
         return true;
     }
@@ -1519,6 +1782,30 @@ static void gather_figures(const render::Sight& view_proj)
         }
     }
 
+    // Those who wait in the hub to be talked to. Whoever is talking turns to the player, one who sits only so far.
+    for (size_t k = 0; g_hub_walk.present >> k; ++k) {
+        if (!(g_hub_walk.present >> k & 1)) continue;
+        const game::HubSystem::Person& p = g_hub_walk.people()[k];
+        const game::DrumPlace         me = game::player_hub(g_registry, g_player);
+        float to = 0;
+        if (static_cast<int>(k) == g_talk_to && g_talk.active() && me.hub == p.at.hub) {
+            const double W = g_hub_walk.wrap(me.hub);
+            to = static_cast<float>(std::remainder(std::atan2(std::remainder(me.x - p.at.x, W), me.y - p.at.y) - p.yaw, double(bx::kPi2)));
+            if (p.sits) to = bx::clamp(to, -0.8f, 0.8f);
+        }
+        g_person_turn[k] += (to - g_person_turn[k]) * 0.12f;
+        render::FigureInstance f;
+        f.kind    = p.sits ? world::Figure::Sit : world::Figure::Stand;
+        f.seed    = p.seed;
+        f.variant = static_cast<int8_t>(g_figure_models[f.kind].variant(p.look));
+        f.indoors = true;
+        g_hub_walk.to_map(p.at, f.x, f.y, f.alt);
+        if (std::fabs(f.y - g_cam.y) > 150.0) continue;
+        // The drum's axes are the map's where it is (world::DrumMap).
+        f.face(static_cast<float>(p.yaw) + g_person_turn[k]);
+        g_figure_list.push_back(f);
+    }
+
     // And in the craft near the eyes, along the cabin's axes, whatever its attitude.
     for (size_t c = 0; c < g_craft.count(); ++c) {
         const int               ci = static_cast<int>(c);
@@ -1531,16 +1818,22 @@ static void gather_figures(const render::Sight& view_proj)
         const world::HubPoint e = fr.from_map(g_cam.x, g_cam.y, g_cam.alt);
         const double hd = std::hypot(std::hypot(e.x - p.o[0], e.y - p.o[1]), e.z - p.o[2]);
         if (std::min(std::sqrt(dx * dx + dy * dy + dz * dz), hd) > 200.0) continue;
-        const auto& seats = g_craft.shape().seats;
+        const auto& seats = g_craft.shape(ci).seats;
         for (size_t q = 0; q < seats.size(); ++q) {
-            if (!game::seat_taken(game::craft_key(ci), static_cast<int>(q), game::k_craft_riders)) continue;
             const bool his = g_opening && g_opening->craft == ci && g_opening->his_seat == static_cast<int>(q);
-            if (his && g_he_left) continue;
-            const world::Seat& s = seats[q];
+            if (his ? g_he_left || (g_boarding && !g_opening->walks) : !rides(ci, static_cast<int>(q))) continue;
+            world::Seat s = seats[q];
             render::FigureInstance f;
             f.kind = world::Figure::Sit;
             f.seed = his ? game::k_thad_martin : rider_seed(0x40000000u + static_cast<uint32_t>(c), static_cast<uint32_t>(q));
             f.indoors = true;
+            if (his) {
+                const game::HisWalk w = game::his_walk(g_craft.shape(ci), *g_opening, t);
+                if (!w.sits) f.kind = world::Figure::Walk, f.flap = static_cast<float>(w.stride);
+                f.variant = static_cast<int8_t>(g_figure_models[f.kind].variant(game::k_his_look));
+                s.x = static_cast<float>(w.x), s.y = static_cast<float>(w.y), s.z = static_cast<float>(w.z);
+                s.fx = static_cast<float>(w.fx), s.fy = static_cast<float>(w.fy);
+            }
             const double at[3] = {s.x, s.y, s.z};
             fr.to_map(game::CraftSystem::to_hub(p, at), f.x, f.y, f.alt);
             // Whoever is talking to the player in the next seat turns to them.
@@ -1844,12 +2137,13 @@ static void update_player(double dt, bool take_input)
 static void throw_in_hand(float power)
 {
     if (g_player == entt::null) return;
-    const auto kind = static_cast<game::ThrownKind>(g_throw_kind);
     if (!g_noclip && game::held_thrown(g_registry) != entt::null) {
         game::throw_held(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch, power, &g_craft);
         g_holding = false;
         return;
     }
+    if (g_in_hand < game::k_hand_throw) return;     // a tool
+    const auto kind = static_cast<game::ThrownKind>(g_in_hand - game::k_hand_throw);
     if (!g_noclip) {
         game::throw_one(g_registry, g_player, g_cylinder_radius, kind, g_cam_yaw, g_cam_pitch, power, &g_craft);
         return;
@@ -2195,7 +2489,16 @@ static void cellar_lamps(render::TreeShadowBinding& out)
 static render::Sight look_out(const float view_proj[16])
 {
     if (g_cellars.in(g_cam.x, g_cam.y, g_cam.alt) >= 0) return {};
-    const auto in = g_world.culling ? g_hub_walk.find(g_cam.x, g_cam.y, g_cam.alt) : std::nullopt;
+    auto in = g_world.culling ? g_hub_walk.find(g_cam.x, g_cam.y, g_cam.alt) : std::nullopt;
+    if (!in && g_world.culling && g_craft.ferry() >= 0) {
+        // In the bay behind the steel wall, or the lock: by the ferry's doorway, through the drum, or not at all.
+        const world::HubPoint at = g_craft.frame().from_map(g_cam.x, g_cam.y, g_cam.alt);
+        const auto&           r  = g_craft.rails();
+        if (at.z < r.gate[3] + 0.6 && std::hypot(at.x, at.y) < r.rest + 0.5) {
+            if (g_craft.lobby_gate(g_craft.clock) <= 0) return {};
+            in = game::DrumPlace{g_craft.hub(), g_craft.lobby_x(), g_craft.frame().inward * (r.gate[3] + 1.0), 1.0};
+        }
+    }
     if (!in) return view_proj;
     uint32_t open = 0;
     for (int bay = 0; bay < g_craft.bays(); ++bay)
@@ -2679,7 +2982,7 @@ static void find_target()
             g_craft.look_in_cabin(in->craft, d, g_cam.x, g_craft.clock, yaw, pitch);
             const double eye[3] = {in->x, in->y, in->z}, c = std::cos(pitch);
             const double look[3] = {std::sin(yaw) * c, std::cos(yaw) * c, std::sin(pitch)};
-            const int seat = game::seat_in_view(g_craft.shape().seats, game::craft_key(in->craft), game::k_craft_riders, eye, look);
+            const int seat = game::seat_in_view(g_craft.shape(in->craft).seats, game::craft_key(in->craft), game::k_craft_riders, eye, look, 2.5, seats_in_pairs());
             if (seat >= 0) {
                 g_target = Target{use_key() + " sit down", [seat] {
                                       const auto at = game::floating_in(g_registry, g_player, g_hub_walk, g_craft);
@@ -2707,11 +3010,18 @@ static void find_target()
     if (const int c = riding_craft(); c >= 0) {
         const game::CraftPlace at = game::player_craft(g_registry, g_player);
         const double eye[3] = {at.x, at.y, at.z + game::k_eye_height};
-        const int k = game::seat_in_view(g_craft.shape().seats, game::craft_key(c), game::k_craft_riders, eye, d);
+        const int k = game::seat_in_view(g_craft.shape(c).seats, game::craft_key(c), game::k_craft_riders, eye, d, 2.5, seats_in_pairs());
         if (k >= 0) offer(k);
         return;
     }
-    if (game::player_hub(g_registry, g_player).hub >= 0) return;
+    if (game::DrumPlace at = game::player_hub(g_registry, g_player); at.hub >= 0) {
+        at.alt += game::k_eye_height;
+        if (const int k = g_hub_walk.person_in_view(at, d); k >= 0) {
+            const std::string& name = g_hub_walk.people()[static_cast<size_t>(k)].name;
+            if (scene_of(name)) g_target = Target{use_key() + " talk to " + known_as(name), [name] { talk_to(name); }};
+        }
+        return;
+    }
     if (const int c = g_cellars.in(g_cam.x, g_cam.y, g_cam.alt); c >= 0) {
         if (g_cellars.in_car(c, g_cam.x, g_cam.y, g_cam.alt)) {
             g_target = Target{use_key() + " up to the lobby", [c] { g_lift = {c, false, 0}; }};
@@ -2748,11 +3058,17 @@ static void draw_prompt()
     if (g_throw_held >= 0 || g_throw_notice > 0) {
         // What is in hand, and how hard it would go.
         const entt::entity held = g_noclip ? entt::entity{entt::null} : game::held_thrown(g_registry);
-        const auto  kind = held != entt::null ? g_registry.get<game::Thrown>(held).kind : static_cast<game::ThrownKind>(g_throw_kind);
-        const char* name = game::thrown_spec(kind).name;
-        const int   bars = static_cast<int>(10.0 * std::clamp(g_throw_held / k_throw_windup, 0.0, 1.0) + 0.5);
-        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(26)), g_tablet_raise > 0.5f ? row - 4 : row + 2, 0x8F, " %-10s [%.*s%.*s] ", name, bars,
-                            "==========", 10 - bars, "          ");
+        const uint16_t at = g_tablet_raise > 0.5f ? row - 4 : row + 2;
+        if (held == entt::null && g_in_hand < game::k_hand_throw) {
+            const game::ToolSpec& tool = game::spec(game::k_handheld[static_cast<size_t>(g_in_hand)]);
+            const std::string     says = std::string(" ") + tool.name + (tool.built ? " " : " (not built yet) ");
+            bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(says.size())), at, 0x8F, "%s", says.c_str());
+        } else {
+            const auto  kind = held != entt::null ? g_registry.get<game::Thrown>(held).kind : static_cast<game::ThrownKind>(g_in_hand - game::k_hand_throw);
+            const char* name = game::thrown_spec(kind).name;
+            const int   bars = static_cast<int>(10.0 * std::clamp(g_throw_held / k_throw_windup, 0.0, 1.0) + 0.5);
+            bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(26)), at, 0x8F, " %-10s [%.*s%.*s] ", name, bars, "==========", 10 - bars, "          ");
+        }
     }
     if (!g_target) return;
     // On a backing: what it acts on is under the cross.
@@ -2768,11 +3084,11 @@ static void draw_ride(uint16_t row)
     if (ride.train < 0) return;
     const game::TrainState s = g_trains.state(ride.train, g_trains.clock);
     const char* to = s.axial ? (s.heading > 0 ? "up the axis" : "down the axis")
-                             : (s.heading > 0 ? "spinward" : "anti-spinward");
+                             : (s.heading * g_frame.spin > 0 ? "spinward" : "anti-spinward");
     static const char* const k_what[] = {"TRAIN", "LOCAL", "EXPRESS"};
     const char*  what   = k_what[static_cast<size_t>(s.service)];
     const double r      = g_cylinder_radius - s.alt;
-    const double rim    = g_frame.omega * r + (s.axial ? 0.0 : s.v);
+    const double rim    = g_frame.omega * r + (s.axial ? 0.0 : g_frame.spin * s.v);
     const double weight = rim * rim / r / (g_frame.omega * g_frame.omega * g_cylinder_radius);
     if (s.stopped)
         bgfx::dbgTextPrintf(1, row, 0x0E, "%s %d  %s, %.2f g, leaves in %.0f s", what, ride.train, to, weight, std::ceil(s.left));
@@ -2807,6 +3123,10 @@ static void draw_craft(uint16_t row)
     case game::CraftPhase::Back: snprintf(what, sizeof what, "flying %s, %.0f s", !gallery ? "up to the hub" : pad < 0 ? "back to the hub" : "up to the gallery", std::ceil(left)); break;
     case game::CraftPhase::Axis: snprintf(what, sizeof what, "coming in along the axis, %.0f s", std::ceil(left)); break;
     case game::CraftPhase::Dock: snprintf(what, sizeof what, "docking in bay %d, %.0f s", g_craft.bay_of(c), std::ceil(left)); break;
+    case game::CraftPhase::Arrive: snprintf(what, sizeof what, "the ferry, at the lounge in %.0f s", std::ceil(left)); break;
+    case game::CraftPhase::Lounge: snprintf(what, sizeof what, "the ferry, leaves in %.0f s", std::ceil(left)); break;
+    case game::CraftPhase::Depart: snprintf(what, sizeof what, "the ferry, outside in %.0f s", std::ceil(left)); break;
+    case game::CraftPhase::Away: snprintf(what, sizeof what, "the ferry, comes in in %.0f s", std::ceil(left)); break;
     }
     bgfx::dbgTextPrintf(1, row, 0x0E, "CRAFT %d  %s, %.2f g", c, what, weight);
 }
@@ -2822,6 +3142,13 @@ static void draw_afloat(uint16_t row)
 // -----------------------------------------------------------------------
 // Scene teardown
 // -----------------------------------------------------------------------
+
+// As it was before the first world was loaded: renderers keep lists that a load adds to.
+template <typename T> static void anew(T& x)
+{
+    std::destroy_at(&x);
+    std::construct_at(&x);
+}
 
 static void free_scene()
 {
@@ -2865,6 +3192,143 @@ static void free_scene()
     g_trees.destroy();
     g_world.destroy();
     g_scene_loaded = false;
+}
+
+// -----------------------------------------------------------------------
+// From one cylinder to the other (docs/decisions/0053-crossing-to-the-other-cylinder.md)
+// -----------------------------------------------------------------------
+
+// Only one world fits: the one is unloaded, and then the other loaded, behind a card that says so. The ferry's riders go
+// across so, in the lock with its hatch shut; and a saved game of the other cylinder is gone back to in the same way.
+struct Crossing
+{
+    std::string    from, leaving, going;    // the folder to come back to if the other can't be loaded; what the two are called
+    game::SaveGame ride;                    // the rider as they left
+    bool           riding = false;
+    enum class Stage { Leaving, Freed, Loading } stage = Stage::Leaving;
+    int            frames = 0;              // the card has been up
+    uint64_t       since  = 0;              // ns
+};
+static std::optional<Crossing> g_crossing;
+static float                   g_cross_dark = 0.0f;
+static constexpr double        k_cross_lead = 7.0;      // s aboard on the other side before the ferry sets out from the lock
+static constexpr double        k_cross_card = 1.0;      // s that the unloading is on the screen at least
+
+static void start_load()
+{
+    g_load_percent = 0;
+    g_load         = Load::Running;
+    g_loader       = std::thread([] { g_load = load_scene() ? Load::Done : Load::Failed; });
+}
+
+static void leave_world(std::string to, std::string going)
+{
+    Crossing c;
+    c.from    = g_world_dir;
+    c.leaving = g_title;
+    c.going   = std::move(going);
+    c.since   = SDL_GetTicksNS();
+    g_world_dir     = std::move(to);
+    g_cam_from_args = g_view_from_args = false;
+    g_crossing      = std::move(c);
+    g_load          = Load::Running;    // from here on the scene is nobody's
+    g_load_percent  = 0;
+    g_scene_loaded  = false;
+}
+
+// Goes back to a saved game of another cylinder, if that is there. Why not, or nothing: then it is under way.
+static std::string cross_to(const game::SaveGame& s)
+{
+    const std::string dir = s.cylinder == g_cylinder && s.seed == g_seed ? g_world_dir : find_world(s.cylinder, s.seed);
+    if (dir.empty()) return "That is in another cylinder, which isn't installed";
+    leave_world(dir, s.cylinder == g_cylinder ? g_title : dir == g_twin_dir ? g_twin_title : "");
+    g_home        = home_of(s);
+    g_load_wanted = s;
+    return {};
+}
+
+// The ferry with the player aboard, out of sight in the lock: the picture goes dark, and they are off.
+static void update_crossing(double dt)
+{
+    const int f = g_craft.ferry();
+    // The story opens the ferry when it gets there; without one it is open, and so is the way home.
+    g_craft.lounge_shut = at_home() && !g_story.marks.empty() && !g_story.has(k_may_cross);
+    double     left = 0;
+    const bool off  = f >= 0 && !g_noclip && !g_twin_dir.empty() && g_net.status() == net::Client::Status::Idle && !g_talk.active()
+                   && riding_craft() == f && g_craft.phase(f, g_craft.clock, &left) == game::CraftPhase::Away && left > 5.0 * k_cross_lead
+                   && g_craft.hatch(g_craft.clock) <= 0;
+    g_cross_dark = std::clamp(g_cross_dark + static_cast<float>(off ? dt : -dt) / 1.2f, 0.0f, 1.0f);
+    if (g_cross_dark < 1.0f) return;
+    game::SaveGame ride = game_now();
+    leave_world(g_twin_dir, g_twin_title);
+    g_crossing->ride   = std::move(ride);
+    g_crossing->riding = true;
+}
+
+// Each frame while one is under way: lets go of the one world, a frame or two after it was last drawn, and starts on the other.
+static void step_crossing()
+{
+    Crossing& c = *g_crossing;
+    ++c.frames;
+    if (c.stage == Crossing::Stage::Leaving && c.frames > 2) {
+        free_scene();
+        for (render::BridgeRenderer* r : {&g_bridges, &g_maglev, &g_stations, &g_props, &g_shops, &g_eateries, &g_lobbies, &g_cellar_models, &g_fronts,
+                                          &g_cathedrals, &g_riverwalk, &g_marina, &g_diners, &g_street_signs, &g_lamps, &g_landmarks, &g_features})
+            anew(*r);
+        anew(g_world), anew(g_trees), anew(g_water), anew(g_lamp_lights), anew(g_markings), anew(g_train_models), anew(g_clouds), anew(g_beacons);
+        anew(g_figures), anew(g_figure_models), anew(g_craft_models), anew(g_craft_lights), anew(g_head_lights), anew(g_boat_lights), anew(g_hubs);
+        anew(g_sky), anew(g_pipes), anew(g_tablet), anew(g_avatars), anew(g_balls), anew(g_tint);
+        anew(g_collision), anew(g_life), anew(g_signs), anew(g_cellars), anew(g_ground_seats), anew(g_trains);
+        g_figure_list.clear(), g_sign_list.clear(), g_beams.clear(), g_avatar_list.clear(), g_others.clear();
+        g_target.reset();
+        game::clear_thrown(g_registry);
+        g_registry.clear();
+        g_player = entt::null;
+#ifdef __GLIBC__
+        malloc_trim(0);     // it keeps over a gigabyte of what was let go of, in pieces, and each crossing would add some
+#endif
+        c.stage  = Crossing::Stage::Freed;
+        c.frames = 0;
+    } else if (c.stage == Crossing::Stage::Freed && c.frames > 2 && (SDL_GetTicksNS() - c.since) * 1e-9 > k_cross_card) {
+        // What was destroyed is only free again some frames on.
+        c.stage = Crossing::Stage::Loading;
+        start_load();
+    }
+}
+
+// The other world is there, or isn't: true if there is one to go on in.
+static bool end_crossing()
+{
+    if (g_load == Load::Failed) {
+        if (g_world_dir == g_crossing->from) return false;
+        fprintf(stderr, "crossing: %s can't be loaded; back to %s\n", g_world_dir.c_str(), g_crossing->from.c_str());
+        g_world_dir       = g_crossing->from;
+        g_crossing->going = g_crossing->leaving;
+        g_crossing->stage = Crossing::Stage::Leaving;       // what there is of it is let go of
+        g_crossing->frames = 0;
+        g_load            = Load::Running;
+        g_load_wanted.reset();
+    }
+    return true;
+}
+
+// In the same seat, in the lock of the other hub, before its hatch opens; the clock is the two cylinders' one.
+static void arrive_across()
+{
+    game::SaveGame s = std::move(g_crossing->ride);
+    const int f = g_craft.ferry();
+    if (f >= 0) {
+        const double day = g_craft.cycle(f), in = g_craft.release(f) - k_cross_lead;
+        s.clock = in + day * std::ceil((s.clock - in) / day);
+    }
+    s.body.craft.craft = f;
+    s.cylinder = g_cylinder;
+    s.seed     = g_seed;
+    s.marked   = false;
+    if (const std::string why = load_game(s); !why.empty()) fprintf(stderr, "crossing: %s\n", why.c_str());
+    if (g_crossing->leaving == g_title) g_twin_dir.clear();     // back again: it isn't tried twice
+    g_saved_clock = -1;
+    printf("crossing: from %s to %s\n", g_crossing->leaving.c_str(), g_title.c_str());
 }
 
 // -----------------------------------------------------------------------
@@ -3181,6 +3645,8 @@ int main(int argc, char* argv[])
                         &g_net, &g_net_time, &g_trees, &g_light, &g_figures, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
                         &g_telemetry, &g_tablet_up, &g_map_across, &g_map_north, &g_map_view, &g_fov};
         g_debug_host.held = &g_held_keys;
+        g_debug_host.toolbox     = &g_toolbox;
+        g_debug_host.switch_tool = switch_tool;
         g_debug_host.start_story = start_story;
         g_debug_host.use   = [] { if (!g_noclip && !talk_input(input::Action::Use)) interact(); };
         g_debug_host.talk  = &g_talk;
@@ -3188,10 +3654,11 @@ int main(int argc, char* argv[])
         g_debug_host.story = &g_story;
         g_debug_host.give_order = [] {
             g_notebook.load(g_assets_dir + "/story/notebook.pairs");
-            give_first_order();
+            give_first_order("order_1");
             return g_story.has("work_order_1");
         };
         g_debug_host.look_at       = look_at;
+        g_debug_host.talk_to       = [](const std::string& name) { return g_story.has("arrived") && talk_to(name); };
         g_debug_host.save_game     = [](std::string& name) {
             if (name.empty()) name = g_saves.free_name(g_story.date());
             return save_game(name);
@@ -3229,7 +3696,7 @@ int main(int argc, char* argv[])
     // What the menu offers: once playing, to go on; joining a server, only that.
     struct Item { const char* text; enum { Play, NewStory, Save, Load, Credits, Quit } does; };
     const auto menu_items = [&]() -> std::vector<Item> {
-        const bool playing = g_scene_loaded || g_load_failed || g_story_wanted || g_load_wanted;
+        const bool playing = g_scene_loaded || g_crossing || g_load_failed || g_story_wanted || g_load_wanted;
         std::vector<Item> items;
         if (!playing && g_connect_host.empty()) items.push_back({"NEW STORY", Item::NewStory});
         else items.push_back({playing ? "RESUME" : "PLAY", Item::Play});
@@ -3289,7 +3756,7 @@ int main(int argc, char* argv[])
     // ---------------------------------------------------------------
     // Game loop
     // ---------------------------------------------------------------
-    g_loader = std::thread([] { g_load = load_scene() ? Load::Done : Load::Failed; });
+    start_load();
     uint64_t last_ticks = SDL_GetTicksNS();
     int      shot_frame = 0;   // world frames rendered in --shot mode
     // --film: the moment being drawn, 0 at the first frame, and how many pictures were asked for.
@@ -3398,7 +3865,7 @@ int main(int argc, char* argv[])
                         g_load_wanted = game;       // once the world is there
                         screen        = Screen::Game;
                     } else {
-                        menu_note = load_game(game);
+                        menu_note = elsewhere(game) ? cross_to(game) : load_game(game);
                         if (menu_note.empty()) screen = Screen::Game;
                     }
                     if (screen == Screen::Game) {
@@ -3484,25 +3951,29 @@ int main(int argc, char* argv[])
                     case Action::MapNorth:  if (g_tablet_up) g_map_north = !g_map_north; break;
                     case Action::MapMark:   if (g_tablet_up) mark_map(); break;
                     case Action::Use:       if (!g_noclip) interact(); break;
-                    case Action::Suit:      if (walking) game::toggle_suit(g_registry, g_player, g_cam_yaw); break;
+                    case Action::Suit:      if (walking) use_suit(); break;
                     // Throwing: the button winds up, and lets go when it does.
                     case Action::Throw:     if (!scripted) g_throw_held = 0.0; break;
                     case Action::Pick1: case Action::Pick2: case Action::Pick3:
-                    case Action::Pick4: case Action::Pick5: case Action::Pick6: {
-                        const int kind = static_cast<int>(press.action) - static_cast<int>(Action::Pick1);
-                        if (kind >= static_cast<int>(game::ThrownKind::count)) break;
-                        // Whatever was caught is let go of, for this instead.
-                        if (walking) game::throw_held(g_registry, g_player, g_cylinder_radius, g_cam_yaw, g_cam_pitch, 0.0f, &g_craft);
-                        g_throw_kind   = kind;
-                        g_throw_notice = 2.0;
+                    case Action::Pick4: case Action::Pick5: case Action::Pick6:
+                    case Action::Pick7: case Action::Pick8: case Action::Pick9:
+                        take_in_hand(static_cast<int>(press.action) - static_cast<int>(Action::Pick1));
                         break;
-                    }
                     default: break;
                 }
             }
-            // The wheel zooms the tablet's map.
-            if (ev.type == SDL_EVENT_MOUSE_WHEEL && screen == Screen::Game && g_tablet_up && !g_shot_path && !g_film_path)
-                g_notebook_page ? g_notebook.select(ev.wheel.y > 0 ? -1 : 1, g_story) : zoom_map(ev.wheel.y);
+            // The wheel zooms the tablet's map, and without the tablet goes through what one can hold, downward the way the
+            // number keys run. A touchpad turns it by bits of a notch.
+            if (ev.type == SDL_EVENT_MOUSE_WHEEL && screen == Screen::Game && g_scene_loaded && !g_shot_path && !g_film_path) {
+                if (g_tablet_up) {
+                    g_notebook_page ? g_notebook.select(ev.wheel.y > 0 ? -1 : 1, g_story) : zoom_map(ev.wheel.y);
+                } else if (!g_talk.active() && g_lift.cellar < 0) {
+                    g_wheel -= ev.wheel.y;
+                    const int notches = static_cast<int>(g_wheel);
+                    g_wheel -= notches;
+                    if (notches != 0) take_in_hand(g_toolbox.next(g_story, g_in_hand, notches));
+                }
+            }
             // Mouselook: accumulate relative mouse motion while in-game.
             // --shot frames are scripted; a live mouse must not swing the camera.
             if (ev.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::Game && g_scene_loaded && !scripted) {
@@ -3523,17 +3994,26 @@ int main(int argc, char* argv[])
 
         // The world is there, and wanted: from here on it is this thread's. Until PLAY the menu stays on black, and a
         // server isn't joined.
+        if (g_crossing && g_crossing->stage != Crossing::Stage::Loading) step_crossing();
         if (screen == Screen::Game && !g_scene_loaded && !g_load_failed && g_load != Load::Running) {
             g_loader.join();
-            g_load_failed = g_load == Load::Failed;
-            if (!g_load_failed) {
+            g_load_failed = g_load == Load::Failed && !(g_crossing && end_crossing());
+            if (!g_load_failed && g_load != Load::Running) {
                 start_scene();
                 g_scene_loaded = true;
                 if (g_story_wanted && !start_story()) fprintf(stderr, "story: can't start in this world\n");
-                if (g_load_wanted) {
+                if (g_crossing && g_crossing->riding) arrive_across();
+                if (g_load_wanted && !g_crossing && elsewhere(*g_load_wanted)) {
+                    const game::SaveGame wanted = *g_load_wanted;
+                    menu_note = cross_to(wanted);
+                    if (!menu_note.empty()) g_load_wanted.reset();
+                } else if (g_load_wanted) {
                     // If it can't be, the menu says why, over the start of an ordinary game.
                     menu_note = load_game(*g_load_wanted);
                     g_load_wanted.reset();
+                }
+                if (g_scene_loaded) {
+                    g_crossing.reset();
                     if (!menu_note.empty()) {
                         screen = Screen::Menu;
                         SDL_SetWindowRelativeMouseMode(window, false);
@@ -3689,8 +4169,21 @@ int main(int argc, char* argv[])
             case Screen::Game:
                 if (!g_scene_loaded && !g_load_failed) {
                     char txt[32];
-                    std::snprintf(txt, sizeof txt, "LOADING WORLD %3d%%", g_load_percent.load());
-                    if (g_crt.ready())
+                    const bool leaving = g_crossing && g_crossing->stage != Crossing::Stage::Loading;
+                    const int  percent = g_load_percent.load();
+                    if (leaving) std::snprintf(txt, sizeof txt, "UNLOADING");
+                    else std::snprintf(txt, sizeof txt, g_crossing ? "LOADING %3d%%" : "LOADING WORLD %3d%%", percent);
+                    if (g_crt.ready() && g_crossing) {
+                        // Which of the two, and how far it is: a row of marks that empties, and fills again.
+                        const std::string name = leaving ? g_crossing->leaving : g_crossing->going.empty() ? "" : g_crossing->going;
+                        constexpr int     k_marks = 24;
+                        const double      up   = (SDL_GetTicksNS() - g_crossing->since) * 1e-9 / k_cross_card;
+                        const int         full = leaving ? std::max(0, static_cast<int>(k_marks * (1.0 - up))) : k_marks * percent / 100;
+                        g_crt.print(name, 0.5f * g_width, 0.5f * g_height - 0.6f * k_menu_px, 1.6f * k_menu_px);
+                        g_crt.print(txt, 0.5f * g_width, 0.5f * g_height + 1.1f * k_menu_px, k_credit_px, 0.7f);
+                        g_crt.print("[" + std::string(static_cast<size_t>(full), '=') + std::string(static_cast<size_t>(k_marks - full), ' ') + "]", 0.5f * g_width,
+                                    0.5f * g_height + 2.0f * k_menu_px, k_credit_px, 0.5f);
+                    } else if (g_crt.ready())
                         g_crt.print(txt, 0.5f * g_width, 0.5f * g_height, k_menu_px);
                     else
                         bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(txt))), g_rows / 2, 0x0F, "%s", txt);
@@ -3722,6 +4215,7 @@ int main(int argc, char* argv[])
                     g_clouds.update(dt);
                     g_beacons.update(dt);
                     // Before the player, who may be aboard one.
+                    if (update_crossing(dt); !g_scene_loaded) break;     // off across: this frame is black
                     g_trains.advance(story_holds_clock() ? 0.0 : dt, g_net.server_time(SDL_GetTicksNS() * 1e-9));
                     // The day runs on the trains' clock, the server's in a session.
                     g_light.update(dt, g_world.light, g_trains.clock);
@@ -3777,7 +4271,8 @@ int main(int argc, char* argv[])
                     draw_prompt();
                     draw_talk();
                     draw_task();
-                    menu_dim = std::max({menu_dim, g_story_dark, g_lift_dark});
+                    draw_tool_notice();
+                    menu_dim = std::max({menu_dim, g_story_dark, g_lift_dark, g_cross_dark});
                     if (g_telemetry) {
                         const bgfx::Stats* st = bgfx::getStats();
                         const double cpu_ms = st->cpuTimerFreq
@@ -3818,7 +4313,7 @@ int main(int argc, char* argv[])
                                                     std::hypot(pv.v[0], pv.v[1], pv.v[2]));
                             } else {
                                 bgfx::dbgTextPrintf(1, 2, 0x07, "WALK %s %4.1f m/s  WASD move, Space jump, Shift sprint, "
-                                                    "E use, 1-6 and left button throw, Q suit (in the air), Tab tablet (wheel zooms, N north up), F noclip, F3 hide, Esc menu",
+                                                    "E use, 1-9 or wheel what to hold, left button throw, Q suit (in the air), Tab tablet (wheel zooms, N north up), F noclip, F3 hide, Esc menu",
                                                     pv.grounded ? "grounded" : "airborne ",
                                                     std::hypot(pv.v[0], pv.v[1]));
                             }

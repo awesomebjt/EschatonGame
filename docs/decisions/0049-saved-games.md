@@ -19,7 +19,7 @@ tablet's map. Thrown things aren't kept.
 keep its default. Writing and reading go through one list of fields (`fields` in `save.cpp`), so neither can forget one. The file is named by the moment, never by what was typed. It is written beside its place and
 renamed into it, so a crash leaves no half a save. `eschaton_save` is the version: raise it only when an older game can't make sense of a newer file.
 
-**A save fits one world**: it has the cylinder's name and seed, and is refused in another. A seat, train, craft or drum that isn't there is refused too, with nothing changed.
+**A save fits one world**: it has the cylinder's name and seed. One of the other cylinder is gone back to by unloading this and loading that (`0053-crossing-to-the-other-cylinder.md`), and refused only if that isn't installed. A seat, train, craft or drum that isn't there is refused too, with nothing changed.
 
 **Not at any moment**: not in a conversation, in the lift, out cold, or in a session, whose clock is the server's. The menu says which it is.
 
@@ -28,7 +28,7 @@ renamed into it, so a crash leaves no half a save. `eschaton_save` is the versio
 ## Consequences
 
 - **Whatever the story or the player comes to have must be added to `SaveGame`**, or it is gone after a load. If it follows from the clock, or can be found in the world again, it needn't be: the
-  addresses aren't saved (`game::find_story_places`), nor the opening's flight (`plan_opening`).
+  addresses are saved only as words, for when the player is in the other cylinder (`game::find_story_places`). The first flight is (`SaveGame::flight`), since it is the player's choice (`0050-the-arrival.md`).
 - **A task is a name** (`task_text` in `main.cpp`), so that its words and keys can change under old saves. What is in the notebook is kept in the words it was written in.
 - If a rebuilt world of the same seed moves a building onto somebody, the save doesn't know.
 - `physics_check world save` saves a player in twelve ways of being (on foot, falling, in a cellar, a train, a craft, the drum, afloat, under a parachute, and so on), loads that into another game, and runs both on: they

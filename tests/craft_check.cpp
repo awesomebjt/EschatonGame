@@ -98,8 +98,8 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
     const auto solid = world::load_hub_models(std::string(ASSETS_DIR) + "/models/hub");
     const auto brine = world::load_pipes(world_dir, m);
     if (made && solid) hubs.add_solids(m, *solid, brine ? &*brine : nullptr);
-    const double omega = physics::RotatingFrame::for_radius(m.radius).omega;
-    const double turn  = 2.0 * k_pi / (h.spin - omega);
+    const double omega = physics::RotatingFrame::for_radius(m.radius, m.spin).rate();
+    const double turn  = 2.0 * k_pi / std::fabs(h.spin - omega);
     {
         const double turns = made ? craft.cycle() / turn : 0.0;
         std::snprintf(buf, sizeof buf, "%zu craft, a cycle of %.1f s, %.4f of the drum's turns on the habitat",
@@ -109,7 +109,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
               "the craft's timetable", buf);
     }
     if (!made) return;
-    const world::CraftShape& s = craft.shape();
+    const world::CraftShape& s = craft.shape(0);
     const world::HubFrame&   f = craft.frame();
     const int north = craft.hub();
     const int in    = h.ends[static_cast<size_t>(north)].inward;
@@ -628,7 +628,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
             }
             if (r.craft >= 0 && game::player_seat(sim.reg, sim.player) < 0) {     // seated, nobody is simulated
                 tris.clear();
-                game::CabinWorld(craft.shape(), craft.pose(r.craft, clock).door).gather(r.x, r.y, r.z, 1.0f, tris);
+                game::CabinWorld(craft.shape(r.craft), craft.pose(r.craft, clock).door).gather(r.x, r.y, r.z, 1.0f, tris);
                 pen = std::max(pen, physics::capsule_penetration(tris, {}));
             }
         }
@@ -689,7 +689,7 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
                       "floating; penetration %.3f m; now %s, door %.2f", off ? "thrown out" : "aboard all the way", drift, low,
                       high, rose.c_str(), float_high, pen,
                       phase_name(p.phase), p.door);
-        check(!off && drift < 1.0 && low > s.floor - 0.05 && high < s.floor + 0.05 && float_high < s.floor + 0.6 && pen < 0.02
+        check(!off && drift < 1.0 && low > s.floor - 0.05 && high < s.floor + 0.05 && float_high < s.ceiling - 1.8 + 0.05 && pen < 0.02
                   && p.landed && p.door > 0.99,
               "riding a craft down to its pad", buf);
     }
@@ -770,12 +770,18 @@ void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, co
         game::place_in_hub(sim.reg, sim.player, m.radius, hubs, {north, x2, in * h.hangar.middle, 0.0});
         run(0.5, 0, 0);
         const bool stood = sim.in_hub().hub == north && std::fabs(sim.in_hub().alt) < 0.1;
-        run(14.0, 0, 0);
+        // How fast they fall at the most: in the second cylinder, which throws them the other way, one of the column's
+        // trusses is in the way after a few metres.
+        double fell = 0;
+        for (int k = 0; k < 28; ++k) {
+            run(0.5, 0, 0);
+            if (sim.in_hub().hub < 0) fell = std::max(fell, -double{sim.view().v[2]});
+        }
         const game::PlayerView v = sim.view();
         const double rho = m.radius - v.alt;
-        std::snprintf(buf, sizeof buf, "%s on the leaf; then in hub %d, %.1f m from the axis, falling at %.1f m/s", stood ? "stood" : "fell",
-                      sim.in_hub().hub, rho, -v.v[2]);
-        check(stood && sim.in_hub().hub < 0 && rho > h.floor_radius + 1.0 && v.v[2] < -1.0, "out through an open trap door", buf);
+        std::snprintf(buf, sizeof buf, "%s on the leaf; then in hub %d, %.1f m from the axis, having fallen at %.1f m/s", stood ? "stood" : "fell",
+                      sim.in_hub().hub, rho, fell);
+        check(stood && sim.in_hub().hub < 0 && rho > h.floor_radius + 1.0 && fell > 5.0, "out through an open trap door", buf);
     }
     // -- To the gallery -------------------------------------------------------------------------------------------
     const auto& fs = hubs.axis_frame(south);

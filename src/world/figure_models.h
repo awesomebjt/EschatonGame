@@ -3,6 +3,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "world/train_shape.h"
@@ -22,6 +23,7 @@ struct FigureModel
     // One person or body of several: they dress and stand differently, or are another make of car.
     struct Variant
     {
+        std::string           name;
         std::vector<TreeMesh> lods;           // nearest first
         std::vector<TreeMesh> glass;          // a car's windows, to blend over it; empty on a LOD without
     };
@@ -30,6 +32,14 @@ struct FigureModel
     std::vector<float>   lod_bands;           // where each LOD but the last ends, m
     float length = 0, width = 0, height = 0;  // a car's
     std::vector<Seat> seats;                  // a car's: where a person_drive sits, facing +y
+
+    // The variant of that name; -1 for none.
+    int variant(std::string_view called) const
+    {
+        for (size_t k = 0; k < variants.size(); ++k)
+            if (variants[k].name == called) return static_cast<int>(k);
+        return -1;
+    }
 };
 
 struct FigureModels

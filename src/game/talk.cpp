@@ -255,16 +255,24 @@ void Talk::start(TalkScene scene, Story& story, std::string_view node)
     begin(node.empty() ? 0 : std::max(0, m_scene.find(node)));
 }
 
-void Talk::begin(int node)
+bool Talk::says_nothing(int node) const
+{
+    const TalkScene::Node& n = m_scene.nodes[static_cast<size_t>(node)];
+    return !n.at && !n.answers.empty()
+        && std::none_of(n.steps.begin(), n.steps.end(), [&](const TalkScene::Step& q) { return q.kind == TalkScene::Step::Kind::Line && m_story->holds(q.when); });
+}
+
+void Talk::begin(int node, bool keep_line)
 {
     m_node    = node;
     m_step    = 0;
     m_waiting = m_scene.nodes[static_cast<size_t>(node)].at.has_value();
     m_said    = false;
+    m_visited[static_cast<size_t>(node)] = true;
+    if (keep_line) return;
     m_shown = m_left = 0;
     m_line.clear();
     m_line_name.clear();
-    m_visited[static_cast<size_t>(node)] = true;
 }
 
 // On to the next line that is said, doing what lies between; or to the end of the node.
@@ -317,13 +325,20 @@ void Talk::update(double dt, double at, double clock)
             m_waiting = false;
         }
         step(clock);
-        if (!m_said || m_left > 0 || !n.answers.empty()) return;
+        if (!m_said || !n.answers.empty()) return;
+        // On to one that says nothing at once: its answers are to the line on show.
+        const int next = n.end ? -1 : m_scene.find(n.to);
+        if (next >= 0 && !m_line.empty() && says_nothing(next)) {
+            begin(next, true);
+            continue;
+        }
+        if (m_left > 0) return;
         if (n.end) {
             stop();
             m_line.clear();
             return;
         }
-        begin(m_scene.find(n.to));
+        begin(next);
     }
 }
 

@@ -72,7 +72,7 @@ void check_suit(const world::Manifest& m, const physics::CollisionWorld& cw)
     {
         double lost[2];
         for (int k = 0; k < 2; ++k) {
-            const float yaw = k == 0 ? -0.5f * std::numbers::pi_v<float> : 0.5f * std::numbers::pi_v<float>;
+            const float yaw = static_cast<float>(sim.frame.spin * (k == 0 ? -0.5 : 0.5) * std::numbers::pi);
             launch(sim, x, y, ground + 600, yaw);
             sim.run(15.0);
             lost[k] = ground + 600 - sim.view().alt;

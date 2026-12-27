@@ -221,11 +221,12 @@ void check_cellars(const world::WorldData& w, const physics::CollisionWorld& cw)
     check(unsaid.empty(), "every line of it can be read", buf);
 
     // -- The notebook -------------------------------------------------------------------------
-    const auto flight = game::TalkScene::load(story_file("flight_down.talk"));
+    const auto flight  = game::TalkScene::load(story_file("flight_down.talk"));
+    const auto arrival = game::TalkScene::load(story_file("arrival.talk")), lounge = game::TalkScene::load(story_file("lounge.talk"));
     // The {words} in what is said and written are ones that main.cpp has a place for; an answer has none, as they aren't filled in.
     std::string odd;
     int         filled = 0;
-    for (const auto* t : {&scene, &flight})
+    for (const auto* t : {&scene, &flight, &arrival, &lounge})
         for (size_t n = 0; *t && n < (*t)->nodes.size(); ++n) {
             for (const auto& q : (*t)->nodes[n].steps)
                 for (size_t k = q.text.find('{'); k != std::string::npos; k = q.text.find('{', k + 1)) {
@@ -241,9 +242,9 @@ void check_cellars(const world::WorldData& w, const physics::CollisionWorld& cw)
     const bool fills = told.fill("At {flat}, {nowhere}. {") == "At Here & There, somewhere aboard. {";
     std::snprintf(buf, sizeof buf, "%d filled in%s%s", filled, odd.empty() ? "" : "; unknown:", odd.c_str());
     check(odd.empty() && filled >= 3 && fills, "the places the scenes name", buf);
-    if (flight)
-        for (const auto& n : flight->nodes)
-            for (const auto& q : n.steps)
+    for (const auto* t : {&flight, &arrival, &lounge})
+        for (size_t k = 0; *t && k < (*t)->nodes.size(); ++k)
+            for (const auto& q : (*t)->nodes[k].steps)
                 if ((q.kind == Kind::Claim || q.kind == Kind::Found) && !q.name.empty()) ids.insert(q.name);
     std::string           unknown;
     std::set<std::string> paired;

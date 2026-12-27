@@ -7,6 +7,9 @@ Windows. Unpack it anywhere and run `eschaton`; it finds `world/`, `assets/` and
 `shaders/` beside itself. (`assets/` holds the LOD0 building models; without it
 the game draws the prototype greybox at LOD0.)
 
+The second cylinder isn't put in by itself: for the ferry to go there (`docs/decisions/0053-crossing-to-the-other-cylinder.md`), generate it
+(`docs/CYLINDERS.md`) and copy it to `worlds/lakeland/` beside `world/`, another ~950 MB. Without it the ferry goes out and comes back.
+
 The build also fetches cgltf (header only) to read those models.
 
 Every build needs network access on first configure (FetchContent pulls SDL3,

@@ -216,7 +216,7 @@ void step_character(CharacterBody& body, const MoveIntent& intent, const Capsule
     // beside the axis keeps that place's few m/s, and the habitat turns under them for ten minutes.
     const double thick = 9.81 / (double{params.fall_speed} * params.fall_speed)
                        * world::Air::density(body.alt, frame.radius) / world::Air::k_atmosphere;
-    const float wind = bounds.habitat && !ride.inside ? static_cast<float>(world::Air::wind(body.alt)) : 0.0f;
+    const float wind = bounds.habitat && !ride.inside ? static_cast<float>(world::Air::wind(body.alt, frame.spin)) : 0.0f;
     const auto  drag = [&] {
         float u[3];
         for (int k = 0; k < 3; ++k) u[k] = body.v[k] + (ride.inside ? 0.0f : ride.v[k]);

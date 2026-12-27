@@ -321,7 +321,38 @@ mrb_value streets_strips(mrb_state* mrb, mrb_value)
     return out;
 }
 
-// Player.suit: the wingsuit is on. Setting it true is Q: only in the air.
+// Tools.__list → [[key, has it?, switched?, built?], ...]
+mrb_value tools_list(mrb_state* mrb, mrb_value)
+{
+    const mrb_value out = mrb_ary_new(mrb);
+    for (size_t k = 0; k < game::k_tools; ++k) {
+        const auto      t    = static_cast<game::Tool>(k);
+        const mrb_value v[4] = {mrb_str_new_cstr(mrb, game::spec(t).key), mrb_bool_value(g_host->toolbox->has(*g_host->story, t)),
+                                mrb_bool_value(g_host->toolbox->switched(t)), mrb_bool_value(game::spec(t).built)};
+        mrb_ary_push(mrb, out, mrb_ary_new_from_values(mrb, 4, v));
+    }
+    return out;
+}
+
+// Tools.__switch(i, on)
+mrb_value tools_switch(mrb_state* mrb, mrb_value)
+{
+    mrb_int  k;
+    mrb_bool on;
+    mrb_get_args(mrb, "ib", &k, &on);
+    if (k < 0 || k >= static_cast<mrb_int>(game::k_tools)) mrb_raise(mrb, E_ARGUMENT_ERROR, "no such tool");
+    g_host->switch_tool(static_cast<game::Tool>(k), on);
+    return mrb_bool_value(on);
+}
+
+// Tools.story: back to those the story gave.
+mrb_value tools_story(mrb_state*, mrb_value)
+{
+    g_host->toolbox->reset();
+    return mrb_nil_value();
+}
+
+// Player.suit: the wingsuit is on. Setting it true is Q, but whether one has it or not: only in the air.
 mrb_value player_suit(mrb_state* mrb, mrb_value)
 {
     require_player(mrb);
@@ -1071,6 +1102,9 @@ int arg_train(mrb_state* mrb)
     return static_cast<int>(k);
 }
 
+// Trains.__spin → 1 where spinward is toward map +x, -1 where it is toward -x
+mrb_value trains_spin(mrb_state* mrb, mrb_value) { return mrb_int_value(mrb, g_host->frame->spin < 0 ? -1 : 1); }
+
 // Trains.__state(i) → [x, y, alt, along the axis?, m/s, heading, stopped?, seconds left, stop, Service]
 mrb_value trains_state(mrb_state* mrb, mrb_value)
 {
@@ -1281,7 +1315,7 @@ mrb_value player_use(mrb_state*, mrb_value)
 mrb_value story_start(mrb_state* mrb, mrb_value)
 {
     require_player(mrb);
-    if (!g_host->start_story || !g_host->start_story()) mrb_raise(mrb, E_RUNTIME_ERROR, "no story here: see stderr; and none in a session");
+    if (!g_host->start_story || !g_host->start_story()) mrb_raise(mrb, E_RUNTIME_ERROR, "no story here: see stderr; and none in a session, nor in the other cylinder");
     follow_player();
     return mrb_true_value();
 }
@@ -1330,6 +1364,15 @@ mrb_value story_marks(mrb_state* mrb, mrb_value)
     return out;
 }
 
+// Story.mark(:may_cross): as if a conversation had left it.
+mrb_value story_mark(mrb_state* mrb, mrb_value)
+{
+    mrb_sym s;
+    mrb_get_args(mrb, "n", &s);
+    if (g_host->story) g_host->story->marks.insert(mrb_sym_name(mrb, s));
+    return story_marks(mrb, mrb_nil_value());
+}
+
 mrb_value story_claims(mrb_state* mrb, mrb_value)
 {
     const mrb_value out = mrb_ary_new(mrb);
@@ -1358,6 +1401,15 @@ mrb_value story_look(mrb_state* mrb, mrb_value)
     mrb_sym what;
     mrb_get_args(mrb, "n", &what);
     if (!g_host->look_at || !g_host->look_at(mrb_sym2name(mrb, what))) mrb_raise(mrb, E_ARGUMENT_ERROR, "nothing of that name there");
+    return mrb_true_value();
+}
+
+// Story.talk(:hanne): to somebody who waits in the hub, wherever one is.
+mrb_value story_talk(mrb_state* mrb, mrb_value)
+{
+    mrb_sym who;
+    mrb_get_args(mrb, "n", &who);
+    if (!g_host->talk_to || !g_host->talk_to(mrb_sym2name(mrb, who))) mrb_raise(mrb, E_ARGUMENT_ERROR, "nobody of that name to talk to");
     return mrb_true_value();
 }
 
@@ -1519,7 +1571,7 @@ mrb_value craft_hub(mrb_state* mrb, mrb_value)
     const int k = arg_craft(mrb);
     const game::CraftSystem& c = *g_host->craft;
     const game::CraftPose p = c.pose(k, c.clock);
-    const double mid[3] = {0.0, 0.0, c.shape().middle};
+    const double mid[3] = {0.0, 0.0, c.shape(k).middle};
     const world::HubPoint q = game::CraftSystem::to_hub(p, mid);
     return vec3_value(mrb, q.x, q.y, q.z);
 }
@@ -1539,7 +1591,7 @@ mrb_value craft_board(mrb_state* mrb, mrb_value)
 {
     const int k = arg_craft(mrb);
     require_player(mrb);
-    const world::CraftShape& s = g_host->craft->shape();
+    const world::CraftShape& s = g_host->craft->shape(k);
     game::board_craft(*g_host->registry, *g_host->player, g_host->radius, *g_host->craft,
                       {k, s.aisle[0], s.aisle[1], s.aisle[2]});
     *g_host->noclip = false;
@@ -1775,7 +1827,7 @@ module Trains
   def self.state(i = ride || nearest)
     x, y, alt, axial, v, heading, stopped, left, stop, service = __state(i)
     way = if axial then heading > 0 ? "up the axis" : "down the axis"
-          else heading > 0 ? "spinward" : "anti-spinward" end
+          else heading * __spin > 0 ? "spinward" : "anti-spinward" end
     doing = if stopped then format("at stop %d, leaves in %.0f s", stop, left)
             else format("%.0f km/h, at stop %d in %.0f s", v.abs * 3.6, stop, left) end
     format("%s %d: x=%.1f y=%.1f alt=%.1f %s, %s", KINDS[service], i, x, y, alt, way, doing)
@@ -1789,8 +1841,8 @@ module Trains
 end
 
 module Craft
-  PHASES   = [:bay, :drop, :out, :pad, :back, :axis, :dock, :berth]
-  SERVICES = [:pads, :direct, :shuttle]     # hub to a north pad; hub to the gallery; a south pad to the gallery
+  PHASES   = [:bay, :drop, :out, :pad, :back, :axis, :dock, :berth, :arrive, :lounge, :depart, :away]
+  SERVICES = [:pads, :direct, :shuttle, :ferry]     # hub to a north pad; hub to the gallery; a south pad to the gallery; between the cylinders
 
   # Its day from its release: [[phase, seconds], ...].
   def self.day(i)
@@ -1808,6 +1860,9 @@ module Craft
     end
     raise ArgumentError, "craft #{i}'s phases are #{day(i).map { |ph, _| ph }.inspect}"
   end
+
+  # The one between the cylinders: Craft.show(Craft.ferry, :lounge, 10). Nil in a world without it.
+  def self.ferry = on(:ferry)[0]
 
   # The craft that do that: Craft.on(:direct), Craft.on(:shuttle).
   def self.on(service) = (0...count).select { |i| SERVICES[__state(i)[6]] == service }
@@ -1869,6 +1924,28 @@ module Film
       p, q, m, n = a[c], b[c], slope.call(k, c) * h, slope.call(k + 1, c) * h
       p + u * (m + u * (3 * (q - p) - 2 * m - n + u * (2 * (p - q) + m + n)))
     end
+  end
+end
+
+# The tools the player has. Tools.telescope = true switches one on, whatever the story says; Tools.all = true all of them;
+# Tools.story leaves it to the story again.
+module Tools
+  def self.names() __list.map { |t| t[0].to_sym } end
+
+  def self.all=(on)
+    names.each_index { |i| __switch(i, on ? true : false) }
+  end
+
+  class << self
+    Tools.__list.each_with_index do |t, i|
+      define_method(t[0].to_sym) { Tools.__list[i][1] }
+      define_method((t[0] + "=").to_sym) { |on| Tools.__switch(i, on ? true : false) }
+    end
+  end
+
+  def self.inspect
+    "#<Tools " + __list.map { |key, has, switched, built|
+      "#{key}: #{has ? "on" : "off"}#{" (switched)" if switched}#{" (not built yet)" unless built}" }.join(", ") + ">"
   end
 end
 
@@ -2103,6 +2180,8 @@ def help
     Player                      Player.pos .vel (map metres, feet), .grounded?, .noclip (settable; F key)
     Player.drop(x, y)           put the player on the nearest street near (x, y)
     Player.floating?            beside the axis; Player.push (E there, off what is in reach), Player.roll(degrees) (R)
+    Tools                       what the player has; Tools.wingsuit = true  .heat_camera .telescope .antenna  Tools.all = true switch them,
+                                whatever the story says; Tools.story leaves it to the story again
     Player.suit = true          the wingsuit on (Q; only in the air) / off
     Camera.fov = 40             the lens, degrees top to bottom (70); Camera.look_at(x, y, alt) turns to a place
     Throw.it(kind, power)       throws one the way one looks (Throw.kinds; power 0..1); Throw.drop(kind) lets
@@ -2132,8 +2211,8 @@ def help
     Craft.board(i = 0)          stand in a craft's aisle, wherever it is
     Craft.show(i, :pad, 10)     the clock to 10 s into craft i's stay on its pad (:drop :out :pad :back :axis :dock :bay)
     Player.use  Player.seat     as if E were pressed; the seat they are in
-    Story.start                 the story's opening, at the gate in the hub (docs/story/)
-    Story.state .point(n) .pick(n) .next  its conversation: what is on show, an answer, enough of this line; .marks .claims
+    Story.start                 the story from its beginning, in the hub's lounge (docs/story/); Story.talk(:hanne) to somebody there
+    Story.state .point(n) .pick(n) .next  its conversation: what is on show, an answer, enough of this line; .marks .mark(:may_cross) .claims
     Story.order  Story.look(:gauge)  the first work order without the flight; something in its cellar looked at
     Save.write("name")  Save.load("name")  Save.list    saved games; without a name, the story's date
     Story.compare(:frost, :order)    two entries of the notebook set against each other; Hud.notebook = true, Hud.note(n)
@@ -2265,6 +2344,7 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, trains, "ride", trains_ride, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, trains, "drawn", trains_drawn, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, trains, "__state", trains_state, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, trains, "__spin", trains_spin, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, trains, "__board", trains_board, MRB_ARGS_REQ(1));
 
     mrb_define_module_function(mrb, mrb_module_get(mrb, "Player"), "use", player_use, MRB_ARGS_NONE());
@@ -2273,6 +2353,11 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, save, "write", save_write, MRB_ARGS_OPT(1));
     mrb_define_module_function(mrb, save, "load", save_load, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, save, "list", save_list, MRB_ARGS_NONE());
+    RClass* tools = mrb_define_module(mrb, "Tools");
+    mrb_define_module_function(mrb, tools, "__list", tools_list, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, tools, "__switch", tools_switch, MRB_ARGS_REQ(2));
+    mrb_define_module_function(mrb, tools, "story", tools_story, MRB_ARGS_NONE());
+
     RClass* story = mrb_define_module(mrb, "Story");
     mrb_define_module_function(mrb, story, "start", story_start, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, story, "state", story_state, MRB_ARGS_NONE());
@@ -2280,9 +2365,11 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, story, "point", story_point, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, story, "next", story_next, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, story, "marks", story_marks, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, story, "mark", story_mark, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, story, "claims", story_claims, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, story, "order", story_order, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, story, "look", story_look, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, story, "talk", story_talk, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, story, "compare", story_compare, MRB_ARGS_REQ(2));
 
     RClass* cellar = mrb_define_module(mrb, "Cellar");

@@ -89,6 +89,7 @@ def setting(key, default, lo=None, hi=None):
 
 
 TITLE = setting("cylinder.title", "First Cylinder")
+TWIN = setting("cylinder.twin", "")         # the cylinder beside it, that its ferry goes to; none for one by itself
 
 
 def check():
@@ -109,7 +110,20 @@ def world_dir(name=NAME):
     return os.path.join(top, "world") if name == FIRST else os.path.join(top, "worlds", name)
 
 
+# Which way it turns: 1 with its floor moving toward map +x, as the first does, -1 toward -x. The two of a pair turn
+# against each other. The plan of the city doesn't care; the falls out of the hub, the wind and all that is thrown do.
+WAY = setting("cylinder.spin", 1, -1, 1) or 1
+
+
+def _twin():
+    if not TWIN:
+        return {}
+    with open(os.path.join(DIR, TWIN + ".toml"), "rb") as f:
+        t = tomllib.load(f).get("cylinder", {})
+    return dict(twin=dict(name=TWIN, title=t.get("title", TITLE), seed=t["seed"]))
+
+
 def block():
     """The manifest's record of what made it. First in the file: of_world reads only its head."""
-    return dict(name=NAME, title=TITLE, settings={
+    return dict(name=NAME, title=TITLE, **_twin(), settings={
         f"{s}.{k}": v for s, t in TABLE.items() for k, v in t.items()})

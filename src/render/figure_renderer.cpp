@@ -134,7 +134,7 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const Sight
         lod = std::min(lod, std::min(m.variants[0].size(), k_max_lods) - 1);
         // Not the seed itself, whose hashes pick the colours: a step of its own, so that any two seeds next to
         // each other differ.
-        const size_t variant = (f.seed * 5u + (f.seed >> 3)) % std::min(m.variants.size(), k_max_variants);
+        const size_t variant = (f.variant >= 0 ? static_cast<size_t>(f.variant) : f.seed * 5u + (f.seed >> 3)) % std::min(m.variants.size(), k_max_variants);
         m_buckets[kind * k_per_model + variant * k_max_lods + lod].push_back(i);
     }
 

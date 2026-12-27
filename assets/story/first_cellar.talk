@@ -86,7 +86,7 @@ found (card) The service card: R.O. looked after this cellar until day 188. D.K.
 
 # signed
 it signed_1: Byrne, in ink. Whoever reads this card next will know who was here.
-it signed_2: That is the day's work. The key that came with the job is to a flat near the top of the tower at {flat}. It was the last technician's before it was yours.
+it signed_2: That is the day's work. Your flat is near the top of the tower at {flat}, and the key is in your pocket.
 claim (flat) office: Your flat is near the top of the tower at {flat}. It was the last technician's.
 +work_order_1_done
 end

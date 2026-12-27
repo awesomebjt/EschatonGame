@@ -75,12 +75,13 @@ bgfx::VertexLayout cap_layout()
 // at axial offset R sin(phi) beyond the end and altitude R (1 - cos phi). The
 // cylindrical projection then puts it exactly on the sphere. `beyond` is -1 for
 // the cap past y = 0 and +1 for the one past map_h.
-void build_cap(double radius, double map_w, double beyond, std::vector<CapVertex>& v,
+// With a `hole` that far from the axis round the pole, for the hub's hatch: the hub's shell closes it.
+void build_cap(double radius, double map_w, double beyond, double hole, std::vector<CapVertex>& v,
                std::vector<uint32_t>& idx)
 {
     const double half_pi = 0.5 * 3.14159265358979323846;
     for (int r = 0; r <= k_cap_rows; ++r) {
-        const double phi = half_pi * r / k_cap_rows;
+        const double phi = r == k_cap_rows ? half_pi - hole / radius : half_pi * r / k_cap_rows;
         const double s = std::sin(phi), c = std::cos(phi);
         for (int k = 0; k <= k_cap_columns; ++k) {
             const double x = map_w * k / k_cap_columns;
@@ -526,7 +527,11 @@ bool WorldRenderer::create(const world::WorldData& w, const std::string& assets_
     for (int side = 0; side < 2; ++side) {
         std::vector<CapVertex> v;
         std::vector<uint32_t>  idx;
-        build_cap(m_radius, m_map_w, side == 0 ? -1.0 : 1.0, v, idx);
+        double hole = 0;
+        if (m.hubs)
+            for (const world::HubEnd& e : m.hubs->ends)
+                if (!e.works && (e.inward < 0) == (side == 1)) hole = m.hubs->shell_radius - 5.0;
+        build_cap(m_radius, m_map_w, side == 0 ? -1.0 : 1.0, hole, v, idx);
         m_cap_vb[side] = bgfx::createVertexBuffer(copy_vector(v), clayout);
         m_cap_ib[side] = bgfx::createIndexBuffer(copy_vector(idx), BGFX_BUFFER_INDEX32);
         m_stats.terrain_triangles += idx.size() / 3;

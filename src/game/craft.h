@@ -19,11 +19,13 @@ struct DrumPlace;
 // Where a craft is in its day (docs/decisions/0015-hubs-at-the-apexes.md, phase 5): in its bay, falling
 // out through the trap door, flying out to its pad, standing on it, flying back to the axis, coming in
 // along it, and being put down in its bay again; or standing at the Heat Works' gallery (docs/decisions/0035).
-enum class CraftPhase : uint8_t { Bay, Drop, Out, Pad, Back, Axis, Dock, Berth };
+// The ferry's day (docs/decisions/0052) is its own: in from the lock, onto the rails and up to the drum's speed; at the
+// lounge; back the way it came; and away, in the lock and beyond it.
+enum class CraftPhase : uint8_t { Bay, Drop, Out, Pad, Back, Axis, Dock, Berth, Arrive, Lounge, Depart, Away };
 
-// What a craft does all day: between the hub and a north pad; between the hub and the gallery, direct; or between a
-// south pad and the gallery.
-enum class CraftService : uint8_t { Pads, Direct, Shuttle };
+// What a craft does all day: between the hub and a north pad; between the hub and the gallery, direct; between a
+// south pad and the gallery; or, the ferry, between the two cylinders' hubs.
+enum class CraftService : uint8_t { Pads, Direct, Shuttle, Ferry };
 
 // A craft at a moment, in the north hub's frame (world/hub.h), which turns with the habitat: its origin
 // (between its feet), its axes, and the origin's motion. right = up × fwd, a mirror, as map space's axes
@@ -35,7 +37,7 @@ struct CraftPose
     double w[3]{}, dw[3]{};         // its angular velocity in the hub's frame, and that's rate
     float  door = 0;                // 0 shut, 1 down
     CraftPhase phase = CraftPhase::Bay;
-    bool   docked = false;          // standing in its bay (or lifted by the harness): the drum carries it
+    bool   docked = false;          // standing in its bay (or lifted by the harness), or at the lounge: the drum carries it
     bool   landed = false;          // standing on its pad
     bool   berthed = false;         // standing at the gallery
 };
@@ -99,15 +101,25 @@ private:
 class CraftSystem
 {
 public:
-    bool   create(const world::Manifest& m, const world::CraftShape& shape, const HubSystem& hubs);
+    // `ferry`, if there is a model of it and the manifest has its rails, is the last of the craft.
+    bool   create(const world::Manifest& m, const world::CraftShape& shape, const HubSystem& hubs,
+                  const world::CraftShape* ferry = nullptr);
     bool   enabled() const { return !m_craft.empty(); }
     size_t count() const { return m_craft.size(); }
     int    hub() const { return m_hub; }            // its index among the manifest's hub ends (HubSystem's)
     double cycle() const { return m_cycle; }        // of the hub's craft and the shuttles
     double cycle(int craft) const { return serving(craft).cycle; }
     double clock = 0;                               // main.cpp keeps it at TrainSystem::clock
+    bool   lounge_shut = false;                     // the ferry's doors stay shut: main.cpp, while the story hasn't got to it
 
-    const world::CraftShape& shape() const { return m_shape; }
+    const world::CraftShape& shape(int craft) const { return craft >= 0 && craft == m_ferry ? m_ferry_shape : m_shape; }
+    // The ferry's index, or -1; how far open the hub's outer hatch is, and the doorway from the lounge, 0 to 1; and the
+    // middle of that doorway on the drum's map.
+    int                      ferry() const { return m_ferry; }
+    float                    hatch(double t) const;
+    float                    lobby_gate(double t) const;
+    double                   lobby_x() const { return m_drum.wrap() * m_rails.sector / m_rails.sectors; }
+    const world::HubFerry&   rails() const { return m_rails; }
     const world::HubFrame&   frame() const { return m_frame; }
     CraftService             service(int craft) const { return m_craft[static_cast<size_t>(craft)].service; }
     // The pad it flies to, its bay in the hangar and its berth at the gallery; -1 for one it has none of.
@@ -171,7 +183,7 @@ public:
 
     // Whether a rider whose feet are at cabin point c is aboard; with `slack` m more room, for one
     // already aboard, so that the doorway isn't a flicker.
-    bool holds(const double c[3], double slack = 0) const;
+    bool holds(int craft, const double c[3], double slack = 0) const;
 
     // A docked craft's cabin and its drum's map; a landed craft's and the habitat's map. For walking in
     // and out of the door.
@@ -180,7 +192,7 @@ public:
     void cabin_to_map(int craft, const double c[3], double& x, double& y, double& alt) const;
     void map_to_cabin(int craft, double x, double y, double alt, double c[3]) const;
     // Axes of the cabin in the drum's or the habitat's map at the craft (±1: they are the map's, turned).
-    double along_drum() const { return m_drum_sign; }
+    double along_drum(int craft) const { return craft == m_ferry ? -m_drum_sign : m_drum_sign; }
     double along_map(int craft) const { return -m_pads[static_cast<size_t>(pad(craft))].end; }
 
     // For a walker in the drum (its map, `hub()`): every triangle of the bays' moving parts and the
@@ -253,6 +265,9 @@ private:
     Track  follow(int craft, int leg, double t0, double t1, const double q0[4], const double w0[3]) const;
     double bay_angle(int bay, double t) const;     // its hub angle
     double drum_x(int bay) const;                  // its middle line in the drum's map
+    void   drum_place(int craft, double& x, double& y) const;  // a docked craft's middle there
+    void   ferry_pose(double tau, double t, CraftPose& out) const;
+    float  station(int craft, CraftPhase stands, double t, double after, double time, double before) const;
 
     world::CraftShape  m_shape;
     world::HubFrame    m_frame;
@@ -261,16 +276,20 @@ private:
     world::DrumMap     m_drum;
     world::HubWorks    m_works;
     std::vector<world::LandingPad> m_pads;
-    std::array<Service, 3> m_services;
+    std::array<Service, 4> m_services;
     std::vector<Craft> m_craft;
     int    m_hub = -1;
     int    m_inward = -1;
-    double m_omega = 0, m_spin = 0, m_rel = 0;     // the habitat's, the drum's, the drum's on the habitat
+    double m_omega = 0, m_spin = 0, m_rel = 0;     // the habitat's, the drum's, the drum's on the habitat; all below 0 in a
+                                                   // cylinder that turns the other way
     double m_turn = 0;                             // the drum's turn on the habitat, s
     double m_cycle = 0;
     double m_length = 0;                           // from apex to apex
     double m_axis = 0, m_dock = 0, m_bay = 0;      // these legs' lengths, s
     double m_drum_sign = 1;
+    world::CraftShape m_ferry_shape;
+    world::HubFerry   m_rails;
+    int    m_ferry = -1;
     double m_aside = 0;                            // m round the floor a docking craft moves aside, and which way
 };
 

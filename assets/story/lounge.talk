@@ -1,0 +1,227 @@
+// The other passengers waiting in the north hub: docs/story/00-the-arrival.md. One for each way of looking at the Move.
+// Each starts at the node of their name, and, once talked_<name> is left, at <name>_again. A node with answers and nothing said
+// leaves the last line up.
+scene lounge
+hanne = Hanne Solberg (The woman with the fair hair)
+piet = Piet Marais (The man at the board)
+colin = Colin Strand (The man in the suit)
+amparo = Amparo Ruiz (The woman with the grey hair)
+julian = Julian Fell (The man at the glass)
+
+// -- Hanne Solberg, of the harvesters: born here, and for the Move ---------------------------------
+# hanne
+hanne hanne_1: You're new. You look down every time the floor does something. Don't worry, it's meant to.
+hanne hanne_2: Hanne Solberg. Eleven weeks out on a rock the size of a cathedral, and I've sat here an hour just because there's a bench.
++met_hanne
++talked_hanne
+-> hanne_ask
+
+# hanne_again
+hanne hanne_again_1: I'm still sitting. It's marvellous.
+-> hanne_ask
+
+# hanne_ask
+- What do you do with a rock that size? [not asked_hanne_rock] +asked_hanne_rock -> hanne_rock
+- What do you make of the Move? [not asked_hanne_move] +asked_hanne_move -> hanne_move
+- Is Garand as good as they say? [not asked_hanne_garand] +asked_hanne_garand -> hanne_garand
+- The last one in my job moved away. Do many? [not asked_hanne_away] +asked_hanne_away -> hanne_away
+- I'll let you sit. -> hanne_bye
+
+# hanne_rock
+hanne hanne_rock_1: Eat it, more or less. The water first, then the metals. What's left we sell to the Moon.
+-> hanne_ask
+
+# hanne_move
+hanne hanne_move_1: It's home, and it'll be home there too. You don't say you've left home because the house went somewhere.
+hanne hanne_move_2: The ice and the air are out there, and the metal's in here. Somebody has to sit in the middle and keep it all going round. Why not us?
+-> hanne_ask
+
+# hanne_garand
+hanne hanne_garand_1: He listens, and then he does what he was going to do. So far he's been right. If he stops, there's a board for that.
+-> hanne_ask
+
+# hanne_away
+hanne hanne_away_1: Away where? I was born in Shakari. I've known people go out to the rocks, and I've known people die. I never knew anybody move away.
+claim (nobody_leaves) She was born here, and never knew anybody move away from the Eschaton.
+-> hanne_ask
+
+# hanne_bye
+hanne hanne_bye_1: Mind the trap doors.
+end
+
+// -- Piet Marais, a trader from the Moon: he can't come along ------------------------------------------
+# piet
+piet piet_1: Look at that. Little cards on a wheel. We make those, you know. My town does.
+piet piet_2: Piet Marais, from Tycho. Relays, tubes and valves, and the little cards that fall over.
++met_piet
++talked_piet
+-> piet_ask
+
+# piet_again
+piet piet_again_1: Watch the six. The six always sticks.
+-> piet_ask
+
+# piet_ask
+- Is that why every screen in here is green? [not asked_piet_green] +asked_piet_green -> piet_green
+- What does the Moon make of the Move? [not asked_piet_move] +asked_piet_move -> piet_move
+- What have you brought this time? [not asked_piet_load] +asked_piet_load -> piet_load
+- I'll leave you to it. -> piet_bye
+
+# piet_green
+piet piet_green_1: Green for looking at, amber for working at. A tube is a thing we can make on the Moon ourselves. The clever stuff only comes from Earth, and it comes with an inspector.
+-> piet_ask
+
+# piet_move
+piet piet_move_1: It depends who you ask, and what they're owed. We can't come, can we? You can't move a moon.
+piet piet_move_2: We live as they do here. Low ceilings and good seals. But we'll be looking at Earth for ever, so I'll sell to both, and somebody ought to keep that door open.
+-> piet_ask
+
+# piet_load
+piet piet_load_1: Valves. Eleven crates of valves, and one that I don't get asked about.
+claim (crate) He has brought eleven crates of valves from the Moon, and one that he doesn't get asked about.
+- What's in that one? +caught_crate -> piet_crate
+- Then I won't ask. -> piet_wise
+
+# piet_crate
+piet piet_crate_1: Valves.
+-> piet_ask
+
+# piet_wise
+piet piet_wise_1: You'll do well here.
+-> piet_ask
+
+# piet_bye
+piet piet_bye_1: If a screen dies on you, give it a slap. On the left.
+end
+
+// -- Colin Strand, who sells what the Eschaton won't buy --------------------------------------------------
+# colin
+colin colin_1: Three hours, to be told no by a man with a rubber stamp. They still have rubber stamps.
+colin colin_2: Colin Strand. I sell processors. I'd sell them here, if anybody were allowed to buy one.
++met_colin
++talked_colin
+-> colin_ask
+
+# colin_again
+colin colin_again_1: No, he hasn't changed his mind.
+-> colin_ask
+
+# colin_ask
+- Why can't they buy one? [not asked_colin_why] +asked_colin_why -> colin_why
+- They seem to manage without. [not asked_colin_manage] +asked_colin_manage -> colin_manage
+- What do you make of the Move? [not asked_colin_move] +asked_colin_move -> colin_move
+- Better luck next time. -> colin_bye
+
+# colin_why
+colin colin_why_1: Because a good one can think, so at home it's licensed like uranium. Wherever it goes, an inspector goes too. This lot won't have the inspector, so they do without the chip.
+-> colin_ask
+
+# colin_manage
+colin colin_manage_1: Do they? Watch those craft come in, one after another, to the second. You don't do that with valves and a slide rule. Somebody in here is doing sums.
+claim (sums) Somebody aboard is doing sums that can't be done with valves.
+-> colin_ask
+
+# colin_move
+colin colin_move_1: That's a whole city of customers going out of the door. If she stayed another ten years they'd have to buy. Everybody does in the end.
+colin colin_move_2: I know firms that would pay a good deal to see her stay. Not mine. Mine sent me.
+claim (would_pay) He knows firms on Earth that would pay a good deal to see the Eschaton stay where she is.
+-> colin_ask
+
+# colin_bye
+colin colin_bye_1: If anybody asks, I was charming.
+end
+
+// -- Amparo Ruiz, who lives here and doesn't want to lose the Earth ------------------------------------------
+# amparo
+amparo amparo_1: Sit down, if you like. I only come up here to see who gets off.
+amparo amparo_2: Amparo Ruiz. I teach the little ones, in Xanadu. You're from down there. What was the weather like?
++met_amparo
++talked_amparo
+- Raining. -> amparo_rain
+- I didn't notice. -> amparo_notice
+
+# amparo_rain
+amparo amparo_rain_1: Raining. Say it again.
+-> amparo_ask
+
+# amparo_notice
+amparo amparo_notice_1: No. You will, though. Give it a month.
+-> amparo_ask
+
+# amparo_again
+amparo amparo_again_1: There's nobody else, I think. You were the last.
+-> amparo_ask
+
+# amparo_ask
+- What do you make of the Move? [not asked_amparo_move] +asked_amparo_move -> amparo_move
+- Do many people think so? [asked_amparo_move, not asked_amparo_many] +asked_amparo_many -> amparo_many
+- Couldn't you go home? [not asked_amparo_home] +asked_amparo_home -> amparo_home
+- I should go down. -> amparo_bye
+
+# amparo_move
+amparo amparo_move_1: My mother's in Valencia. I ring her on Sundays, and it's two seconds before she laughs. From Saturn it would be more than two hours.
+-> amparo_ask
+
+# amparo_many
+amparo amparo_many_1: More than you'd hear. We don't have meetings, or a name. We go quiet at dinner, that's all.
+amparo amparo_many_2: When one of the pumps stops I'm not glad. But I'm not sorry either, and I don't go looking for whoever did it.
+claim (whoever) When a pump stops she doesn't go looking for whoever did it.
+- Whoever did it? +caught_whoever -> amparo_whoever
+- I understand. -> amparo_understand
+
+# amparo_whoever
+amparo amparo_whoever_1: Did I say that? They're old pumps. Things break.
+-> amparo_ask
+
+# amparo_understand
+amparo amparo_understand_1: I thought you might. You've only just left.
+-> amparo_ask
+
+# amparo_home
+amparo amparo_home_1: Which one? I've thirty-one children in a classroom in Xanadu.
+-> amparo_ask
+
+# amparo_bye
+amparo amparo_bye_1: If you ring anybody, tell them about the river.
+end
+
+// -- Julian Fell, who would have the solar system left as it was -------------------------------------------------
+# julian
+julian julian_1: You've come to help them, I suppose. Everybody on that ship had, but me.
+julian julian_2: Julian Fell. I'm here to see it with my own eyes, before I tell people what it is.
++met_julian
++talked_julian
+-> julian_ask
+
+# julian_again
+julian julian_again_1: Another one off. They never stop, do they?
+-> julian_ask
+
+# julian_ask
+- And what is it? [not asked_julian_what] +asked_julian_what -> julian_what
+- What do you make of the Move? [not asked_julian_move] +asked_julian_move -> julian_move
+- You came up here on a ship yourself. [not asked_julian_ship] +asked_julian_ship -> julian_ship
+- Would you stop them? [asked_julian_move, not asked_julian_stop] +asked_julian_stop -> julian_stop
+- Enjoy the view. -> julian_bye
+
+# julian_what
+julian julian_what_1: A mine with a park in it. They put in the river so that nobody asks what the rocks were.
+-> julian_ask
+
+# julian_move
+julian julian_move_1: There's an ocean under the ice of Enceladus, older than anything that ever walked. They'll have a pipe in it within the year.
+julian julian_move_2: If something lives there, nobody will ask it. They'll find it in the filters.
+-> julian_ask
+
+# julian_ship
+julian julian_ship_1: Yes. Everybody says that.
+-> julian_ask
+
+# julian_stop
+julian julian_stop_1: I'd write to them. I have, for years. There are people at home who've given up writing.
+claim (gave_up_writing) There are people on Earth who want the Move stopped and have given up writing letters about it.
+-> julian_ask
+
+# julian_bye
+julian julian_bye_1: Don't let them give you a share.
+end

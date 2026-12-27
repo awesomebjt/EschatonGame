@@ -1,0 +1,184 @@
+// The arrival: docs/story/00-the-arrival.md. Whoever the Corporation sends to meet Byrne, in the north hub's lounge.
+// The format: docs/story/01-the-flight-down.md. A person in the hub (tools/hub_interior.py, people_north) starts at the node of
+// their name, and, once talked_<name> is left, at <name>_again.
+scene arrival
+ruth = Ruth Adeyemi (The woman from the Corporation)
+
+# ruth
+ruth hello_1: Byrne? You're the last one off, so you must be.
++met_ruth
++talked_ruth
+ruth hello_2: Ruth Adeyemi, personnel. The Eschaton Corporation welcomes you aboard, and so do I.
+- Thank you. -> trade
+- Is there always somebody to meet people? -> meet
+
+# meet
+ruth meet_1: For a technician in heat management? I'd have brought a band.
+-> trade
+
+# trade
+ruth trade_1: You're here to service the thermal management. The cold goes in at one end, the heat comes out at the other, and all of us live in between.
+ruth trade_2: It's not often we see anybody come up from Earth to do it. It's work people here are born to.
+- Earth has pipes too. -> turnover
+- Why is that? -> why
+- Then why send for me? -> turnover
+
+# why
+ruth why_1: Because most of Earth thinks we do it with fans.
+-> turnover
+
+# turnover
+ruth turnover_1: The truth is there's been a lot of turnover in it lately. Some moved away. There were accidents, too. I've filled the same three posts twice.
+claim (accidents) There has been a lot of turnover among the cooling technicians: some moved away, and there were accidents.
+ruth turnover_2: The one whose post you have moved away. That's the cheerful version, so I'm glad it's yours.
+claim (moved) The last technician, whose post I have, moved away.
+- What sort of accidents? +asked_accidents -> accidents
+- Moved away where? +asked_where -> where
+- I'll mind my step. -> box
+
+# accidents
+ruth accidents_1: A ladder. A valve that was meant to be shut. I only see the forms, and they're very short forms.
+-> box
+
+# where
+ruth where_1: The note didn't say. Home, I'd have thought, except that this was home.
+-> box
+
+# box
+ruth box_1: Now, I need something in this box. Are you emigrating, or are you only staying for the job?
+- I'm emigrating. +staying_for_good -> emigrating
+- Only for the job. +staying_for_job -> for_the_job
+- I don't know yet. +staying_undecided -> undecided
+
+# emigrating
+ruth emigrating_1: Good. I'll give you the long form, and people will be kinder to you than you expect.
+-> friends
+
+# for_the_job
+ruth for_the_job_1: That's what I said. It's on a form just like this one, nineteen years back.
+-> friends
+
+# undecided
+ruth undecided_1: There isn't a box for that. I'll draw one.
+-> friends
+
+# friends
+ruth friends_1: Either way, Eschaton is a big place. You'll look up and see the rest of the city looking back at you. You'll want to make some friends.
+- Where does a person start? -> start
+- I'm better with pipes. -> pipes
+
+# start
+ruth start_1: Here would do. Everybody in this lounge is waiting for something, and they'd all sooner talk. Just go up to them.
+-> long_run
+
+# pipes
+ruth pipes_1: So was the last one. I don't say it as a recommendation. Try the people in this lounge, they're only waiting.
+-> long_run
+
+# long_run
+ruth long_run_1: There's a lot going on here, for somebody who looks about. What do you see yourself doing, in the long run?
+- This. I like to leave a thing colder than I found it. +plans_trade -> plans_trade
+- Flying something. +plans_flying -> plans_flying
+- Going out to the rocks with the harvesters. +plans_harvest -> plans_harvest
+- Having a say in how it's run. +plans_say -> plans_say
+- Making enough to stop. +plans_money -> plans_money
+
+# plans_trade
+ruth plans_trade_1: Then I may get to keep you.
+-> move
+
+# plans_flying
+ruth plans_flying_1: You won't have to look for them. Anybody who's been over the mountains in a wingsuit will tell you so before you've sat down.
+-> move
+
+# plans_harvest
+ruth plans_harvest_1: They're always short of hands. They come home with money and no idea what day it is.
+-> move
+
+# plans_say
+ruth plans_say_1: Everybody has one here. It's called a share, and they'll go on about it over breakfast.
+-> move
+
+# plans_money
+ruth plans_money_1: I'll put down "career development".
+-> move
+
+# move
+ruth move_1: And what's your opinion on the Move? It isn't on the form. I only ask because everybody else will.
+- What move? -> what_move
+- I think it's magnificent. +move_for -> for
+- I think it's madness. +move_against -> against
+- Let me see the cooling first, and then ask me. +move_wait -> wait
+
+# what_move
+ruth what_move_1: To Saturn. We take her out of here, all of her, with the lights on and the trains running, and we don't come back.
+ruth what_move_2: It was Elim Garand's idea. By now it's nearly everybody's. So, what do you make of it?
+- I think it's magnificent. +move_for -> for
+- I think it's madness. +move_against -> against
+- Let me see the cooling first, and then ask me. +move_wait -> wait
+
+# for
+ruth for_1: Then you'll get on with nearly everyone. Notice the ones who go quiet.
+-> order
+
+# against
+ruth against_1: Some do. They don't make a party of it. Say it quietly and you'll find them.
+-> order
+
+# wait
+ruth wait_1: That's the best answer I've had all week.
+-> order
+
+# order
+ruth order_ruth_1: Right. Work. Your first job is under the tower at {job}, in Trantor. The supply down there reads 4 degrees, and it should be 2 below.
+ruth order_ruth_2: It's the regulator, they tell me. A new one's been left for you by the exchanger. Fit it, and sign the card.
+claim (order) The regulator under the tower at {job} is faulty: the supply reads 4 degrees and should read 2 below.
+- Who tells you? -> who_says
+- I'll see to it. -> flat
+
+# who_says
+ruth who_says_1: The log does. Somebody reads that thermometer every noon and every midnight. I wish they were all so careful.
+-> flat
+
+# flat
+ruth flat_ruth_1: Then go home. You have a flat near the top of the tower at {flat}. It was the last technician's, and nobody has had time to clear it. Here's your key.
+claim (flat) My flat is near the top of the tower at {flat}. It was the last technician's, and hasn't been cleared.
+- What do I do with their things? -> things
+- Thank you. -> gates
+
+# things
+ruth things_ruth_1: Put them in a box and tell me. I'll find out where to send it.
+-> gates
+
+# gates
+ruth gates_1: The craft go from the gates, through that doorway. Trantor's is nearest your work, but any of them will get you down, and the trains go everywhere.
+ruth gates_2: There's always another one. If you want to sit a while and ask people things, nobody will mind.
++work_order_1
+end
+
+# ruth_again
+ruth again_1 [not work_order_1_done]: Still here? Good. It's a better room than most people notice.
+ruth again_2 [work_order_1_done]: Byrne. I have your card, signed and everything. That's more than I usually get.
+-> ruth_ask
+
+# ruth_ask
+- Where was the job? [not work_order_1_done] -> job_again
+- Where was my flat? -> flat_again
+- Which craft do I want? -> craft_again
+- That was all. -> ruth_bye
+
+# job_again
+ruth job_again_1: Under the tower at {job}, in Trantor. It's marked on your tablet.
+-> ruth_ask
+
+# flat_again
+ruth flat_again_1: Near the top of the tower at {flat}. You have the key.
+-> ruth_ask
+
+# craft_again
+ruth craft_again_1: The boards say where each one goes. The gallery's is a long way round to work, but you'd see the Moon.
+-> ruth_ask
+
+# ruth_bye
+ruth bye_1: Mind how you go.
+end

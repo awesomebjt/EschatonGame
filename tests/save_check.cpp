@@ -61,6 +61,10 @@ void check_saves(const world::WorldData& w, const physics::CollisionWorld& cw)
     full.saved_at   = 1798300000;
     full.cylinder   = m.cylinder;
     full.seed       = m.seed;
+    full.home       = m.twin;
+    full.job        = "12 Clarke Avenue";
+    full.flat       = "Brae & Oak";
+    full.diner      = "45th & Asimov";
     full.clock      = 1234567.1234567891;
     full.story.day  = 261;
     full.story.first_name = "Aoife";
@@ -70,6 +74,7 @@ void check_saves(const world::WorldData& w, const physics::CollisionWorld& cw)
                              {game::Claim::Kind::Thought, "", "Is it?", {}, {}, {}, 14}};
     full.task    = "cellar_1";
     full.opening = full.he_left = full.marked = full.north = true;
+    full.flight  = {3, 7, 6, 1234.5, 1200.25, false};
     full.yaw     = 0.1f, full.pitch = -1.25e-7f;
     full.cam[0]  = 25099.999999, full.cam[2] = -6.6;
     full.mark[1] = 1e-300;
@@ -81,7 +86,7 @@ void check_saves(const world::WorldData& w, const physics::CollisionWorld& cw)
         std::string       why;
         const auto        back = game::SaveGame::read(text, why);
         const bool same  = back && back->write() == text && back->name == full.name && back->clock == full.clock && back->pitch == full.pitch
-                       && back->body.injury.count == full.body.injury.count && back->mark[1] == full.mark[1] && back->saved_at == full.saved_at
+                       && back->flight.his_seat == 6 && back->flight.out == 1234.5 && !back->flight.walks && back->body.injury.count == full.body.injury.count && back->mark[1] == full.mark[1] && back->saved_at == full.saved_at
                        && back->story.claims.size() == 3 && back->story.claims[2].kind == game::Claim::Kind::Thought && back->story.claims[0].text == "He sells\ngauges."
                        && back->story.marks == full.story.marks;
         // Cut short anywhere, it is refused; from a newer game too. What an older one hadn't got is as in a new game.
@@ -133,7 +138,8 @@ void check_saves(const world::WorldData& w, const physics::CollisionWorld& cw)
     // -- Where the story sends one -------------------------------------------------------------
     constexpr int           k_pad  = 2;     // Trantor's, as in main.cpp
     const game::StoryPlaces places = game::find_story_places(w, k_pad);
-    if (places.job) {
+    // Only where the story is: the other cylinder is visited (docs/decisions/0053-crossing-to-the-other-cylinder.md).
+    if (places.job && m.cylinder == "first") {
         const auto far = [](const auto& a, const auto& b) { return std::hypot(world::wrap_dx((*a)[0] - (*b)[0]), (*a)[1] - (*b)[1]); };
         bool in = false;
         if (places.flat) {
@@ -182,7 +188,13 @@ void check_saves(const world::WorldData& w, const physics::CollisionWorld& cw)
     cellars.create(m, w.cellars);
     double sx = 0.5 * m.map_w, sy = 0.5 * m.map_h, salt = 0;
     game::find_spawn(cw, sx, sy, salt);
-    const auto plan = game::plan_opening(was.craft, was.hubs, k_pad, 1200.0, 76.0);
+    // The first free seat of the first craft down from the hub, a minute before it goes.
+    std::optional<game::Opening> plan;
+    if (was.craft.enabled()) {
+        const double out = was.craft.release(0) + was.craft.start(0, game::CraftPhase::Out) + was.craft.cycle(0);
+        const int    free = game::nearest_free_seat(was.craft.shape(0).seats, game::craft_key(0), game::k_craft_riders, 0, 3, true);
+        plan = game::join_flight(was.craft, 0, free, out - 60);
+    }
     game::PlayerInput still, walk;
     walk.forward = 1, walk.yaw = 0.7f;
     const auto here = [&](double x, double y, double alt) { game::place_player(reg, me, R, x, y, alt, &was.trains, &was.hubs); };
@@ -227,14 +239,14 @@ void check_saves(const world::WorldData& w, const physics::CollisionWorld& cw)
     };
     if (plan) {
         cases.push_back({"in the opening's seat", plan->out + 40, [&] {
-                             const auto& aisle = was.craft.shape().aisle;
+                             const auto& aisle = was.craft.shape(0).aisle;
                              game::board_craft(reg, me, R, was.craft, {plan->craft, aisle[0], aisle[1], aisle[2]});
                              game::sit(reg, me, nullptr, &was.craft, plan->seat);
                              game::strap_in(reg, me);
                              return game::player_seat(reg, me) == plan->seat && game::player_held(reg, me);
                          }, still});
         cases.push_back({"in a craft's aisle", plan->out + 60, [&] {
-                             const auto& aisle = was.craft.shape().aisle;
+                             const auto& aisle = was.craft.shape(0).aisle;
                              game::board_craft(reg, me, R, was.craft, {plan->craft, aisle[0], aisle[1], aisle[2]});
                              return game::player_craft(reg, me).craft == plan->craft;
                          }, still});

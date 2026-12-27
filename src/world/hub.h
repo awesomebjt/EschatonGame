@@ -78,7 +78,7 @@ inline HubBasis hub_basis(const HubFrame& f, double cam_x, double cam_y, double 
 }
 
 // How far the drum has turned about the hub's z, relative to the shell, at time t (s, the server's
-// clock in a session): it spins `spin` rad/s and the habitat `omega`, the same way, so it gains
+// clock in a session): it spins `spin` rad/s and the habitat `omega`, the same way (both below 0 where the floor runs toward −x), so it gains
 // spin − omega on the shell. In the hub's frame that way round is −z at the north end, where the
 // frame is the habitat's turned over.
 inline double drum_angle(double spin, double omega, int inward, double t)
@@ -96,8 +96,8 @@ inline HubPoint turn_about_z(const HubPoint& p, double angle)
 }
 
 // A drum's own map (tools/hub_interior.py), where its walkers are simulated and its furniture laid
-// out: the habitat's map space shrunk onto the drum. x is metres round its floor in the direction it
-// spins, which is spinward, wrapping at 2π × floor_radius; y is map y less the apex's; alt is up from
+// out: the habitat's map space shrunk onto the drum. x is metres round its floor the way map x runs,
+// which is spinward in the first cylinder and against it in the second, wrapping at 2π × floor_radius; y is map y less the apex's; alt is up from
 // its floor, toward the axis. So its axes point where the habitat's local map axes do, and a view's
 // yaw and pitch, and its up, carry over unchanged; it is a mirror of the hub's frame, as map space
 // is of H.

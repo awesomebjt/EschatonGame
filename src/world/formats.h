@@ -409,6 +409,17 @@ struct HubWorks
     float berth_sign[4] = {0, 0, 0, 0};     // the board over it: from and to the axis, half its width, its face's z
 };
 
+// The ferry to the other cylinder, in the north hub's bay (tools/hub_shapes.py, FERRY_*): distances from the axis and in
+// from the apex, of its soles and its middle.
+struct HubFerry
+{
+    float middle = 0, rest = 0;             // what of its height runs along the axis; its soles on the rails
+    int   sector = 0, sectors = 6;          // whose middle line its doorway in the steel wall is on
+    float z[3] = {0, 0, 0}, lock = 0;       // its middle: off the axis, on the rails, against the wall; in the lock
+    float hatch_slide = 0;                  // how far each half of the outer hatch goes
+    float gate[5] = {0, 0, 0, 0, 0};        // the doorway: wide, high, the wall's two faces, half its leaves' thickness
+};
+
 struct HubManifest
 {
     float hatch_radius = 0;
@@ -424,6 +435,7 @@ struct HubManifest
     float      cap_radius = 0, cap_z[2] = {0, 0};   // the column's dark cap
     HubHangar  hangar;                  // bays 0 in worlds from before the craft
     std::optional<HubFlights> flights;
+    std::optional<HubFerry>   ferry;    // absent in worlds from before it
     HubPipes   pipes;
     HubWorks   works;
     std::vector<HubEnd> ends;
@@ -475,8 +487,11 @@ struct Manifest
     double map_w = 0, map_h = 0;
     double chunk_x = 0, chunk_y = 0;
     double radius = 0;
-    std::string cylinder;       // its settings' name (tools/cylinders/), and its seed
+    int    spin   = 1;          // +1: its floor moves toward map +x; −1 toward −x, in the second of the pair
+    std::string cylinder, title;    // its settings' name (tools/cylinders/), what it is called, and its seed
     int         seed = 0;
+    std::string twin, twin_title;   // the cylinder beside it, that its ferry goes to; empty for none
+    int         twin_seed = 0;
     int    columns = 0, rows = 0;
     // Chunk rows beyond each end (j in [-end_rows, 0) and [rows, rows + end_rows)):
     // terrain only: the end mountains, under the caps. 0 in older worlds.

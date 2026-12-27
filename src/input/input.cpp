@@ -48,6 +48,9 @@ const std::array<Default, k_actions>& defaults()
         {"pick_4", {"4"}},
         {"pick_5", {"5"}},
         {"pick_6", {"6"}},
+        {"pick_7", {"7"}},
+        {"pick_8", {"8"}},
+        {"pick_9", {"9"}},
     }};
     return d;
 }

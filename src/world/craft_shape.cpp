@@ -56,6 +56,7 @@ std::optional<CraftShape> load_craft_shape(const std::string& dir)
     s.hinge[0]  = number(door["hinge"][0]);
     s.hinge[1]  = number(door["hinge"][1]);
     s.open      = static_cast<float>(door["open"].as_double() * std::numbers::pi / 180.0);
+    s.slide     = number(door["slide"]);
     s.door_time = number(door["time"]);
     const json::Value& seats = d["seats"];
     for (size_t k = 0; k < seats.size(); ++k) {

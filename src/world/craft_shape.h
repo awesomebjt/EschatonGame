@@ -36,7 +36,8 @@ struct CraftShape
     std::array<float, 3> aisle{};           // where Craft.board puts one
     // The door is its front, a ramp hinged at the sill, about x through (y, z) = hinge: shut at 0, down at
     // `open` radians (its far end on the ground), `time` s either way. `door` is its box shut.
-    float hinge[2] = {0, 0}, open = 0, door_time = 0;
+    // The ferry's (tools/ferry.py) slides instead, `slide` metres to its right.
+    float hinge[2] = {0, 0}, open = 0, slide = 0, door_time = 0;
     std::array<float, 6> door{};
     std::vector<std::array<float, 6>> hull;     // what one outside walks into; the doorway left open
     std::vector<std::array<float, 6>> boxes;    // and one inside
@@ -50,7 +51,7 @@ struct CraftShape
     std::array<std::string, k_craft_lods> body, door_glbs;
 };
 
-// Empty, with a message, without a usable index: no craft fly then.
+// Empty, with a message, without a usable index: no craft fly then. The ferry's is one too.
 std::optional<CraftShape> load_craft_shape(const std::string& dir);
 
 } // namespace world

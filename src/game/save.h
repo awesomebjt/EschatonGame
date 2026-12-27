@@ -11,6 +11,7 @@
 #include "ecs/components/physics.h"
 #include "ecs/components/player.h"
 #include "ecs/components/spatial.h"
+#include "game/opening.h"
 #include "game/talk.h"
 
 namespace game {
@@ -30,12 +31,15 @@ struct SaveGame
     int64_t     saved_at = 0;   // s since 1970
     std::string cylinder;       // whose world it is, and its seed: it fits no other
     int         seed = 0;
+    std::string home;           // the cylinder the story is in, when that is the other one; and the addresses it goes by there
+    std::string job, flat, diner;
 
     double clock = 0;           // the trains'
     Story  story;
     std::string task;           // what the player is to do (main.cpp's task_text)
-    // The opening's flight (game::plan_opening finds it again), as far as it has got.
-    bool opening = false, boarding = false, he_left = false;
+    // The first flight, with Thad Martin, as far as it has got: `boarding` until he is in his seat.
+    bool    opening = false, boarding = false, he_left = false;
+    Opening flight;
 
     // The player, as the ECS has them, and the way they look.
     struct Body

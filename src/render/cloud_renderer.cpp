@@ -26,8 +26,12 @@ static_assert(sizeof(PuffInstance) == 32);
 
 } // namespace
 
-bool CloudRenderer::create(double radius, double map_w, double map_h)
+bool CloudRenderer::create(double radius, double map_w, double map_h, int spin)
 {
+    if (spin < 0) {
+        m_params.wind_x = -m_params.wind_x;
+        m_params.lean   = -m_params.lean;
+    }
     m_radius = radius;
     m_map_w  = map_w;
     m_map_h  = map_h;

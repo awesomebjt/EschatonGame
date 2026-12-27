@@ -176,7 +176,7 @@ riverwalks' and marinas' modules and the reflections, where they show.
 - [ ] Nothing in the streets points to the stations, the trains and craft have no displays inside, and nothing is
   announced (`docs/decisions/0036-signs-and-countdowns.md`).
 - [ ] Nothing on a monitor can be read (`docs/decisions/0044-tubes-and-flaps.md`).
-- [ ] The hubs' docking bays are empty and can't be entered: no containers, harnesses or arms, and the
+- [ ] The hubs' docking bays can't be entered but by riding the ferry through: no containers, harnesses or arms, and the
   steel wall's hatch is shut. The containers' rail out of the bay isn't designed. Phase 6 of
   `docs/decisions/0015-hubs-at-the-apexes.md`.
 - [ ] The drums' furniture is drawn only at the hub's LOD0 (within 300 m): from outside it vanishes
@@ -248,15 +248,19 @@ Designed in `CLAUDE.md` but missing:
 - [ ] **Thrown things have gaps.** They cast no shadow and don't hurt or
   startle anyone; they pass through people, pigeons and each other. Avatars have no hands, so what a player holds
   floats beside them.
-- [ ] **The story's first slice** (`docs/STORY.md`): the opening, the first work order's cellar and the notebook are built
-  (`docs/decisions/0047-conversations-and-the-opening.md`, `0048-cellars-and-the-first-work-order.md`), and saving (`0049-saved-games.md`). Left: the player's flat, on a very high floor, which has an address and a lobby but no inside, nor a lift up to it;
+- [ ] **The story's first slice** (`docs/STORY.md`): the arrival, the flight down, the first work order's cellar and the notebook are built
+  (`docs/decisions/0050-the-arrival.md`, `0047-conversations-and-the-opening.md`, `0048-cellars-and-the-first-work-order.md`), and saving (`0049-saved-games.md`). Left: the player's flat, on a very high floor, which has an address and a lobby but no inside, nor a lift up to it;
   Thad Martin at his diner, and a telephone to ring him on; what the office says to the signed card; something to move the story's day on; named people with routines; a telescope.
-- [ ] **Thad Martin** is a figure of the crowd in a black suit: no model, face or movement of his own, and gone once nobody looks after landing.
+- [ ] **Thad Martin** is a figure of the crowd in a black suit: no model or face of his own, and gone once nobody looks after landing. Sitting down at the window he goes through whoever has the aisle.
+- [ ] **The people in the north hub** (`docs/story/00-the-arrival.md`) stand still, turn all of a piece to whoever talks to them, and are gone from one moment to the next once the player has met Thad Martin.
+- [ ] **The tools** (`docs/decisions/0051-tools-from-friends.md`): nobody gives one yet, so a new story has no wingsuit but by the console; and the heat camera, the telescope and the antenna aren't built.
+- [ ] `--film` and `--shot` wait for the trees' shades to settle before they start, which they don't while nothing outdoors is in view: a script must not turn to a windowless view before its time is 0.
 - [ ] A first name, or a save's, can only be typed on a keyboard; a gamepad takes what is suggested.
 - [ ] Nothing is saved by itself: who forgets to loses what they did.
 - [ ] Seats on the ground still put the eye 1 m over the cushion, higher than the people beside one; in trains and craft it is 0.82 m.
-- [ ] **Travel between cylinders**: transitions, persistent-state snapshots (a save is for one cylinder, `docs/decisions/0049-saved-games.md`). Their worlds can be generated
-  (`docs/decisions/0041-many-cylinders.md`) and loaded one at a time with `--world`.
+- [ ] **The ferry** (`docs/decisions/0052-the-ferry.md`) keeps to its timetable: for the escape at the end it has to leave when the player does. Nothing in the story opens it yet (`may_cross`). It makes the
+  aircraft's sound.
+- [ ] **Lakeland** (`docs/decisions/0053-crossing-to-the-other-cylinder.md`) has nobody and nothing of the story in it, and isn't in the packages. In a session the ferry goes nowhere: all in it have to be in one world.
 - [ ] **Interactive buildings** (an override list turning chosen instances into
   entities), NPCs and AI, and a nav mesh from the street graph.
 - [ ] **Generator passes**: science districts, agriculture and forest zones, density variation.

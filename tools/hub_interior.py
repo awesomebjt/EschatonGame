@@ -158,6 +158,8 @@ def lounge(lay, xc, d0, d1, reception=False):
         lay.put("reception", xc + 5.5, BULK[0] - 9.0, Layout.BACK)
         lay.put("office_chair", xc + 6.3, BULK[0] - 9.0, Layout.BACK)
     lay.put("departures", xc - 5.5, BULK[0] - 6.0, Layout.OUT)
+    if reception:
+        lay.put("door_sign", xc, NEAR + 0.12, Layout.IN)        # over the ferry's doorway (hub_shapes.FERRY_SECTOR)
 
 
 def cafe(lay, xc):
@@ -222,6 +224,31 @@ def north():
 SPAWN_SECTOR, SPAWN_DEPTH = 1, BULK[0] - 14.0
 
 
+# -- The people one can talk to (docs/story/00-the-arrival.md) ---------------------------------------
+# The first of them meets the player where they start. Each is called what the scenes in assets/story call them; the look is one of
+# tools/figure_people.py's, and the seed picks its colours (shaders/vs_figure.sc).
+BENCH_SIT = (0.45, 0.02, 0.47)      # on a bench: across it, in from its middle toward its front, and the cushion's height
+
+
+def people_north():
+    """[name, look, seed, sits, x, y, z, yaw]: in the drum's map, the yaw as the view's (0 along +y, a quarter turn along +x)."""
+    xc, out = SECTOR * SPAWN_SECTOR, []
+
+    def put(name, look, seed, x, depth, face, sits=False, z=0.0):
+        out.append([name, look, seed, sits, round(x % WRAP, 3), round(-depth, 3), z, round(math.atan2(face[0], -face[1]), 5)])
+
+    def on_bench(name, look, seed, off, row, across):
+        put(name, look, seed, xc + off + across * BENCH_SIT[0], NEAR + 30.0 + 3.4 * row + BENCH_SIT[1], Layout.IN, True, BENCH_SIT[2])
+
+    put("ruth", "blouse", 118, xc + 0.95, SPAWN_DEPTH + 1.8, (-0.53, -1.0))
+    on_bench("hanne", "bob", 94, -3.7, 6, 1)
+    on_bench("amparo", "blouse", 121, 3.7, 7, 1)
+    put("piet", "jacket", 172, xc - 4.7, BULK[0] - 7.9, Layout.IN)              # reading the departures board
+    put("colin", "suit", 114, xc + 4.4, BULK[1] + 2.2, (-1.0, -0.35))           # at the gates
+    put("julian", "hoodie", 191, xc - 3.4, GATE[0] - 0.9, Layout.IN)            # looking out at the craft
+    return out
+
+
 # -- The drums' walls, floor and ceiling ----------------------------------------------------------
 def walls(inward):
     """Boxes (x0, x1, y0, y1, z0, z1) in a drum's map, closing what one can walk in: the floor, with a
@@ -239,7 +266,10 @@ def walls(inward):
     out.append((0.0, WRAP, *at(lo, t0), -1.0, 0.0))                     # the floor, round the trap doors
     out.append((0.0, WRAP, *at(t1, hi), -1.0, 0.0))
     out.append((0.0, WRAP, *at(lo, GATE[1]), hs.CEILING - 0.35, hs.CEILING + 1.0))  # the ceiling, its ribs
-    out.append((0.0, WRAP, *at(lo, NEAR), -1.0, hs.CEILING + 1.0))       # the steel wall
+    ferry, fw = SECTOR * hs.FERRY_SECTOR, hs.FERRY_GATE[0] / 2           # the steel wall, with the ferry's doorway in it
+    wall = (hs.STEEL_Z[0], NEAR)
+    out.append((ferry + fw, ferry + WRAP - fw, *at(*wall), -1.0, hs.CEILING + 1.0))
+    out.append((ferry - fw, ferry + fw, *at(*wall), hs.FERRY_GATE[1], hs.CEILING + 1.0))
     out.append((0.0, WRAP, *at(FAR, hi), -1.0, hs.CEILING + 1.0))        # the hangar's glass
     for k in range(hs.DOORS):
         x = SECTOR * k
@@ -261,6 +291,7 @@ def document():
             end["props"] = lay.props
             end["spawn"] = [round(SECTOR * SPAWN_SECTOR, 3), round(e["inward"] * SPAWN_DEPTH, 3),
                             round(0.0 if e["inward"] > 0 else math.pi, 5)]
+            end["people"] = people_north()
         ends.append(end)
     return dict(version=1, generator="tools/forma_hub.py",
                 note="What stands on the hubs' drums' floors and what one walks into there, in each drum's "

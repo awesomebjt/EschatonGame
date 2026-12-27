@@ -61,7 +61,7 @@ struct Swimmer : Sim
 void check_water(const world::Manifest& m, const physics::CollisionWorld& cw)
 {
     char buf[512];
-    const auto frame = physics::RotatingFrame::for_radius(m.radius);
+    const auto frame = physics::RotatingFrame::for_radius(m.radius, m.spin);
     std::mt19937 rng(11);
     std::uniform_real_distribution<double> u01(0, 1);
 

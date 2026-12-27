@@ -1,8 +1,10 @@
-# A trial: water everywhere, long parks, and a low city.
+# The second of the pair: water everywhere, long parks, and a low city.
 
 [cylinder]
 title = "Lakeland"
 seed = 11
+twin = "first"
+spin = -1             # the second of the pair: it turns against the first
 
 [river]
 laps = 3

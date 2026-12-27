@@ -8,6 +8,16 @@ boots + gauges: He read my trade off my boots. Is that a thing you learn selling
 boots + name: Instruments, says his card, and it's people he reads. What is he here to look at? +doubt_trade
 last_tenant + moved: They say the last one moved away. He talked as if they were dead. What does he know? +doubt_moved
 
+seat + diner: He sat down beside me with the craft half empty, and he eats a few minutes from my flat. Who is following whom? +doubt_diner
+seat + gauges: All those empty seats, and a man who sells thermometers picks the one by the cooling technician. +doubt_trade
+
+// The north hub
+moved + nobody_leaves: Ruth Adeyemi has a note that says the last one moved away. Hanne Solberg never knew anybody who did. +doubt_moved
+accidents + last_tenant: There were accidents, and he spoke of the last one as dead. Was mine an accident too? +doubt_moved
+accidents + whoever: On the forms they are accidents. Amparo Ruiz says "whoever did it". +doubt_accidents
+crate + sums: A crate nobody asks about, and sums that valves can't do. What does the Corporation have that it says it hasn't? +doubt_crate
+would_pay + gave_up_writing: Some would pay to keep her here, and some have given up asking. Have they met? +doubt_earth
+
 // The first cellar
 frost + order: Frost at 4 degrees? The pipe is cold enough. It's the thermometer that's wrong, not the cooling. +solved_gauge
 ice + order: Take 6 off the 4 in the order and it's 2 below, where it should be. There was never anything wrong with the regulator. +solved_gauge
@@ -19,6 +29,7 @@ part + frost: The old regulator is sound. So what is the new one for? +doubt_ord
 log + tag: The thermometer was changed on day 203 and D.K.'s figures never moved. Nobody was reading it. What was D.K. being paid for? +doubt_log
 log + card: The thermometer was changed on day 203 and D.K.'s figures never moved. Nobody was reading it. What was D.K. being paid for? +doubt_log
 log + frost: 4 degrees, twice a day, on a pipe white with frost. D.K. wrote the order's figure down before there was an order. +doubt_log
+would_pay + part: Somebody bought a part and filed its name off. Colin Strand knows of firms with money to spend on us. +doubt_order
 log + order: The order's 4 degrees comes out of D.K.'s log. Did anybody else ever look? +doubt_order
 locker + moved: Nobody moves away without their boots and tools. +doubt_moved
 locker + last_tenant: He spoke of the last one as dead, and here are their coat and boots. What does he know? +doubt_moved

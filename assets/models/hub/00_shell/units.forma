@@ -77,18 +77,132 @@ apex = cyl(49.6, 1, segs=192, z0=-0.4)
   | cut(h1)
   | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
 
-# ---- lod0 outer_door, placed 1x, op order 0
-outer_door = cyl(5.05, 0.35, segs=48, z0=0.15)
-  | mat("hatch", color=(0.9,0.9,0.88), metallic=0, roughness=0.5)
-
 # ---- lod0 outer_rim, placed 1x, op order 0
 h1 = cyl(5, 2.42, segs=48, z0=-0.42)
 outer_rim = cyl(6, 0.42, segs=48, z0=0.58)
   | cut(h1)
   | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
 
+# ---- lod0 lock, placed 1x, op order 0
+h1 = cyl(5.3, 27.62, segs=48, z0=-27)
+lock = cyl(5.6, 25.62, segs=48, z0=-26)
+  | cut(h1)
+  | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
+
+# ---- lod0 lock_end, placed 1x, op order 0
+lock_end = cyl(5.6, 0.32, segs=48, z0=-26.3)
+  | mat("hatch", color=(0.9,0.9,0.88), metallic=0, roughness=0.5)
+
+# ---- lod0 lock_rib0, placed 1x, op order 0
+h1 = cyl(5.16, 2.4, segs=48, z0=-25.2)
+lock_rib0 = cyl(5.32, 0.4, segs=48, z0=-24.2)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 lock_lamp0, placed 1x, op order 0
+h1 = cyl(5.24, 2.2, segs=48, z0=-23.6)
+lock_lamp0 = cyl(5.32, 0.2, segs=48, z0=-22.6)
+  | cut(h1)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
+
+# ---- lod0 lock_rib1, placed 1x, op order 0
+h1 = cyl(5.16, 2.4, segs=48, z0=-21)
+lock_rib1 = cyl(5.32, 0.4, segs=48, z0=-20)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 lock_lamp1, placed 1x, op order 0
+h1 = cyl(5.24, 2.2, segs=48, z0=-19.4)
+lock_lamp1 = cyl(5.32, 0.2, segs=48, z0=-18.4)
+  | cut(h1)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
+
+# ---- lod0 lock_rib2, placed 1x, op order 0
+h1 = cyl(5.16, 2.4, segs=48, z0=-16.8)
+lock_rib2 = cyl(5.32, 0.4, segs=48, z0=-15.8)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 lock_lamp2, placed 1x, op order 0
+h1 = cyl(5.24, 2.2, segs=48, z0=-15.2)
+lock_lamp2 = cyl(5.32, 0.2, segs=48, z0=-14.2)
+  | cut(h1)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
+
+# ---- lod0 lock_rib3, placed 1x, op order 0
+h1 = cyl(5.16, 2.4, segs=48, z0=-12.6)
+lock_rib3 = cyl(5.32, 0.4, segs=48, z0=-11.6)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 lock_lamp3, placed 1x, op order 0
+h1 = cyl(5.24, 2.2, segs=48, z0=-11)
+lock_lamp3 = cyl(5.32, 0.2, segs=48, z0=-10)
+  | cut(h1)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
+
+# ---- lod0 lock_rib4, placed 1x, op order 0
+h1 = cyl(5.16, 2.4, segs=48, z0=-8.4)
+lock_rib4 = cyl(5.32, 0.4, segs=48, z0=-7.4)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 lock_lamp4, placed 1x, op order 0
+h1 = cyl(5.24, 2.2, segs=48, z0=-6.8)
+lock_lamp4 = cyl(5.32, 0.2, segs=48, z0=-5.8)
+  | cut(h1)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
+
+# ---- lod0 lock_rib5, placed 1x, op order 0
+h1 = cyl(5.16, 2.4, segs=48, z0=-4.2)
+lock_rib5 = cyl(5.32, 0.4, segs=48, z0=-3.2)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 lock_lamp5, placed 1x, op order 0
+h1 = cyl(5.24, 2.2, segs=48, z0=-2.6)
+lock_lamp5 = cyl(5.32, 0.2, segs=48, z0=-1.6)
+  | cut(h1)
+  | mat("lamp", color=(1,0.97,0.9), metallic=0, roughness=0.3)
+
+# ---- lod0 ferry_rail0, placed 1x, op order 0
+h1 = cyl(48.755, 3.9, segs=192, z0=65.7)
+ferry_rail0 = cyl(49.02, 1.9, segs=192, z0=66.7)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 ferry_edge00, placed 1x, op order 0
+h1 = cyl(48.98, 2.2, segs=192, z0=65.45)
+ferry_edge00 = cyl(49.02, 0.2, segs=192, z0=66.45)
+  | cut(h1)
+  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
+
+# ---- lod0 ferry_edge01, placed 1x, op order 0
+h1 = cyl(48.98, 2.2, segs=192, z0=67.65)
+ferry_edge01 = cyl(49.02, 0.2, segs=192, z0=68.65)
+  | cut(h1)
+  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
+
+# ---- lod0 ferry_rail1, placed 1x, op order 0
+h1 = cyl(48.755, 3.9, segs=192, z0=74.5)
+ferry_rail1 = cyl(49.02, 1.9, segs=192, z0=75.5)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod0 ferry_edge10, placed 1x, op order 0
+h1 = cyl(48.98, 2.2, segs=192, z0=74.25)
+ferry_edge10 = cyl(49.02, 0.2, segs=192, z0=75.25)
+  | cut(h1)
+  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
+
+# ---- lod0 ferry_edge11, placed 1x, op order 0
+h1 = cyl(48.98, 2.2, segs=192, z0=76.45)
+ferry_edge11 = cyl(49.02, 0.2, segs=192, z0=77.45)
+  | cut(h1)
+  | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
+
 # ---- lod0 beam, placed 1x, op order 0
-beam = box(1.2, 1.2, 73.9, at=(0,0,0), z0=6)
+beam = box(1.2, 1.2, 45.9, at=(0,0,0), z0=34)
   | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
 
 # ---- lod0 lamps0, placed 1x, op order 0
@@ -191,18 +305,36 @@ apex = cyl(49.6, 1, segs=96, z0=-0.4)
   | cut(h1)
   | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
 
-# ---- lod1 outer_door, placed 1x, op order 0
-outer_door = cyl(5.05, 0.35, segs=24, z0=0.15)
-  | mat("hatch", color=(0.9,0.9,0.88), metallic=0, roughness=0.5)
-
 # ---- lod1 outer_rim, placed 1x, op order 0
 h1 = cyl(5, 2.42, segs=24, z0=-0.42)
 outer_rim = cyl(6, 0.42, segs=24, z0=0.58)
   | cut(h1)
   | mat("frame", color=(0.86,0.62,0.1), metallic=0, roughness=0.5)
 
+# ---- lod1 lock, placed 1x, op order 0
+h1 = cyl(5.3, 27.62, segs=24, z0=-27)
+lock = cyl(5.6, 25.62, segs=24, z0=-26)
+  | cut(h1)
+  | mat("plate", color=(0.52,0.54,0.55), metallic=0, roughness=0.6)
+
+# ---- lod1 lock_end, placed 1x, op order 0
+lock_end = cyl(5.6, 0.32, segs=24, z0=-26.3)
+  | mat("hatch", color=(0.9,0.9,0.88), metallic=0, roughness=0.5)
+
+# ---- lod1 ferry_rail0, placed 1x, op order 0
+h1 = cyl(48.755, 3.9, segs=96, z0=65.7)
+ferry_rail0 = cyl(49.02, 1.9, segs=96, z0=66.7)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
+# ---- lod1 ferry_rail1, placed 1x, op order 0
+h1 = cyl(48.755, 3.9, segs=96, z0=74.5)
+ferry_rail1 = cyl(49.02, 1.9, segs=96, z0=75.5)
+  | cut(h1)
+  | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
+
 # ---- lod1 beam, placed 1x, op order 0
-beam = box(1.2, 1.2, 73.9, at=(0,0,0), z0=6)
+beam = box(1.2, 1.2, 45.9, at=(0,0,0), z0=34)
   | mat("steel", color=(0.36,0.38,0.41), metallic=0, roughness=0.45)
 
 # ---- lod2 hull, placed 1x, op order 0

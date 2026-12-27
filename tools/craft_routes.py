@@ -56,7 +56,10 @@ PEAK = 1.35 * G
 ACCEL = 6.0
 DROP = 2.0              # s of free fall, from the release to the fans
 LIFT_OFF = 0.15         # m the harness lifts a craft off its doors before they open
-PAD_AFTER = math.radians(12.0)  # where the drop ends, past the pad's angle (the truss before it is 18 short)
+# Where the drop ends, past the pad's angle (the truss before it is 18 short), and the route's first turn after it. A
+# drop sweeps 27 degrees the way the drum turns: in the first cylinder back toward that truss, in the second away from
+# it, so there it begins as near the pad as it ends here.
+PAD_AFTER, FIRST_TURN = [math.radians(a) for a in ((12.0, 8.0) if cylinder.WAY > 0 else (36.0, 30.0))]
 QUEUE_Z = 320.0         # the axis, where a craft stops before coming in
 GAP = math.radians(42.0)        # the middle of the truss gap a craft climbs to the axis by, past its pad
 SAMPLE = 0.1
@@ -147,8 +150,10 @@ class Planner:
         self.R, self.map_h = radius, map_h
         north = next(e for e in hubs["ends"] if e["inward"] < 0)
         self.s, self.apex = north["inward"], north["apex_y"]
-        self.omega = math.sqrt(G / radius)
-        self.spin = hubs["drum"]["spin"]
+        # Which way the habitat and its drum turn: with it the drop's sweep turns round, and the Coriolis force.
+        self.way = cylinder.WAY
+        self.omega = self.way * math.sqrt(G / radius)
+        self.spin = self.way * hubs["drum"]["spin"]
         self.hangar = hubs["hangar"]
         self.trusses = hubs["trusses"]
         self.middle = hubs["hangar"]["lugs"] / 2
@@ -209,7 +214,7 @@ class Planner:
         pF, vF, aF = self.drop_end()
         phi, mid = self.pad_phi, self.pad_mid
         pts = [pF,
-               cyl(140.0, phi + math.radians(8.0), 300.0),
+               cyl(140.0, phi + FIRST_TURN, 300.0),
                cyl(self.rho_of(2600.0), phi, 1500.0),
                cyl(self.rho_of(1450.0), phi, self.z_of(32600.0)),
                cyl(self.rho_of(1350.0), phi, self.z_of(31000.0)),
@@ -294,7 +299,7 @@ class Planner:
         phis = [math.atan2(p[1], p[0]) for p in (self.from_map(q["x"], q["y"], q["alt"]) for q in self.pads
                                                   if q.get("end", 1) > 0)]
         for i in range(PLACES):
-            turned = 2.0 * math.pi * TURNS * i / PLACES         # the drum, since the first place's release
+            turned = self.way * 2.0 * math.pi * TURNS * i / PLACES         # the drum, since the first place's release
             b = self.s * (phis[i % len(phis)] - phis[0] - self.s * turned) / (2.0 * math.pi) * self.hangar["bays"]
             if round(b) % self.hangar["bays"] == self.bay:
                 return i % len(phis), phis[i % len(phis)]
@@ -319,7 +324,7 @@ class Planner:
         k, d = len(self.works["at"]) - 1, math.radians
         n0 = phi + d(8.0)
         end = self.nearest(k, phi) + d(LANES[0])
-        pts = [pF, cyl(140.0, n0, 300.0), cyl(270.0, n0, 800.0)] + self.lane(n0, end) + [
+        pts = [pF, cyl(140.0, phi + FIRST_TURN, 300.0), cyl(270.0, n0, 800.0)] + self.lane(n0, end) + [
             self.south(250.0, end, 1000.0), self.south(140.0, end + d(5.0), 540.0),
             self.south(75.0, end - d(LANES[0]), 300.0)] + self.off_berth(k, (28.0, 52.0))[::-1]
         speeds = [35.0, 75.0, 112.0, 125.0] + [CRUISE] * 8 + [125.0, 75.0, 50.0, 30.0, 14.0, 6.0, 2.4]

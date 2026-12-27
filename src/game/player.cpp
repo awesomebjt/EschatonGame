@@ -180,10 +180,10 @@ float sit(entt::registry& reg, entt::entity e, const TrainSystem* trains, const 
         return static_cast<float>(std::atan2(dx, dy));
     }
     if (craft && aboard.craft >= 0) {
-        const auto& seats = craft->shape().seats;
+        const auto& seats = craft->shape(aboard.craft).seats;
         if (seat < 0 || seat >= static_cast<int>(seats.size())) return std::nanf("");
         const world::Seat& q = seats[static_cast<size_t>(seat)];
-        const double floor = craft->shape().floor + 0.02;
+        const double floor = craft->shape(aboard.craft).floor + 0.02;
         aboard = {aboard.craft, q.x + k_feet * q.fx, q.y + k_feet * q.fy, floor};
         reg.get<ecs::Seated>(e)   = {seat, static_cast<float>(q.z + k_eye - floor), held};
         reg.get<ecs::Velocity>(e) = {};
@@ -195,7 +195,7 @@ float sit(entt::registry& reg, entt::entity e, const TrainSystem* trains, const 
 float sit_in_berth(entt::registry& reg, entt::entity e, const CraftSystem& craft, const CraftPlace& at, int seat, bool held)
 {
     reg.get<ecs::Floating>(e) = {};
-    reg.get<ecs::InCraft>(e)  = {at.craft, at.x, at.y, craft.shape().floor + 0.02};
+    reg.get<ecs::InCraft>(e)  = {at.craft, at.x, at.y, craft.shape(at.craft).floor + 0.02};
     return sit(reg, e, nullptr, &craft, seat, held);
 }
 
@@ -223,9 +223,9 @@ void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const
     if (trains && pax.train >= 0 && seated.seat < static_cast<int>(trains->seats(pax.train).size())) {
         const world::Seat& q = trains->seats(pax.train)[static_cast<size_t>(seated.seat)];
         pax = {pax.train, q.x, 0.0, trains->shape(pax.train).floor + 0.02};
-    } else if (craft && aboard.craft >= 0 && seated.seat < static_cast<int>(craft->shape().seats.size())) {
-        const world::Seat& q = craft->shape().seats[static_cast<size_t>(seated.seat)];
-        aboard = {aboard.craft, 0.0, q.y, craft->shape().floor + 0.02};
+    } else if (craft && aboard.craft >= 0 && seated.seat < static_cast<int>(craft->shape(aboard.craft).seats.size())) {
+        const world::Seat& q = craft->shape(aboard.craft).seats[static_cast<size_t>(seated.seat)];
+        aboard = {aboard.craft, 0.0, q.y, craft->shape(aboard.craft).floor + 0.02};
     }
     seated = {};
     reg.get<ecs::Velocity>(e) = {};
@@ -500,7 +500,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     // In a craft at the gallery they float, but in a seat; and when it shuts its door to leave it takes them along.
     if (craft && adrift.on) {
         if (const auto in = floating_in(reg, e, *hubs, *craft, true)) {
-            const int k = nearest_free_seat(craft->shape().seats, craft_key(in->craft), k_craft_riders, in->x, in->y);
+            const int k = nearest_free_seat(craft->shape(in->craft).seats, craft_key(in->craft), k_craft_riders, in->x, in->y);
             if (k >= 0) sit_in_berth(reg, e, *craft, *in, k, true);
         }
     } else if (craft && aboard.craft >= 0 && seated.seat < 0 && hubs->has_axis()) {
@@ -521,7 +521,7 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
     if (craft && aboard.craft >= 0) {
         if (craft_holds_riders(*craft, aboard.craft, craft->clock)) {
             if (seated.seat < 0) {
-                const int k = nearest_free_seat(craft->shape().seats, craft_key(aboard.craft), k_craft_riders,
+                const int k = nearest_free_seat(craft->shape(aboard.craft).seats, craft_key(aboard.craft), k_craft_riders,
                                                 aboard.x, aboard.y);
                 if (k >= 0) sit(reg, e, nullptr, craft, k, true);
             } else {
@@ -657,14 +657,14 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
             const CraftPose p = craft->pose(aboard.craft, t0);
             const double c0[3] = {body.x, body.y, body.alt};
             const physics::Carrier c = craft->carrier(aboard.craft, c0, t0);
-            const CabinWorld cabin(craft->shape(), p.door);
+            const CabinWorld cabin(craft->shape(aboard.craft), p.door);
             physics::step_character(body, intent, shape, k_params, k_cabin, cabin, physics::MapBounds::of_cabin(),
                                     k_step, scratch, nullptr, &c);
             const double c1[3] = {body.x, body.y, body.alt};
-            if (craft->holds(c1, 0.05)) {
+            if (craft->holds(aboard.craft, c1, 0.05)) {
                 aboard = {aboard.craft, body.x, body.y, body.alt};
             } else if (p.docked && hub.hub < 0) {
-                const float  k = static_cast<float>(craft->along_drum());
+                const float  k = static_cast<float>(craft->along_drum(aboard.craft));
                 const float  v[3] = {body.v[0] * k, body.v[1] * k, body.v[2]};
                 craft->cabin_to_drum(aboard.craft, c1, body.x, body.y, body.alt);
                 std::copy(v, v + 3, body.v);
@@ -690,13 +690,14 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
             // In the drum's map, with its walls and its spin, and in the hangar the bays' moving parts and
             // the craft standing in them.
             if (craft && hub.hub == craft->hub()) craft->gather_drum(body.x, body.y, body.alt, reach0, t0, moving);
+            hubs->gather_people(hub.hub, body.x, body.y, body.alt, reach0, moving);
             physics::step_character(body, intent, shape, k_params, hubs->frame(hub.hub), hubs->collision(hub.hub),
                                     physics::MapBounds::of_drum(hubs->wrap(hub.hub)), k_step, scratch, &moving);
             hub = {hub.hub, body.x, body.y, body.alt};
             const auto in = craft && hub.hub == craft->hub() ? craft->board_drum(body.x, body.y, body.alt, t1)
                                                              : std::optional<CraftPlace>{};
             if (in) {
-                const float k = static_cast<float>(craft->along_drum());
+                const float k = static_cast<float>(craft->along_drum(in->craft));
                 body.v[0] *= k;
                 body.v[1] *= k;
                 aboard = {in->craft, in->x, in->y, in->z};

@@ -21,7 +21,7 @@ void check_hubs(const world::Manifest& m)
         return;
     }
     const world::HubManifest& h = *m.hubs;
-    const double omega = physics::RotatingFrame::for_radius(m.radius).omega;
+    const double omega = physics::RotatingFrame::for_radius(m.radius, m.spin).rate();
     for (const world::HubEnd& e : h.ends) {
         const world::HubFrame f{m.radius, e.apex_y, e.inward};
         const double end = e.inward < 0 ? m.map_h : 0.0;
@@ -155,7 +155,7 @@ void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw)
         hubs.to_map(p, x1, y1, a1);
         hubs.clock -= 0.1;
         const double carried = world::wrap_dx(x1 - x0) * r / m.radius / 0.1;
-        const double want    = (m.hubs->spin - physics::RotatingFrame::for_radius(m.radius).omega) * (interior->floor_radius - p.alt);
+        const double want    = (m.hubs->spin - physics::RotatingFrame::for_radius(m.radius, m.spin).rate()) * (interior->floor_radius - p.alt);
         std::snprintf(buf, sizeof buf, "axes off by %.1g m in 1 cm, round trip %.1g m; carried spinward at %.2f m/s (%.2f)",
                       worst, off, carried, want);
         check(worst < 1e-5 && off < 1e-6 && std::fabs(carried - want) < 0.02 && std::fabs(y1 - y0) < 1e-9,
@@ -219,8 +219,9 @@ void check_hub_walk(const world::Manifest& m, const physics::CollisionWorld& cw)
               dir > 0 ? "walking spinward in a drum" : "walking anti-spinward in a drum", buf);
     }
 
-    // The steel wall: up the reception's middle line toward it, which stops one a capsule's radius off.
-    put(xc, d0);
+    // The steel wall, beside the ferry's doorway in the reception's middle line (ferry_check has that): it stops one a
+    // capsule's radius off.
+    put(xc + 3.0, near + 10.0);
     sim.run(10.0, 1.0, 0.0, static_cast<float>(deeper + k_pi), false, true);
     at = sim.in_hub();
     std::snprintf(buf, sizeof buf, "stopped %.3f m in (the wall's face at %.2f); penetration %.3f m", depth_of(at), near,

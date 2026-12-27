@@ -467,6 +467,7 @@ void SignSystem::create(const world::Manifest& m, const std::vector<std::vector<
     m_craft  = &craft;
     m_hubs   = &hubs;
     m_radius = m.radius;
+    m_twin   = m.twin_title.empty() ? "The other cylinder" : m.twin_title;
     create_corners(m, street_signs, sign_names, landmarks);
 
     for (const world::StationPlot& p : m.stations) {
@@ -538,11 +539,13 @@ void SignSystem::create(const world::Manifest& m, const std::vector<std::vector<
         const double sector = interior->wrap / craft.bays();
         for (const world::HubPlaced& p : interior->ends[static_cast<size_t>(m_drum)].props) {
             const world::HubProp& prop = interior->props[static_cast<size_t>(p.prop)];
+            const bool   ferry = prop.name == "door_sign" && m_frames[0].inward * p.y < 0.5 * (m.hubs->drum_z0 + m.hubs->bulkhead);
+            if (ferry && craft.ferry() < 0) continue;
             const double c = std::cos(p.heading), sn = std::sin(p.heading);
             for (size_t k = 0; k < prop.screens.size(); ++k) {
                 const world::Screen& q = prop.screens[k];
                 Sign s;
-                s.kind  = prop.name == "door_sign" || prop.name == "gate_sign" ? k ? Kind::Number : Kind::Door : Kind::Departures;
+                s.kind  = ferry ? Kind::Ferry : prop.name == "door_sign" || prop.name == "gate_sign" ? k ? Kind::Number : Kind::Door : Kind::Departures;
                 s.where = Where::Drum;
                 s.x     = p.x + c * q.x - sn * q.y;
                 s.y     = p.y + sn * q.x + c * q.y;
@@ -602,7 +605,7 @@ void SignSystem::create(const world::Manifest& m, const std::vector<std::vector<
 SignColor SignSystem::strip_color(int zone) const
 {
     // The craft's liveries, one to a strip and the gallery's after them.
-    const auto& c = m_craft->shape().accents;
+    const auto& c = m_craft->shape(0).accents;
     return c[static_cast<size_t>(std::clamp(zone, 0, static_cast<int>(c.size()) - 1))];
 }
 
@@ -664,6 +667,26 @@ SignLine SignSystem::berth_line(int berth, double t) const
     return l;
 }
 
+SignLine SignSystem::ferry_line(double t) const
+{
+    SignLine l;
+    l.line = "FERRY";
+    l.to   = upper(plain(m_twin));
+    const int c = m_craft->ferry();
+    l.rgb  = m_craft->shape(c).accents[0];
+    if (m_craft->lounge_shut) {
+        l.called = false;
+        return l;
+    }
+    double left = 0;
+    l.here = m_craft->phase(c, t, &left) == CraftPhase::Lounge;
+    const double day = m_craft->cycle(c), since = std::fmod(t - m_craft->release(c) - m_craft->start(c, CraftPhase::Lounge), day);
+    l.left = l.here ? left : day - (since < 0 ? since + day : since);
+    l.next = l.here ? l.left + day - m_craft->leg(c, CraftPhase::Lounge) : l.left + day;
+    l.shut = l.here && left < 0.5 * m_craft->leg(c, CraftPhase::Lounge) && m_craft->lobby_gate(t) < 0.5f;
+    return l;
+}
+
 SignLine SignSystem::train_line(const TrainSystem::Halt& h, double t) const
 {
     SignLine l;
@@ -699,6 +722,7 @@ std::vector<SignLine> SignSystem::lines(const Sign& s, double t) const
     case Kind::Number:
     case Kind::Floor: out.push_back(pad_line(s.index, t)); break;
     case Kind::Berth: out.push_back(berth_line(s.index, t)); break;
+    case Kind::Ferry: out.push_back(ferry_line(t)); break;
     case Kind::Platform:
     case Kind::Station:
         for (const size_t h : s.halts) out.push_back(train_line(m_trains->halts()[h], t));
@@ -949,6 +973,18 @@ void SignSystem::compose(const Sign& s, double t, SignFace& out) const
         const float wheels = make.time(-x0 - gap, low, high, l.left, o.left, since, k_cream);
         make.card(left, low, wheels - gap, high, 0.25f * h, SignText::Middle, status(l), status(o), since, status_ink(l), status_card(l), status_ink(o),
                   status_card(o));
+        break;
+    }
+    case Kind::Ferry: {
+        // The only one there is, and it goes one way: that is enamelled on.
+        const float chip = 0.27f * w, gap = 0.012f * w, left = x0 + chip + gap, top = 0.235f * h, low = -0.235f * h, high = 0.42f * h;
+        out.bars.push_back({x0 + gap, -0.45f * h, x0 + chip, 0.45f * h, l.rgb});
+        out.texts.push_back({x0 + 0.5f * (gap + chip), 0, 0.30f * h, 0.9f * chip, SignText::Middle, k_white, l.line});
+        out.texts.push_back({left, top, 0.27f * h, -x0 - left - gap, SignText::Left, k_cream, l.to});
+        const float wheels = l.called ? make.time(-x0 - gap, low, high, l.left, o.left, since, k_cream) : -x0;
+        make.card(left, low, wheels - gap, high, 0.25f * h, SignText::Middle, l.called ? status(l) : "CLOSED", o.called ? status(o) : "CLOSED", since,
+                  l.called ? status_ink(l) : k_cream, l.called ? status_card(l) : k_red_card, o.called ? status_ink(o) : k_cream,
+                  o.called ? status_card(o) : k_red_card);
         break;
     }
     case Kind::Number:

@@ -1,8 +1,8 @@
 # 1. The Flight Down
 
-The opening scene, and the format conversations are written in. The story it opens: `../STORY.md`.
+The second scene, and the format conversations are written in. The story it belongs to: `../STORY.md`. The scene before it: `00-the-arrival.md`.
 
-The player boards a craft in the north hub, on the last leg from Earth. Their seat is at the window, beside a man in a suit. In three minutes the player sees the
+The player boards a craft in the north hub, on the last leg from Earth: any craft, and any seat. A man in a suit walks aboard after them and sits down in the next one. In three minutes the player sees the
 whole habitat for the first time, says why they came, and is questioned by somebody good at it.
 
 What it has to do:
@@ -19,15 +19,15 @@ The times are the timetable's (`tools/craft_routes.py`), in seconds from when th
 
 | s | Out of the window | Scene |
 |---|---|---|
-| −76 | The gate, the board counting down | the player walks aboard |
-| from sitting down | The bay, the harness, the gate shutting | `held` |
+| before | The gate, the board counting down | the player walks aboard and sits down |
+| from his sitting down, 24 or more before | The bay, the harness, the gate shutting | `held`, `anywhere` |
 | −11 | The bay | `count` |
 | −2 | The drop: two seconds of free fall | nobody speaks |
 | 0–15 | Out from under the drum, the whole habitat ahead | nobody speaks until 6 |
 | 15–80 | Down past the end dome, the light column alongside | `there`, `trade` |
 | 80–130 | Over the mountains, 1.4 km up, then the end forest | `cellars`, `hiring` |
 | 130–165 | Down to 160 m, towers rising on both sides | `flat` |
-| 187 | The pad at the strip's northmost station | `card` |
+| 187 | The pad at the strip's northmost station (the direct flight goes on to the gallery, 366) | `card` |
 
 A node with a time doesn't start before it, so he falls silent for the view. The player can take as long as they like over an answer: whatever is still unsaid at the pad
 is skipped, all but `card`, and there the clock stands still until they have finished.
@@ -41,6 +41,7 @@ The seated figures don't move, so every slip is in his words. None is pointed ou
 
 | Slip | How the player can know |
 |---|---|
+| He sits down beside the player in a craft half empty | Look round the cabin |
 | He counts the two seconds of the drop, then says it is his first time up | They heard him |
 | He says the steward told him | There is no steward: look round the cabin |
 | He sells gauges, and doesn't know how one is calibrated | It is the player's own trade |
@@ -61,7 +62,7 @@ It is in `assets/story/flight_down.talk`, which the game reads. How to read it i
 - **Why the player left Earth**, for others to bring up.
 - **His card.** The way to him from then on: a number (Trantor 138), and a diner where he has breakfast, in pencil on the back. It is a short walk from the player's flat, which he was never told. Nobody
   can be rung up yet, and he isn't at the diner.
-- **What the player told him** of the hiring. He is working on a case, and he will use it.
+- **What the player told him** of the hiring, and whether they have already asked in the hub if people move away (`told_asked`). He is working on a case, and he will use it.
 
 ## The format
 
@@ -74,6 +75,7 @@ Plain text, read by the game, one file to a scene, in `assets/story/`.
 | `# name @s always` | It cuts in at that time, whatever has been left unsaid, but not over a line being read |
 | `him name: text` | Somebody's line, under its fixed name |
 | `[mark, not mark]` | Only if those hold; on a line or an answer |
+| a node with answers and no line | The last line stays up, and the answers are there at once: for asking one thing after another |
 | `- text +mark -> node` | An answer the player may pick, the mark it leaves, and where it leads |
 | `-> node` | Goes on by itself |
 | `+mark` | Leaves a mark, on a line of its own |
@@ -92,11 +94,11 @@ what comes before each, is what an actor or a voice generator needs, and a tool 
 
 ## What is built, and what isn't
 
-NEW STORY in the menu plays it, from the gate to the first work order. How: `../decisions/0047-conversations-and-the-opening.md`.
+NEW STORY in the menu plays it, after the arrival, up to the first work order. How: `../decisions/0047-conversations-and-the-opening.md`.
 
 - [x] The conversation, its panel, the marks and the claims
-- [x] The start: the first name, the gate, the walk aboard, the seat, held until the pad
+- [x] The start: the walk aboard, any seat of any craft, he beside it, held until the pad (`../decisions/0050-the-arrival.md`)
 - [x] The work order: an address, marked on the tablet. What is there: `02-the-first-work-order.md`.
 - [x] **The notebook**: a second page on the tablet (J), where one entry can be set against another. `02-the-first-work-order.md`.
 - [x] **Saving**, but not in the middle of the conversation: `../decisions/0049-saved-games.md`.
-- [ ] A model of his own. He is one of the crowd's figures in a black suit, picked by its seed, and doesn't move.
+- [ ] A model of his own. He is one of the crowd's figures in a black suit, picked by its seed. He walks aboard and sits down, and doesn't move after that.

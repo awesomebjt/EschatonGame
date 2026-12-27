@@ -42,7 +42,7 @@ struct Sim
     const game::StreetLife*        life   = nullptr;          // the cars, on the trains' clock
 
     Sim(const physics::CollisionWorld& w, const world::Manifest& m)
-        : world(w), frame(physics::RotatingFrame::for_radius(m.radius)), map_h(m.map_h)
+        : world(w), frame(physics::RotatingFrame::for_radius(m.radius, m.spin)), map_h(m.map_h)
     {
         player = game::spawn_player(reg, m.radius, 0, 0, 0);
     }
@@ -101,6 +101,7 @@ void check_float(const world::Manifest& m, const physics::CollisionWorld& cw, co
 // craft_check.cpp: the passenger craft, their flights, and riding them.
 void check_signs(const world::WorldData& w);
 void check_craft(const world::Manifest& m, const physics::CollisionWorld& cw, const char* world_dir);
+void check_ferry(const world::Manifest& m, const physics::CollisionWorld& cw);
 
 // life_check.cpp: the people, cars and pigeons.
 void check_life(const world::Manifest& m, const physics::CollisionWorld& cw, const std::string& world_dir);

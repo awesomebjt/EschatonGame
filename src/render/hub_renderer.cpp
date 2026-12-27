@@ -48,7 +48,7 @@ bool HubRenderer::create(const world::Manifest& m, world::HubModels models, cons
 
     const world::HubManifest& h = *m.hubs;
     m_radius  = m.radius;
-    m_omega   = physics::RotatingFrame::for_radius(m.radius).omega;
+    m_omega   = physics::RotatingFrame::for_radius(m.radius, m.spin).rate();
     m_spin    = h.spin;
     m_shell_r = h.shell_radius;
     m_length  = h.drum_z1;          // the hub's whole length: the hangar turns past the shell's end
@@ -280,6 +280,22 @@ void HubRenderer::submit(bgfx::ViewId view, const CameraPos& cam_in, const Sight
             transform(a, mtx, 0.0, -g);
             draw(view, m_bay[world::k_bay_gate_b][bl], mtx, colors.data(), end_u, solid, glass);
         }
+        // The outer hatch, and the ferry's doorway. Neither is seen from outside.
+        if (end.lod >= 2) continue;
+        const bool ferry = flown && craft->ferry() >= 0;
+        const double h = ferry ? craft->rails().hatch_slide * craft->hatch(clock) : 0.0;
+        const double l = ferry ? 0.5 * craft->rails().gate[0] * craft->lobby_gate(clock) : 0.0;
+        const double at_door = drum + (ferry ? end.frame.inward * 2.0 * std::numbers::pi * craft->rails().sector / craft->rails().sectors : 0.0);
+        float mtx[16];
+        transform(0.0, mtx, h, 0.0);
+        draw(view, m_bay[world::k_hatch_leaf_a][end.lod], mtx, colors.data(), end_u, solid, glass);
+        transform(0.0, mtx, -h, 0.0);
+        draw(view, m_bay[world::k_hatch_leaf_b][end.lod], mtx, colors.data(), end_u, solid, glass);
+        if (!ferry) continue;
+        transform(at_door, mtx, 0.0, l);
+        draw(view, m_bay[world::k_lobby_leaf_a][end.lod], mtx, colors.data(), end_u, solid, glass);
+        transform(at_door, mtx, 0.0, -l);
+        draw(view, m_bay[world::k_lobby_leaf_b][end.lod], mtx, colors.data(), end_u, solid, glass);
     }
 }
 

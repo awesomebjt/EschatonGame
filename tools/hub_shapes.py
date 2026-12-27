@@ -100,7 +100,27 @@ GLASS_T = 0.05
 MULLIONS = 24                       # radial bars in each glass disc
 
 RAIL = 1.2                          # the avenue's beam on the axis, square
-RAIL_Z = (LANDING_Z[0], STEEL_Z[0] - 0.1)
+RAIL_Z = (34.0, STEEL_Z[0] - 0.1)   # from where the ferry has turned off the axis
+
+# The ferry to the other cylinder (tools/ferry.py, src/game/craft.h; docs/decisions/0052-the-ferry.md). It comes in by
+# the hatch at the apex, out of a lock, along the axis, moves out to two rails that run round the bay's lining,
+# settles on them and is brought up to the drum's speed, and then puts its nose to a doorway in the steel wall: its
+# floor is level with the drum's there, and whoever is in it weighs what they do in the lounge behind the wall.
+LOCK_R, LOCK_L = 5.3, 26.0          # the lock beyond the hatch: a tube on the axis, shut at its far end
+HATCH_LEAF = (0.02, 0.34)           # the hatch's two half discs, which slide apart into the apex wall: z
+HATCH_SLIDE = HATCH_R + 0.15
+FERRY = (14.0, 4.0, 4.0)            # length, width, height over its shoes' soles
+FERRY_FLOOR = 0.75                  # its floor over them
+FERRY_MIDDLE = 2.05                 # what of its height runs along the axis
+FERRY_REST = FLOOR_R + FERRY_FLOOR  # its soles from the axis, on the rails: its floor as far out as the drum's
+FERRY_SECTOR = 1                    # the doorway is on this sector's middle line: the reception lounge
+FERRY_Z = (22.0, BAY_L - 1.2 - FERRY[0] / 2, BAY_L - 0.05 - FERRY[0] / 2)     # its middle: where it leaves the axis, on
+                                    # the rails before it has the drum's speed, and against the wall
+FERRY_LOCK = -15.0                  # and waiting in the lock
+FERRY_RAILS = (-4.6, 4.2)           # the rails, along the ferry from its middle before it moves up to the wall
+FERRY_RAIL = (0.5, 1.4)             # a rail's width either side of that, short of the way it moves up on
+FERRY_GATE = (1.7, 2.3, 0.05)       # the doorway in the steel wall: wide, high, and half its leaves' thickness
+FERRY_PORTS = (2.6, 4.4, 6.2)       # portholes either side of it, m round the floor
 
 # The drum's glass ceiling, over the whole floor, Control Can and hangar: nobody climbs or jumps
 # toward the axis (in half a g a jump goes 2.5 m). It meets the bulkhead's steel, so the glass above
@@ -126,7 +146,7 @@ CONDUIT_R = 0.55
 CLAMP_EVERY = 5                     # bays between the clamps that hold the conduits to the truss
 
 # The hangar's bays, one before each doorway, for the passenger craft: a fuselage the size of a
-# bus and four flat wings, two forward and two aft, studded with ducted fans. CRAFT is the envelope
+# bus and four flat wings, two forward and two aft, a large rotor in each. CRAFT is the envelope
 # the bays are built for (length, tip to tip, height on its gear); it fits the stations' 19 m pads.
 # Released, a craft leaves the floor at the drum's speed, 13 m/s spinward of the habitat's air, and
 # falls behind its door as it drops (Coriolis): about 2.5 m by the time it is through. The door is
@@ -218,6 +238,8 @@ def block():
         works=dict(gallery=list(GALLERY), garden=list(GARDEN), window=[WINDOW_R, WINDOW_Z],
                    berths=dict(at=list(BERTH_AT), rest=BERTH_R, middle=BERTH_Z, half=BERTH_HALF, top=BERTH_TOP,
                                hood=BERTH_HOOD, leaf=GATE_LEAF, sign=list(BERTH_SIGN[:4]))),
+        ferry=dict(middle=FERRY_MIDDLE, rest=round(FERRY_REST, 4), sector=FERRY_SECTOR, sectors=DOORS, z=list(FERRY_Z), lock=FERRY_LOCK,
+                   hatch_slide=HATCH_SLIDE, gate=[FERRY_GATE[0], FERRY_GATE[1], STEEL_Z[0], STEEL_Z[1], FERRY_GATE[2]]),
         hangar=dict(bays=DOORS, middle=BAY_MID, trapdoor=dict(z=list(TRAPDOOR_Z), half=TRAPDOOR_HALF,
                                                              leaf=list(LEAF_R), slide=LEAF_SLIDE),
                     gate=dict(z=GATE_Z, width=GATE_W, height=GATE_H, leaf=GATE_LEAF),

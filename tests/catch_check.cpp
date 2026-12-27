@@ -124,7 +124,7 @@ void check_catch(const world::Manifest& m, const physics::CollisionWorld& cw)
     double x = 0, y = 0, alt = 0;
     bool   found = false;
     {
-        const physics::RotatingFrame frame = physics::RotatingFrame::for_radius(m.radius);
+        const physics::RotatingFrame frame = physics::RotatingFrame::for_radius(m.radius, m.spin);
         std::vector<physics::Tri> scratch;
         physics::BallWorld around;
         around.world = &cw;
@@ -134,12 +134,12 @@ void check_catch(const world::Manifest& m, const physics::CollisionWorld& cw)
             const auto far = cw.raycast_down(x, y + 10, alt + 1.5);
             if (!far || std::fabs(far->alt - alt) > 0.05) continue;
             found = true;
-            for (const double side : {-1.0, 0.0, 1.0})
-                for (const double up : {0.7, 1.7, 3.0}) {
+            for (const double side : {-1.0, -0.5, 0.0, 0.5, 1.0})
+                for (const double up : {0.7, 1.2, 1.5, 1.7, 1.9, 2.1, 2.4, 3.0}) {
                     physics::BallBody b;
                     b.x = x + side, b.y = y - 2, b.alt = alt + up, b.v[1] = 100;
                     for (int i = 0; i < 17; ++i) physics::step_ball(b, {}, frame, around, physics::MapBounds::of_habitat(m.map_h), 1.0 / 120.0, scratch);
-                    found = found && b.v[1] > 50;
+                    found = found && b.v[1] > 50 && std::fabs(b.v[0]) < 1;      // nor turned aside
                 }
         }
     }

@@ -54,7 +54,7 @@ AI architecture, dialogue tree format, save-game format once chosen.
   sends drum coordinates with the hub's index (`PlayerState::hub`). `ways_out` lists the openings one sees out of the drum by,
   which is what the habitat is drawn through (`docs/decisions/0045-seen-from-indoors.md`).
 - **Craft** (`craft.*`, `game::CraftSystem`; `docs/decisions/0015-hubs-at-the-apexes.md` → "How the
-  craft fly", and `0035-flights-to-the-gallery.md`): 26 in three services (`CraftService`: `Pads`, `Direct`, `Shuttle`), each with
+  craft fly", and `0035-flights-to-the-gallery.md`): 26 in three services (`CraftService`: `Pads`, `Direct`, `Shuttle`) and the ferry, each with
   its day, a list of phases and their lengths (`day`, `leg(craft, phase)`, `cycle(craft)`); three to a bay, five to the direct
   flights' (`bay_of`, −1 for a shuttle; `in_bay` says whose doings a bay shows), each a
   pure function of `clock` (the trains', copied by `main.cpp` each frame and
@@ -79,6 +79,9 @@ AI architecture, dialogue tree format, save-game format once chosen.
     free in flight. `gather_drum`/`gather_map` add the craft's hulls and the bays' leaves and gates
     to what a walker collides with. The look is carried across each handover (`look_in_cabin`,
     `look_from_cabin`, `carry_look` in `main.cpp`).
+- **The ferry** (`CraftSystem::ferry`, −1 without one; `docs/decisions/0052-the-ferry.md`) is the last of the craft, with a shape of its own: ask `shape(craft)`, never one shape for all. `lounge_shut` keeps its doors
+  shut (the story, until the mark `may_cross`). `main.cpp`'s `update_crossing` takes whoever is in it to the other cylinder (`0053-crossing-to-the-other-cylinder.md`): **what keeps anything of the world must
+  be made anew in `step_crossing`**, and what of the story needs its own cylinder asks `at_home()`. `physics_check world ferry`.
 - **Signs** (`signs.*`, `game::SignSystem`; `docs/decisions/0036-signs-and-countdowns.md`): created last, from the stations'
   modules and the hub's props that have `screens`, and the berths. `lines(sign, t)` is what a board says, `gather` lays out those near
   the camera. The timetables' side of it: `TrainSystem::halts`/`call`, `CraftSystem::at_bay`/`at_pad`/`at_berth`.
@@ -97,9 +100,12 @@ AI architecture, dialogue tree format, save-game format once chosen.
   leaves the look free; `stand` lets them go in front of it. A rider on a craft in the phases Back,
   Axis or Dock (until docked) is seated and `held` (`craft_holds_riders`): E does nothing until it
   docks. `main.cpp` offers the seat or the standing up as `g_target`.
-- **Conversations** (`talk.*`) and **the opening** (`opening.*`): `docs/decisions/0047-conversations-and-the-opening.md`. `game::Talk` is pure: no drawing, no clock.
-  `main.cpp` has the rest (`start_story`, `update_boarding`, `update_story`, `draw_talk`). `physics_check world talk` walks every way
+- **Conversations** (`talk.*`) and **the opening** (`opening.*`): `docs/decisions/0047-conversations-and-the-opening.md`, `0050-the-arrival.md`. `game::Talk` is pure: no drawing, no clock.
+  `join_flight` is the player's first flight, in whichever craft and seat, with Thad Martin beside them; `his_walk` is his way aboard. **People in the hub** are `HubSystem::people`
+  (from `tools/hub_interior.py`), each talking from the node of their name.
+  `main.cpp` has the rest (`start_story`, `talk_to`, `update_hub_people`, `update_boarding`, `update_story`, `draw_talk`). `physics_check world talk` walks every way
   through; run it after changing a `.talk` file, the craft's routes or their seats.
+- **Tools** (`toolbox.h`, `game::Toolbox`; `docs/decisions/0051-tools-from-friends.md`): given by a mark in a conversation (`+has_wingsuit`), and switched by the console over that. Ask `has`, not the mark. It also says what can be in hand (`can_hold`, `next`): the tools one holds, then the things to throw.
 - **Cellars** (`cellars.*`, `game::Cellars`; `docs/decisions/0048-cellars-and-the-first-work-order.md`): which one a place is in, whose lift is looked at, what of it is looked
   at (the manifest's `points`), and where its lift puts one. `main.cpp` has the ride (`update_lift`), the lamps (`cellar_lamps`) and the first work order (`give_first_order`, `follow_first_order`, `look_at`).
 - **The notebook** (`notebook.*`, `game::Notebook`): `Story::claims`, and what two of them make one ask (`assets/story/notebook.pairs`). Write into it through
