@@ -83,7 +83,7 @@ lifetime/threading rules.
   player holds (depth cleared), 5 the plate (a render target, drawn once), 6 the amber title, menu
   and pause screen, 7 the console, over everything. The clouds can't share view 0: bgfx sorts a view's blended draws by program,
   not submission, and they must cover the monuments' lights, which are blended too.
-- **The title, menu and pause screen** (`crt_text.*`, `vs_crt_text`/`fs_crt_text`): amber text on a
+- **The title, menu, conversations and pause screen** (`crt_text.*`, `vs_crt_text`/`fs_crt_text`): amber text on a
   phosphor screen. `CrtText` makes a signed-distance atlas from `assets/fonts/AdwaitaMono-Bold.ttf`
   with stb_truetype at startup (96 px, a 24 px spread, R8, 1024 wide), so one atlas is crisp from the
   menu's 46 px to the title's 210; the glow is the field past the edge, so it reaches a quarter of the

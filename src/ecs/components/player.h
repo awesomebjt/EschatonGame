@@ -63,6 +63,7 @@ struct Seated
     int   seat = -1;                  // none
     float eye  = 0;
     bool  held = false;               // put there for a flight, and kept there until it ends
+    bool  strapped = false;           // ... held until the craft stands with its door down, whatever flight it is
     // On a seat that stands still (game::GroundSeats): where they stood before, for getting up.
     bool   ground = false;
     double back[3] = {0, 0, 0};       // map x, y, alt

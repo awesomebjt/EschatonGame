@@ -1,11 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
 #include <entt/entity/fwd.hpp>
 
 namespace audio { class Mixer; class Soundscape; }
-namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; struct MapView; struct PlayerInput; }
+namespace game { class TrainSystem; class HubSystem; class CraftSystem; class SignSystem; struct MapView; struct PlayerInput; class Talk; struct Story; }
 namespace net { class Client; }
 namespace physics { class CollisionWorld; struct RotatingFrame; }
 namespace world { struct HubManifest; }
@@ -71,6 +72,12 @@ struct DebugHost
     bool*                           water     = nullptr;   // drawn near by as water one sees into
     bool*                           mirrors   = nullptr;   // ... that reflects its banks
     game::PlayerInput*              held      = nullptr;   // movement keys held by the console (Player.hold)
+    // The story (Story): starting it (false if this world or a session won't have it), its conversation, and what is kept.
+    std::function<bool()>           start_story;
+    std::function<void()>           use;                    // E (Player.use)
+    game::Talk*                     talk  = nullptr;
+    int*                            talk_choice = nullptr;  // the answer the arrows are on, from 0
+    const game::Story*              story = nullptr;
     // The sounds (Audio), if there is an output to play them on.
     audio::Soundscape*              sound = nullptr;
     const audio::Mixer*             mixer = nullptr;

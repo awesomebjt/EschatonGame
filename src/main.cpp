@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <fstream>
 #include <cstdarg>
@@ -33,6 +34,7 @@
 #include "ecs/components/physics.h"
 #include "ecs/components/player.h"
 #include "game/craft.h"
+#include "game/opening.h"
 #include "game/player.h"
 #include "game/ground_seats.h"
 #include "game/hubs.h"
@@ -40,6 +42,7 @@
 #include "game/injury.h"
 #include "game/seats.h"
 #include "game/signs.h"
+#include "game/talk.h"
 #include "game/street_life.h"
 #include "game/thrown.h"
 #include "game/thrown_link.h"
@@ -101,7 +104,7 @@ static uint16_t g_rows =  720 / 16;  // 45
 // Return the column that left-aligns a string of `len` chars at the centre.
 static uint16_t cx(uint16_t len) { return (g_cols - len) / 2; }
 
-enum class Screen { Title, Menu, Credits, Game };
+enum class Screen { Title, Menu, Name, Credits, Game };
 
 // Scene state — created once on first Game entry, destroyed on shutdown.
 static render::WorldRenderer g_world;
@@ -231,6 +234,22 @@ struct Target
     std::function<void()> act;
 };
 static std::optional<Target> g_target;
+
+// The story (docs/STORY.md): what it remembers, who is talking, and, until he is gone from it, the opening's flight.
+static game::Story                  g_story;
+static game::Talk                   g_talk;
+static int                          g_talk_choice = 0;      // the answer the arrows are on
+static std::optional<game::Opening> g_opening;
+static bool                         g_he_left = false;      // Thad Martin has got off
+static bool                         g_story_wanted = false; // NEW STORY: once the world is there
+static constexpr int                k_story_pad = 2;        // Trantor's
+static constexpr double             k_story_lead = 76.0;    // s at the gate before the flight; it opens at 82 and shuts at 24
+static constexpr double             k_story_seat = 27.0;    // ... when whoever isn't in their seat yet is put there
+static bool                         g_boarding   = false;   // ... until then
+static float                        g_story_dark = 0.0f;    // the fade that hides it, 0 to 1
+static std::string                  g_task;                 // what the player is to do now
+static double                       g_task_time  = 1e9;     // s since it was given
+static std::optional<std::array<double, 2>> g_first_job;    // a lobby not far from Trantor's northmost station: the first work order
 
 static constexpr double k_start_altitude = 200.0;      // noclip fallback if no street is found
 static double           g_fly_speed       = 40.0;      // m/s; Shift ×10, console-settable
@@ -709,6 +728,21 @@ static bool load_scene()
     load_modules(m.diners, world->diners, "diner", g_diners, 0.0f);
     g_diners.far = 3000.0f;   // where a lit window is a couple of pixels
     if (m.lobbies) shade_ground_floors(*world);
+    // The story's first work order: the nearest lobby with shops round it to the pad, but not under it.
+    if (m.lobbies && m.pads.size() > static_cast<size_t>(k_story_pad)) {
+        const world::LandingPad& pad = m.pads[static_cast<size_t>(k_story_pad)];
+        double best = 1e9;
+        for (size_t t = 0; t < world->lobbies.size(); ++t) {
+            if (m.lobbies->types[t].name.rfind("lobby_", 0) != 0) continue;
+            for (const world::BridgeInstance& q : world->lobbies[t]) {
+                const double x = world::wrap_x((q.col + 0.5) * m.chunk_x + q.x), y = (q.row + 0.5) * m.chunk_y + q.y;
+                const double d = std::hypot(world::wrap_dx(x - pad.x), y - pad.y);
+                if (d < 220 || d >= best) continue;
+                best        = d;
+                g_first_job = {{x, y}};
+            }
+        }
+    }
     load_modules(m.shops, world->shops, "shops", g_shops, 0.0f);
     load_modules(m.eateries, world->eateries, "eateries", g_eateries, 0.0f);
     load_modules(m.lobbies, world->lobbies, "lobbies", g_lobbies, 0.0f);
@@ -897,6 +931,195 @@ static void start_scene()
 }
 
 // -----------------------------------------------------------------------
+// The story
+// -----------------------------------------------------------------------
+
+static void set_task(std::string task)
+{
+    if (task == g_task) return;
+    g_task      = std::move(task);
+    g_task_time = 0;
+}
+
+// Starts it at the opening: the clock is set to its flight's boarding, and the player stands at the gate. Not in a session,
+// whose clock is the server's; nor in a world without the craft.
+static bool start_story()
+{
+    if (g_net.status() != net::Client::Status::Idle || !g_craft.enabled() || g_player == entt::null) return false;
+    const auto plan = game::plan_opening(g_craft, g_hub_walk, k_story_pad, k_day_length, k_story_lead);
+    if (!plan || !game::TalkScene::load(g_assets_dir + "/story/flight_down.talk")) return false;
+    g_trains.clock = g_hub_walk.clock = g_craft.clock = plan->start;
+    game::place_in_hub(g_registry, g_player, g_cylinder_radius, g_hub_walk, plan->gate.at);
+    g_noclip     = false;
+    g_cam_yaw    = static_cast<float>(plan->gate.yaw);
+    g_cam_pitch  = 0.0f;
+    g_cam        = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
+    g_story      = {g_story.first_name, {}, {}};
+    g_opening    = plan;
+    g_he_left    = false;
+    g_boarding   = true;
+    g_story_dark = 0.0f;
+    g_talk.stop();
+    set_task("Board the craft for Trantor. Your seat is at the window, beside the man in the suit.");
+    return true;
+}
+
+// Whether the clock waits for the conversation: on the pad, before the craft would shut its door on it.
+static bool story_holds_clock()
+{
+    if (!g_opening || !g_talk.active()) return false;
+    double left = 0;
+    return g_craft.phase(g_opening->craft, g_trains.clock, &left) == game::CraftPhase::Pad && left < 14.0;
+}
+
+// Until the player sits beside him, or time runs out: then the picture goes dark a moment and they do.
+static void update_boarding(double dt)
+{
+    const double to_go  = g_opening->out - g_trains.clock;
+    const bool   aboard = game::player_craft(g_registry, g_player).craft == g_opening->craft;
+    bool         seated = aboard && game::player_seat(g_registry, g_player) == g_opening->seat;
+    if (!seated && to_go < k_story_seat) {
+        g_story_dark += static_cast<float>(dt) / 0.6f;
+        if (g_story_dark < 1.0f) return;
+        g_story_dark = 1.0f;
+        const auto& aisle = g_craft.shape().aisle;
+        game::board_craft(g_registry, g_player, g_cylinder_radius, g_craft, {g_opening->craft, aisle[0], aisle[1], aisle[2]});
+        g_cam_yaw   = game::sit(g_registry, g_player, nullptr, &g_craft, g_opening->seat);
+        g_cam_pitch = 0.0f;
+        g_cam       = g_cam_written = game::player_eye(g_registry, g_player, g_cylinder_radius, &g_craft);
+        seated      = true;
+    }
+    if (!seated) return;
+    g_boarding = false;
+    game::strap_in(g_registry, g_player);
+    set_task("");
+    if (auto scene = game::TalkScene::load(g_assets_dir + "/story/flight_down.talk")) g_talk.start(std::move(*scene), g_story);
+}
+
+static void update_story(double dt)
+{
+    g_task_time += dt;
+    if (g_opening && g_boarding) {
+        update_boarding(dt);
+        return;
+    }
+    g_story_dark = std::max(0.0f, g_story_dark - static_cast<float>(dt) / 0.8f);
+    static std::string at;
+    const bool talking = g_talk.active();
+    g_talk.update(dt, g_opening ? g_trains.clock - g_opening->out : 0.0, g_trains.clock);
+    if (g_talk.node() != at) {
+        at            = g_talk.node();
+        g_talk_choice = 0;
+    }
+    // Down, and he has said what he had to: the first work order.
+    if (talking && !g_talk.active() && g_first_job) {
+        const auto [x, y] = *g_first_job;
+        set_task("Work order 1: the cooling under " + g_signs.address(x, y) + ". It is marked on your tablet [" + g_input.label(input::Action::Tablet) + "].");
+        g_map_view.marked = true;
+        g_map_view.mark_x = x;
+        g_map_view.mark_y = y;
+        g_story.marks.insert("work_order_1");
+    }
+    if (g_first_job && g_story.has("work_order_1") && std::hypot(world::wrap_dx(g_cam.x - (*g_first_job)[0]), g_cam.y - (*g_first_job)[1]) < 9.0 && g_cam.alt < 6.0) {
+        g_story.marks.insert("work_order_1_found");
+        set_task("This is the address. The way down to its cellar isn't built yet: here the story stops, for now.");
+    }
+    if (!g_opening || g_talk.active()) return;
+    // The figures don't walk off a craft: he is gone when nobody is looking.
+    const game::CraftPose p      = g_craft.pose(g_opening->craft, g_trains.clock);
+    const bool            aboard = game::player_craft(g_registry, g_player).craft == g_opening->craft;
+    if (!g_he_left && p.landed && p.door >= 1) {
+        const auto&        seats = g_craft.shape().seats;
+        const world::Seat& his   = seats[static_cast<size_t>(g_opening->his_seat)];
+        const game::CraftPlace me = game::player_craft(g_registry, g_player);
+        const double to = std::atan2(his.x - me.x, his.y - me.y);
+        g_he_left = !aboard || std::fabs(std::remainder(to - g_cam_yaw, double(bx::kPi2))) > 1.3;
+    }
+    // From its next flight on the seat is anybody's.
+    if (g_he_left && !aboard && !p.landed) g_opening.reset();
+}
+
+// What the player is to do: for a while after it is given, and whenever the tablet is up.
+static void draw_task()
+{
+    if (g_task.empty() || g_talk.active() || (g_task_time > 14.0 && !g_tablet_up)) return;
+    if (!g_crt.ready()) {
+        bgfx::dbgTextPrintf(2, 10, 0x8E, " %s ", g_task.c_str());
+        return;
+    }
+    const float s = g_height / 720.0f, px = 24 * s, pad = 14 * s, x = 34 * s, y = 34 * s;
+    const auto  lines = g_crt.wrap(g_task, px, 385 * s);
+    float       wide  = 0;
+    for (const std::string& l : lines) wide = std::max(wide, g_crt.width(l, px));
+    g_crt.panel(x - pad, y - pad, x + wide + pad, y + lines.size() * 1.25f * px + 0.6f * pad, 0.55f);
+    for (size_t k = 0; k < lines.size(); ++k) g_crt.print_from(lines[k], x, y + (0.5f + 1.25f * k) * px, px, 0.85f);
+}
+
+// Whether an action went to the conversation. While somebody talks the number keys answer; so do the arrows and E.
+static bool talk_input(input::Action a)
+{
+    using input::Action;
+    if (!g_talk.active()) return false;
+    const int n = static_cast<int>(g_talk.answers().size());
+    if (a >= Action::Pick1 && a <= Action::Pick6) {
+        g_talk.pick(static_cast<size_t>(a) - static_cast<size_t>(Action::Pick1));
+        return true;
+    }
+    if (a == Action::Use || a == Action::Jump) {
+        if (n > 0) g_talk.pick(static_cast<size_t>(std::min(g_talk_choice, n - 1)));
+        else g_talk.go_on();
+        return true;
+    }
+    if (n == 0) return false;
+    const int step = a == Action::MapUp || a == Action::MapIn ? -1 : a == Action::MapDown || a == Action::MapOut ? 1 : 0;
+    g_talk_choice = (g_talk_choice + step + n) % n;
+    return step != 0;
+}
+
+// Who says what, and what can be answered, low on the screen.
+static void draw_talk()
+{
+    if (!g_talk.active() || g_talk.line().empty()) return;
+    const auto        answers = g_talk.answers();
+    const std::string who     = g_talk.speaker();
+    if (!g_crt.ready()) {
+        uint16_t row = static_cast<uint16_t>(g_rows - 4 - answers.size());
+        bgfx::dbgTextPrintf(4, row++, 0x8E, " %s: %s ", who.c_str(), g_talk.line().c_str());
+        for (size_t k = 0; k < answers.size(); ++k) bgfx::dbgTextPrintf(6, row++, 0x8F, " %d  %s ", static_cast<int>(k + 1), answers[k]->text.c_str());
+        return;
+    }
+    const float s = g_height / 720.0f, who_px = 21 * s, line_px = 29 * s, answer_px = 25 * s, pad = 22 * s;
+    const float room = std::min(920.0f * s, g_width - 80.0f * s), x = 0.5f * (g_width - room);
+    const auto  said = g_crt.wrap(g_talk.line(), line_px, room);
+    std::vector<std::vector<std::string>> offers;
+    const float indent = g_crt.width("0  ", answer_px);
+    float       high   = who_px * 1.35f + said.size() * line_px * 1.25f;
+    for (const auto* a : answers) {
+        offers.push_back(g_crt.wrap(a->text, answer_px, room - indent));
+        high += offers.back().size() * answer_px * 1.3f;
+    }
+    if (!offers.empty()) high += 0.6f * answer_px;
+    float y = g_height - 34 * s - pad - high;
+    g_crt.panel(x - 1.4f * pad, y - pad, x + room + 1.4f * pad, y + high + pad, 0.62f);
+    y += 0.5f * who_px;
+    g_crt.print_from(who, x, y, who_px, 0.55f);
+    y += 0.85f * who_px + 0.5f * line_px;
+    for (const std::string& l : said) {
+        g_crt.print_from(l, x, y, line_px);
+        y += 1.25f * line_px;
+    }
+    y += 0.6f * answer_px - 0.5f * (line_px - answer_px);
+    for (size_t k = 0; k < offers.size(); ++k) {
+        const float level = static_cast<int>(k) == g_talk_choice ? 1.0f : 0.6f;
+        g_crt.print_from(std::to_string(k + 1), x, y, answer_px, level);
+        for (const std::string& l : offers[k]) {
+            g_crt.print_from(l, x + indent, y, answer_px, level);
+            y += 1.3f * answer_px;
+        }
+    }
+}
+
+// -----------------------------------------------------------------------
 // Street life: who and what to draw this frame
 // -----------------------------------------------------------------------
 
@@ -1080,14 +1303,20 @@ static void gather_figures(const render::Sight& view_proj)
         const auto& seats = g_craft.shape().seats;
         for (size_t q = 0; q < seats.size(); ++q) {
             if (!game::seat_taken(game::craft_key(ci), static_cast<int>(q), game::k_craft_riders)) continue;
+            const bool his = g_opening && g_opening->craft == ci && g_opening->his_seat == static_cast<int>(q);
+            if (his && g_he_left) continue;
             const world::Seat& s = seats[q];
             render::FigureInstance f;
             f.kind = world::Figure::Sit;
-            f.seed = rider_seed(0x40000000u + static_cast<uint32_t>(c), static_cast<uint32_t>(q));
+            f.seed = his ? game::k_thad_martin : rider_seed(0x40000000u + static_cast<uint32_t>(c), static_cast<uint32_t>(q));
             f.indoors = true;
             const double at[3] = {s.x, s.y, s.z};
             fr.to_map(game::CraftSystem::to_hub(p, at), f.x, f.y, f.alt);
-            const double axes[3][3] = {{s.fy, -s.fx, 0}, {s.fx, s.fy, 0}, {0, 0, 1}};   // right, forward, up
+            // Whoever is talking to the player in the next seat turns to them.
+            const world::Seat* to = his && g_talk.active() ? &seats[static_cast<size_t>(g_opening->seat)] : nullptr;
+            const double turn = to ? std::copysign(0.8, to->x - s.x) : 0.0;
+            const double fx = s.fx * std::cos(turn) + s.fy * std::sin(turn), fy = s.fy * std::cos(turn) - s.fx * std::sin(turn);
+            const double axes[3][3] = {{fy, -fx, 0}, {fx, fy, 0}, {0, 0, 1}};   // right, forward, up
             float* out[3] = {f.right, f.fwd, f.up};
             for (int a = 0; a < 3; ++a) {
                 double h[3], l[3];
@@ -2056,7 +2285,7 @@ static std::string use_key() { return "[" + g_input.label(input::Action::Use) + 
 static void find_target()
 {
     g_target.reset();
-    if (g_noclip || g_player == entt::null) return;
+    if (g_noclip || g_player == entt::null || g_talk.active()) return;
     if (game::player_seat(g_registry, g_player) >= 0) {
         if (game::player_held(g_registry, g_player))
             g_target = Target{"Seated until the craft is in", {}};
@@ -2571,6 +2800,11 @@ int main(int argc, char* argv[])
                         &g_net, &g_net_time, &g_trees, &g_light, &g_figures, &g_beacons, &g_trains, &g_train_models, &g_cam_written,
                         &g_telemetry, &g_tablet_up, &g_map_across, &g_map_north, &g_map_view, &g_fov};
         g_debug_host.held = &g_held_keys;
+        g_debug_host.start_story = start_story;
+        g_debug_host.use   = [] { if (!g_noclip && !talk_input(input::Action::Use)) interact(); };
+        g_debug_host.talk  = &g_talk;
+        g_debug_host.talk_choice = &g_talk_choice;
+        g_debug_host.story = &g_story;
         g_debug_host.water = &g_water.enabled;
         g_debug_host.mirrors = &g_water.mirrors;
         debug::install_bindings(g_console, g_debug_host);
@@ -2590,10 +2824,15 @@ int main(int argc, char* argv[])
     // ---------------------------------------------------------------
     Screen   screen      = g_shot_path || g_film_path || g_bench ? Screen::Game : Screen::Title;
     uint64_t title_start = SDL_GetTicks();
-    int      menu_sel    = 0;   // 0 = PLAY, 1 = CREDITS, 2 = QUIT
-
-    static const char* k_menu_items[] = { "PLAY", "CREDITS", "QUIT" };
-    static constexpr int k_menu_count = 3;
+    int      menu_sel    = 0;
+    // What the menu offers: once playing, to go on; joining a server, only that.
+    struct Item { const char* text; enum { Play, NewStory, Credits, Quit } does; };
+    const auto menu_items = [&]() -> std::vector<Item> {
+        if (g_scene_loaded || g_load_failed || g_story_wanted) return {{"RESUME", Item::Play}, {"CREDITS", Item::Credits}, {"QUIT", Item::Quit}};
+        if (!g_connect_host.empty()) return {{"PLAY", Item::Play}, {"CREDITS", Item::Credits}, {"QUIT", Item::Quit}};
+        return {{"NEW STORY", Item::NewStory}, {"EXPLORE", Item::Play}, {"CREDITS", Item::Credits}, {"QUIT", Item::Quit}};
+    };
+    constexpr int k_name_long = 18;     // letters
     // Text sizes in pixels (the font's full height; capitals are about 0.6 of it), at 720 lines.
     static constexpr float k_title_px = 210.0f;
     static constexpr float k_menu_px  = 46.0f;
@@ -2644,6 +2883,37 @@ int main(int argc, char* argv[])
                 g_input.event(ev);
                 continue;
             }
+            if (screen == Screen::Name) {
+                std::string& name = g_story.first_name;
+                if (ev.type == SDL_EVENT_TEXT_INPUT) {
+                    for (std::string_view in = ev.text.text; !in.empty();) {
+                        const std::string_view was = in;
+                        const char32_t         c   = render::CrtText::next(in);
+                        const auto letters = std::count_if(name.begin(), name.end(), [](char b) { return (b & 0xC0) != 0x80; });
+                        const bool letter  = c >= 128 || std::isalpha(static_cast<int>(c)) || (letters > 0 && (c == ' ' || c == '-' || c == '\''));
+                        if (letter && letters < k_name_long && (!g_crt.ready() || g_crt.glyph(c))) name += was.substr(0, was.size() - in.size());
+                    }
+                }
+                const bool key = ev.type == SDL_EVENT_KEY_DOWN, pad = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+                if (key && ev.key.scancode == SDL_SCANCODE_BACKSPACE && !name.empty()) {
+                    while ((name.back() & 0xC0) == 0x80 && name.size() > 1) name.pop_back();
+                    name.pop_back();
+                }
+                const bool done = (key && (ev.key.scancode == SDL_SCANCODE_RETURN || ev.key.scancode == SDL_SCANCODE_KP_ENTER)) || (pad && ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH);
+                const bool back = (key && ev.key.scancode == SDL_SCANCODE_ESCAPE) || (pad && ev.gbutton.button == SDL_GAMEPAD_BUTTON_EAST);
+                if (done) {
+                    while (!name.empty() && name.back() == ' ') name.pop_back();
+                    g_story_wanted = true;
+                    menu_sel       = 0;
+                    SDL_SetWindowRelativeMouseMode(window, true);
+                }
+                if (done || back) {
+                    screen = done ? Screen::Game : Screen::Menu;
+                    SDL_StopTextInput(window);
+                }
+                g_input.event(ev);
+                continue;
+            }
             if (screen == Screen::Menu) {
                 // The menu's own keys, whatever the actions' are.
                 int  step = 0;
@@ -2656,14 +2926,21 @@ int main(int argc, char* argv[])
                     step = ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_UP ? -1 : ev.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? 1 : 0;
                     take = ev.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH;
                 }
-                menu_sel = (menu_sel + step + k_menu_count) % k_menu_count;
-                if (take && menu_sel == 0) {
-                    screen = Screen::Game;
+                const auto items = menu_items();
+                const int  count = static_cast<int>(items.size());
+                menu_sel         = (std::min(menu_sel, count - 1) + step + count) % count;
+                const auto does  = items[static_cast<size_t>(menu_sel)].does;
+                if (take && does == Item::NewStory) {
+                    screen = Screen::Name;
+                    SDL_StartTextInput(window);
+                } else if (take && does == Item::Play) {
+                    screen   = Screen::Game;
+                    menu_sel = 0;
                     // Relative mode, not just a grab: a grab only confines
                     // the pointer, and once it pins against the window edge
                     // (always, on Wayland) the deltas stop and yaw stalls.
                     SDL_SetWindowRelativeMouseMode(window, true);
-                } else if (take && menu_sel == 1) {
+                } else if (take && does == Item::Credits) {
                     screen = Screen::Credits;
                 } else if (take) {
                     running = false;         // QUIT
@@ -2684,6 +2961,7 @@ int main(int argc, char* argv[])
                 // Only the map's zoom goes on while a key repeats.
                 if (press.repeat && press.action != Action::MapIn && press.action != Action::MapOut) continue;
                 const bool walking = !g_noclip && g_player != entt::null;
+                if (talk_input(press.action)) continue;
                 switch (press.action) {
                     case Action::Menu:      // to the menu, without resetting game state
                         screen       = Screen::Menu;
@@ -2744,6 +3022,7 @@ int main(int argc, char* argv[])
             if (!g_load_failed) {
                 start_scene();
                 g_scene_loaded = true;
+                if (g_story_wanted && !start_story()) fprintf(stderr, "story: can't start in this world\n");
             }
             g_startup_at = SDL_GetTicksNS();
             last_ticks   = SDL_GetTicksNS();
@@ -2778,16 +3057,33 @@ int main(int argc, char* argv[])
                     render_scene();
                     menu_dim = 0.5f;
                 }
-                for (int i = 0; i < k_menu_count; ++i) {
-                    const bool sel = i == menu_sel;
+                const auto items = menu_items();
+                const int  count = static_cast<int>(items.size());
+                for (int i = 0; i < count; ++i) {
+                    const char* text = items[static_cast<size_t>(i)].text;
+                    const bool  sel  = i == menu_sel;
                     if (g_crt.ready()) {
-                        const std::string item = sel ? std::string("> ") + k_menu_items[i] + " <" : k_menu_items[i];
-                        g_crt.print(item, 0.5f * g_width, 0.5f * g_height + (i - 1.0f) * 1.8f * k_menu_px, k_menu_px,
+                        const std::string item = sel ? std::string("> ") + text + " <" : text;
+                        g_crt.print(item, 0.5f * g_width, 0.5f * g_height + (i - 0.5f * (count - 1)) * 1.8f * k_menu_px, k_menu_px,
                                     sel ? 1.0f : 0.5f);
                     } else {
-                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(k_menu_items[i]))), g_rows / 2 - 1 + i * 2,
-                                            sel ? 0x0F : 0x07, k_menu_items[i]);
+                        bgfx::dbgTextPrintf(cx(static_cast<uint16_t>(strlen(text))), g_rows / 2 - 1 + i * 2,
+                                            sel ? 0x0F : 0x07, "%s", text);
                     }
+                }
+                break;
+            }
+
+            case Screen::Name: {
+                // The cursor blinks where the name goes on; the rest of it is settled.
+                const bool        on   = SDL_GetTicks() / 500 % 2 == 0;
+                const std::string name = g_story.first_name + (on ? "_" : " ") + " Byrne";
+                if (g_crt.ready()) {
+                    g_crt.print("YOUR FIRST NAME", 0.5f * g_width, 0.5f * g_height - 1.8f * k_menu_px, k_credit_px, 0.6f);
+                    g_crt.print(name, 0.5f * g_width, 0.5f * g_height, k_menu_px);
+                    g_crt.print("ENTER when it is right", 0.5f * g_width, 0.5f * g_height + 1.8f * k_menu_px, k_credit_px, 0.6f);
+                } else {
+                    bgfx::dbgTextPrintf(cx(40), g_rows / 2, 0x0F, "YOUR FIRST NAME: %s", name.c_str());
                 }
                 break;
             }
@@ -2850,7 +3146,7 @@ int main(int argc, char* argv[])
                     g_clouds.update(dt);
                     g_beacons.update(dt);
                     // Before the player, who may be aboard one.
-                    g_trains.advance(dt, g_net.server_time(SDL_GetTicksNS() * 1e-9));
+                    g_trains.advance(story_holds_clock() ? 0.0 : dt, g_net.server_time(SDL_GetTicksNS() * 1e-9));
                     // The day runs on the trains' clock, the server's in a session.
                     g_light.update(dt, g_world.light, g_trains.clock);
                     g_hub_walk.clock = g_trains.clock;    // the drums turn by it
@@ -2862,7 +3158,8 @@ int main(int argc, char* argv[])
                     // The player keeps simulating (and falling) while the console is
                     // open; it just doesn't hear the keyboard.
                     const bool take_input = !g_shot_path && !g_film_path && !g_bench && !g_console.is_open();
-                    if (take_input) move_map(dt);
+                    update_story(dt);
+                    if (take_input && g_talk.answers().empty()) move_map(dt);
                     if (g_noclip) {
                         if (take_input) update_camera(dt);
                     } else {
@@ -2898,6 +3195,9 @@ int main(int argc, char* argv[])
                         }
                     }
                     draw_prompt();
+                    draw_talk();
+                    draw_task();
+                    menu_dim = std::max(menu_dim, g_story_dark);
                     if (g_telemetry) {
                         const bgfx::Stats* st = bgfx::getStats();
                         const double cpu_ms = st->cpuTimerFreq

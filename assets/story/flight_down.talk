@@ -1,0 +1,130 @@
+// The opening: docs/story/01-the-flight-down.md, which also says how to read this.
+scene flight_down
+him = Thad Martin (The man in the next seat)
+
+# held
+him held_1: The window's yours, is it? Climb over me, I don't mind.
+- Thanks. -> count
+- You don't want it yourself? -> window
+
+# window
+him window_1: I'll see it over your shoulder. You look as if you've been waiting for it.
+-> count
+
+# count @-11
+him count_1: Hold on to something. It's two seconds. You'll think it's more.
+-> there
+
+# there @6
+him there_1: There she is.
+him there_2: Ireland, by the sound of you. What gets a person to leave a whole planet?
+- The pay. Nobody at home was offering half of it. +came_for_pay -> pay
+- I wanted to see her. +came_to_see -> see
+- There wasn't much left to stay for. +came_to_leave -> leave
+- I'd rather not say. +guarded -> private
+
+# pay
+him pay_1: An honest answer. Most people start with the view.
+-> trade
+
+# see
+him see_1: Then look at her, and never mind me.
+-> trade
+
+# leave
+him leave_1: No. You won't be the only one in here who'd say that.
+-> trade
+
+# private
+him private_1: Quite right. Ask me mine, then. It's only fair.
+-> trade
+
+# trade @24
+him trade_1: I'm in instruments. Gauges, thermometers. I sell people the thing that tells them the other thing is broken. First time up.
+claim He sells gauges and thermometers.
+claim It is his first time on the Eschaton.
+- First time? You counted the drop. +caught_drop -> steward
+- What do you calibrate them against? -> calibrate
+- Is there money in it? -> money
+
+# steward
+him steward_1: Did I? The steward told me. Two seconds, he said, and he was right.
+claim The steward told him how long the drop lasts.
+- There isn't a steward. +caught_steward -> no_steward
+- He might have told me. -> cellars
+
+# no_steward
+him no_steward_1: No. There isn't, is there.
+-> cellars
+
+# calibrate
+him calibrate_1: Oh, the factory sees to all that.
+- An ice bath. You need a flask and some ice. +caught_gauge +told_trade -> ice
+- I see. -> cellars
+
+# ice
+him ice_1: Then I'd better buy a flask.
+-> cellars
+
+# money
+him money_1: There is when things are breaking.
+-> cellars
+
+# cellars @80
+him cellars_1 [not told_trade]: And they'll have you down in the cellars, I suppose. With the pipes.
+him cellars_2 [told_trade]: Ice baths. So you're cooling. They'll have you down in the cellars, then, with the pipes.
+- I never said what I do. [not told_trade] +caught_trade -> boots
+- Heat management. Nine weeks from the application to this seat. +told_hurry -> hiring
+- Somebody has to be. -> hiring
+
+# boots
+him boots_1: It's the boots. Nobody wears those for pleasure.
+claim He knew my trade from my boots.
+-> hiring
+
+# hiring
+him hiring_1 [told_hurry]: Nine weeks! I waited longer for a tooth. Are they short of people?
+him hiring_2 [not told_hurry]: I hear they're short of people for it.
+- They told me the last one moved away. -> moved
+- They never asked to see my certificates. +told_certificates -> certificates
+- You ask a lot of questions. +guarded -> questions
+
+# moved
+him moved_1: Moved away. From here.
+him moved_2: When you've met a few of them, ask one where they'd move to.
+-> flat
+
+# certificates
+him certificates_1: Didn't they? Keep them where you can put your hand on them.
+-> flat
+
+# questions
+him questions_1: It's a long way to come and not talk to anybody.
+-> flat
+
+# flat @130
+him flat_1: Have they found you somewhere to live?
+- I've got the last one's flat. -> dead
+- It comes with the job. -> dead
+
+# dead
+him dead_1: I had an aunt who took on a dead man's flat. Kept finding his things for years.
+- They said "moved away". Not dead. +caught_dead -> so_you_did
+- What sort of things? -> things
+- (Say nothing.) -> card
+
+# so_you_did
+him so_you_did_1: So they did.
+-> card
+
+# things
+him things_1: Letters, mostly. She read every one. I would have, too.
+-> card
+
+# card @187 always
+him card_1 [caught]: You listen. Hardly anybody does. Here. That's the number that gets answered.
+him card_2 [not caught, not guarded]: Well, this is me. If you ever need a gauge, or a drink with somebody who isn't from here.
+him card_3 [not caught, guarded]: I've talked your ear off. I'll leave my card on the seat, and you can leave it there too.
+claim His card says Thad Martin, Instruments.
++met_him
+end

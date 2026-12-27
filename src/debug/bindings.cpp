@@ -23,6 +23,7 @@
 #include "ecs/components/physics.h"
 #include "game/map_view.h"
 #include "game/craft.h"
+#include "game/talk.h"
 #include "game/hubs.h"
 #include "game/player.h"
 #include "game/signs.h"
@@ -1248,6 +1249,92 @@ mrb_value trains_ride(mrb_state* mrb, mrb_value)
     return r.train < 0 ? mrb_nil_value() : mrb_int_value(mrb, r.train);
 }
 
+// Player.seat → the seat they sit in, or nil. Craft.place → [x, y, z] in the cabin of the craft they ride, or nil.
+mrb_value player_seat(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    const int k = game::player_seat(*g_host->registry, *g_host->player);
+    return k < 0 ? mrb_nil_value() : mrb_int_value(mrb, k);
+}
+
+mrb_value craft_place(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    const game::CraftPlace p = game::player_craft(*g_host->registry, *g_host->player);
+    if (p.craft < 0) return mrb_nil_value();
+    const mrb_value v[3] = {mrb_float_value(mrb, p.x), mrb_float_value(mrb, p.y), mrb_float_value(mrb, p.z)};
+    return mrb_ary_new_from_values(mrb, 3, v);
+}
+
+// Player.use: what E would do, if anything.
+mrb_value player_use(mrb_state*, mrb_value)
+{
+    if (g_host->use) g_host->use();
+    return mrb_nil_value();
+}
+
+// -- Story ---------------------------------------------------------------------
+
+mrb_value story_start(mrb_state* mrb, mrb_value)
+{
+    require_player(mrb);
+    if (!g_host->start_story || !g_host->start_story()) mrb_raise(mrb, E_RUNTIME_ERROR, "no story here: see stderr; and none in a session");
+    follow_player();
+    return mrb_true_value();
+}
+
+// Story.state → [node, who, line, [answer, ...]]; nil with nobody talking.
+mrb_value story_state(mrb_state* mrb, mrb_value)
+{
+    const game::Talk* t = g_host->talk;
+    if (!t || !t->active()) return mrb_nil_value();
+    const mrb_value answers = mrb_ary_new(mrb);
+    for (const game::TalkScene::Answer* a : t->answers()) mrb_ary_push(mrb, answers, mrb_str_new_cstr(mrb, a->text.c_str()));
+    const mrb_value v[4] = {mrb_str_new_cstr(mrb, t->node().c_str()), mrb_str_new_cstr(mrb, t->speaker().c_str()),
+                            mrb_str_new_cstr(mrb, t->line().c_str()), answers};
+    return mrb_ary_new_from_values(mrb, 4, v);
+}
+
+mrb_value story_pick(mrb_state* mrb, mrb_value)
+{
+    mrb_int k;
+    mrb_get_args(mrb, "i", &k);
+    if (!g_host->talk || k < 1 || k > static_cast<mrb_int>(g_host->talk->answers().size())) mrb_raise(mrb, E_ARGUMENT_ERROR, "no such answer now");
+    g_host->talk->pick(static_cast<size_t>(k - 1));
+    return mrb_int_value(mrb, k);
+}
+
+// Story.point(n): puts the arrows on answer n.
+mrb_value story_point(mrb_state* mrb, mrb_value)
+{
+    mrb_int k;
+    mrb_get_args(mrb, "i", &k);
+    if (g_host->talk_choice && k >= 1) *g_host->talk_choice = static_cast<int>(k - 1);
+    return mrb_int_value(mrb, k);
+}
+
+mrb_value story_next(mrb_state*, mrb_value)
+{
+    if (g_host->talk) g_host->talk->go_on();
+    return mrb_nil_value();
+}
+
+mrb_value story_marks(mrb_state* mrb, mrb_value)
+{
+    const mrb_value out = mrb_ary_new(mrb);
+    if (g_host->story)
+        for (const std::string& m : g_host->story->marks) mrb_ary_push(mrb, out, mrb_str_new_cstr(mrb, m.c_str()));
+    return out;
+}
+
+mrb_value story_claims(mrb_state* mrb, mrb_value)
+{
+    const mrb_value out = mrb_ary_new(mrb);
+    if (g_host->story)
+        for (const game::Claim& c : g_host->story->claims) mrb_ary_push(mrb, out, mrb_str_new_cstr(mrb, (c.who + ": " + c.text).c_str()));
+    return out;
+}
+
 // -- Craft --------------------------------------------------------------------
 
 bool craft_ready() { return g_host->craft && g_host->craft->enabled(); }
@@ -1920,6 +2007,9 @@ def help
     Craft                       the passenger craft: .count .cycle (s) .ride .state(i)
     Craft.board(i = 0)          stand in a craft's aisle, wherever it is
     Craft.show(i, :pad, 10)     the clock to 10 s into craft i's stay on its pad (:drop :out :pad :back :axis :dock :bay)
+    Player.use  Player.seat     as if E were pressed; the seat they are in
+    Story.start                 the story's opening, at the gate in the hub (docs/story/)
+    Story.state .point(n) .pick(n) .next  its conversation: what is on show, an answer, enough of this line; .marks .claims
     Hub.look_at(:north, x, y, z)  look at a point of a hub's frame; Hub.look_at(:north, *Craft.where(i))
     Water.near  Water.mirrors   the water near by drawn as such, and reflecting its banks; false to compare
     Hud.telemetry  Hud.tablet   the numbers along the top (F3), the tablet in hand (TAB); both settable
@@ -2049,10 +2139,22 @@ void install_bindings(Console& console, DebugHost& host)
     mrb_define_module_function(mrb, trains, "__state", trains_state, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, trains, "__board", trains_board, MRB_ARGS_REQ(1));
 
+    mrb_define_module_function(mrb, mrb_module_get(mrb, "Player"), "use", player_use, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, mrb_module_get(mrb, "Player"), "seat", player_seat, MRB_ARGS_NONE());
+    RClass* story = mrb_define_module(mrb, "Story");
+    mrb_define_module_function(mrb, story, "start", story_start, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, story, "state", story_state, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, story, "pick", story_pick, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, story, "point", story_point, MRB_ARGS_REQ(1));
+    mrb_define_module_function(mrb, story, "next", story_next, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, story, "marks", story_marks, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, story, "claims", story_claims, MRB_ARGS_NONE());
+
     RClass* craft = mrb_define_module(mrb, "Craft");
     mrb_define_module_function(mrb, craft, "count", craft_count, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, craft, "cycle", craft_cycle, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, craft, "ride", craft_ride, MRB_ARGS_NONE());
+    mrb_define_module_function(mrb, craft, "place", craft_place, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, craft, "__state", craft_state, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, craft, "__board", craft_board, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, craft, "__times", craft_times, MRB_ARGS_REQ(1));

@@ -92,11 +92,14 @@ AI architecture, dialogue tree format, save-game format once chosen.
     `map_names` has where the tablet's map writes them, on the streets' middles.
 - **Seats** (`seats.*`): `seat_taken` says which seats have a rider (a hash of the vehicle and seat;
   35% in trains, 40% in craft) for the renderer and for sitting; `nearest_free_seat` finds the one a
-  player looks at. `sit` puts the player in `ecs::Seated` with the eye 1 m over the cushion: while
+  player looks at. `sit` puts the player in `ecs::Seated` with the eye 0.82 m over the cushion (1 m on the ground's seats): while
   seated `update_player` runs no physics on them, keeps them at the seat in the vehicle's frame and
   leaves the look free; `stand` lets them go in front of it. A rider on a craft in the phases Back,
   Axis or Dock (until docked) is seated and `held` (`craft_holds_riders`): E does nothing until it
   docks. `main.cpp` offers the seat or the standing up as `g_target`.
+- **Conversations** (`talk.*`) and **the opening** (`opening.*`): `docs/decisions/0047-conversations-and-the-opening.md`. `game::Talk` is pure: no drawing, no clock.
+  `main.cpp` has the rest (`start_story`, `update_boarding`, `update_story`, `draw_talk`). `physics_check world talk` walks every way
+  through; run it after changing a `.talk` file, the craft's routes or their seats.
 - **Street life** (`street_life.*`, `game::StreetLife`): loads `people.bin`, `traffic.bin`,
   `walks.bin` and the manifest's `pigeons`; `still_near`, `cars_near`, `walkers_near` and `pigeons_near` give what is near a point at a
   time (cars, walkers and pigeons are pure functions of it; a walker's stride, 1.39 m, is

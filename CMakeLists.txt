@@ -415,6 +415,8 @@ add_executable(eschaton
     src/game/thrown.cpp
     src/game/thrown_link.cpp
     src/game/signs.cpp
+    src/game/opening.cpp
+    src/game/talk.cpp
     src/game/trains.cpp
     src/net/client.cpp
     src/net/dedicated.cpp
@@ -531,6 +533,7 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     tests/river_check.cpp
     tests/catch_check.cpp
     tests/audio_check.cpp
+    tests/talk_check.cpp
     src/audio/mixer.cpp
     src/audio/soundscape.cpp
     src/core/json.cpp
@@ -543,6 +546,8 @@ add_executable(physics_check EXCLUDE_FROM_ALL
     src/game/thrown.cpp
     src/game/thrown_link.cpp
     src/game/signs.cpp
+    src/game/opening.cpp
+    src/game/talk.cpp
     src/game/trains.cpp
     src/physics/axis_world.cpp
     src/physics/character.cpp

@@ -14,6 +14,7 @@
 #   <DIST_DIR>/assets/models/hub/         the hubs, their drums' furniture and its layout (interior.json)
 #   <DIST_DIR>/assets/models/figures/     people, pigeons and cars
 #   <DIST_DIR>/assets/audio/              the sounds (*/*.ogg); without them the game is silent
+#   <DIST_DIR>/assets/story/              the conversations (*.talk); without them there is no story
 #   <DIST_DIR>/assets/fonts/              the menus' font and its licence; without it they are plain text
 #
 # plus <DIST_DIR>.tar.gz beside it (.zip for a Windows build). The executable
@@ -89,6 +90,9 @@ foreach(textures ground walls)
 endforeach()
 
 # The menus' font, with the licence that has to travel with it.
+if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/story")
+    file(COPY "${ASSETS_DIR}/story/" DESTINATION "${DIST_DIR}/assets/story" FILES_MATCHING PATTERN "*.talk")
+endif()
 if(DEFINED ASSETS_DIR AND EXISTS "${ASSETS_DIR}/fonts")
     file(COPY "${ASSETS_DIR}/fonts/" DESTINATION "${DIST_DIR}/assets/fonts"
          FILES_MATCHING PATTERN "*.ttf" PATTERN "*LICENSE*")

@@ -150,21 +150,43 @@ void CrtText::destroy()
 float CrtText::width(std::string_view text, float px) const
 {
     float w = 0.0f;
-    for (char c : text)
-        if (c >= 32 && c < 127) w += m_glyphs[c - 32].advance;
+    while (!text.empty())
+        if (const Glyph* g = glyph(next(text))) w += g->advance;
     return w * px / m_base_px;
 }
 
+std::vector<std::string> CrtText::wrap(std::string_view text, float px, float room) const
+{
+    std::vector<std::string> lines(1);
+    while (!text.empty()) {
+        const size_t      k    = text.find(' ');
+        const std::string word(text.substr(0, k));
+        text = k == std::string_view::npos ? std::string_view{} : text.substr(k + 1);
+        const std::string with = lines.back().empty() ? word : lines.back() + " " + word;
+        if (!lines.back().empty() && width(with, px) > room) lines.push_back(word);
+        else lines.back() = with;
+    }
+    return lines;
+}
+
+void CrtText::panel(float x0, float y0, float x1, float y1, float dark) { m_panels.push_back({x0, y0, x1, y1, dark}); }
+
 void CrtText::print(std::string_view text, float x, float y, float px, float level)
+{
+    print_from(text, x - 0.5f * width(text, px), y, px, level);
+}
+
+void CrtText::print_from(std::string_view text, float x, float y, float px, float level)
 {
     if (!ready()) return;
     const float    s    = px / m_base_px;
     const uint32_t abgr = uint32_t(bx::clamp(level, 0.0f, 1.0f) * 255.0f + 0.5f) << 24 | 0x00FFFFFFu;
-    float          pen  = x - 0.5f * width(text, px);
+    float          pen  = x;
     const float    base = y + 0.5f * m_cap * s;
-    for (char c : text) {
-        if (c < 32 || c >= 127) continue;
-        const Glyph& g = m_glyphs[c - 32];
+    while (!text.empty()) {
+        const Glyph* found = glyph(next(text));
+        if (!found) continue;
+        const Glyph& g = *found;
         if (g.x1 > g.x0) {
             const float x0 = pen + g.x0 * s, x1 = pen + g.x1 * s;
             const float y0 = base + g.y0 * s, y1 = base + g.y1 * s;
@@ -187,18 +209,20 @@ void CrtText::submit(bgfx::ViewId view, uint16_t width, uint16_t height, float d
     bgfx::setViewMode(view, bgfx::ViewMode::Sequential);
     bgfx::touch(view);
 
-    if (dim > 0.0f && bgfx::isValid(m_dim_prog) && bgfx::getAvailTransientVertexBuffer(6, m_dim_layout) == 6) {
+    if (dim > 0.0f) m_panels.insert(m_panels.begin(), {0.0f, 0.0f, float(width), float(height), dim});
+    for (const Panel& p : m_panels) {
+        if (!bgfx::isValid(m_dim_prog) || bgfx::getAvailTransientVertexBuffer(6, m_dim_layout) != 6) break;
         bgfx::TransientVertexBuffer tvb;
         bgfx::allocTransientVertexBuffer(&tvb, 6, m_dim_layout);
-        const float w = float(width), h = float(height);
-        const float quad[6][3] = {{0, 0, 0}, {w, 0, 0}, {w, h, 0}, {0, 0, 0}, {w, h, 0}, {0, h, 0}};
+        const float quad[6][3] = {{p.x0, p.y0, 0}, {p.x1, p.y0, 0}, {p.x1, p.y1, 0}, {p.x0, p.y0, 0}, {p.x1, p.y1, 0}, {p.x0, p.y1, 0}};
         std::memcpy(tvb.data, quad, sizeof(quad));
-        const float black[4] = {0.0f, 0.0f, 0.0f, dim};
+        const float black[4] = {0.0f, 0.0f, 0.0f, p.dark};
         bgfx::setVertexBuffer(0, &tvb);
         bgfx::setUniform(u_overlay, black);
         bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ALPHA);
         bgfx::submit(view, m_dim_prog);
     }
+    m_panels.clear();
 
     const uint32_t n = uint32_t(m_quads.size());
     if (n > 0 && bgfx::getAvailTransientVertexBuffer(n, m_layout) == n) {

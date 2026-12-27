@@ -162,7 +162,7 @@ bool craft_holds_riders(const CraftSystem& craft, int c, double t)
 float sit(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft, int seat,
           bool held)
 {
-    constexpr double k_eye = 1.0;      // m over the cushion
+    constexpr double k_eye = 0.82;     // m over the cushion: level with the figures' in the next seat
     constexpr double k_feet = 0.30;    // m in front of the seat's middle, on the floor
     const auto& pax    = reg.get<ecs::Passenger>(e);
     auto&       aboard = reg.get<ecs::InCraft>(e);
@@ -201,7 +201,7 @@ float sit_in_berth(entt::registry& reg, entt::entity e, const CraftSystem& craft
 
 float sit_on_ground(entt::registry& reg, entt::entity e, double radius, const GroundSeat& q)
 {
-    constexpr double k_eye = 1.0, k_feet = 0.30;    // as sit()
+    constexpr double k_eye = 1.0, k_feet = 0.30;
     ecs::Seated s{0, static_cast<float>(q.z + k_eye - q.floor)};
     s.ground = true;
     to_map(reg.get<ecs::CylindricalPosition>(e), radius, s.back[0], s.back[1], s.back[2]);
@@ -233,6 +233,12 @@ void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const
 }
 
 int  player_seat(const entt::registry& reg, entt::entity e) { return reg.get<ecs::Seated>(e).seat; }
+void strap_in(entt::registry& reg, entt::entity e)
+{
+    auto& seated = reg.get<ecs::Seated>(e);
+    if (seated.seat >= 0 && !seated.ground) seated.held = seated.strapped = true;
+}
+
 bool player_held(const entt::registry& reg, entt::entity e) { return reg.get<ecs::Seated>(e).held; }
 
 Ride player_ride(const entt::registry& reg, entt::entity e)
@@ -522,7 +528,10 @@ void update_player(entt::registry& reg, entt::entity e, const PlayerInput& input
                 seated.held = true;     // whoever sat down of their own accord too
             }
         } else {
-            seated.held = false;
+            // Strapped in, they stay so until somewhere to get out; in the bay the door may be down still.
+            const CraftPose p = craft->pose(aboard.craft, craft->clock);
+            seated.strapped   = seated.strapped && seated.seat >= 0 && !((p.landed || p.berthed) && p.door >= 1);
+            seated.held       = seated.strapped;
         }
     }
     // A frame that doesn't turn, for the cabin: its weight and its turning come in its carrier.

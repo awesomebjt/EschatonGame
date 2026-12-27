@@ -115,7 +115,9 @@ void FigureRenderer::submit(bgfx::ViewId view, const CameraPos& cam, const Sight
         const size_t kind = static_cast<size_t>(f.kind);
         if (kind >= world::k_figures || m_models[kind].variants.empty()) continue;
         const double dx = world::wrap_dx(f.x - cam.x), dy = f.y - cam.y, dz = f.alt - cam.alt;
-        const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
+        // Up by the axis a metre of the map's x is far less than one: what counts is how far off they really are.
+        const double wide = dx * (1.0 - 0.5 * (f.alt + cam.alt) / m_radius);
+        const double d    = std::sqrt(wide * wide + dy * dy + dz * dz);
         if (d > far[kind]) continue;
         {
             // Out of view: a sphere of its reach round its middle, in render space (as cyl_position).

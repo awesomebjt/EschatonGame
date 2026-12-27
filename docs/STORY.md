@@ -1,6 +1,6 @@
 # Story
 
-Who the player is, what is going on aboard, and what one does in the game. **Nothing here is built.** The first part is decided. The second is
+Who the player is, what is going on aboard, and what one does in the game. **Only the opening is built** (`story/01-the-flight-down.md`). The first part is decided. The second is
 suggestions that follow from it: use them, change them or throw them out, and move whatever is settled up into the first part.
 
 # Decided
@@ -151,7 +151,7 @@ weightlessness, the Heat Works and their window.
 
 **A first slice**, in order:
 
-1. **Conversation**, with the investigator in the next seat on the craft down from the hub, about three minutes (written: `story/01-the-flight-down.md`). The ship from Earth comes later: the docking bay is
+1. **Conversation**, with the investigator in the next seat on the craft down from the hub, about three minutes (built: `story/01-the-flight-down.md`). The ship from Earth comes later: the docking bay is
    empty and can't be entered.
 2. **Named people** with routines, also functions of the clock until the story takes them off it.
 3. **The first work order**, in a tower's cellar with its plant room, which needs making, as does a way down to it.

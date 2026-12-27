@@ -4,7 +4,7 @@
 //
 //   ./build/physics_check [world dir] [part]
 //
-// (default: the source tree's world/, and every part: "world", "trains", "hubs", "float", "craft", "suit", "life", "signs" or "audio"; they can
+// (default: the source tree's world/, and every part: "world", "trains", "hubs", "float", "craft", "suit", "life", "signs", "talk" or "audio"; they can
 // run side by side)
 
 #include <algorithm>
@@ -141,6 +141,15 @@ int main(int argc, char** argv)
     // -- The passenger craft (craft_check.cpp) ------------------------------------------
     if (part.empty() || part == "craft") {
         check_craft(m, cw, world_dir);
+        if (!part.empty()) {
+            std::printf("%s\n", g_failures ? "FAILED" : "all passed");
+            return g_failures ? 1 : 0;
+        }
+    }
+
+    // -- Conversations, and the story's opening (talk_check.cpp) ------------------------------
+    if (part.empty() || part == "talk") {
+        check_talk(m, cw);
         if (!part.empty()) {
             std::printf("%s\n", g_failures ? "FAILED" : "all passed");
             return g_failures ? 1 : 0;

@@ -85,6 +85,8 @@ float sit_in_berth(entt::registry& reg, entt::entity e, const CraftSystem& craft
 float sit_on_ground(entt::registry& reg, entt::entity e, double radius, const GroundSeat& seat);
 // Up from the seat, standing in the aisle beside it; at the gallery they float from there (update_player).
 void stand(entt::registry& reg, entt::entity e, const TrainSystem* trains, const CraftSystem* craft, double radius);
+// Keeps a player who sits in a craft there until it stands on a pad or at the gallery with its door down.
+void strap_in(entt::registry& reg, entt::entity e);
 // The seat the player sits in (−1: none), and whether they are held in it.
 int  player_seat(const entt::registry& reg, entt::entity e);
 bool player_held(const entt::registry& reg, entt::entity e);

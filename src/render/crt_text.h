@@ -25,8 +25,14 @@ public:
     float width(std::string_view text, float px) const;
 
     // Queues `text` centred on x, its capitals centred on y (pixels from the top left). `level` 0..1
-    // dims it, for a menu's unselected items. Printable ASCII only; anything else is skipped.
+    // dims it, for a menu's unselected items. UTF-8; what the atlas hasn't got is skipped.
     void print(std::string_view text, float x, float y, float px, float level = 1.0f);
+    // The same from x on.
+    void print_from(std::string_view text, float x, float y, float px, float level = 1.0f);
+    // `text` broken at its spaces into lines no wider than `room` pixels.
+    std::vector<std::string> wrap(std::string_view text, float px, float room) const;
+    // A translucent black sheet under this frame's text, pixels from the top left.
+    void panel(float x0, float y0, float x1, float y1, float dark);
 
     // Draws a translucent black sheet over everything drawn so far in earlier views (the pause
     // screen's), then the queued text, and empties the queue. Call once a frame at most.
@@ -38,8 +44,9 @@ public:
         float x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // quad from the pen, in atlas pixels, y down
         float advance = 0;                      // in atlas pixels
     };
-    // Beyond ASCII, the letters the streets' names need (LETTERS in tools/street_names.py).
-    static constexpr char32_t k_letters[] = U"ØáâèéîöČčő";
+    // Beyond ASCII, the letters the streets' names need (LETTERS in tools/street_names.py), and the rest of the Irish
+    // ones, for the player's first name.
+    static constexpr char32_t k_letters[] = U"ØáâèéîöČčőíóúÁÉÍÓÚ";
     static constexpr int      k_glyphs    = 95 + static_cast<int>(std::size(k_letters)) - 1;
     const Glyph*              glyph(char32_t c) const;      // null if the atlas hasn't got it
     static char32_t           next(std::string_view& utf8); // takes a character off the front
@@ -58,6 +65,8 @@ private:
     float                    m_cap      = 0;
     float                    m_spread   = 0;     // distance field's reach past an edge, atlas pixels
     std::vector<Vertex>      m_quads;
+    struct Panel { float x0, y0, x1, y1, dark; };
+    std::vector<Panel>       m_panels;
     bgfx::TextureHandle      m_atlas    = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle      m_prog     = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle      m_dim_prog = BGFX_INVALID_HANDLE;
